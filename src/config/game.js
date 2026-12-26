@@ -2,7 +2,7 @@
 import { T, worded } from '../text/index.js';
 
 export const GAME = {
-  version: '0.14.0',
+  version: '0.14.1',
   saveKey: 'ashen-night-save-v2',
   fixedDt: 1 / 60, // simulation step (s)
   maxStepsPerFrame: 5,
@@ -49,8 +49,9 @@ export const PLAYER = {
     // a dash through light machines (mass <= shove.maxMass) bowls them over; a heavier body stops the dash dead
     dash: { speed: 760, time: 0.22, cooldown: 2.4, iFrames: 0.3,
       shove: { maxMass: 3.2, reach: 10, damage: 45, ap: 4, knock: 520, stun: 0.55, maxHits: 24, blockKnock: 160 } },
-    // scatter: width of the square they land in
-    rockets: { count: 8, damage: 110, ap: 5, splash: 125, scatter: 170, speed: 760, cooldown: 5, interval: 0.07, knock: 160, radius: 6 },
+    // height: of the shoulder tubes, just over the eye, so that they clear what the crosshair clears
+    // range: as far as the crosshair reaches for them, most of a map; scatter: width of the square they land in
+    rockets: { count: 8, damage: 110, ap: 5, splash: 125, height: 48, range: 4000, scatter: 170, speed: 1300, cooldown: 5, interval: 0.07, knock: 160, radius: 6 },
   },
   pilot: {
     radius: 12,

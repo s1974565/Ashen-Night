@@ -1,8 +1,7 @@
 // What the player shoots with: the mech's main gun (WEAPONS), its rockets and the pilot's rifle.
 import { ABILITIES, ENEMIES, MAG_REST, PLAYER, STRIKE_RULES } from '../../config/index.js';
-import { norm } from '../../core/math.js';
 import { aimRay, muzzlePoint } from '../aim.js';
-import { canHurt, spawnBullet } from '../combat.js';
+import { bodyMiddle, canHurt, spawnBullet } from '../combat.js';
 import { heightAt } from '../terrain.js';
 
 const SEEKER = ABILITIES.seeker;
@@ -64,14 +63,13 @@ function fireGun(world, p, gun, input, side) {
   }
 }
 
-/** A salvo is locked on what the crosshair meets now; its rockets leave one after another. */
+/** A salvo begins: its rockets leave one after another, those that seek after the machines around the spot the crosshair meets now. */
 export function queueSalvo(world, p, k, input) {
   p.rocketCd = k.rockets.cooldown;
   p.rocketQueue = world.rocketCount;
   p.rocketTimer = 0;
-  p.rocketTx = input.tx ?? input.ax;
-  p.rocketTy = input.ty ?? input.ay;
-  p.rocketPrey = world.abilities.has('seeker') ? findPrey(world, p.rocketTx, p.rocketTy) : [];
+  const seeks = world.abilities.has('seeker'), spot = seeks && aimRay(world, p, p.aim, input.pitch ?? 0, k.rockets.range);
+  p.rocketPrey = seeks ? findPrey(world, spot.x, spot.y) : [];
   world.events.emit('rocketSalvo', { x: p.x, y: p.y, count: world.rocketCount });
 }
 
@@ -85,21 +83,36 @@ function findPrey(world, x, y) {
   return found.sort((a, b) => b.worth - a.worth).flatMap(({ e }) => Array(SEEKER.each).fill(e)).slice(0, world.rocketCount);
 }
 
-/** The next rocket of the salvo leaves: at a machine of its own if it seeks one, or somewhere around the aimed spot. */
-export function launchSalvo(world, p, dt) {
+/** Does nothing stand in the way of a rocket until it is `near` its goal (dx, dy, dz) from the tubes? */
+function clearWay(world, p, dx, dy, dz, near) {
+  const flat = Math.hypot(dx, dy), far = Math.hypot(flat, dz);
+  return aimRay(world, p, Math.atan2(dy, dx), Math.atan2(dz, flat), far).d > far - near;
+}
+
+/**
+ * The next rocket of the salvo leaves, in 3D like the main gun's rounds: at a machine of its own if it seeks one, or somewhere
+ * around what the crosshair meets as it leaves. With nothing there it flies on the way the player looks.
+ */
+export function launchSalvo(world, p, dt, input) {
   p.rocketTimer -= dt;
   if (p.rocketTimer > 0) return;
-  const r = PLAYER.mech.rockets;
+  const r = PLAYER.mech.rockets, map = world.map, x = p.x, y = p.y, z = heightAt(map, x, y) + p.z + r.height;
   p.rocketTimer = r.interval;
   p.rocketQueue--;
   const prey = p.rocketPrey[p.rocketQueue]; // the others fall around the aimed spot
-  const around = (v) => v + (world.rng.next() - 0.5) * r.scatter;
-  const tx = prey?.x ?? around(p.rocketTx), ty = prey?.y ?? around(p.rocketTy);
-  const [nx, ny] = norm(tx - p.x, ty - p.y), d = Math.hypot(tx - p.x, ty - p.y);
-  // off the ground they come down over what lies between onto the spot; on it they fly flat
-  const z = p.z > 0 ? heightAt(world.map, p.x, p.y) + p.z + PLAYER.muzzle.mech : undefined;
+  let tx, ty, tz, open = false;
+  if (prey) ({ x: tx, y: ty } = prey), tz = bodyMiddle(world, prey);
+  else {
+    const spot = aimRay(world, p, p.aim, input.pitch ?? 0, r.range), stray = () => (world.rng.next() - 0.5) * r.scatter;
+    open = spot.d >= r.range;
+    ({ x: tx, y: ty, z: tz } = spot);
+    const sx = tx + stray(), sy = ty + stray(), sz = open ? tz : tz + heightAt(map, sx, sy) - heightAt(map, tx, ty); // as far above the ground
+    // one whose own way ends early, at a house beside the crosshair, goes for the spot itself
+    if (open || clearWay(world, p, sx - x, sy - y, sz - z, r.splash)) (tx = sx), (ty = sy), (tz = sz);
+  }
+  const dx = tx - x, dy = ty - y, dz = tz - z, len = Math.hypot(dx, dy, dz) || 1, v = r.speed / len;
   spawnBullet(world, {
-    x: p.x, y: p.y, z, vz: z === undefined ? 0 : ((heightAt(world.map, tx, ty) - z) * r.speed) / Math.max(d, 1), vx: nx * r.speed, vy: ny * r.speed,
-    damage: r.damage, ap: r.ap, radius: r.radius, life: Math.max(0.05, d / r.speed), knock: r.knock, splash: r.splash, rocket: true, tx, ty, prey,
+    x, y, z, vx: dx * v, vy: dy * v, vz: dz * v, damage: r.damage, ap: r.ap, radius: r.radius, life: (len / r.speed) * 1.15, knock: r.knock,
+    splash: r.splash, rocket: true, tx: open ? undefined : tx, ty: open ? undefined : ty, prey,
   });
 }

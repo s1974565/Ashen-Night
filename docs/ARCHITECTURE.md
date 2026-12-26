@@ -132,7 +132,7 @@ What the story's mech can do is data: `world.abilities.has(id)` in the simulatio
 Every area attack goes through `addHazard`, which enforces `FAIRNESS.minTelegraph`.
 
 ### Input (`emptyInput()`, filled by `app/input.js` once per step)
-`mx, my` movement in world space; `ax, ay` point straight ahead; `tx, ty` crosshair on the ground (throws, rockets); `yaw, pitch`;
+`mx, my` movement in world space; `ax, ay` point straight ahead; `tx, ty` crosshair on the ground (throws); `yaw, pitch`;
 `fire, alt` held; `jump, dash, throwPressed, cancel, extract` pressed this step; `codes ['U'|'D'|'L'|'R']`, the arrows
 pressed this step (the arrow keys do nothing else, and entering a code stops neither the legs nor the guns); `pick` 0..2 or -1; `skip` anything at all was pressed (it hurries the opening drop). `mapHeld` is for the HUD only.
 

@@ -105,6 +105,9 @@ const burst = (world, b) => explode(world, b.x, b.y, b.splash, b.blast, {
   ap: b.ap, knock: b.knock, source: b.source, friendly: false, owner: b.owner, from: b.from,
 });
 
+/** The height of the middle of a machine's body: what a rocket sent at it flies for. */
+export const bodyMiddle = (world, e) => heightAt(world.map, e.x, e.y) + (e.z || 0) + ENEMIES[e.type].height / 2;
+
 /** A seeking rocket turns after its machine as long as that stands. */
 function home(world, b) {
   if (b.prey.dead) { b.prey = null; return; }
@@ -114,7 +117,7 @@ function home(world, b) {
   b.vx = (dx / d) * speed;
   b.vy = (dy / d) * speed;
   b.life = d / speed;
-  if (b.z !== undefined) b.vz = ((heightAt(world.map, b.tx, b.ty) - b.z) * speed) / d;
+  if (b.z !== undefined) b.vz = ((bodyMiddle(world, b.prey) - b.z) * speed) / d;
 }
 
 /** Move every bullet and rocket; they stop on enemies, cover and the ground, rockets also over the spot they were aimed at. */

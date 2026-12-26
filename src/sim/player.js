@@ -18,7 +18,7 @@ export function createPlayer(x, y, world) {
     iframes: 0, regenTimer: 0,
     dashT: 0, dashCd: 0, dashX: 0, dashY: 0,
     fireCd: 0, side: 1, rounds: 0, reload: 0, // the main gun's magazine (player/guns.js): shots left (a share of one while it fills), s of the reload left
-    rocketCd: 0, rocketQueue: 0, rocketTimer: 0, rocketTx: 0, rocketTy: 0, rocketPrey: [],
+    rocketCd: 0, rocketQueue: 0, rocketTimer: 0, rocketPrey: [],
     overcharge: 0, atStation: false, // supply stations (supply.js): s of overcharge left, standing in one
     recall: 0, walk: 0, fireT: 9, stepAt: 0, shoved: [],
   };
@@ -43,7 +43,7 @@ export function updatePlayer(world, input, dt) {
     if (input.fire && p.fireCd <= 0 && loaded(p)) fire(world, p, k, input);
     if (input.alt && p.mode === 'mech' && world.abilities.has('rockets') && p.rocketCd <= 0) queueSalvo(world, p, k, input);
   }
-  if (p.rocketQueue > 0) launchSalvo(world, p, dt);
+  if (p.rocketQueue > 0) launchSalvo(world, p, dt, input);
 }
 
 /** What time alone gives back: dash, guns and rockets, armour (or the pilot's breath) after a quiet spell, the call for a new mech. */

@@ -1,7 +1,7 @@
-// The mech's main guns: a magazine poured out and loaded again (sim/player/guns.js).
+// The mech's main guns: a magazine poured out and loaded again, and its rockets (sim/player/guns.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAG_REST, WEAPONS } from '../src/config/index.js';
+import { MAG_REST, PLAYER, WEAPONS } from '../src/config/index.js';
 import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
 
 const DT = 1 / 60, BURSTS = Object.values(WEAPONS).filter((gun) => gun.mag);
@@ -47,4 +47,18 @@ test('a faster gun loads faster, and the gatling and the fire never do', () => {
   const { mag, rate, reload } = WEAPONS.autocannon, { hold } = range('autocannon', { cannonRateMult: 2 });
   assert.equal(count(hold((mag / rate + reload) / 2 + 0.1), 'reloaded'), 1);
   for (const id of Object.keys(WEAPONS).filter((key) => !WEAPONS[key].mag)) assert.equal(count(range(id).hold(6), 'reload'), 0, id);
+});
+
+test('rockets leave the way the crosshair looks, up and down too', () => {
+  const { world, p } = range('gatling'), { scatter, range: reach } = PLAYER.mech.rockets, input = emptyInput();
+  world.enemies.length = 0;
+  for (const pitch of [0.8, 0.3, -0.5]) {
+    p.rocketCd = 0;
+    world.bullets.length = 0;
+    stepWorld(world, Object.assign(input, { alt: true, ax: p.x, ay: p.y - 500, pitch }), DT);
+    const b = world.bullets.find((shot) => shot.rocket), slope = b.vz / Math.hypot(b.vx, b.vy);
+    if (pitch > 0) assert.ok(Math.abs(Math.atan(slope) - pitch) < scatter / reach, `${pitch}: ${Math.atan(slope)}`);
+    else assert.ok(slope < 0, `${pitch}: ${slope}`);
+    p.rocketQueue = 0;
+  }
 });
