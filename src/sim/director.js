@@ -1,5 +1,5 @@
 // Mission director: paces a battle from its first pack to its dawn. The parts live in director/: what the night asks for
-// (objectives, convoy), what comes (packs, assault, ambush, bases, giant, horde, endless, defence, breach), what is dug in around what
+// (objectives, convoy), what comes (packs, assault, ambush, bosses, bases, giant, horde, endless, defence, breach), what is dug in around what
 // the swarm holds (garrison, furnaces), who helps against it (emplacements), what is on offer (sides, picks, extract), how it
 // ends (dawn, result), and the storm.
 import { updateMusters } from './crowd.js';
@@ -7,9 +7,10 @@ import { spawnGroup, updateBurrows } from './director/ambush.js';
 import { startAssault, turnFront, updateAssault } from './director/assault.js';
 import { bookBases, setupBases, updateBases } from './director/bases.js';
 import { manEmplacements } from './director/emplacements.js';
+import { bosses, updateBosses } from './director/bosses.js';
 import { updateConvoy } from './director/convoy.js';
 import { bookGarrisons } from './director/garrison.js';
-import { isRegrouping, updateBreach } from './director/breach.js';
+import { isRegrouping, stageOf, updateBreach } from './director/breach.js';
 import { breakDawn, updateDawn, updateLastHorde } from './director/dawn.js';
 import { isLull } from './director/defence.js';
 import { endlessStream, updateEndless } from './director/endless.js';
@@ -25,10 +26,11 @@ import { HORDE, TOWN_SENTRY } from '../config/index.js';
 import { earn } from './salvage.js';
 import { addSentry } from './sentries.js';
 
+export { bosses };
 export { isLeft, lastBoss } from './director/dawn.js';
 export { dawnAt } from './director/horde.js';
 export { isLull, manStand, standOf } from './director/defence.js';
-export { wallOf } from './director/breach.js';
+export { fieldBases, wallOf } from './director/breach.js';
 export { burning } from './director/furnaces.js';
 export { giantDueIn } from './director/giant.js';
 export { endlessScore, missionResult } from './director/result.js';
@@ -49,16 +51,17 @@ export function setupDirector(world, { mods, campaignSeed, giant }) {
   }
 }
 
-/** What the steady stream sends now: the night's phase, or the free-play wave. */
+/** What the steady stream sends now: the night's phase, the wall's stage or the free-play wave. */
 function stream(world) {
   if (world.endless) return endlessStream(world);
+  if (world.breach) return stageOf(world);
   const { phases, pack } = world.mission, { rate, mix } = phases.findLast((ph) => world.time >= ph.t);
   return { rate, mix, size: pack };
 }
 
 function runScript(world) {
   for (const ev of world.mission.events) {
-    if (ev.done || world.time < ev.t) continue;
+    if (ev.done || world.time < ev.t || bosses(world).length > (ev.left ?? Infinity)) continue;
     ev.done = true;
     if (ev.assault) startAssault(world, ev.assault, ev.mix);
     else spawnGroup(world, ev.spawn, ev.count, ev.at);
@@ -105,6 +108,7 @@ function updateEnd(world) {
 export function updateDirector(world, dt, input) {
   bookBases(world); // these two also after dawn
   bookGarrisons(world);
+  updateBosses(world);
   if (world.dawn) {
     updateGiant(world, dt, false); // it fights on
     updateDawn(world, dt);

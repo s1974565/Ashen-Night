@@ -1,8 +1,8 @@
 // The swarm's bases (world.bases): a hatchery with its garrison and guards at each map.anchors.bases, in one of three sizes (BASES.sizes).
 // A base sleeps until the player comes near or hits it, but sends raids of its own all night; breaking its core brings the rest down and
-// pays a bonus. The core of a large one is screened as long as one of its furnaces burns.
+// pays a bonus. A large one stands under a shield (sim/shields.js), and its core is screened as long as one of its furnaces burns.
 // Events, all with {id, name, size, x, y}: raid {a, n}, baseAlert, coreBared, baseDown {r, salvage, score}.
-import { BASES, ENEMIES } from '../../config/index.js';
+import { BASES } from '../../config/index.js';
 import { dist2 } from '../../core/math.js';
 import { T } from '../../text/index.js';
 import { quicken } from '../calls.js';
@@ -10,10 +10,10 @@ import { crowding } from '../crowd.js';
 import { spawnEnemy } from '../enemies.js';
 import { gainReinforcement } from '../perks.js';
 import { earn } from '../salvage.js';
-import { findSpot } from '../spawn.js';
+import { dropShield, raiseShield, shelter } from '../shields.js';
 import { joined } from './endless.js';
 import { furnacesOf, tendFurnaces } from './furnaces.js';
-import { digIn } from './garrison.js';
+import { digIn, postGuards } from './garrison.js';
 import { sendPack } from './packs.js';
 
 /** The part of the map, north, south, east or west, that a point lies farthest toward: as T.baseName counts them. */
@@ -23,14 +23,19 @@ function sideOf(world, x, y) {
   return dx > 0 ? 2 : 3;
 }
 
+/** In a breakthrough the guards turn up with their field (director/breach.js). */
 export function setupBases(world) {
-  world.bases = world.map.anchors.bases.map(([x, y, size]) => raiseBase(world, x, y, size));
+  world.bases = world.map.anchors.bases.map(([x, y, size]) => {
+    const base = raiseBase(world, x, y, size);
+    if (!world.mission.stages) postGuards(world, base);
+    return base;
+  });
 }
 
 /** Everything of a base stands on `post` for it: it does nothing until the base wakes. */
 function raiseBase(world, x, y, size) {
-  const def = BASES.sizes[size], { r, core, guard, raid } = def, ring = BASES.guardRing.map((share) => share * r), [px, py] = world.map.anchors.player;
-  const base = { id: world.nextId++, size, def, name: T.baseName(size, sideOf(world, x, y)), x, y, r, core: null, furnaces: [], lit: 0,
+  const def = BASES.sizes[size], { r, core, raid } = def, [px, py] = world.map.anchors.player;
+  const base = { id: world.nextId++, size, def, name: T.baseName(size, sideOf(world, x, y)), x, y, r, core: null, furnaces: [], lit: 0, shield: null,
     state: 'quiet', alarm: false, raidT: world.rng.range(...BASES.firstRaid), raids: world.endless ? Infinity : raid.perNight };
   base.core = spawnEnemy(world, 'nest', x, y, { post: base });
   base.core.hp = base.core.maxHp *= core.hp;
@@ -39,12 +44,7 @@ function raiseBase(world, x, y, size) {
   base.furnaces = furnacesOf(digIn(world, base.core, def.defences, { face: Math.atan2(py - y, px - x), post: base }));
   base.lit = base.furnaces.length;
   base.core.screened = base.lit > 0;
-  for (const type in guard) {
-    for (let i = Math.round(guard[type] * world.diff.count * world.swarm); i > 0; i--) {
-      const [gx, gy] = findSpot(world, x, y, ring, ENEMIES[type].radius) ?? [x, y + ring[0]];
-      spawnEnemy(world, type, gx, gy, { post: base });
-    }
-  }
+  if (def.shield) raiseShield(world, base);
   return base;
 }
 
@@ -69,6 +69,7 @@ function sendRaid(world, base) {
 function breakBase(world, base) {
   const { salvage, cooldownCut, score, reinforce } = base.def.reward;
   wakeBase(world, base);
+  if (base.shield) dropShield(world, base); // dawn put out its core
   base.state = 'done';
   quicken(world, cooldownCut);
   world.stats.bases++;
@@ -81,6 +82,7 @@ function breakBase(world, base) {
 
 /** What the player has broken of the bases since the last step: furnaces, then the core. */
 export function bookBases(world) {
+  shelter(world);
   for (const base of world.bases) {
     if (base.state === 'done') continue;
     const { core } = base;

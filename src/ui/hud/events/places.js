@@ -2,7 +2,7 @@
 import { ENEMIES } from '../../../config/index.js';
 import { WORLD_HUD } from '../../../config/ui.js';
 import { T } from '../../../text/index.js';
-import { bossName, dirTo } from '../util.js';
+import { dirTo } from '../util.js';
 
 const D = WORLD_HUD.danger;
 
@@ -37,7 +37,7 @@ export function placeEvents({ world, radio, title, targets }) {
     },
     collapse: (ev) => {
       targets.clearWarning(ev.id);
-      if (crushed(ev)) radio.react('crush', ev, { vars: { boss: bossName(world) } });
+      if (crushed(ev)) radio.react('crush', ev, { vars: { boss: ENEMIES[ENEMIES[ev.by]?.boss ? ev.by : world.boss.type].name } });
       else radio.react('collapse', ev);
     },
     flank: (ev) => {

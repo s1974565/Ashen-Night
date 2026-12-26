@@ -1,6 +1,6 @@
 // What the swarm digs in around something it holds (world.garrisons): a nest, the core of a base, a gate. Furnaces, mortars and thorn towers
 // spread evenly, mines strewn around them. It lives off what it guards and dies with it.
-import { ENEMIES, GARRISON, GARRISON_FALL } from '../../config/index.js';
+import { BASES, ENEMIES, GARRISON, GARRISON_FALL } from '../../config/index.js';
 import { TAU, dist2 } from '../../core/math.js';
 import { killEnemy } from '../combat.js';
 import { spawnEnemy } from '../enemies.js';
@@ -40,6 +40,17 @@ function apart(world, core, members, { ring, gap, arc = TAU }, middle, radius) {
     if (spot && members.every((m) => dist2(m.x, m.y, ...spot) > gap * gap)) return spot;
   }
   return null;
+}
+
+/** Who sleeps around a base; no longer asleep if it is awake. */
+export function postGuards(world, base) {
+  const { x, y, def: { r, guard } } = base, ring = BASES.guardRing.map((share) => share * r), post = base.state === 'quiet' ? base : null;
+  for (const type in guard) {
+    for (let i = Math.round(guard[type] * world.diff.count * world.swarm); i > 0; i--) {
+      const [gx, gy] = findSpot(world, x, y, ring, ENEMIES[type].radius) ?? [x, y + ring[0]];
+      spawnEnemy(world, type, gx, gy, { post });
+    }
+  }
 }
 
 /** Garrisons whose nest, base or gate has fallen go with it, a few machines a step (GARRISON_FALL): one after another, and never all in one frame. */

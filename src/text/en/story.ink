@@ -376,14 +376,15 @@ Dara: ...They copied us. Took a look at ours and copied it.
 Anvil: Ten years of running into our gates will have taught them. Theirs, however, are held up by fire, not stone. Behind the gate, two furnaces feed a screen. Put out the furnaces, and the way is open.
 Crane: Beyond that is the biggest base I've ever seen, sitting right on the mine entrance. While it stands, no strike and no signal gets inside. And next year, the same seven nights come again.
 Dara: So holding them off doesn't end it.
+Crane: No. So tonight I'm sending down every mech I can. There's no next time to save them for.
 {drone == "hidden": Echo: There's houses at the end of the canyon. We built them. But nobody lives there.}
 {saved > 0: -> escort_choice | -> night6_start}
 
 = escort_choice
-Dara: Downriver folk fixed up {saved * 2} mechs. Taking them, or do they stay in the village? Canyon and back, maybe half will still be in one piece.
+Dara: Downriver folk fixed up {saved * 2} mechs. Taking them, or do they stay in the village? Send them into that canyon, don't count on a single one coming back.
 * [Take them] If we don't break through today, there's no tomorrow. They're coming with me.
     ~ escort = "taken"
-    Dara: Right. Put them up front. I'll do the fixing.
+    Dara: Right. Put them up front. If they're going to break, let them break a door first.
 * [Leave them in the village] We can't leave the village empty. Keep them here.
     ~ escort = "home"
     Dara: All right. When it's the final night, they'll be next to you. Every one of them.
@@ -407,13 +408,17 @@ Dara has come up with the tow cable. She stops at one of the doors. The nameplat
     Dara: Nobody's ever slept in that bed. Don't know if that's good or bad.
 * [Take down the nameplate] Without a word, you take down the nameplate and hand it to Dara.
     Dara: ...Yeah. The name's coming home with me.
-- {escort == "taken": Dara: Got about half the canyon mechs back on their feet. They'll stand tonight, too.}
+- {escort == "taken": Dara: Couldn't get one of the canyon mechs back on its feet. I tried. There was nothing left to fix.}
 -> purge_reveal
 
 = purge_reveal
 Crane's voice is lower than usual.
 Crane: Lantern One. We need to talk about the final night.
-Crane: With the base gone, I can see inside. The swarm's core is deep in the mine. And in that core... are the brain maps of everyone who settled this planet. The swarm read them out of the archive. It was trying to 'make people again' from them. People to live in those houses.
+Crane: Support first. We lost almost every allied mech in the canyon last night. What's left is what you can call by code. Tonight, if you don't call it, nothing comes down.
+{escort == "home": Dara: The {saved * 2} that Downriver fixed are still here. They'll be next to you, like I said.}
+Crane: And with the base gone, I can see inside. There are enormous machines in there. Not one or two. A whole herd of Colossi, and in the middle of them, something the size of a mountain.
+Anvil: The Massif. The Colossi stand around it and wait for orders. That one is their leader.
+Crane: What they're guarding is the swarm's core, deep in the mine. And in that core... are the brain maps of everyone who settled this planet. The swarm read them out of the archive. It was trying to 'make people again' from them. People to live in those houses.
 Crane: The company's order is a purge. On the final night, we burn the mine with the Sunlance at full power. That's the end of the swarm. And of the memories inside it.
 {drone == "handed": Crane: I analyzed the machine you sent me. It had a signal in it that puts the swarm to sleep. It was a song. A child singing. The company told me to bury it. It would only give them more to answer for.}
 -> final_choice
@@ -427,7 +432,7 @@ Dara: Mina in there or not, the village has to live. But... you decide. You're t
 Anvil: Sol. Whatever you choose, I will be firing at your side.
 * [Purge it] Burn the core with the Sunlance. End it.
     ~ final = "purge"
-    Crane: Understood. On the final night, something enormous will come out to guard the core. Bring it down, and I'll fire. # unlock:sunlance
+    Crane: Understood. On the final night, the Massif will come out with all its Colossi. Bring down every one of them, and I'll fire. # unlock:sunlance
 * {drone == "hidden"} [Play the lullaby] We put the swarm to sleep, with Echo's song.
     ~ final = "lullaby"
     Crane: That's disobeying an order, Lantern One. ...I'll keep the line open through the final night. After that, I can't protect you.
@@ -453,7 +458,7 @@ Anvil: Sol, I am glad that we go together. # mission:7
 }
 
 = end_purge
-The Colossus falls, and the sky opens. # scene:Ashen dawn
+The Massif is down, and all its Colossi with it, and the sky opens. # scene:Ashen dawn
 The Sunlance drives down into the mine entrance. The whole valley turns white as noon, then slowly goes dark again.
 The swarm stops. All across the fields, in the same moment, the machines sink down as if bowing their heads.
 Dara watches the light from the edge of the hill.
@@ -466,7 +471,7 @@ Anvil: Sol. I have one question. If I had been in there, would you have fired?
 - -> epilogue
 
 = end_lullaby
-The Colossus falls, and the Resonance signal flows down into the deepest part of the mine. # scene:Ashen dawn
+The Massif and its Colossi are down, and the Resonance signal flows down into the deepest part of the mine. # scene:Ashen dawn
 It's the song a child used to sing. Simple, and a little off-key.
 One by one, the machines in the valley stop. They don't fall. They curl up where they are, like animals asleep.
 At the mine entrance a faint light blinks, slowly, like breathing.
@@ -479,7 +484,7 @@ Anvil: That is how Yuna put it. Someone, someday.
 -> epilogue
 
 = end_refuse
-The Colossus falls. You hold the mouth of the valley until the last truck is out along the escape route. # scene:Ashen dawn
+The Massif is down, and all its Colossi with it. You hold the mouth of the valley until the last truck is out along the escape route. # scene:Ashen dawn
 Reedwater is empty. Its people walk north, to the plateau.
 The swarm comes down as far as the empty village, wanders there a long while, and goes back to the mine.
 Crane: Lantern One. According to the record, you never received the order. The line was down. That's how I'll leave it.

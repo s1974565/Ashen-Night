@@ -6,6 +6,7 @@ import { segDist, TAU } from '../../core/math.js';
 import { M, anchorCircles, baseGround, keepClear, outside } from './context.js';
 import { polyDist } from './grid.js';
 import { forestDensity } from './nature.js';
+import { clutch } from './hive.js';
 import { findSpot } from './plan.js';
 import { pave } from './surface.js';
 import { place, strew } from './place.js';
@@ -57,9 +58,10 @@ export function* planBases(ctx) {
   }
 }
 
-/** Torn ground on the base sites and what the machines dragged there around the rim (after everything else has been laid out). */
+/** Torn ground on the base sites and what the machines dragged there around the rim, or have laid there on their own land (after everything else has been laid out). */
 export function dressBases(ctx) {
-  const rng = ctx.rng, B = BASE_SITES, grounds = baseGround(ctx.anchors);
+  const rng = ctx.rng, B = BASE_SITES, grounds = baseGround(ctx.anchors), home = ctx.biomeId === 'hive';
+  const litter = home ? ['husk', 'egg', 'resin', 'root'] : ['debris', 'rubble', 'tire', 'skeleton'];
   const inBase = (d) => grounds.some((b) => Math.hypot(d.x - b.x, d.y - b.y) < b.r);
   ctx.decor = ctx.decor.filter((d) => !inBase(d));
   for (const { x, y, r: R } of grounds) {
@@ -67,11 +69,12 @@ export function dressBases(ctx) {
     for (let k = 0; k < B.scars; k++) {
       const a = (k / B.scars) * TAU + rng.range(-0.3, 0.3), d = R * rng.range(...B.torn);
       pave(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, 0, 0, 0, rng.range(...B.scarR), rng.pick(['ash', 'dirt', 'gravel']));
-      strew(ctx, ['debris', 'rubble', 'tire', 'skeleton'], 2, x + Math.cos(a) * d, y + Math.sin(a) * d, 60, 60);
+      strew(ctx, litter, 2, x + Math.cos(a) * d, y + Math.sin(a) * d, 60, 60);
     }
     for (let k = 0; k < B.wrecks; k++) {
       const a = rng.next() * TAU, d = R + rng.range(...B.wreckOff), wx = x + Math.cos(a) * d, wy = y + Math.sin(a) * d;
-      if (outside(ctx, wx, wy) === 0) {
+      if (home) clutch(ctx, wx, wy);
+      else if (outside(ctx, wx, wy) === 0) {
         place(ctx, 'wreck', { x: wx, y: wy, rot: rng.next() * TAU, hw: rng.range(26, 50), hh: rng.range(14, 24), height: rng.range(20, 44) });
       }
     }

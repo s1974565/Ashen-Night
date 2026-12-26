@@ -77,6 +77,7 @@ const PARTS = [{ id: 'reward', label: '밤을 버틴 보상', amount: 40 }, { id
 const NEWS = ['진료소 방벽이 보강되었다'];
 const MENU = {
   title: () => screens.title({ night: arg === 'new' ? null : 3, modesOpen: arg === 'all' }),
+  replay: () => screens.replay({}),
   prep: () => screens.prep(campaign(arg), 2, NEWS),
   settings: () => screens.settings({ master: 0.7, music: 0.5, sfx: 0.8, sensitivity: 1.2, invertY: false, fov: 80, quality: 'medium', reduceShake: false, fullscreen: true, difficulty: 'normal' }),
   controls: () => screens.controls(),
@@ -251,7 +252,7 @@ const LIVE_STATES = {
     const [x, y] = ahead(w, 1700, -0.5);
     w.boss = spawnEnemy(w, 'massif', x, y);
     w.boss.hp *= 0.82;
-    hud.handleEvent({ type: 'bossArrive', x, y });
+    hud.handleEvent({ type: 'bossArrive', x, y, enemy: 'massif', spots: [[x, y]] });
   },
   giantmap(w, hud, input) { LIVE_STATES.giant(w, hud); input.mapHeld = true; },
   /** The three lines (scene `hold`): one gate low, one about to fall, one under attack. */
@@ -346,7 +347,11 @@ function runHud() {
     p.mode = 'pilot'; p.maxHp = 130; p.hp = 40; p.recall = scene === 'pilot' ? 0.55 : 1;
     world.pickups.push({ kind: 'mech', x: p.x + 500, y: p.y + 200, life: 30 });
   } else p.hp = scene === 'mech' ? p.maxHp * 0.22 : p.maxHp * 0.8;
-  if (scene === 'boss') { world.boss = spawnEnemy(world, 'colossus', p.x + 200, p.y - 700); world.boss.hp *= 0.64; }
+  if (scene === 'boss') { // the giant and the colossi it leads
+    world.boss = spawnEnemy(world, 'massif', p.x + 100, p.y - 1500);
+    world.boss.hp *= 0.64;
+    for (const [dx, dy] of [[-300, -900], [520, -1000], [-900, -300]]) spawnEnemy(world, 'colossus', p.x + dx, p.y + dy);
+  }
   p.dashCd = 1.1; p.rocketCd = 3;
   const F = (H / 2) / Math.tan((78 * Math.PI) / 360);
   const eye = PLAYER.eye[p.mode === 'pilot' ? 'pilot' : 'mech'];

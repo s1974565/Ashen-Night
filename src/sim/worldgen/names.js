@@ -62,7 +62,7 @@ export function* buildZones(ctx) {
   if (ctx.recipe.special?.canyon || ctx.biomeId === 'badlands') add('canyon', ctx.w / 2, ctx.h / 2, Math.min(ctx.w, ctx.h) * 0.45);
   const hill = ctx.hills.reduce((m, h) => (!m || h.h > m.h ? h : m), null);
   if (hill && !ctx.sites.some((s) => Math.hypot(s.x - hill.x, s.y - hill.y) < s.r)) add('hill', hill.x, hill.y, hill.r);
-  if (['ashplain', 'badlands', 'frost'].includes(ctx.biomeId)) {
+  if (['ashplain', 'badlands', 'frost', 'hive'].includes(ctx.biomeId)) {
     for (let t = 0; t < 30; t++) {
       const x = ctx.rng.range(0.2, 0.8) * ctx.w, y = ctx.rng.range(0.2, 0.8) * ctx.h;
       if (zones.every((z) => Math.hypot(z.x - x, z.y - y) > z.r + Z.waste * 0.6) && ctx.rivers.every((rv) => polyDist(rv.pts, x, y) > Z.waste)) {

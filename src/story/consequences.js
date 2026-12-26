@@ -25,7 +25,7 @@ const MODS = {
     ...lateHelp(st),
     ...(heldBuilding(st, 'generator') && { townSentries: true, walkers: 1 }),
     ...{ lullaby: E.lullaby, refuse: E.refuse }[st.get('final')],
-    salvaged: Math.round(salvaged(st) * (st.get('escort') === 'taken' ? E.escortLeft : 1)),
+    salvaged: st.get('escort') === 'taken' ? 0 : salvaged(st), // none came back from the canyon
     ...(st.get('dara') >= E.proxyFrom && { proxy: true }), // Dara runs one by remote
   }),
 };

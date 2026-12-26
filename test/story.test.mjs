@@ -6,6 +6,7 @@ import { createStory } from '../src/story/story.js';
 import { missionModsFromStory, applyMissionResult } from '../src/story/consequences.js';
 import { TABLES } from '../src/text/index.js';
 import { ALLY_CALLOUTS, STRIKES } from '../src/config/index.js';
+import { keepNight, nightAgain } from '../src/app/replays.js';
 import { defenceOf, skipTo, skirmishOf } from '../src/app/shortcuts.js';
 
 const json = new Compiler(fs.readFileSync(new URL('../src/text/ko/story.ink', import.meta.url), 'utf8')).Compile().ToJson();
@@ -60,4 +61,23 @@ test('the address shortcuts reach every night and read a free-play place', () =>
   assert.equal(defenceOf(new URLSearchParams('defence')).difficulty, 'normal');
   const { seed: ground, difficulty, loadout } = defenceOf(new URLSearchParams('defence=hard&seed=9'));
   assert.deepEqual([ground, difficulty, loadout.every((id) => STRIKES[id])], [9, 'hard', true]);
+});
+
+test('a night played again has what it was begun with, or what is usual by then', () => {
+  const before = globalThis.localStorage, held = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => held.get(k) ?? null, setItem: (k, v) => held.set(k, v) } });
+  try {
+    for (let night = 1; night <= 7; night++) {
+      const { campaign, mods } = nightAgain(night, json);
+      assert.equal(campaign.salvage > 0, night > 1);
+      assert.equal(typeof mods, 'object');
+    }
+    const { campaign } = nightAgain(6, json);
+    keepNight(6, { ...campaign, salvage: 12, upgrades: { armor: 2 }, storyState: 'long' }, { escort: 3 });
+    const again = nightAgain(6, json);
+    assert.deepEqual([again.campaign.salvage, again.campaign.upgrades, again.campaign.storyState, again.mods], [12, { armor: 2 }, null, { escort: 3 }]);
+    assert.notEqual(nightAgain(7, json).campaign.salvage, 12);
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: before });
+  }
 });

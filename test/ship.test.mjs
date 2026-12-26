@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SHIP, STRIKES } from '../src/config/index.js';
+import { planFlight } from '../src/core/flight.js';
 import { flightTime, onWay, progress, shipOver } from '../src/core/ship.js';
+import { jetRun, passSpeed } from '../src/sim/salvo.js';
 
 const ARENAS = [[3000, 3000], [4000, 6000], [6000, 6000]].map(([w, h]) => ({ w, h }));
 
@@ -40,4 +42,25 @@ test('what falls leaves its port, lands on the spot when its time is up and neve
 test('nothing takes longer to fall than its strike takes to land', () => {
   for (const def of Object.values(STRIKES)) for (const kind of Object.keys(SHIP.falls)) assert.ok(flightTime(kind, def.delay) <= def.delay);
   assert.ok(STRIKES.barrage.delay >= SHIP.falls.shell.flight && STRIKES.cluster.delay >= SHIP.falls.shell.flight);
+});
+
+test('strike planes fly in and off in wide banked turns, without a jump, and straight along their lane', () => {
+  const { radius, maxBank, seen } = SHIP.aircraft, dt = 1 / 60;
+  for (const def of Object.values(STRIKES).filter((d) => d.jet)) {
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * 2 * Math.PI, run = jetRun({ x: 2000, y: 3000, dirX: Math.cos(a), dirY: Math.sin(a) }, def);
+      const way = planFlight(run, k % 2, shipOver(ARENAS[1]), 300), speed = passSpeed(def), last = {}, at = {};
+      way(-seen.before, 0, last);
+      for (let t = -seen.before + dt; t < run.dur + seen.after; t += dt) {
+        way(t, 0, at);
+        const step = Math.hypot(at.x - last.x - at.dx * dt, at.y - last.y - at.dy * dt, at.z - last.z - at.dz * dt);
+        const turn = Math.acos(Math.min(1, (at.dx * last.dx + at.dz * last.dz) / Math.hypot(at.dx, at.dz) / Math.hypot(last.dx, last.dz))) / dt;
+        assert.ok(step < 1, `no jump at ${t}: ${step}`);
+        assert.ok(turn < (speed / radius) * 1.02 && Math.abs(at.bank) <= maxBank + 1e-6, `a gentle turn at ${t}: ${turn}`);
+        Object.assign(last, at);
+      }
+      way(run.lead, 0, at);
+      assert.ok(Math.hypot(at.x - 2000, at.z - 3000) < 1e-6 && at.bank === 0, 'over the beacon, wings level, when the drops begin');
+    }
+  }
 });

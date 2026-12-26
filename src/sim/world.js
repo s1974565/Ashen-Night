@@ -85,9 +85,9 @@ export function* buildWorld(missionId, opts = {}) {
     arena: { w, h },
     diff: DIFFICULTY[opts.difficulty || 'normal'],
     time: 0, status: 'running', nextId: 1,
-    reinforce: DIFFICULTY[opts.difficulty || 'normal'].reinforce, respawn: null, opening: null,
+    reinforce: DIFFICULTY[opts.difficulty || 'normal'].reinforce + (mission.reserve ?? 0), respawn: null, opening: null,
     enemies: [], bigEnemies: [], enemyShots: [], allies: [], bullets: [], hazards: [], beacons: [], strikes: [], fields: [], sentries: [], wings: [], pickups: [],
-    structures: [], trucks: [], decals: [], convoy: null, boss: null, wreck: null, mechPending: false,
+    structures: [], trucks: [], decals: [], convoy: null, boss: null, bossNext: {}, wreck: null, mechPending: false,
     pendingBlasts: [], // queued chain blasts, falling towers and lightning (combat.updatePendingBlasts)
     obstacleHits: new Map(), // obstacle id -> time of its last obstacleHit event
     zone: { t: 0, current: null, seen: new Map() },
@@ -110,7 +110,7 @@ export function* buildWorld(missionId, opts = {}) {
     // killsBy: kills by what dealt them; env is chain blasts, falling towers, lightning and bursting machines
     stats: {
       kills: 0, killsBy: { player: 0, strike: 0, sentry: 0, ally: 0, wing: 0, env: 0 }, salvage: openLedger(), damageTaken: 0, strikesCalled: 0,
-      ejects: 0, allyLosses: 0, wrecked: 0, caches: 0, bases: 0, sides: 0, sideScore: 0,
+      ejects: 0, allyLosses: 0, wrecked: 0, caches: 0, bases: 0, bosses: 0, bossesPaid: 0, sides: 0, sideScore: 0,
     },
     weapon: WEAPONS[opts.weapon] ?? WEAPONS[FIRST_WEAPON],
     abilities: new Set(opts.abilities ?? ALL_ABILITIES),

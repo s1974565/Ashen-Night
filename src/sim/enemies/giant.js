@@ -8,7 +8,7 @@ import { chase } from './fodder.js';
 import { boss } from './heavies.js';
 import { steer } from './senses.js';
 
-const { siege, slabs, way } = GIANT;
+const { siege, slabs } = GIANT;
 
 /** Slabs it has lost at this share of its hull. */
 const lostAt = (share) => slabs.at.filter((s) => share <= s).length;
@@ -50,8 +50,5 @@ function walk(world, e, def) {
 export function giant(world, e, def, dt) {
   const lost = lostAt(e.hp / e.maxHp);
   if (lost > e.slabs) reel(world, e, lost);
-  if (!e.abroad || e.state !== 'move') return boss(world, e, def, dt, walk);
-  steer.x = Math.cos(e.facing); // straight on along its valley
-  steer.y = Math.sin(e.facing);
-  steer.speed = way.pace;
+  boss(world, e, def, dt, walk);
 }

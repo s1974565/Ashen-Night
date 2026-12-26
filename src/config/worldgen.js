@@ -35,6 +35,8 @@ export const OBSTACLE_SIZE = {
   rock: { r: [22, 60], h: [40, 110] }, cliff: { r: [70, 110], h: [180, 300] }, tree: { r: [10, 16], h: [120, 220] },
   bush: { r: [16, 24], h: [22, 34], shots: false }, boulder: { r: [40, 66], h: [50, 90] }, mesa: { r: [150, 240], h: [220, 330] },
   icewall: { hw: [60, 140], hh: [14, 22], h: [60, 110] },
+  spire: { r: [22, 34], h: [230, 380] }, eggs: { r: [20, 32], h: [26, 40] }, rib: { r: [18, 18], h: [300, 300] },
+  scutes: { hw: [24, 36], hh: [9, 11], h: [18, 24] },
   house: { hw: [44, 66], hh: [34, 50], h: [60, 92] }, barn: { hw: [70, 95], hh: [46, 60], h: [80, 110] },
   church: { hw: [46, 58], hh: [80, 104], h: [120, 160] }, shop: { hw: [36, 56], hh: [30, 42], h: [44, 66] },
   apartment: { hw: [80, 130], hh: [44, 62], h: [150, 260] }, highrise: { hw: [60, 92], hh: [60, 92], h: [380, 780] },
@@ -62,6 +64,7 @@ export const DECOR_SCALE = {
   rubble: [0.7, 1.5], crop: [0.85, 1.15], flowers: [0.7, 1.3], bench: [1, 1], hydrant: [1, 1], trafficlight: [1, 1], mailbox: [1, 1],
   trash: [0.8, 1.2], puddle: [0.6, 1.8], neon: [0.8, 1.3], powerpole: [0.95, 1.1], haybale: [0.8, 1.2], log: [0.7, 1.3],
   skeleton: [0.95, 1.05], cone: [0.9, 1.1], tire: [0.8, 1.2], reeds: [0.7, 1.4],
+  egg: [0.7, 1.4], resin: [0.6, 1.7], root: [0.7, 1.5], husk: [0.8, 1.3],
 };
 
 // ---------- biomes ----------
@@ -70,7 +73,7 @@ export const DECOR_SCALE = {
  * Per biome: relief (inside the arena: amp, scale, warp, terraces; outside: mountain heights, rise, ridge share,
  * foothill start, scale), surfaces (base, noise patches [surface, threshold, scale], banks, steep/high ground, snowline),
  * nature (tree styles, forest coverage and threshold, outside forest density, bushes, rocks), water counts and river width,
- * road kinds, settlements a skirmish can pick, weather and time choices.
+ * road kinds, settlements a skirmish can pick, weather and time choices. What the hive grows instead of trees: HIVE.
  */
 export const BIOME_DEFS = {
   ashplain: {
@@ -152,6 +155,19 @@ export const BIOME_DEFS = {
     water: { lakes: [1, 1], rivers: [0, 0], half: [50, 60], bank: 40, frozen: true },
     road: 'dirt', settlements: ['outpost', 'village', 'ruins'], weather: ['snow', 'fog', 'clear', 'storm'], time: ['night', 'predawn', 'dusk'],
   },
+  hive: {
+    relief: { amp: 16, scale: 760, warp: 460, terrace: 0, mountain: [260, 500], rise: 460, ridge: 0.6, start: 20, mscale: 460, craters: 0 },
+    surface: {
+      base: 'dirt', patches: [['sand', 0.6, 230], ['ash', 0.64, 380], ['rock', 0.74, 170]], bank: 'mud', steep: 'rock', high: 'rock',
+      snowline: Infinity,
+    },
+    nature: {
+      trees: ['dead'], bush: 'dry', forest: 0, forestAt: Infinity, outside: 0, bushes: 0, outcrops: 3, boulders: 6, grass: 0, outsideRocks: 30, wrecks: 0,
+      groves: 5, clutches: 7, creep: 150, outsideSpires: 22,
+    },
+    water: { lakes: [0, 0], rivers: [0, 0], half: [40, 60], bank: 40, frozen: false },
+    road: 'dirt', settlements: ['ruins', 'mining'], weather: ['ash', 'fog', 'clear'], time: ['night', 'predawn', 'dusk'],
+  },
 };
 
 /** Weather intensity range and wind speed range per kind. */
@@ -230,7 +246,7 @@ export const PLAN = {
 export const BASE_SITES = {
   apart: 1250, fromRoad: 700, fromBoss: 800, fromWater: 60, gap: 60, edge: 70, ease: [1, 0.9, 0.8, 0.65, 0.5], tries: 160,
   spread: 0.6, chance: 0.5,
-  ground: { default: 'dirt', badlands: 'rock', frost: 'gravel', metro: 'gravel', industrial: 'ash' },
+  ground: { default: 'dirt', badlands: 'rock', frost: 'gravel', metro: 'gravel', industrial: 'ash', hive: 'ash' },
   torn: [0.55, 0.9], scars: 9, scarR: [50, 90], wrecks: 5, wreckOff: [50, 150],
 };
 
@@ -246,6 +262,7 @@ export const COUNTRY = {
     ashplain: { ruins: 3, outpost: 2, mining: 2, industrial: 1 }, township: { village: 3, farmstead: 3, ruins: 1.5, industrial: 1 },
     badlands: { mining: 3, outpost: 2, ruins: 2 }, farmland: { farmstead: 3, village: 2.5, ruins: 1 },
     industrial: { industrial: 3, mining: 2, outpost: 1, ruins: 1 }, frost: { outpost: 2, village: 2, ruins: 1.5, mining: 1 },
+    hive: { ruins: 3, mining: 1 },
   },
   landmark: 1.9e6,
   landmarks: {
@@ -253,6 +270,7 @@ export const COUNTRY = {
     badlands: ['drill', 'mast', 'battery', 'wreckfield', 'fuelstop', 'laststand'],
     farmland: ['orchard', 'chapel', 'turbines', 'fuelstop', 'orchard', 'laststand'],
     industrial: ['depot', 'wreckfield', 'mast', 'drill', 'depot', 'battery'], frost: ['turbines', 'mast', 'battery', 'chapel', 'drill', 'wreckfield'],
+    hive: ['wreckfield', 'laststand', 'drill', 'battery'],
   },
 };
 
@@ -281,6 +299,14 @@ export const NATURE = {
   reedsStep: 34, reedsBand: 30, // reeds along shallow water edges
   puddleChance: 0.08, stumpChance: 0.12,
   wreck: { hw: [26, 60], hh: [12, 28], h: [18, 50] }, craterDebris: [2, 5], // battlefield leftovers
+};
+
+/** What the hive grows (sim/worldgen/hive.js); how much of it: BIOME_DEFS.hive.nature, counted like rocks and wrecks. */
+export const HIVE = {
+  grove: { spires: [2, 3], lean: 0.8, eggs: [1, 4], shrink: [0.55, 0.8] }, // spires standing against each other (lean: share of their radii), each next one smaller, eggs at their feet
+  clutch: { eggs: [3, 6], near: 0.85, strewn: [2, 5] }, // eggs in a heap (near: share of their radii), small ones around it
+  creep: { egg: 1, resin: 2.5, root: 3, husk: 1 }, // what lies about, weights
+  outside: { off: [120, 760], r: [30, 52], h: [340, 640] },
 };
 
 /** Crop fields (decor 'crop' rows), their fences and hay. */
@@ -478,8 +504,11 @@ export const STRONGHOLD = {
   way: 300, // half-width of the open ground in front of a gate and around the mast
   // [beside the gate's middle, behind the wall]
   yard: { bunker: [215, 205], sandbags: { x: [70, 150], y: 96 }, lamp: [150, 130], stores: [300, 260], litter: 9 },
-  // cover: [beside the gate's middle, in front of the wall, length]
-  approach: { cover: [[-230, 400, 120], [230, 400, 120], [0, 610, 180]], litter: 10, clear: 560 },
+  // cover: [beside the gate's middle, in front of the wall, length]; arches of ribs: so far beside the middle, at these distances in front of
+  // the wall and behind it, and `apart` along the way from the next line's gates
+  approach: {
+    cover: [[-230, 400, 120], [230, 400, 120], [0, 610, 180]], litter: 10, clear: 560, arches: { off: 285, apart: 650, at: [250, 530, 810, -330, -610] },
+  },
 };
 
 // ---------- skirmish ----------
@@ -491,7 +520,7 @@ export const SKIRMISH_BASES = { small: ['medium', 'small'], medium: ['large', 'm
 
 /** Choices the skirmish menu offers; 'random' picks per map. */
 export const SKIRMISH_OPTIONS = {
-  biome: ['random', 'ashplain', 'township', 'badlands', 'farmland', 'industrial', 'metro', 'frost'],
+  biome: ['random', 'ashplain', 'township', 'badlands', 'farmland', 'industrial', 'metro', 'frost', 'hive'],
   settlement: ['random', 'village', 'farmstead', 'town', 'city', 'industrial', 'outpost', 'mining', 'ruins'],
   size: ['small', 'medium', 'large'],
   weather: ['random', 'clear', 'ash', 'rain', 'snow', 'fog', 'storm'],
@@ -502,7 +531,7 @@ export const SKIRMISH_OPTIONS = {
 export const SKIRMISH_SETPIECES = {
   ashplain: ['dropship', 'laststand', 'convoy'], township: ['barricade', 'bus', 'convoy'], badlands: ['convoy', 'laststand', 'dropship'],
   farmland: ['convoy', 'laststand'], industrial: ['convoy', 'laststand', 'barricade'], metro: ['barricade', 'bus', 'bus', 'convoy', 'laststand'],
-  frost: ['dropship', 'laststand', 'convoy'],
+  frost: ['dropship', 'laststand', 'convoy'], hive: ['dropship', 'laststand', 'convoy'],
 };
 
 /** Skirmish: how far the main settlement sits from the start, in its own radii (small sites stand beside the player). */

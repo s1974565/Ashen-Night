@@ -35,13 +35,14 @@ export default {
       ['dara', '건너간 사람들이 불빛을 흔들고 있어. 조금만!'],
     ],
     6: [
-      ['crane', '방어벽을 뚫을 때마다 더 앞쪽에 물자를 내려 줄게요, 등불 1.'],
+      ['crane', '방어벽마다 앞에 작은 기지가 있어요. 거기서 계속 쏟아져 나와요, 등불 1.'],
       WALL_RULE,
       ['dara', '협곡에 해 드는 거 처음 봐. 이십 초만 더!'],
     ],
     7: [
-      ['crane', '마지막 밤이에요, 등불 1. 회선 전부 열어 둘게요.'],
-      ['moru', '광산에서 아주 큰 놈이 올라옵니다.'],
+      ['crane', '마지막 밤이에요, 등불 1. 오늘은 코드로 부르는 것만 내려가요. 아끼지 마요!'],
+      ['moru', '광산에서 아주 큰 놈들이 올라옵니다. 하나둘이 아닙니다.'],
+      ['crane', '거상이 더 와요! 그 뒤에 훨씬 큰 게 움직여요!'],
       ['dara', '마지막 새벽이야, 솔. 저기 빛 보여?'],
     ],
     defence: [
@@ -50,7 +51,7 @@ export default {
       ['dara', '능선 너머가 파래졌어. 일 분만 더!'],
     ],
     breach: [
-      ['crane', '방어벽을 뚫을 때마다 더 앞쪽에 물자를 내려 줄게요.'],
+      ['crane', '방어벽마다 앞에 작은 기지가 있어요. 거기서 계속 쏟아져 나와요.'],
       WALL_RULE,
     ],
   },
@@ -72,6 +73,7 @@ export default {
     massifDown: ['dara', '산이 무너졌어. 솔, 방금 네가 한 거야. 알아?'],
     dawn: ['dara', '해 뜬다! 남은 놈들만 치우고 집에 가자.'],
     baseAlert: ['crane', '저 기지의 핵을 부수면 그쪽에서 오던 무리가 끊겨요.'],
+    shieldWear: ['moru', '기지를 감싼 보호막입니다. 깨질 때까지는 안쪽에 아무것도 닿지 않습니다. 폭격까지 쏟아부으십시오.'],
     structureDown: ['dara', '무너졌어… 그래도 사람들은 살아 있어. 계속 싸워!'],
     truckLost: ['crane', '한 대를 잃었어요. 나머지를 지켜요.'],
     truckSafe: ['dara', '한 대 건넜어!'],
@@ -105,7 +107,13 @@ export default {
   // where the swarm holds them (night 6 and the breakthrough)
   eventsAtWalls: {
     dawn: ['dara', '해 떴어! 기지도 꺼졌고.'],
-    baseAlert: ['crane', '핵이 막에 싸여 있어요. 둘레의 화로 세 개부터 꺼요!'],
+    allyDrop: ['crane', '아군 기갑을 계속 내려보낼게요. 방어벽을 뚫으면 더 앞쪽에 떨어져요.'],
+  },
+  // the last night, against the giant and the colossi it leads
+  eventsAtLast: {
+    titanWarn: ['moru', '지평선을 보십시오. 대장이 옵니다. 거상들을 앞세웠습니다.'],
+    giantCalls: ['crane', '산괴가 거상을 더 불러요! 산괴를 쓰러뜨려야 그쳐요!'],
+    massifDown: ['dara', '대장이 무너졌어! 솔, 방금 네가 한 거야. 알아?'],
   },
   // by enemy type; {name} is its name
   firstSeen: {
@@ -189,6 +197,12 @@ export default {
       ['dara', '속이 다 시원하네. 우리 밭을 다 뒤엎은 놈들이거든.'],
       ['moru', '그쪽 진동이 끊겼습니다.'],
     ],
+    // {n}: how many still stand
+    bossDown: [
+      ['crane', '하나 쓰러졌어요! 아직 {n}기 남았어요!'],
+      ['moru', '거상 격파. 남은 거상, {n}기.'],
+      ['dara', '또 하나 넘어갔다! {n}기 남았어!'],
+    ],
     // one for each line, in order
     lineFall: [
       ['moru', '등대가 앞을 막아 주는 동안 물러나십시오.'],
@@ -202,10 +216,11 @@ export default {
     ],
     // one for each wall, in order
     lineBreak: [
-      ['crane', '뚫은 자리에 포탑이랑 보급품을 내려 줄게요.'],
-      ['dara', '두 겹째! 저것들이 물러나는 건 나도 처음 본다.'],
+      ['crane', '이제 아군은 여기로 떨어져요. 저쪽도 더 세게 나올 거예요!'],
+      ['dara', '두 겹째! 근데 땅이 울린다. 뭔가 큰 게 오나 봐.'],
       ['moru', '마지막 방어벽이 열렸습니다. 남은 것은 기지입니다.'],
     ],
+    shieldDown: [['dara', '보호막이 깨졌어! 이제 안쪽까지 다 닿아, 화로부터 꺼!']],
     coreBared: [['crane', '막이 찢어졌어요! 핵에 전부 쏟아부어요!']],
     burrow: [
       ['moru', '흙먼지가 이는 곳에서 무리가 솟아오릅니다.'],

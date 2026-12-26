@@ -154,7 +154,7 @@ export const SCENARIOS = {
   menus: {
     async run(g, note) {
       await g.until('the story on the title', () => g.button(T.screens.title.start));
-      check(g.all('.modes .btn').length === 3 && g.all('.modes .btn').every((b) => b.disabled), 'the other modes to be locked');
+      check(g.all('.modes .btn').length === 4 && g.all('.modes .btn').every((b) => b.disabled), 'the other modes to be locked');
       await g.press(T.screens.controls);
       await g.press(T.screens.close);
       await turnEverything(g);
@@ -179,6 +179,12 @@ export const SCENARIOS = {
         await g.press(T.screens.back);
         await g.press(T.screens.back);
       }
+      await g.press(T.screens.replay);
+      await g.press(MISSIONS[6].title);
+      await g.until('the shop', () => g.button(T.screens.drop));
+      check(g.button(T.screens.back), 'a way back from a night played again');
+      await g.press(T.screens.back);
+      await g.press(T.screens.back);
       await g.press(T.screens.title.start);
       await g.press(T.screens.back);
       await g.press(T.screens.title.start);
@@ -187,6 +193,25 @@ export const SCENARIOS = {
       await g.press(T.screens.controls);
       await g.press(T.screens.close);
       await g.until('the shop', () => g.button(T.screens.drop));
+    },
+  },
+
+  /** A night played again from the title, beside a save that must stay as it is. */
+  replay: {
+    page: { storage: { [FINISHED]: true, [SAVE]: fixture('save-v9') } },
+    async run(g, note) {
+      await g.until('the title', () => g.button(T.screens.replay));
+      const saved = () => localStorage.getItem(SAVE), before = saved();
+      await g.press(T.screens.replay);
+      await g.press(MISSIONS[3].title);
+      await g.until('the shop', () => g.button(T.screens.drop));
+      note(`bought ${buyEverything(g)}`);
+      await g.press(T.screens.drop);
+      await g.drop();
+      await toDawn(g, note);
+      await g.press(T.screens.next);
+      await g.until('the nights', () => g.button(MISSIONS[7].title));
+      check(saved() === before, 'the save of the story to stay as it was');
     },
   },
 
@@ -338,6 +363,8 @@ export const SCENARIOS = {
       await g.play(3, { inputs: [{ at: 0.5, press: 'Tab', for: 2 }] });
       check(g.all('.gate.hostile').length === 2, 'two gates of the second wall');
       for (const { gates } of lines.slice(1)) await putOut(g, gates[0]);
+      await lapse(g, () => g.text('.goal').includes(T.hud.goals.baseShield) && !base.shield.locked);
+      g.app().explode(base.x, base.y, SHOT.radius, base.shield.hp / BASES.shield.blast);
       await lapse(g, () => g.text('.goal').includes(T.hud.goals.baseFurnaces));
       await putOut(g, base);
       check(!base.core.screened, 'the core laid bare');

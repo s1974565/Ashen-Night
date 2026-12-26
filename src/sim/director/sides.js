@@ -9,6 +9,7 @@ import { launchStrike } from '../calls.js';
 import { handful, spawnEnemy } from '../enemies.js';
 import { gainReinforcement } from '../perks.js';
 import { earn } from '../salvage.js';
+import { shieldOver } from '../shields.js';
 import { findSpot } from '../spawn.js';
 
 /** What finishing a job gives, by reward.kind. Returns the reward as it turned out when that is not what was promised. */
@@ -51,7 +52,7 @@ function strikeSpot(world, s, safe) {
 /** A building where stalled machines were left, in the distance band from the player; null if none fits. */
 function sideBuilding(world) {
   const p = world.player, R = SIDE_RULES, [lo, hi] = R.dist;
-  const picks = world.map.obstacles.filter((o) => R.buildings.includes(o.kind) && world.inArena(o.x, o.y, -R.edge)
+  const picks = world.map.obstacles.filter((o) => R.buildings.includes(o.kind) && world.inArena(o.x, o.y, -R.edge) && !shieldOver(world, o.x, o.y)
     && dist2(o.x, o.y, p.x, p.y) > lo * lo && dist2(o.x, o.y, p.x, p.y) < hi * hi);
   return picks.length ? world.rng.pick(picks) : null;
 }
@@ -61,7 +62,7 @@ function sidePlace(world, def) {
   const p = world.player, b = def.near === 'building' && sideBuilding(world);
   if (b) return [b.x, b.y, Math.max(...extents(b)) + def.r];
   const spot = findSpot(world, p.x, p.y, SIDE_RULES.dist, SIDE_RULES.clear, SIDE_RULES.edge, 24);
-  return spot && [...spot, def.r];
+  return spot && !shieldOver(world, ...spot) ? [...spot, def.r] : null;
 }
 
 /** Open a side objective of `kind` (SIDES); returns it, or null when no place fits. Emits sideStart. */

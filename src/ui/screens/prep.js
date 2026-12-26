@@ -12,8 +12,8 @@ import { createMapPreview, placeTags } from './mappreview.js';
 import { growthCards, strikeCard, strikePicker } from './strikes.js';
 import { weaponPicker } from './weapons.js';
 
-/** prep(campaign, missionId, modLines, map or a promise of it) edits the campaign's purchases and loadout; resolves 'go' | 'controls'. */
-export const createPrep = ({ click, menu, button }) => (campaign, missionId, modLines, map = null) => menu((done) => {
+/** prep(campaign, missionId, modLines, map or a promise of it, canLeave) edits the campaign's purchases and loadout; resolves 'go' | 'controls' | 'back'. */
+export const createPrep = ({ click, menu, button }) => (campaign, missionId, modLines, map = null, canLeave = false) => menu((done) => {
   const mission = MISSIONS[missionId], words = T.screens.prep;
   const shop = h('div');
   const preview = map && createMapPreview(SKIRMISH_UI.prepPreviewPx);
@@ -97,5 +97,5 @@ export const createPrep = ({ click, menu, button }) => (campaign, missionId, mod
     h('p', { class: 'muted', style: 'margin:4px 0 0' }, mission.brief),
     modLines.length ? h('ul', { class: 'mods' }, modLines.map((t) => h('li', {}, t))) : null,
     shop,
-    h('div', { class: 'row actions' }, button(T.screens.controls, () => done('controls')), go));
+    h('div', { class: 'row actions' }, canLeave ? button(T.screens.back, () => done('back')) : null, button(T.screens.controls, () => done('controls')), go));
 });

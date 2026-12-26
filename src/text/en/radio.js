@@ -35,13 +35,14 @@ export default {
       ['dara', 'The ones who made it over are waving lights. Little longer!'],
     ],
     6: [
-      ['crane', "Every wall you break, I'll drop supplies farther in, Lantern One."],
+      ['crane', 'Small bases in front of every wall, Lantern One. They never stop pouring out.'],
       WALL_RULE,
       ['dara', 'Never seen the sun reach this canyon. Twenty more seconds!'],
     ],
     7: [
-      ['crane', "Final night, Lantern One. I'm keeping every channel open."],
-      ['moru', 'Something very large is climbing out of the mine.'],
+      ['crane', "Final night, Lantern One. Only what you call comes down. Don't hold back!"],
+      ['moru', 'Very large machines are climbing out of the mine. More than one or two.'],
+      ['crane', "More of them! And there's something a lot bigger moving behind them!"],
       ['dara', 'Last dawn, Sol. See that light?'],
     ],
     defence: [
@@ -50,7 +51,7 @@ export default {
       ['dara', "It's turning blue past the ridge. One more minute!"],
     ],
     breach: [
-      ['crane', "Every wall you break, I'll drop supplies farther in."],
+      ['crane', 'Small bases in front of every wall. They never stop pouring out.'],
       WALL_RULE,
     ],
   },
@@ -72,6 +73,7 @@ export default {
     massifDown: ['dara', 'The mountain came down. That was you, Sol. You know that?'],
     dawn: ['dara', "Sun's coming up! Sweep up what's left and let's go home."],
     baseAlert: ['crane', "Smash that base's core and nothing more comes from that side."],
+    shieldWear: ['moru', 'An energy shield covers that base. Nothing inside can be hurt until it breaks. Use your strikes on it too.'],
     structureDown: ['dara', "It's down... but the people are alive. Keep fighting!"],
     truckLost: ['crane', 'We lost one. Protect the rest.'],
     truckSafe: ['dara', "One's across!"],
@@ -105,7 +107,13 @@ export default {
   // where the swarm holds them (night 6 and the breakthrough)
   eventsAtWalls: {
     dawn: ['dara', "Sun's up! And that base is dead."],
-    baseAlert: ['crane', "Core's under a screen. Put out the three furnaces around it first!"],
+    allyDrop: ['crane', "I'll keep the mechs dropping. Break a wall and they land farther in."],
+  },
+  // the last night, against the giant and the colossi it leads
+  eventsAtLast: {
+    titanWarn: ['moru', 'Look at the horizon. Their leader is coming, with Colossi out in front.'],
+    giantCalls: ['crane', "The Massif's calling in more Colossi! It won't stop until it's down!"],
+    massifDown: ['dara', "Their leader's down! That was you, Sol. You know that?"],
   },
   // by enemy type; {name} is its name
   firstSeen: {
@@ -189,6 +197,12 @@ export default {
       ['dara', 'Good riddance. Those things tore up all our fields.'],
       ['moru', 'The tremors on that side have stopped.'],
     ],
+    // {n}: how many still stand
+    bossDown: [
+      ['crane', "One down! {n} still standing!"],
+      ['moru', 'Colossus destroyed. {n} left.'],
+      ['dara', "There goes another! {n} to go!"],
+    ],
     // one for each line, in order
     lineFall: [
       ['moru', 'Fall back while the Lighthouse covers us.'],
@@ -202,10 +216,11 @@ export default {
     ],
     // one for each wall, in order
     lineBreak: [
-      ['crane', "I'm dropping turrets and supplies in the gap."],
-      ['dara', "That's two! Never seen those things back off before."],
+      ['crane', "Our mechs land here from now on. The swarm will hit harder too!"],
+      ['dara', "That's two! But the ground's shaking. Something big is coming."],
       ['moru', 'The last wall is open. Only the base remains.'],
     ],
+    shieldDown: [['dara', "Shield's down! We can hit everything in there now. Furnaces first!"]],
     coreBared: [['crane', "The screen's torn open! Hit the core with everything!"]],
     burrow: [
       ['moru', 'They surface where the dust rises.'],

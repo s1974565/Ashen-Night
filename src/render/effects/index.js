@@ -8,7 +8,8 @@
 // station (supply stations), ground (footsteps by surface, wakes, water blasts, rain on units), opening (the player's drop),
 // life (birds, fireflies, moths, embers, ash), onslaught (the dust line of a one-sided assault),
 // giants (smoke, slag, steps, omens and fall of the gigantic ones),
-// bases (the burnt ground and glow of the swarm's bases, the dome over a large one's core, and their end), furnaces (what burns for a screen)
+// bases (the burnt ground and glow of the swarm's bases, the dome over a large one's core, and their end), shields (the energy shield
+// over a large one), furnaces (what burns for a screen)
 // and gates (lines giving way, the defence's and the swarm's, screens the player leans on, turrets left behind).
 import { FX } from '../../config/index.js';
 import { part } from '../../core/tasks.js';
@@ -26,6 +27,7 @@ import { createBaseEffects } from './bases.js';
 import { createGiants } from './giants.js';
 import { createOnslaught } from './onslaught.js';
 import { createGateEffects } from './gates.js';
+import { buildShieldEffects } from './shields.js';
 import { createFurnaceEffects } from './furnaces.js';
 import { createStation } from './station.js';
 import { createAfflictions } from './afflictions.js';
@@ -40,6 +42,8 @@ export function* buildEffects(ctx) {
   const destruction = createDestruction(fx);
   const strikes = yield* buildStrikes(fx);
   yield 0.95;
+  const shields = yield* buildShieldEffects(fx);
+  yield 0.97;
   const combat = createCombat(fx), ground = createGround(fx);
   const modules = [
     combat,
@@ -56,6 +60,7 @@ export function* buildEffects(ctx) {
     createStation(fx),
     createGiants(fx, combat),
     createBaseEffects(fx, combat),
+    shields,
     createFurnaceEffects(fx, combat),
     createGateEffects(fx, combat),
   ];

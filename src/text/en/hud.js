@@ -18,7 +18,7 @@ export default {
   threat: { enemies: 'Enemies', levels: ['Quiet', 'Alert', 'Danger', 'Extreme'] },
 
   /** How to take a base, by its size. */
-  baseGuide: { small: 'Shoot the core', medium: 'Hit it from behind', large: 'Destroy its 3 furnaces first' },
+  baseGuide: { small: 'Shoot the core', medium: 'Hit it from behind', large: 'Break its shield, then its 3 furnaces' },
 
   health: {
     mech: ['Armor damaged', 'Armor low', 'Armor critical'], // by stage
@@ -50,8 +50,8 @@ export default {
     nests: 'Destroy the nests',
     takeLine: (line) => `Take position at ${the(line)}`, fallBack: (line) => `Fall back to ${the(line)}`,
     regroup: 'Regroup at the rally point', breakWall: (wall) => `Break through ${the(wall)}`,
-    baseFurnaces: "Destroy the base's furnaces", baseCore: 'Destroy the base core',
-    trucks: 'Protect the trucks', boss: 'Bring down the Colossus', bossSoon: 'Get ready for the Colossus',
+    baseShield: "Break the base's shield", baseFurnaces: "Destroy the base's furnaces", baseCore: 'Destroy the base core',
+    trucks: 'Protect the trucks', boss: 'Bring down the Massif and its Colossi', bossSoon: 'Get ready for the Colossi',
     holdLanding: 'Hold the landing zone', toLanding: 'Go to the landing zone',
     wave: (n) => `Survive wave ${n}`, waveSoon: (n) => `Get ready for wave ${n}`,
     dawn: "Clear out what's left", dawnBoss: (name) => `Bring down ${the(name)}`,
@@ -66,6 +66,7 @@ export default {
   /** Labels in the world, on radar and map. */
   marks: {
     townGun: (gun) => `Village ${gun}`, townGuns: 'Village guns', mech: 'Board mech', respawn: 'Drop point',
+    shield: (name, percent) => `${name} · shield ${percent}%`,
     furnacesLeft: (name, n) => `${name} · ${n} furnace${n === 1 ? '' : 's'} left`,
     firing: (name) => `${name} firing`, blowing: (name) => `${name} blowing`,
     side: 'Side job', straggler: 'Last enemies', fallBack: (line) => `To ${the(line)}`, rally: 'Rally point',
@@ -97,21 +98,23 @@ export default {
     cache: 'Supplies found', cacheWith: (gain) => `Supplies · ${gain}`, medkit: 'Repair kit', intel: 'Intel',
     allyDown: (name) => `${name} is down`,
     turretEnd: { spent: 'out of ammo', lost: 'destroyed', replaced: 'replaced' },
-    furnacesFirst: 'Destroy the furnaces first', furnacesLeft: (n) => `${n} furnace${n === 1 ? '' : 's'} left`,
+    furnacesFirst: 'Destroy the furnaces first', shieldFirst: 'Break the shield first', wallsFirst: 'Break through the walls first',
+    furnacesLeft: (n) => `${n} furnace${n === 1 ? '' : 's'} left`,
     allGates: 'all gates', manySides: 'several sides',
     destroyed: (name) => `${name} destroyed`, collapsed: (name) => `${name} fell`, building: 'Building',
     newRecord: 'New record',
     extractCall: 'Dropship called', extractArrive: 'Dropship landed', extracted: 'Extracted', extractFail: 'Extraction failed',
     eject: 'Pilot ejected', reinforce: 'Mech dropping in', embark: 'Back in the mech',
-    bossArrive: (name) => `The ${name} is here`, titan: 'Giant machine', titanIn: (dir, s) => `${dir} · in ${s} s`,
+    bossArrive: (name, n) => (n > 1 ? `${name} ×${n} on the field` : `The ${name} is here`), bossesLeft: (name, n) => `${name} ×${n} left`,
+    titan: 'Giant machine', titanIn: (dir, s) => `${dir} · in ${s} s`,
     giantHurt: (name, n, of) => `${name}: hull plate ${n}/${of} destroyed`,
     lineFall: (line) => `Fall back to ${the(line)}`, lineReady: 'The swarm is coming again',
     wave: (n) => `Wave ${n}`, waveBeaten: (n) => `Wave ${n} beaten`,
     coming: (name) => `${name} approaching`, comingMany: (name, n) => `${name} ×${n} approaching`, largePack: 'Large pack approaching',
-    objectiveMet: 'Objective done', raid: (base) => `Pack leaving ${the(base)}`, baseDown: 'Enemy base destroyed',
-    lineBreak: (wall) => `Broke through ${the(wall)}`, coreBared: 'The core is exposed', surge: 'The swarm is growing',
+    objectiveMet: 'Objective done', raid: (base) => `Pack leaving ${the(base)}`, allyDrop: (n) => `${n} mechs dropping in`, baseDown: 'Enemy base destroyed',
+    lineBreak: (wall) => `Broke through ${the(wall)}`, shieldDown: 'Shield broken', coreBared: 'The core is exposed', surge: 'The swarm is growing',
     dawnNear: 'Dawn is breaking', dawn: 'Dawn',
     wingUp: (name) => `${name} here`, wingLeave: (name) => `${name} leaving`,
-    supplyEnd: (name) => `${name} ended`, truckSafe: 'Truck across', truckLost: 'Truck lost', reinforceGain: 'Reinforcement +1',
+    supplyEnd: (name) => `${name} ended`, truckSafe: 'Truck across', truckLost: 'Truck lost', reinforceGain: (n) => `Reinforcement +${n}`,
   },
 };

@@ -1,4 +1,4 @@
-// What a landed beacon has called, heard before it is there: guns and whistles of a salvo, engines leaving the ship, the pod's roar,
+// What a landed beacon has called, heard before it is there: guns and whistles of a salvo, planes on their way in, the pod's roar,
 // the capacitors and the beam charging.
 import { PLAYER, SHIP, STRIKE_RULES } from '../../config/index.js';
 import { flightTime } from '../../core/ship.js';
@@ -6,10 +6,10 @@ import { passStarts, salvoSpan } from '../../sim/salvo.js';
 import { motifOf } from '../motifs.js';
 
 /**
- * @param {{E: object, S: object, at: Function, ship: object, incoming: Function, defOf: Function}} ctx engine, SOUND, the voices of the strikes,
- *   the ship's sounds, the whistle of a shell, a strike's definition by its id
+ * @param {{E: object, S: object, at: Function, ship: object, flyby: object, incoming: Function, defOf: Function}} ctx engine, SOUND, the voices of the strikes,
+ *   the ship's sounds, those of the planes, the whistle of a shell, a strike's definition by its id
  */
-export function createArrivals({ E, S, at, ship, incoming, defOf }) {
+export function createArrivals({ E, S, at, ship, flyby, incoming, defOf }) {
   const K = S.strikes;
   // sounds still to come, {at, play(s too late)}: started one by one, so that a long barrage holds no voices for later
   const due = [];
@@ -85,7 +85,7 @@ export function createArrivals({ E, S, at, ship, incoming, defOf }) {
     if (!def) return;
     const T = def.delay, now = E.ac.currentTime;
     if (def.jet) {
-      for (const after of passStarts(def)) later(now + after, () => ship.takeOff(T));
+      passStarts(def).forEach((after, pass) => later(now + after, () => flyby.comeIn(ev, def, pass, T)));
       return;
     }
     if (SHIP.canisters.includes(def.kind)) later(now + T - flightTime('canister', T), () => ship.thump(K.ship.release, 1.5));

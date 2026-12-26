@@ -9,6 +9,7 @@ import { ENEMIES, PLAYER, STRIKE_RULES } from '../config/index.js';
 import { angleDiff, approach, clamp } from '../core/math.js';
 import { canHurt, spawnBullet } from './combat.js';
 import { targetZ } from './squad/perceive.js';
+import { heldAtShield, shieldMark } from './shields.js';
 import { heldAtFrontier } from './sites.js';
 import { heightAt, lineOfSight, resolveObstacles, shotBlocked } from './terrain.js';
 
@@ -87,6 +88,7 @@ function hold(world, wing, c, dt) {
   giveRoom(world, wing, c);
   resolveObstacles(world.map, c, R.radius, c.z - heightAt(world.map, c.x, c.y) - G.below);
   heldAtFrontier(world, c, R.radius);
+  heldAtShield(world, c, R.radius, c.z);
   c.z = Math.max(c.z, heightAt(world.map, c.x, c.y) + R.clear);
 }
 
@@ -123,7 +125,7 @@ function fight(world, wing, c, dt) {
   if (c.passedT <= 0) c.passed = null;
   if (c.target?.dead) { c.target = null; c.look = 0; }
   if (c.look <= 0) {
-    c.target = pickTarget(world, wing, c);
+    c.target = pickTarget(world, wing, c) ?? shieldMark(world, c.x, c.y, wing.def.range);
     c.look = c.target ? R.retarget : R.look;
     c.owed = c.target?.hp ?? 0;
   }

@@ -11,11 +11,12 @@ import { INDUSTRY } from './industry.js';
 import { MILITARY } from './military.js';
 import { VEHICLES } from './vehicles.js';
 import { NATURE, NATURE_DECOR } from './nature.js';
+import { HIVE, HIVE_DECOR } from './hive.js';
 import { STREET, cacheModel, linkCables } from './street.js';
 
 const P = PROPS, S = PROPS.slots;
-const KINDS = { ...HOMES, ...CITY, ...RURAL, ...INDUSTRY, ...MILITARY, ...VEHICLES, ...NATURE };
-const DECOR = { ...STREET, ...NATURE_DECOR, ...RURAL_DECOR };
+const KINDS = { ...HOMES, ...CITY, ...RURAL, ...INDUSTRY, ...MILITARY, ...VEHICLES, ...NATURE, ...HIVE };
+const DECOR = { ...STREET, ...NATURE_DECOR, ...RURAL_DECOR, ...HIVE_DECOR };
 const SWAY_DECOR = new Set(S.swayDecor);
 
 /** Object slots the placed things of a map need. */
@@ -54,7 +55,7 @@ export function* buildObstacles(site) {
     const k = { W, D, H, style: styleOf(o.kind, o.style, map.biome, o.id), floors: o.floors, biome: map.biome, o, rnd: createRng(seed) };
     yield* place(site, KINDS[o.kind] ?? genericBlock, k, { x: o.x, base, y: o.y, yaw: -(o.rot || 0), slot, seed, cast: true });
     if (k.damage) slots.setDamage(slot, k.damage); // models may start pre-damaged (ruins)
-    records.push({ o, slot, base, H, R: Math.max(W, D), cx: o.x, cz: o.y, down: false, dmg: k.damage ?? 0 });
+    records.push({ o, style: k.style, slot, base, H, R: Math.max(W, D), cx: o.x, cz: o.y, down: false, dmg: k.damage ?? 0 });
     yield records.length / list.length;
   }
   yield* linkCables(b, list, map.decor || [], ctx, chunkOf);

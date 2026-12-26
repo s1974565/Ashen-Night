@@ -17,7 +17,7 @@ export const RADIO_TIMES = {
   4: [{ t: 2 }, { t: 18 }, { t: 96 }, { before: 20 }],
   5: [{ t: 2 }, { t: 30 }, { before: 20 }],
   6: [{ t: 3 }, { t: 16 }, { before: 20 }],
-  7: [{ t: 3 }, { t: 40 }, { before: 20 }],
+  7: [{ t: 3 }, { t: 30 }, { t: 118 }, { before: 20 }],
   defence: [{ t: 2 }, { t: 18 }, { before: 60 }],
   breach: [{ t: 2 }, { t: 16 }],
 };
@@ -26,7 +26,7 @@ export const RADIO_TIMES = {
 export const timedLines = (missionId) => (RADIO_TIMES[missionId] ?? []).map((when, i) => ({ ...when, get line() { return T.radio.timed[missionId][i]; } }));
 
 /** The part of T.radio with the event lines that a mission says in its own words. */
-const EVENTS_IN = { 1: 'eventsAtNight1', 4: 'eventsAtGates', defence: 'eventsAtGates', 6: 'eventsAtWalls', breach: 'eventsAtWalls' };
+const EVENTS_IN = { 1: 'eventsAtNight1', 4: 'eventsAtGates', defence: 'eventsAtGates', 6: 'eventsAtWalls', breach: 'eventsAtWalls', 7: 'eventsAtLast' };
 
 /** A mission's line for a simulation event type, or for a key the HUD gives (said once per mission); null or undefined: nothing at all. */
 export function eventLine(missionId, key) {

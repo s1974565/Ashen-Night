@@ -4,7 +4,7 @@
 export default {
   back: '뒤로', close: '닫기', done: '확인', toTitle: '처음 화면으로', next: '계속',
   controls: '조작법', settings: '설정', drop: '출격',
-  freePlay: '자유 전투', mainGun: '주무기', strikes: '폭격 선택', strikeLevels: '폭격 강화', difficulty: '난이도',
+  freePlay: '자유 전투', replay: '지난 밤', mainGun: '주무기', strikes: '폭격 선택', strikeLevels: '폭격 강화', difficulty: '난이도',
   pickLoadout: '무기와 폭격 고르기', noMap: '지도를 그리지 못했어요',
   seconds: (n) => `${n}초`,
   points: (n) => `${n}점`,
@@ -12,7 +12,7 @@ export default {
   title: {
     start: '이야기 시작', resume: '이어하기', restart: '새로 시작', locked: '이야기를 끝까지 보면 열려요', headphones: '헤드폰 권장',
     /** What each mode beside the story is about. */
-    modes: { defence: '새벽까지 관문 지키기', breach: '적 방어벽 셋 돌파하기', skirmish: '직접 고른 전장에서 끝없는 밤' },
+    modes: { defence: '새벽까지 관문 지키기', breach: '적 방어벽 셋 돌파하기', replay: '이야기의 밤을 골라 다시 하기', skirmish: '직접 고른 전장에서 끝없는 밤' },
   },
   difficulties: { story: '적이 적고 약해요', normal: '처음이라면 추천해요', hard: '적이 많고 강해요' },
   /** The table of controls: what each does, and how its keys are said around them. */
@@ -43,7 +43,7 @@ export default {
   /** What the story changed for a night, on the preparation screen. */
   mods: {
     clinic: '방어 목표: 진료소', generator: '방어 목표: 발전소', trucks: (n) => `피난 차량 ${n}대`, townSentries: '마을 방어포 2문 지원',
-    pilot: '진통 패치: 조종사 체력과 회복 증가', cooldown: '중계탑 수리: 폭격 대기시간 감소', boss: '자장가: 거상 약화',
+    pilot: '진통 패치: 조종사 체력과 회복 증가', cooldown: '중계탑 수리: 폭격 대기시간 감소', boss: '자장가: 산괴와 거상 약화',
     frontGate: '앞선 관문 사수: 적 수 감소', earlyBridge: '피난로 확보: 적 수 감소', escort: (n) => `선두 경기갑 ${n}대`,
     salvaged: (n) => `수리한 경기갑 ${n}대 합류`, walkers: '파수꾼 1대 합류', proxy: '다라의 원격 기갑 합류',
   },
@@ -74,7 +74,7 @@ export default {
     title: '작전 결과', won: '성공', half: '절반의 성공', lost: '실패', extracted: '철수 성공', endless: '끝없는 밤',
     /** What the battle was about. */
     survived: '버틴 시간', building: '지킨 건물', buildingLost: '지키던 건물', collapsed: '무너짐', nests: '부순 둥지', lines: '지킨 방어선',
-    walls: '돌파한 방어벽', base: '대규모 기지', baseStands: '남음', baseDown: '파괴', trucks: '건넌 차량', boss: '거상', bossDown: '격파',
+    walls: '돌파한 방어벽', base: '대규모 기지', baseStands: '남음', baseDown: '파괴', trucks: '건넌 차량', boss: '산괴와 거상', bossDown: '격파',
     score: '점수', newRecord: '새 기록', previous: '이전 기록', best: '최고 기록', wave: '도달한 웨이브', kills: '처치', gained: '얻은 부품',
     fight: '전투 기록', time: '걸린 시간', strikes: '호출한 폭격', byStrikes: '폭격으로 처치', byTurrets: '포탑이 처치', byAllies: '아군이 처치', byEscorts: '비행 엄호가 처치',
     lostAllies: '잃은 아군', machines: (n) => `${n}대`, ejects: '사출', times: (n) => `${n}번`, wrecked: '부순 건물', caches: '찾은 보급품',
@@ -131,7 +131,7 @@ export default {
     notes: {
       explosion: '폭발', beacon: '신호기', jet: '비행기', rail: '궤도 포격', emp: '전자기 폭발', field: '장판', collapse: '건물 붕괴',
       wave: '적 무리', assault: '적 대공세', bossArrive: '거대 개체 등장', summon: '적 소환', extractArrive: '철수선 도착', embark: '기갑 탑승', eject: '사출',
-      truckLost: '차량 폭발', structureDown: '건물 파괴', lineFall: '방어선 후퇴', lineBreak: '방어벽 붕괴', furnaceDown: '화로 폭발', coreBared: '기지 막 걷힘',
+      truckLost: '차량 폭발', structureDown: '건물 파괴', lineFall: '방어선 후퇴', lineBreak: '방어벽 붕괴', furnaceDown: '화로 폭발', coreBared: '기지 막 걷힘', shieldDown: '기지 보호막 파괴',
       lightning: '번개', picksOffer: '강화 선택', pack: '적 무리', raid: '기지 습격', baseAlert: '기지 발견', baseDown: '기지 파괴', dawn: '동틀 녘',
       titanWarn: '산괴 예고', volley: '산괴 포격', giantHurt: '산괴 장갑판 파괴',
     },

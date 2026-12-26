@@ -57,6 +57,13 @@ export const HORDE = {
   waits: true, // who finds no room on the field comes as soon as there is some
 };
 
+/** Bosses that walk in together (sim/director/bosses.js): each on a side of its own, far enough off to be seen coming. Fields as in ASSAULT. */
+export const BOSS_GROUP = {
+  type: 'colossus', // counted on the boss bar
+  line: { dist: [1200, 1600], spread: 0.3, strict: 2, fan: 0.4 },
+  headSpread: 200,
+};
+
 export const HORDE_WAVE = { ...HORDE, warn: 4, pour: 4 };
 
 /**
@@ -66,7 +73,7 @@ export const HORDE_WAVE = { ...HORDE, warn: 4, pour: 4 };
  * What sets the three sizes apart is how they are taken:
  *   small   the core lies open and little guards it: rush in and shoot it
  *   medium  its towers and mines face the side the player starts on (`arc`): go round, or let strikes open the front
- *   large   the core is shut under a screen that three furnaces around it feed: put out the furnaces first
+ *   large   under an energy shield to shoot down first; then the core is still shut under a screen that three furnaces around it feed
  *
  * r: the ground it covers; core {hp: share of a nest's, breed: how slowly it hatches, brood: what (null: as any nest)};
  * defences: a garrison (GARRISON); guard: who sleeps around it; raid {mix, size, every, perNight}: what it sends;
@@ -76,6 +83,11 @@ export const BASES = worded({
   guardRing: [0.46, 0.94], // × r
   firstRaid: [40, 55], // s into the night
   alert: 440, // the player this close to its rim wakes the guards; so does any hit on the base
+  /**
+   * The dome over a size that has a `shield` {r at its foot, h, hp}: it has to be shot down before anything in it can be hurt. blast: the
+   * share of its damage a strike's blast wears it by; emp: hp one of those takes off; push: how far a body found in it is moved in a step.
+   */
+  shield: { blast: 0.3, emp: 3000, push: 40, clear: 45, touch: 0.5 }, // clear: how far off what is called down lands; touch: s between two sparks
   sizes: {
     small: {
       r: 190, core: { hp: 0.45, breed: 3, brood: { mite: 26, leaper: 1 } },
@@ -90,7 +102,7 @@ export const BASES = worded({
       reward: { salvage: 40, cooldownCut: 0.5, score: 600, reinforce: 1 },
     },
     large: {
-      r: 340, core: { hp: 1.4, breed: 2, brood: null },
+      r: 340, core: { hp: 1.4, breed: 2, brood: null }, shield: { r: 440, h: 400, hp: 30000 },
       defences: { furnace: { n: 3 }, mortar: { n: 2 }, thorn: { n: 4, ring: [310, 350] }, mine: { n: 22, ring: [390, 540] } },
       guard: { mite: 80, beetle: 8, spitter: 6, charger: 2 },
       raid: { mix: { mite: 20, beetle: 2, leaper: 1, bomber: 1 }, size: 100, every: [45, 60], perNight: 6 },

@@ -111,11 +111,11 @@ export default {
     3: { title: 'Third night · Nests', brief: 'Destroy the three nests.' },
     4: { title: 'Fourth night · Three gates', brief: 'Protect the guide tower until dawn. If a gate falls, fall back to the next line.' },
     5: { title: 'Fifth night · The bridge', brief: 'Protect the trucks until they are across the bridge.' },
-    6: { title: 'Sixth night · Breakthrough', brief: 'Break through three walls and destroy the large base.' },
-    7: { title: 'Final night · Ashen dawn', brief: 'Bring down the Colossus.' },
+    6: { title: 'Sixth night · Breakthrough', brief: 'Break through three walls and destroy the large base. Fewer enemies come once the bases in your way are gone.' },
+    7: { title: 'Final night · Ashen dawn', brief: 'Bring down the Massif and its Colossi.' },
     skirmish: { title: 'Free play · Endless night', brief: 'Hold out until your reinforcements run dry.' },
     defence: { title: 'Hold the lines', brief: 'Protect the guide tower until dawn. If a gate falls, fall back to the next line.' },
-    breach: { title: 'Break the walls', brief: 'Destroy the two furnaces behind a gate to open its wall. The base lies behind the third.' },
+    breach: { title: 'Break the walls', brief: 'Destroy the two furnaces behind a gate to open its wall. Fewer enemies come once the bases in your way are gone. The large base lies behind the third wall.' },
   },
   difficulty: { story: { label: 'Easy' }, normal: { label: 'Normal' }, hard: { label: 'Hard' } },
   sides: {
@@ -136,7 +136,7 @@ export default {
     breach: { name: 'Ember Canyon' },
   },
   biomes: {
-    ashplain: 'Ash plain', township: 'Township', badlands: 'Badlands', farmland: 'Farmland', industrial: 'Industrial zone', metro: 'Metropolis', frost: 'Snowfield',
+    ashplain: 'Ash plain', township: 'Township', badlands: 'Badlands', farmland: 'Farmland', industrial: 'Industrial zone', metro: 'Metropolis', frost: 'Snowfield', hive: 'Swarm hive',
   },
   zones: {
     outpost: 'Outpost', village: 'Village', town: 'Town', city: 'City', industrial: 'Industrial zone', farmstead: 'Farmstead', mining: 'Mining camp',

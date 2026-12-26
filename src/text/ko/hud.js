@@ -18,7 +18,7 @@ export default {
   threat: { enemies: '적', levels: ['고요', '경계', '위험', '극심'] },
 
   /** How to take a base, by its size. */
-  baseGuide: { small: '핵을 바로 쏘세요', medium: '뒤로 돌아가 치세요', large: '화로 셋부터 부수세요' },
+  baseGuide: { small: '핵을 바로 쏘세요', medium: '뒤로 돌아가 치세요', large: '보호막을 깨고 화로 셋을 부수세요' },
 
   health: {
     mech: ['장갑 손상', '장갑 부족', '장갑 위험'], // by stage
@@ -50,8 +50,8 @@ export default {
     nests: '둥지를 파괴하세요',
     takeLine: (line) => `${line}에 자리 잡으세요`, fallBack: (line) => `${line}으로 물러나세요`,
     regroup: '집결지로 모이세요', breakWall: (wall) => `${withObject(wall)} 돌파하세요`,
-    baseFurnaces: '기지의 화로를 파괴하세요', baseCore: '기지의 핵을 파괴하세요',
-    trucks: '피난 차량을 지키세요', boss: '거상을 쓰러뜨리세요', bossSoon: '거상에 대비하세요',
+    baseShield: '기지의 보호막을 깨세요', baseFurnaces: '기지의 화로를 파괴하세요', baseCore: '기지의 핵을 파괴하세요',
+    trucks: '피난 차량을 지키세요', boss: '산괴와 거상 떼를 쓰러뜨리세요', bossSoon: '거상 떼에 대비하세요',
     holdLanding: '착륙 지점을 지키세요', toLanding: '착륙 지점으로 가세요',
     wave: (n) => `${n}번째 웨이브를 막아 내세요`, waveSoon: (n) => `${n}번째 웨이브에 대비하세요`,
     dawn: '남은 적을 처리하세요', dawnBoss: (name) => `${withObject(name)} 쓰러뜨리세요`,
@@ -66,6 +66,7 @@ export default {
   /** Labels in the world, on radar and map. */
   marks: {
     townGun: (gun) => `마을 ${gun}`, townGuns: '마을 방어포', mech: '기갑 탑승', respawn: '증원 낙하 지점',
+    shield: (name, percent) => `${name} · 보호막 ${percent}%`,
     furnacesLeft: (name, n) => `${name} · 남은 화로 ${n}`,
     firing: (name) => `${name} 사격`, blowing: (name) => `${name} 폭발`,
     side: '보조 목표', straggler: '남은 적', fallBack: (line) => `${line}으로`, rally: '집결지',
@@ -97,21 +98,22 @@ export default {
     cache: '보급품 발견', cacheWith: (gain) => `보급품 · ${gain}`, medkit: '수리 키트', intel: '정보',
     allyDown: (name) => `${name} 기능 정지`,
     turretEnd: { spent: '탄약 소진', lost: '파괴됨', replaced: '교체됨' },
-    furnacesFirst: '화로부터 파괴하세요', furnacesLeft: (n) => `남은 화로 ${n}개`,
+    furnacesFirst: '화로부터 파괴하세요', shieldFirst: '보호막부터 깨세요', wallsFirst: '방어벽부터 돌파하세요', furnacesLeft: (n) => `남은 화로 ${n}개`,
     allGates: '모든 관문', manySides: '여러 방향',
     destroyed: (name) => `${name} 격파`, collapsed: (name) => `${name} 붕괴`, building: '건물',
     newRecord: '신기록',
     extractCall: '철수선 요청', extractArrive: '철수선 도착', extracted: '철수 완료', extractFail: '철수 실패',
     eject: '조종사 사출', reinforce: '증원 기갑 투하', embark: '기갑 탑승',
-    bossArrive: (name) => `${name} 출현`, titan: '초대형 개체', titanIn: (dir, s) => `${dir} · ${s}초 뒤`,
+    bossArrive: (name, n) => (n > 1 ? `${name} ${n}기 출현` : `${name} 출현`), bossesLeft: (name, n) => `남은 ${name} ${n}기`,
+    titan: '초대형 개체', titanIn: (dir, s) => `${dir} · ${s}초 뒤`,
     giantHurt: (name, n, of) => `${name} 장갑판 파괴 ${n}/${of}`,
     lineFall: (line) => `${line}으로 후퇴`, lineReady: '적이 다시 몰려와요',
     wave: (n) => `웨이브 ${n}`, waveBeaten: (n) => `웨이브 ${n} 격퇴`,
     coming: (name) => `${name} 접근`, comingMany: (name, n) => `${name} ${n}기 접근`, largePack: '대규모 적 접근',
-    objectiveMet: '목표 달성', raid: (base) => `${base}에서 적 출격`, baseDown: '적 기지 파괴',
-    lineBreak: (wall) => `${wall} 돌파`, coreBared: '핵이 드러났어요', surge: '적의 공세가 거세져요',
+    objectiveMet: '목표 달성', raid: (base) => `${base}에서 적 출격`, allyDrop: (n) => `아군 기갑 ${n}대 낙하`, baseDown: '적 기지 파괴',
+    lineBreak: (wall) => `${wall} 돌파`, shieldDown: '보호막 파괴', coreBared: '핵이 드러났어요', surge: '적의 공세가 거세져요',
     dawnNear: '동이 튼다', dawn: '동이 텄다',
     wingUp: (name) => `${name} 도착`, wingLeave: (name) => `${name} 복귀`,
-    supplyEnd: (name) => `${name} 종료`, truckSafe: '차량 통과', truckLost: '차량 파괴', reinforceGain: '증원 +1',
+    supplyEnd: (name) => `${name} 종료`, truckSafe: '차량 통과', truckLost: '차량 파괴', reinforceGain: (n) => `증원 +${n}`,
   },
 };

@@ -111,11 +111,11 @@ export default {
     3: { title: '셋째 밤 · 둥지', brief: '둥지 세 곳을 파괴하세요.' },
     4: { title: '넷째 밤 · 세 관문', brief: '동이 틀 때까지 유도탑을 지키세요. 관문이 뚫리면 다음 방어선으로 물러나세요.' },
     5: { title: '다섯째 밤 · 다리', brief: '다리를 다 건널 때까지 피난 차량을 지키세요.' },
-    6: { title: '여섯째 밤 · 돌파', brief: '방어벽 세 겹을 돌파하고 대규모 기지를 파괴하세요.' },
-    7: { title: '마지막 밤 · 잿빛 새벽', brief: '거상을 쓰러뜨리세요.' },
+    6: { title: '여섯째 밤 · 돌파', brief: '방어벽 세 겹을 돌파하고 대규모 기지를 파괴하세요. 앞을 막는 기지를 부수면 몰려오는 적이 줄어요.' },
+    7: { title: '마지막 밤 · 잿빛 새벽', brief: '산괴와 거상 떼를 쓰러뜨리세요.' },
     skirmish: { title: '자유 전투 · 끝없는 밤', brief: '증원이 바닥날 때까지 버티세요.' },
     defence: { title: '방어선 사수', brief: '동이 틀 때까지 유도탑을 지키세요. 관문이 뚫리면 다음 방어선으로 물러나세요.' },
-    breach: { title: '방어벽 돌파', brief: '관문 뒤 화로 두 개를 부수면 방어벽이 열려요. 세 겹을 돌파하면 적 기지예요.' },
+    breach: { title: '방어벽 돌파', brief: '관문 뒤 화로 두 개를 부수면 방어벽이 열려요. 앞을 막는 기지를 부수면 몰려오는 적이 줄어요. 세 겹 너머가 대규모 기지예요.' },
   },
   difficulty: { story: { label: '쉬움' }, normal: { label: '보통' }, hard: { label: '어려움' } },
   sides: {
@@ -136,7 +136,7 @@ export default {
     breach: { name: '잿불 협곡' },
   },
   biomes: {
-    ashplain: '잿빛 평원', township: '소도시', badlands: '황무지 협곡', farmland: '들녘', industrial: '공업 지대', metro: '대도시', frost: '설원',
+    ashplain: '잿빛 평원', township: '소도시', badlands: '황무지 협곡', farmland: '들녘', industrial: '공업 지대', metro: '대도시', frost: '설원', hive: '벌레 소굴',
   },
   zones: {
     outpost: '전초기지', village: '마을', town: '읍내', city: '도시', industrial: '공업 지대', farmstead: '농가', mining: '광산촌',

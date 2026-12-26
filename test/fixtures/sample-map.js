@@ -18,6 +18,7 @@ const SIZE = {
   minemouth: [[330, 110], 380], wreck: [[60, 30], 60], car: [[22, 11], 16], bus: [[55, 14], 34], truck: [[40, 14], 36],
   wall: [[40, 8], 30], fence: [[40, 4], 24], sandbag: [[30, 8], 14], bunker: [[50, 40], 34], watchtower: [[18, 18], 140],
   crate: [[16, 16], 20], haystack: [20, 22], billboard: [[50, 6], 90],
+  spire: [28, 320], eggs: [28, 34], rib: [18, 300], scutes: [[30, 10], 22],
 };
 
 function grid(x0, y0, cols, rows, Arr) {

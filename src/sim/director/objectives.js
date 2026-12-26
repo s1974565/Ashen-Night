@@ -3,6 +3,7 @@ import { GARRISON, STRONGPOINT, STRUCTURES } from '../../config/index.js';
 import { spawnEnemy } from '../enemies.js';
 import { addSentry } from '../sentries.js';
 import { addSite } from '../sites.js';
+import { bossesDue } from './bosses.js';
 import { takeCare, tend } from './care.js';
 import { convoyDone, setupConvoy } from './convoy.js';
 import { breachDone, setupBreach } from './breach.js';
@@ -42,7 +43,7 @@ const OBJECTIVES = {
   lines: { setup: setupDefence, update: updateDefence },
   breach: { setup: setupBreach, met: breachDone },
   convoy: { setup: setupConvoy, met: convoyDone },
-  boss: { met: (world) => !!world.boss?.dead },
+  boss: { met: (world) => !bossesDue(world) },
   endless: { setup: setupEndless }, // free play ends with an extraction or a death
 };
 

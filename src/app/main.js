@@ -27,6 +27,7 @@ import { createInput } from './input.js';
 import { rememberedLanguage, speak } from './language.js';
 import { createLoader } from './loading.js';
 import { createMissionRunner } from './mission.js';
+import { keepNight, nightAgain } from './replays.js';
 import { SHORTCUT_SALVAGE, breachOf, defenceOf, nightOf, skipTo, skirmishOf } from './shortcuts.js';
 
 speak(rememberedLanguage());
@@ -99,35 +100,69 @@ function unlock(id) {
 }
 
 // ---------- missions ----------
-/** Play a night until it is won. Resolves false when the player left for the title. */
+/** Play a night of the story until it is won. Resolves false when the player left for the title. */
 async function playMission(id) {
-  const mods = missionModsFromStory(id, story);
   campaign.seed ??= newSeed(); // saves from before generated maps
+  const left = await playNight(id, missionModsFromStory(id, story), {
+    keep: save,
+    onWon(result) { // before the results: a page closed on them has still won the night
+      applyMissionResult(id, story, result);
+      campaign.pendingMission = null;
+      save();
+    },
+  });
+  if (left) campaign = null;
+  return !left;
+}
+
+/** Any night once more, from the title. Neither the story nor its save hears of it. */
+async function runReplay() {
+  story = null; // the settings of the pause would save it with this mech
+  let setup = {};
+  while ((setup = await screens.replay(setup))) {
+    const { night, difficulty } = setup, again = nightAgain(night, stories[language]);
+    campaign = { ...again.campaign, difficulty };
+    const keep = () => keepNight(night, campaign, again.mods);
+    const left = await playNight(night, again.mods, { keep, onWon: keep, onBack: true });
+    setup.difficulty = campaign.difficulty; // it may have been changed on the way
+    campaign = null;
+    if (left === 'title') return;
+  }
+}
+
+/**
+ * Prepare and play a night with the campaign's mech until it is won, then show the results. how: {keep() stores the campaign when it
+ * changed, onWon(result), onBack: may the preparation be left}. Resolves null when won, else how the player left: 'back' or 'title'.
+ */
+async function playNight(id, mods, { keep, onWon, onBack = false }) {
   const { title, brief } = MISSIONS[id];
   for (;;) {
     // fresh each attempt: the last one may lie in ruins
     const mapJob = inBackground(buildMissionMap(id, { seed: campaign.seed, mods }), LOADING.idleBudget);
     let pick;
     do {
-      pick = await screens.prep(campaign, id, describeMods(mods), mapJob.done);
+      pick = await screens.prep(campaign, id, describeMods(mods), mapJob.done, onBack);
       if (pick === 'controls') await screens.controls();
-    } while (pick !== 'go');
+    } while (pick === 'controls');
+    if (pick === 'back') {
+      mapJob.stop();
+      return 'back';
+    }
+    keepNight(id, campaign, mods);
     const out = await missions.run(id, { ...kitFor(campaign, id), mods }, { mapJob, info: { title, brief } });
     if (out.status === 'won') {
       campaign.salvage += out.result.salvage;
-      applyMissionResult(id, story, out.result);
-      campaign.pendingMission = null;
-      save(); // before the results: a page closed on them has still won the night
+      onWon(out.result);
       await screens.results(out.result, id);
-      return true;
+      return null;
     }
-    if (out.status === 'title') { campaign = null; return false; }
+    if (out.status === 'title') return 'title';
     if (out.status === 'restart') continue;
     const order = Object.keys(DIFFICULTY);
     const di = order.indexOf(campaign.difficulty);
     const pickFail = await screens.fail(di > 0);
     if (pickFail === 'ease') campaign.difficulty = order[di - 1];
-    if (pickFail === 'title') { save(); campaign = null; return false; }
+    if (pickFail === 'title') { keep(); return 'title'; }
   }
 }
 
@@ -186,7 +221,7 @@ async function openSettings(run = campaign) {
   overlay.show(s.perf);
   if (!run || run.difficulty === difficulty) return;
   run.difficulty = difficulty;
-  if (run === campaign) save(); // leaving for the title from the pause must not lose it
+  if (run === campaign && story) save(); // leaving for the title from the pause must not lose it
 }
 
 /** Text of the "copy performance record" buttons. */
@@ -248,6 +283,7 @@ async function boot() {
       if (!renderer.intact(settings.quality)) await loader.setQuality(settings.quality);
       continue;
     }
+    if (pick === 'replay') { await runReplay(); continue; }
     if (FREE_MODES[pick]) { await runFreeMode(pick); continue; }
     if (pick === 'new') {
       const diff = await screens.difficulty();

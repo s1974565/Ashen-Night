@@ -31,10 +31,15 @@ export const SHIP = {
   canisters: ['fire', 'emp', 'field', 'shield'],
 
   /**
-   * The strike aircraft. back: seconds of the way home; kick: speed out of the hangar, dive: its share downward; lineUp: share of the
-   * lead-in after which they are lined up; bank: roll per radian/s of turn, at most maxBank; homeSpeed: speed into the hangar.
+   * The strike aircraft, on patrol around the ship until they are called (core/flight.js). radius: the tightest turn they fly, banked by
+   * maxBank radians, a wider one by as much less; roll: s to roll into it and out of it; sweep: least and most radians of the turn onto the
+   * lane and of the one off it. Away from the lane they are `haste` × as fast, gained over `gather` s, and climb, pulled into over `pull` s,
+   * at the slope `climb`: usual, and steepest to pass `clear` units over mountains. seen: from how many s before their run until how many after it; fade: s to come out of the haze and to go.
    */
-  aircraft: { back: 4.5, kick: 2600, dive: 0.15, lineUp: 0.45, bank: 0.9, maxBank: 1.1, homeSpeed: 700 },
+  aircraft: {
+    radius: 1600, maxBank: 1.1, roll: 0.7, sweep: [0.7, 2.2], haste: 1.35, gather: 2, climb: [0.28, 0.8], pull: 1.6, clear: 100,
+    seen: { before: 4.5, after: 7 }, fade: 0.7,
+  },
 
   /** The flying escorts between the hangar and the player: speed out of the hangar and into it, and the share of it that goes down. */
   escorts: { kick: 1500, dive: 0.2, homeSpeed: 600 },

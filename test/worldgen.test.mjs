@@ -92,6 +92,17 @@ test('deterministic for a seed, different across seeds', () => {
   assert.notEqual(sig(night(2, 99).map), sig(night(2, 100).map));
 });
 
+test('the breach is a valid map whose hive grows arches over every gate and leaves the way through them open', () => {
+  const { arena: [w, h], recipe } = MISSIONS.breach, map = buildMap(recipe, createRng(7), { w, h }, MISSIONS.breach);
+  const WIDEST = 220, REACH = 600; // the widest machine; so far in front of the wall and behind it
+  checkMap(map, 'breach');
+  for (const [x, y] of map.anchors.lines.flatMap((l) => l.gates)) {
+    const near = map.obstacles.filter((o) => Math.abs(o.y - y) < REACH && Math.abs(o.x - x) < 330);
+    assert.ok(near.filter((o) => o.kind === 'rib').length >= 4, 'arches');
+    for (const o of near) assert.ok(o.kind === 'scutes' || Math.abs(o.y - y) < 150 || Math.abs(o.x - x) > WIDEST + o.r, `${o.kind} in the way at ${x}, ${y}`);
+  }
+});
+
 for (const biome of SKIRMISH_OPTIONS.biome.filter((v) => v !== 'random')) {
   test(`skirmish ${biome} builds a valid, fair map in time`, () => {
     const { map, ms } = skirmish(biome);

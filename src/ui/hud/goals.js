@@ -2,7 +2,7 @@
 // A goal is {text, n, of (n of so many), share (0..1), clock (s left for it), look ('alarm' | 'dawn')}; whatever does not apply is left out.
 import { DEFENCE, ENEMIES } from '../../config/index.js';
 import { dist } from '../../core/math.js';
-import { burning, dawnAt, isLull, lastBoss, nestsLeft, standOf, wallOf } from '../../sim/director.js';
+import { bosses, burning, dawnAt, isLull, lastBoss, nestsLeft, standOf, wallOf } from '../../sim/director.js';
 import { T } from '../../text/index.js';
 import { gathering } from './gates.js';
 import { activeExtract } from './extraction.js';
@@ -41,12 +41,18 @@ const GOALS = {
     goal(w) {
       const { index, lines, base } = w.breach, { core, furnaces } = base, wall = wallOf(w);
       if (wall) return { text: T.hud.goals.breakWall(wall.name), n: index, of: lines.length };
+      if (base.shield) return { text: T.hud.goals.baseShield, share: base.shield.hp / base.shield.maxHp };
       if (core.screened) return { text: T.hud.goals.baseFurnaces, n: furnaces.length - burning(base), of: furnaces.length };
       return { text: T.hud.goals.baseCore, share: core.hp / core.maxHp };
     },
   },
   convoy: { goal: (w) => ({ text: T.hud.goals.trucks, n: w.trucks.filter((t) => t.state === 'arrived').length, of: w.convoy.total }) },
-  boss: { goal: ({ boss }) => (boss ? { text: T.hud.goals.boss, share: boss.hp / boss.maxHp } : { text: T.hud.goals.bossSoon }) },
+  boss: {
+    goal(w) {
+      const n = bosses(w).length; // how each of them holds is on the boss bar
+      return n ? { text: T.hud.goals.boss, n } : { text: T.hud.goals.bossSoon };
+    },
+  },
   endless: {
     now(w) {
       const x = activeExtract(w);
@@ -67,14 +73,14 @@ const tally = (id, text, n, of) => ({ id, text, n, of, state: n < of ? 'active' 
 
 /**
  * What pays beside it: {id, state 'active' | 'done' | 'failed', contested?} besides a goal's own fields. The jobs of the night, the
- * swarm's bases, hidden supplies.
+ * swarm's bases (in a breakthrough those before the wall that stands), hidden supplies.
  */
 export function sideGoals(w) {
   const jobs = w.sides.map(
     ({ id, name, state, progress, t, contested }) => ({ id, text: name, state, share: progress, clock: t > 0 ? t : undefined, contested })
   );
   if (w.dawn) return jobs;
-  const bases = w.bases.filter((b) => b !== w.breach?.base), caches = w.map.caches ?? [];
-  return [...jobs, tally('bases', T.hud.goals.bases, bases.filter((b) => b.state === 'done').length, bases.length),
+  const bases = w.breach ? wallOf(w)?.bases ?? [] : w.bases, caches = w.map.caches ?? [];
+  return [...jobs, tally(`bases${w.breach?.index ?? ''}`, T.hud.goals.bases, bases.filter((b) => b.state === 'done').length, bases.length),
     tally('caches', T.hud.goals.caches, caches.filter((c) => c.taken).length, caches.length)];
 }

@@ -2,12 +2,14 @@
 // (pine, broad, birch, dead, snow pine) and bushes as instanced templates (leaf / needle cards on branches from 'medium',
 // blob canopies on 'low') that sway in the wind and topple when destroyed; decor stumps, logs, grass, flowers and reeds.
 import { PROPS } from '../../config/index.js';
+import { hiveMound, hiveWall } from './hive.js';
 import { pick, range, chance, stoneTint } from './parts.js';
 
 const ROCK = { ash: [0x8e8e92, 'rock'], red: [0xb06a4c, 'rock'], granite: [0x9c9a96, 'rock'], ice: [0xdce6ea, 'ice'] };
 
 /** Lumpy rock with one or two side stones. */
 export function rock(b, k) {
+  if (k.style === 'chitin') return hiveMound(b, k);
   const [hex, surf] = ROCK[k.style] ?? ROCK.ash, { W, D, H } = k;
   const tint = mix(hex, stoneTint(b));
   b.add(surf, pick(b, b.rocks), 0, H * 0.32, 0, W * 2.1, H * 1.35, D * 2.1, { ry: range(b, 0, 6.3), tint });
@@ -26,6 +28,7 @@ function mix(a, b2) {
 
 /** Cliff block: overlapping slabs leaning on each other in layers (strata), scree at its foot. */
 export function cliff(b, k) {
+  if (k.style === 'chitin') return hiveWall(b, k);
   const { W, D, H } = k, tint = stoneTint(b);
   const layers = 4;
   for (let i = 0; i < layers; i++) {
@@ -46,6 +49,7 @@ export function cliff(b, k) {
 
 /** Big rounded boulder, split by a crack. */
 export function boulder(b, k) {
+  if (k.style === 'chitin') return hiveMound(b, k);
   const { W, D, H } = k, tint = stoneTint(b);
   b.add('rock', b.U.blobs[Math.floor(b.rand() * 4)], 0, H * 0.45, 0, W * 2, H * 1.05, D * 2, { ry: range(b, 0, 6.3), tint });
   b.add('rock', pick(b, b.rocks), W * 0.6, H * 0.2, D * 0.4, W * 0.7, H * 0.5, D * 0.6, { tint });

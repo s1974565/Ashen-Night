@@ -5,19 +5,24 @@
 export const GIANT = {
   enemy: 'massif',
   /**
-   * By night or mode: chance that it comes (the campaign's seed decides), s into the night when it shows on the horizon (`at`), and
-   * again {chance, rest}: another one, `rest` s after the first has fallen. The fourth night is where the story brings it in.
+   * By night or mode: chance that it comes (the campaign's seed decides), s into the night when it shows on the horizon (`at`), or, with
+   * `walls`, s after so many of the swarm's have fallen, and again {chance, rest}: another one, `rest` s after the first has fallen.
+   * escort: bosses of `type` at its command. It
+   * comes once no more than `after` of them are left on the field, `count` walk in `ahead` of it, `apart` from each other; while it
+   * stands `more` follow, one every `every` s and never above `most` on the field.
+   * The fourth night is where the story brings it in.
    */
   when: {
     4: { chance: 1, at: [55, 65] },
     5: { chance: 0.6, at: [50, 80] },
-    6: { chance: 0.8, at: [70, 100] },
+    6: { chance: 1, walls: 2, at: [14, 20] },
+    7: { chance: 1, at: [185, 195], escort: { type: 'colossus', after: 1, count: 2, ahead: 480, apart: 700, more: 1, every: 45, most: 3 } },
     defence: { chance: 0.85, at: [105, 130], again: { chance: 0.6, rest: 75 } },
-    breach: { chance: 0.75, at: [80, 120], again: { chance: 0.5, rest: 150 } },
+    breach: { chance: 1, walls: 2, at: [14, 20], again: { chance: 0.5, rest: 120 } },
   },
   called: { chance: 0, at: [55, 80] }, // a night it is only sent into (buildWorld's `giant` option)
   free: { first: 210, every: 40, chance: 0.3, step: 0.2, rest: 240 }, // free play rolls for it: each no makes the next one likelier
-  retry: 15, // s until it tries again while another boss or a horde has the field
+  retry: 10, // s until it tries again while another boss or a horde has the field
   lastCall: 150, // with less than this until dawn it stays away
   /**
    * Its way: it first shows about `seen` from the player, `out` [least, most] beyond the border, in a valley whose mouth is at least

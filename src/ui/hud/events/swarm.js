@@ -2,7 +2,7 @@
 import { ENEMIES, GIANT } from '../../../config/index.js';
 import { T } from '../../../text/index.js';
 import { wallOf } from '../gates.js';
-import { bossName, compassWord, dirTo } from '../util.js';
+import { compassWord, dirTo } from '../util.js';
 import { baseReward } from './reward.js';
 
 export function swarmEvents({ world, banner, notice, radio, title, approaches }) {
@@ -27,7 +27,7 @@ export function swarmEvents({ world, banner, notice, radio, title, approaches })
     pack: (ev) => approaches.pack(ev.a),
     raid: (ev) => {
       approaches.pack(ev.a);
-      notice(T.hud.events.raid(ev.name), 'warn');
+      if (!world.breach) notice(T.hud.events.raid(ev.name), 'warn'); // there they never stop
     },
     wave: (ev) => {
       const def = ENEMIES[ev.spawn];
@@ -42,9 +42,9 @@ export function swarmEvents({ world, banner, notice, radio, title, approaches })
       else banner(`${T.hud.events.largePack} · ${whence(ev)}`, 'danger');
     },
 
-    bossArrive: () => {
-      banner(T.hud.events.bossArrive(bossName(world)), 'danger');
-      radio.once(`${world.boss?.type}Arrive`);
+    bossArrive: (ev) => {
+      banner(T.hud.events.bossArrive(ENEMIES[ev.enemy].name, ev.spots.length), 'danger');
+      radio.once(ev.enemy !== GIANT.enemy && world.giant?.state === 'here' ? 'giantCalls' : `${ev.enemy}Arrive`);
     },
     titanWarn: (ev) => {
       title.titan(T.hud.events.titan, ENEMIES[GIANT.enemy].name, T.hud.events.titanIn(dir(ev), Math.ceil(ev.t)), world.time);
@@ -68,6 +68,10 @@ export function swarmEvents({ world, banner, notice, radio, title, approaches })
     lineBreak: (ev) => {
       banner(T.hud.events.lineBreak(ev.name), 'win');
       radio.react('lineBreak', ev);
+    },
+    shieldDown: (ev) => {
+      banner(T.hud.events.shieldDown, 'win');
+      radio.react('shieldDown', ev);
     },
     coreBared: (ev) => {
       banner(T.hud.events.coreBared, 'win');

@@ -2,8 +2,8 @@
 // crowd alive (mean / most), the damage taken in full armours and the lowest armour; then how many bodies came and with what (packs,
 // raids of bases, assaults, the horde, everything else), what was left at dawn, and the salvage by its source.
 // `human` bots aim and look like a person.
-// usage: node test/dev-balance.mjs [nights|defence|endless|all] [perfect|human]
-//   SRC=<other src folder>, SEED=<first>, SEEDS=<n>, NIGHTS=<1,2,..>, ONLY=<difficulty>, LONG=<s of free play>, TUNE=<see lib/tune.mjs>
+// usage: node test/dev-balance.mjs [nights|defence|breach|endless|all] [perfect|human]
+//   SRC=<other src folder>, SEED=<first>, SEEDS=<n>, NIGHTS=<1,2,..>, ONLY=<difficulty>, LONG=<s of free play>, UP=<level of every upgrade>, LOAD=<strike,strike,..>, TUNE=<see lib/tune.mjs>
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { createBot, HUMAN } from './bot.mjs';
@@ -16,7 +16,10 @@ tune(config);
 const { GAME } = config;
 const [what = 'all', skill = 'perfect'] = process.argv.slice(2), FIRST = Number(env.SEED) || 3, SEEDS = Number(env.SEEDS) || 1;
 const NIGHTS = env.NIGHTS?.split(',').map(Number) ?? [1, 2, 3, 4, 5, 6, 7], LEVELS = env.ONLY ? [env.ONLY] : ['story', 'normal', 'hard'];
-const LOADOUT = ['barrage', 'sentry', 'resupply', 'squad'];
+const LOADOUT = env.LOAD?.split(',') ?? ['barrage', 'sentry', 'resupply', 'squad'], UP = Number(env.UP) || 0;
+const bought = (upgrades) => Object.fromEntries(Object.entries(upgrades).map(([id, { costs }]) => [id, Math.min(UP, costs.length)]));
+const KIT = { upgrades: bought(config.UPGRADES), strikeLevels: Object.fromEntries(LOADOUT.map((id) => [id, UP])) };
+const SIEGE = 1500; // s, at most, of a breakthrough
 const plays = (part) => what === 'all' || what === part;
 
 /** Bodies by what they came with, from the events that announce a crowd. */
@@ -28,7 +31,7 @@ function count(came, ev) {
 }
 
 function play(id, opts, maxT, botOpts) {
-  const w = createWorld(id, { loadout: LOADOUT, ...opts });
+  const w = createWorld(id, { loadout: LOADOUT, ...KIT, ...opts });
   const bot = createBot({ human: skill === 'human' && HUMAN, ...botOpts });
   const by = {}, came = { all: 0, packs: 0, raids: 0, assaults: 0, horde: 0 };
   let steps = 0, alive = 0, most = 0, low = 1, left = '-';
@@ -54,8 +57,9 @@ function play(id, opts, maxT, botOpts) {
 
 for (let seed = FIRST; seed < FIRST + SEEDS; seed++) {
   for (const difficulty of LEVELS) {
-    if (plays('nights')) for (const id of NIGHTS) console.log(`night ${id} ${difficulty.padEnd(6)}`, play(id, { difficulty, seed }, 540));
+    if (plays('nights')) for (const id of NIGHTS) console.log(`night ${id} ${difficulty.padEnd(6)}`, play(id, { difficulty, seed }, id >= 6 ? SIEGE : 540));
     if (plays('defence')) console.log(`defence ${difficulty.padEnd(6)}`, play('defence', { difficulty, seed }, 700));
+    if (plays('breach')) console.log(`breach ${difficulty.padEnd(6)}`, play('breach', { difficulty, seed }, SIEGE));
   }
   if (!plays('endless')) continue;
   for (const biome of ['township', 'metro', 'badlands']) {

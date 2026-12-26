@@ -4,12 +4,12 @@ import { ENEMIES, HUD, HUD_COLORS, STRIKES } from '../../config/index.js';
 import { BASE_UI, DAWN_UI, FURNACE_UI, GARRISON_UI, MAPVIEW, OBJECTIVE_UI, SUPPORT_UI, TARGETS, WORLD_HUD } from '../../config/ui.js';
 import { angleDiff, angleTo, dist, dist2 } from '../../core/math.js';
 import { clock } from '../../core/text.js';
-import { burning, giantDueIn, isLeft } from '../../sim/director.js';
+import { bosses, burning, fieldBases, giantDueIn, isLeft } from '../../sim/director.js';
 import { T } from '../../text/index.js';
 import { ammoText, hurtText } from './support.js';
-import { gathering, retreating, standOf, troubleOf, underAttack, wallOf } from './gates.js';
+import { gathering, retreating, standOf, troubleOf, underAttack } from './gates.js';
 import { activeExtract } from './extraction.js';
-import { assaultCounts, assaultSpots, bossName, enemyTop, healthLeft, isBuried, liveBoss, percentLeft } from './util.js';
+import { assaultCounts, assaultSpots, enemyTop, healthLeft, isBuried, percentLeft } from './util.js';
 
 const LOOKS = Object.fromEntries(Object.entries(TARGETS).map(([kind, look]) => [kind, { ...look, kind, color: HUD_COLORS[look.color] }]));
 /** What a target has unless its source says otherwise. */
@@ -36,8 +36,16 @@ function markFurnaces(p, { furnaces }, add) {
     t.label = `${ENEMIES.furnace.name} ${healthLeft(f)}%`;
   }
 }
-/** The base a breakthrough is about, once no wall stands before it. */
-const isGoal = (w, base) => w.breach?.base === base && !wallOf(w);
+/** In a breakthrough: the bases before the wall that stands, or the large one behind the last. */
+const isGoal = (w, base) => !!w.breach && fieldBases(w).includes(base);
+
+/** A base's name and what is left of what stands in the way: its shield, its furnaces, its core. */
+function baseLabel(b) {
+  const { name, core, shield } = b;
+  if (shield) return T.hud.marks.shield(name, healthLeft(shield));
+  if (core?.screened) return T.hud.marks.furnacesLeft(name, burning(b));
+  return core ? `${name} ${healthLeft(core)}%` : name;
+}
 
 /** How far a mine is, if that is near enough to name it: at the player's feet, or a little farther under the crosshair. */
 function nameable(p, e) {
@@ -92,17 +100,17 @@ const SOURCES = [
   function bases(w, add) {
     const p = w.player;
     for (const b of w.bases ?? []) {
-      const t = add('base', b.x, b.y, b.core ? enemyTop(b.core) : BASE_UI.height), { core } = b;
+      const t = add('base', b.x, b.y, b.core ? enemyTop(b.core) : BASE_UI.height), { core, shield } = b;
       ({ shape: t.shape, blip: t.blip, color: t.color } = MAPVIEW.bases[b.size]);
       t.name = b.name;
       t.done = b.state === 'done';
       if (t.done) t.far = t.marker = false;
       else {
-        t.r = b.r;
+        t.r = shield?.r ?? b.r;
         t.edge = isGoal(w, b);
         t.marker = t.edge || dist(p.x, p.y, b.x, b.y) < BASE_UI.near;
-        t.label = core?.screened ? T.hud.marks.furnacesLeft(b.name, burning(b)) : core ? `${b.name} ${healthLeft(core)}%` : b.name;
-        if (core?.screened && dist(p.x, p.y, b.x, b.y) < BASE_UI.near) markFurnaces(p, b, add);
+        t.label = baseLabel(b);
+        if (!shield && core?.screened && dist(p.x, p.y, b.x, b.y) < BASE_UI.near) markFurnaces(p, b, add);
       }
     }
   },
@@ -225,12 +233,13 @@ const SOURCES = [
     if (!e.holding) t.label = e.state === 'inbound' ? `${t.name} · ${seconds(e.t)}` : T.hud.marks.boarding(percentLeft(e.board));
   },
   function boss(w, add) {
-    const b = liveBoss(w), p = w.player;
-    if (!b) return;
-    // a giant's head is out of sight from close by: its marker slides down its body to stay in view
-    const t = add('boss', b.x, b.y, Math.min(enemyTop(b), WORLD_HUD.tall.from + dist(p.x, p.y, b.x, b.y) * WORLD_HUD.tall.climb));
-    t.name = t.label = bossName(w);
-    t.r = ENEMIES[b.type]?.radius ?? 0;
+    const p = w.player;
+    for (const b of bosses(w)) {
+      // a giant's head is out of sight from close by: its marker slides down its body to stay in view
+      const t = add('boss', b.x, b.y, Math.min(enemyTop(b), WORLD_HUD.tall.from + dist(p.x, p.y, b.x, b.y) * WORLD_HUD.tall.climb));
+      t.name = t.label = ENEMIES[b.type].name;
+      t.r = ENEMIES[b.type].radius;
+    }
   },
   function giant(w, add) {
     const due = giantDueIn(w);

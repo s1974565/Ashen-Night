@@ -1,10 +1,11 @@
 // A pass closed by walls (DEFENCE or BREACH, whichever the recipe's special.stronghold is): per line a wall of rock with its gates and rock
 // between the ways that lead to them. Where people hold the gates (DEFENCE, whose core they guard) each has a yard behind it with bunkers,
-// sandbags, lamps and supplies; the swarm's have cover for whoever attacks them. Leaves map.anchors.lines [{gates: [[x, y]], heads: [[x, y]]}]
-// and anchors.core.
+// sandbags, lamps and supplies; the swarm's have what it has grown over the way in, and cover for whoever attacks them.
+// Leaves map.anchors.lines [{gates: [[x, y]], heads: [[x, y]]}] and anchors.core.
 import { STRONGHOLD } from '../../config/worldgen.js';
 import { keepClear } from './context.js';
 import { cliff, cliffRow } from './cliffs.js';
+import { arch } from './hive.js';
 import { addDecor, place, strew } from './place.js';
 import { lineOf } from './settlements/common.js';
 import { pave } from './surface.js';
@@ -37,12 +38,15 @@ function yard(ctx, x, y, half) {
   strew(ctx, ['barrel', 'debris', 'tire'], S.yard.litter, x, y + 330, 260, 90);
 }
 
-/** In front of a gate of the swarm's: scorched ground, and what earlier attacks left to hide behind. */
+/** Around a gate of the swarm's: trodden ground, arches over the way in and out, low rows of plates to hide behind. */
 function approach(ctx, x, y, half) {
-  const group = ctx.groupSeq++, { cover, litter } = S.approach;
+  const group = ctx.groupSeq++, { cover, litter, arches } = S.approach;
   pave(ctx, x, y, 0, half, 300, 0, 'ash');
-  for (const [dx, dy, len] of cover) lineOf(ctx, 'sandbag', x + dx - len / 2, y + dy, x + dx + len / 2, y + dy, { seg: 60, group, place: anywhere });
-  strew(ctx, ['debris', 'rubble', 'skeleton'], litter, x, y + 380, 260, 160);
+  for (const [dx, dy, len] of cover) lineOf(ctx, 'scutes', x + dx - len / 2, y + dy, x + dx + len / 2, y + dy, { seg: 60, group, place: anywhere });
+  // no rib stands in the way of another gate
+  const free = (rx, ry) => !ctx.anchors.lines.some((l) => l.gates.some(([gx, gy]) => Math.abs(gx - rx) < S.way && Math.abs(gy - ry) < arches.apart));
+  for (const dy of arches.at) if (free(x - arches.off, y + dy) && free(x + arches.off, y + dy)) arch(ctx, x, y + dy, arches.off);
+  strew(ctx, ['husk', 'resin', 'root', 'skeleton'], litter, x, y + 380, 260, 160);
 }
 
 export function stronghold(ctx) {

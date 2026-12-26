@@ -4,7 +4,7 @@
 export default {
   back: 'Back', close: 'Close', done: 'Done', toTitle: 'To the title', next: 'Continue',
   controls: 'Controls', settings: 'Settings', drop: 'Drop',
-  freePlay: 'Free play', mainGun: 'Main gun', strikes: 'Strikes', strikeLevels: 'Strike upgrades', difficulty: 'Difficulty',
+  freePlay: 'Free play', replay: 'Past nights', mainGun: 'Main gun', strikes: 'Strikes', strikeLevels: 'Strike upgrades', difficulty: 'Difficulty',
   pickLoadout: 'Choose gun and strikes', noMap: "Couldn't draw the map",
   seconds: (n) => `${n} s`,
   points: (n) => `${n} pts`,
@@ -12,7 +12,7 @@ export default {
   title: {
     start: 'Start story', resume: 'Continue', restart: 'New game', locked: 'Finish the story to unlock', headphones: 'Headphones recommended',
     /** What each mode beside the story is about. */
-    modes: { defence: 'Hold the gates until dawn', breach: 'Break through three enemy walls', skirmish: 'Endless night on ground you pick' },
+    modes: { defence: 'Hold the gates until dawn', breach: 'Break through three enemy walls', replay: 'Play any night of the story again', skirmish: 'Endless night on ground you pick' },
   },
   difficulties: { story: 'Fewer, weaker enemies', normal: 'Best for a first run', hard: 'More, tougher enemies' },
   /** The table of controls: what each does, and how its keys are said around them. */
@@ -43,7 +43,7 @@ export default {
   /** What the story changed for a night, on the preparation screen. */
   mods: {
     clinic: 'To protect: the clinic', generator: 'To protect: the power plant', trucks: (n) => `${n} trucks`, townSentries: 'Two village guns join',
-    pilot: 'Pain patch: more pilot health and recovery', cooldown: 'Relay tower repaired: strikes ready sooner', boss: 'Lullaby: weaker Colossus',
+    pilot: 'Pain patch: more pilot health and recovery', cooldown: 'Relay tower repaired: strikes ready sooner', boss: 'Lullaby: weaker Massif and Colossi',
     frontGate: 'Front gate held: fewer enemies', earlyBridge: 'Escape route open: fewer enemies', escort: (n) => `${n} light mechs lead the way`,
     salvaged: (n) => `${n} repaired light mech${n === 1 ? ' joins' : 's join'}`, walkers: 'A Sentinel joins', proxy: "Dara's remote mech joins",
   },
@@ -74,7 +74,7 @@ export default {
     title: 'Results', won: 'Success', half: 'Partial success', lost: 'Failed', extracted: 'Extracted', endless: 'Endless night',
     /** What the battle was about. */
     survived: 'Time survived', building: 'Building held', buildingLost: 'Building', collapsed: 'Lost', nests: 'Nests destroyed', lines: 'Lines held',
-    walls: 'Walls broken', base: 'Large base', baseStands: 'Standing', baseDown: 'Destroyed', trucks: 'Trucks across', boss: 'Colossus', bossDown: 'Killed',
+    walls: 'Walls broken', base: 'Large base', baseStands: 'Standing', baseDown: 'Destroyed', trucks: 'Trucks across', boss: 'Massif and Colossi', bossDown: 'Killed',
     score: 'Score', newRecord: 'New record', previous: 'Previous best', best: 'Best', wave: 'Wave reached', kills: 'Kills', gained: 'Parts earned',
     fight: 'Battle', time: 'Time taken', strikes: 'Strikes called', byStrikes: 'Kills by strikes', byTurrets: 'Kills by turrets', byAllies: 'Kills by allies', byEscorts: 'Kills by escorts',
     lostAllies: 'Allies lost', machines: (n) => `${n}`, ejects: 'Ejections', times: (n) => `${n}`, wrecked: 'Buildings wrecked', caches: 'Supplies found',
@@ -131,7 +131,7 @@ export default {
     notes: {
       explosion: 'explosion', beacon: 'beacon', jet: 'Aircraft', rail: 'orbital shot', emp: 'EMP', field: 'field', collapse: 'building collapse',
       wave: 'enemy pack', assault: 'assault', bossArrive: 'boss arrives', summon: 'summoning', extractArrive: 'dropship lands', embark: 'boarding', eject: 'ejection',
-      truckLost: 'truck explodes', structureDown: 'building destroyed', lineFall: 'line falls', lineBreak: 'wall breaks', furnaceDown: 'furnace explodes', coreBared: 'base screen gone',
+      truckLost: 'truck explodes', structureDown: 'building destroyed', lineFall: 'line falls', lineBreak: 'wall breaks', furnaceDown: 'furnace explodes', coreBared: 'base screen gone', shieldDown: 'base shield broken',
       lightning: 'lightning', picksOffer: 'upgrade choice', pack: 'enemy pack', raid: 'raid', baseAlert: 'base found', baseDown: 'base destroyed', dawn: 'dawn',
       titanWarn: 'Massif announced', volley: 'Massif strike', giantHurt: 'Massif hull plate destroyed',
     },

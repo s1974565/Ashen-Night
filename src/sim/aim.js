@@ -1,7 +1,8 @@
 // Crosshair ray for the player's guns: from the first-person eye along (yaw, pitch) to the first enemy, shot-blocking
-// obstacle or ground it meets. Guns fire from their muzzles toward that point, so shots land where the player looks
+// obstacle, shield of a base or ground it meets. Guns fire from their muzzles toward that point, so shots land where the player looks
 // (down at the feet, down a slope, up at a flyer). Pure sim, no DOM.
 import { PLAYER, ENEMIES } from '../config/index.js';
+import { shieldOver } from './shields.js';
 import { heightAt, shotBlocked } from './terrain.js';
 
 /**
@@ -13,10 +14,11 @@ export function aimRay(world, p, yaw, pitch, range) {
   const ex = p.x, ey = p.y, ez = heightAt(map, p.x, p.y) + p.z + PLAYER.eye[p.mode === 'pilot' ? 'pilot' : 'mech'];
   const cp = Math.cos(pitch), dx = Math.cos(yaw) * cp, dy = Math.sin(yaw) * cp, dz = Math.sin(pitch);
   let best = enemyHit(world, ex, ey, ez, dx, dy, dz, range);
-  // ground and cover: march, then refine the crossing
+  const outside = !shieldOver(world, ex, ey, ez);
+  // ground, cover and shields: march, then refine the crossing
   const blocked = (s) => {
     const x = ex + dx * s, y = ey + dy * s, g = heightAt(map, x, y), z = ez + dz * s;
-    return z <= g || !!shotBlocked(map, x, y, z - g);
+    return z <= g || !!shotBlocked(map, x, y, z - g) || (outside && !!shieldOver(world, x, y, z));
   };
   const limit = Math.min(best, range);
   let prev = 0;

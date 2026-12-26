@@ -7,11 +7,10 @@ import { shipOver } from '../../core/ship.js';
  */
 export function createShipSounds({ E, S, at }) {
   const K = S.strikes.ship;
-  let ship = null; // over the current map
+  let ship = shipOver({ w: 0, h: 0 }); // the current map's own from the first update on
 
   /** Calls play(x, y, h) with a place in the ship's direction, near enough to be heard from anywhere on the map. */
   function aloft(play) {
-    if (!ship) return;
     const dx = ship.x - E.L.x, dy = ship.z - E.L.y, k = K.far / Math.hypot(dx, dy, ship.y);
     play(E.L.x + dx * k, E.L.y + dy * k, ship.y * k);
   }
@@ -19,6 +18,9 @@ export function createShipSounds({ E, S, at }) {
   return {
     /** Every frame. */
     follow(world) { ship = shipOver(world.arena); },
+
+    /** Where the ship is. */
+    place: () => ship,
 
     /** The muted thump of the ship's guns, or softer, of something let go. */
     thump(gain, rate = 1) {
@@ -30,7 +32,7 @@ export function createShipSounds({ E, S, at }) {
       });
     },
 
-    /** An aircraft leaving the ship, `wait` s before its pass. */
+    /** Aircraft leaving the ship, heard for `wait` s. */
     takeOff(wait) {
       aloft((x, y, h) => {
         const v = at(x, y, 'sky', 3, wait + 1, { h, occlusion: false });
@@ -40,7 +42,6 @@ export function createShipSounds({ E, S, at }) {
 
     /** The point a falling thing is heard from: its impact at (x, y), moved toward the ship it comes from. */
     falling(x, y) {
-      if (!ship) return [x, y];
       const [nx, ny] = norm(ship.x - x, ship.z - y);
       return [x + nx * K.lean, y + ny * K.lean];
     },

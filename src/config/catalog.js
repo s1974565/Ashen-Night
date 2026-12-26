@@ -2,7 +2,7 @@
 // (worldgen.js for generation, maps.js for collision/destruction, render.js / visuals.js / fx.js for looks, audio in audio.js).
 
 /** Biomes: the look and generation recipe of a whole battlefield. */
-export const BIOMES = ['ashplain', 'township', 'badlands', 'farmland', 'industrial', 'metro', 'frost'];
+export const BIOMES = ['ashplain', 'township', 'badlands', 'farmland', 'industrial', 'metro', 'frost', 'hive'];
 
 /** Settlement types worldgen can lay out (roads, buildings, yards, props). */
 export const SETTLEMENTS = ['outpost', 'village', 'town', 'city', 'industrial', 'farmstead', 'mining', 'ruins'];
@@ -35,6 +35,8 @@ export const OBSTACLE_SHAPES = {
   minemouth: 'box', wreck: 'box', car: 'box', bus: 'box', truck: 'box',
   // walls and cover
   wall: 'box', fence: 'box', sandbag: 'box', bunker: 'box', watchtower: 'box', crate: 'box', haystack: 'circle', billboard: 'box',
+  // grown by the swarm: rib is one foot of an arch over a way (only the foot stands in it), scutes a low row of plates to hide behind
+  spire: 'circle', eggs: 'circle', rib: 'circle', scutes: 'box',
 };
 
 /**
@@ -49,7 +51,7 @@ export const OBSTACLE_MATERIAL = {
     tower: 'metal', pylon: 'metal', turbine: 'metal', chimney: 'brick', warehouse: 'metal', factory: 'metal', crane: 'metal',
     piperack: 'metal', wagon: 'metal', container: 'metal', rig: 'metal', conveyor: 'metal', minemouth: 'rock', wreck: 'metal',
     car: 'metal', bus: 'metal', truck: 'metal', wall: 'concrete', fence: 'wood', sandbag: 'sand', bunker: 'concrete',
-    watchtower: 'wood', crate: 'wood', billboard: 'metal',
+    watchtower: 'wood', crate: 'wood', billboard: 'metal', spire: 'chitin', eggs: 'ichor', rib: 'chitin', scutes: 'chitin',
   },
   style: {
     house: { cottage: 'wood', timber: 'wood', prefab: 'metal', farmhouse: 'wood' }, barn: { metal: 'metal' }, church: { wood: 'wood' },
@@ -66,6 +68,7 @@ export const obstacleMaterial = (kind, style) => OBSTACLE_MATERIAL.style[kind]?.
 export const DECOR_LIST = [
   'lamp', 'barrel', 'debris', 'stump', 'sign', 'cable', 'grass', 'rubble', 'crop', 'flowers', 'bench', 'hydrant',
   'trafficlight', 'mailbox', 'trash', 'puddle', 'neon', 'powerpole', 'haybale', 'log', 'skeleton', 'cone', 'tire', 'reeds',
+  'egg', 'resin', 'root', 'husk',
 ];
 
 /** Zone kinds in map.zones (named areas for HUD popups, minimap labels, audio ambience). */

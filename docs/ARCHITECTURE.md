@@ -31,23 +31,23 @@ src/text/       index (`T`, setLanguage, worded), ko/ and en/: world (names of t
 src/config/     game, enemies, swarm, missions, opening, strikes, weapons, abilities, economy, allies, maps (collision, destruction, navigation), worldgen, catalog (shared ids),
                 render, props, visuals (units), fx (effects), audio (SOUND), controls (keys, settings), ui, loading
 src/core/       math, geom, rng, noise, heap, spatial (grid), events (queue), tasks (step generators), perf (log), storage, unlocks (which modes are open), campaign, arsenal (strikes at their upgrade levels), health (how hurt the player is), ship, opening (the path of the first drop)
-src/sim/        world (create, step), player, finds (caches and places walked into), perks (and mechs in reserve), aim, combat, enemies, allies, squad/ (their minds), calls (strike codes and strikes), salvo (where and when what they drop lands),
+src/sim/        world (create, step), player, finds (caches and places walked into), perks (and mechs in reserve), aim, combat, enemies, shields (over large bases), allies, squad/ (their minds), calls (strike codes and strikes), salvo (where and when what they drop lands),
                 player/ (guns: main guns and rockets; jump), combat/ (armour, bullets, blasts, damage, burning),
                 sentries (turrets), wing (flying escorts), supply (stations, the replacement mech),
                 sites (what has to be held), crowd (many climbing out together), salvage (the night's parts), spawn (where machines appear),
                 terrain (what others import of terrain/), nav + nav/ (flow field: the ground, the spreading, the ways). `x.js` beside a folder `x/` is its front door: others import only that
-src/sim/director/   objectives, packs, assault, garrison (what is dug in around a nest), ambush, bases, giant, endless, defence, care (of what is held), convoy, sides, picks, extract, storm, dawn, result
+src/sim/director/   objectives, packs, assault, garrison (what is dug in around a nest), ambush, bosses, bases, giant, endless, defence, care (of what is held), convoy, sides, picks, extract, storm, dawn, result
 src/sim/enemies/    one file per way of fighting; senses (targets), body (states, timers), heavies (nest, colossus, giant)
 src/sim/terrain/    obstacles (index and queries), collision, destruction, ground (heights, surfaces), walkable (nav raster, pocket repair)
 src/sim/worldgen/   index (pipeline, skirmish recipes), plan, roads, water, heightfield, bases, country (hamlets, farms between the
-                recipe's places), setpieces, landmarks, nature…, settlements/ (one file per type)
+                recipe's places), setpieces, landmarks, nature, hive (what the swarm grows on its own land)…, settlements/ (one file per type)
 src/story/      story (ink runner), reader (lines, choices, tags), consequences (story <-> missions), radio (lines)
 src/render/     renderer3d (entry), scenelook (what the map looks like now), projection, camera, lights, look, dawn (night turns to morning: only numbers move), bases (where a swarm base's pieces stand), post, resolution, gpu, warmup, materials, textures, backdrop (menu, 2D)…
-                terrain/, sky/, props/ (buildings, plants, vehicles, destruction), units/, models/ (swarm/: the bodies of the enemies), effects/ (combat/ and destruction/: one file per group of events), textures/ (generators, painter)
+                terrain/, sky/, props/ (buildings, plants, vehicles, what the swarm grows, destruction), units/, models/ (swarm/: the bodies of the enemies), effects/ (combat/ and destruction/: one file per group of events), textures/ (generators, painter)
 src/audio/      index (entry), engine + engine/ (mixer, room, places, voices, faders, muffle), playback (what plays in a voice), nodes, synth (bank), dsp, samples, worker,
                 one file per domain of sounds (creatures/, strikes/ and music/ hold the parts of the large ones)
 src/ui/         hud + hud/ (one file per part, events/ for what it does with each event), screens + screens/ (one per screen), loading, mapview, skirmish, perf, dom, page.html
-src/app/        main, loading, mission, input, language, shortcuts (?night=, ?skirmish=, ?defence, ?breach)
+src/app/        main, loading, mission, input, language, replays (nights of a finished story, played again), shortcuts (?night=, ?skirmish=, ?defence, ?breach)
 build.mjs, bundle.mjs   build of dist/index.html; the esbuild step shared with the dev pages
 test/           rule tests and browser tools: see test/README.md
 ```
@@ -56,7 +56,7 @@ test/           rule tests and browser tools: see test/README.md
 The same thing has a name in the code and often another on the screen; saved keys keep the older one.
 - free play: `skirmish` (its map and options), `endless` (its waves and score), `freeplay` (its screens). 자유 전투
 - defence: the three lines of gates. 방어선 사수; stand = line 방어선, site = gate 관문
-- giant: enemy `massif`, config `GIANT`, events and sounds `titan…` and `giant…`. 산괴; its strikes: `volley`. `colossus` is the boss of night 7. 거상
+- giant: enemy `massif`, config `GIANT`, events and sounds `titan…` and `giant…`. 산괴; its strikes: `volley`. It leads night 7; the `colossus` (거상) is its subordinate and comes in numbers
 - turret: `sentry`. 포탑; station: strike `resupply`, sim `supply`. 보급 기지
 - base: a place of the swarm. 기지; pack: a crowd that travels together. 무리; assault: the large one. 대공세
 - main gun: `weapon` (WEAPONS). 주무기; ability: what the mech learns (ABILITIES). 능력; job: what a strike is for (JOBS). 역할
@@ -72,7 +72,7 @@ The same thing has a name in the code and often another on the screen; saved key
 - Models scale from `radius` and `height` of `ENEMIES` / `ALLIES`, so a size changed in config changes everywhere.
 
 ## World (`sim/world.js`)
-`buildWorld(missionId, opts)` is the step generator, `createWorld` the same in one go (tests). `missionId`: 1..7, `'skirmish'`, `'defence'` (three lines of gates to hold; night 4 is a short one) or `'breach'` (three of the swarm's to break through; night 6 is a lighter one).
+`buildWorld(missionId, opts)` is the step generator, `createWorld` the same in one go (tests). `missionId`: 1..7, `'skirmish'`, `'defence'` (three lines of gates to hold; night 4 is a short one) or `'breach'` (three of the swarm's to break through, with bases before each and the giant after the second; night 6 is a lighter one).
 opts: `seed, difficulty, loadout, upgrades, weapon, abilities` (ids; all of them when left out), `mods` (story effects), `map` (a ready one), `skirmish` {biome, settlement, size, weather, time}.
 `stepWorld(world, input, dt)` advances one step.
 
@@ -96,12 +96,14 @@ wings    [{id, def, life, maxLife, up, gone, kills, yaw, x, y, craft: [{id, phas
 bigEnemies [enemies too large for one grid cell]     stats.killsBy {player, ally, wing, sentry, strike, env}
 dawn     {t, left, quiet} | null     set once nothing new comes: the rest has to fall, no defeat any more, then 'won'; quiet: s since one fell
 bases    [{id, size 'small'|'medium'|'large', def (row of BASES.sizes), name, x, y, r, core (enemy 'nest'), furnaces [enemy 'furnace'], lit (how many burn),
-          state 'active'|'quiet'|'done', raidT}]     bonus targets that send packs of their own; core.screened: nothing gets through while a furnace burns
+          state 'active'|'quiet'|'done', raidT, shield {r, h, ground, hp, maxHp, locked, touchT} | null}]     bonus targets that send packs of their own;
+          core.screened: nothing gets through while a furnace burns; shield (`sim/shields.js`): the dome over a large one, shot down first (enemy.sheltered: it stands in one)
 barriers [{kind 'gate', hostile true, name, line, x, y, half, radius, hp, maxHp (its furnaces' together), flash, sealed (its line's turn has not come), dead (open), furnaces, lit}]
           the swarm's gates, no `structures`: shots, strikes and the swarm pass, the player's side does not
-breach   {lines [{name, y, gates [barrier]}], index (the line that stands; lines.length: the base lies open), lull (s), base (of bases)} | null
+breach   {lines [{name, y, gates [barrier], bases}], index (the line that stands; lines.length: the base lies open), lull (s), base (the large one, of bases), assaultT, bigT, dropT (s to the next assault, big machines, allies)} | null
 frontier y | null     nobody on the player's side gets north of it, on the ground or in the air; nothing they call down stands there
-packs    {pool, strays, next, left, turn}     the stream saved up for the next pack     giant {state 'waiting'|'coming'|'here'|'gone', t, enemy, volleys…} | null     its visits; while 'coming' the enemy is `abroad`, beyond the border, and `world.boss` is not it yet
+packs    {pool, strays, next, left, turn}     the stream saved up for the next pack     giant {state 'waiting'|'coming'|'here'|'gone', t, enemy, volleys, escort, more…} | null     its visits; while 'coming' the enemy and its escort are `abroad`, beyond the border: not among `bosses(world)` yet
+boss | null     the one of `bosses(world)` that the boss bar and the music follow: the giant before any other, the next one when it falls     bossNext {attack: time} keeps several bosses from firing at once
 structures [{kind, name, x, y, radius, half (gates), hp, maxHp, flash, sealed, walled, care? (how it is held: sim/director/care.js)}]
 defence   {stands [{name, sites, heads, rally}], index, phase 'hold'|'fallback', t, total} or null; heads [[x, y]], rally [x, y] or null
 trucks   [{x, y, radius, hp, maxHp, state, flash, n}]
@@ -115,7 +117,7 @@ held     s dawn is late, because a line was being given up while the last assaul
 swarm    × the machines that come (a setting, may change in the middle of a fight): `crowding` and `handful` apply it; each enemy's `worth` is what its kill pays, ×
 arsenal  {strike id: its definition at the player's upgrade level}: in a fight, a strike's numbers are read here and not in STRIKES
 picks    {options [{id, name, desc}], t} | null     perks {id: level}                     free play
-boss | null, wreck {x, y, t} | null, respawn {x, y, t, total} | null, opening {t (s since it began), rate, yaw} | null, reinforce (count), decals [{x, y, r, enemy?}]
+wreck {x, y, t} | null, respawn {x, y, t, total} | null, opening {t (s since it began), rate, yaw} | null, reinforce (count), decals [{x, y, r, enemy?}]
 call     {entered [], entryT (s until a part-entered code lapses), ready id | null, loadout [], cooldowns {id: s}}
 forEnemiesNear(x, y, r, fn), inArena(x, y, margin)
 ```
@@ -163,16 +165,17 @@ no walkable pocket sealed off and keeps every anchor clear.
 so a payload must never have a field called `type` (hence `enemy`, `allyType`, `kind`). Add fields freely, do not rename.
 
 - Player: `shot{x,y,mode,side}` (side: 1 right barrel, -1 left, 0 the sidearm) `reload{x,y,gun}` (the last shot of a magazine) `reloaded{x,y,gun}` `rocketSalvo{x,y,count}` `dash{x,y,mode}` `jump{x,y,mode,height}` `land{x,y,mode,height,impact,surface,material}` `shove{x,y,enemy,blocked}`
-  `footstep{x,y,mode,surface,material,height}` `hurt{amount,frac,x,y,friendly,fromX,fromY}` `eject` `embark` `pilotDown` `reinforce{x,y,left}` `reinforceGain{left}` `dropRelease{x,y}` `dropBrake{x,y}` `dropLand{x,y,mode,surface}` (the opening drop) `resupplied{x,y}` (stepping into a station) `supplyEnd{x,y,r}`
-- Hits: `hit{x,y,z,owner,enemy,crit,part,bounce,rocket? | wall | ground}` `kill{x,y,id,enemy,radius,owner,crit,source,kx,ky (the knock it died of),burning}` `explosion{x,y,radius,big,source,owner}`
+  `footstep{x,y,mode,surface,material,height}` `hurt{amount,frac,x,y,friendly,fromX,fromY}` `eject` `embark` `pilotDown` `reinforce{x,y,left}` `reinforceGain{left,n}` `dropRelease{x,y}` `dropBrake{x,y}` `dropLand{x,y,mode,surface}` (the opening drop) `resupplied{x,y}` (stepping into a station) `supplyEnd{x,y,r}`
+- Hits: `hit{x,y,z,owner,enemy,crit,part,bounce,rocket? | wall | ground}` `kill{x,y,id,enemy,radius,owner,crit,source,kx,ky (the knock it died of),burning}` `explosion{x,y,radius,big,source,owner,lift? (height of a blast on a base's shield)}`
   `impact{x,y,r,source}`
-- Codes and strikes: `codeKey{dir,step}` `codeOk{id}` `codeFail` `codeCancel` `throw{id,x,y}` `beacon{id,x,y,dirX,dirY}` `pod{id,x,y,big}`
+- Codes and strikes: `codeKey{dir,step}` `codeOk{id}` `codeFail` `codeCancel` `throw{id,x,y,tx,ty,dirX,dirY,flight}` (where its beacon will land, in `flight` s) `beacon{id,x,y,dirX,dirY}` `pod{id,x,y,big}`
   `field{id,x,y}` `fieldEnd` `jet{id,pass,x0,y0,x1,y1,dur,lead}` (one for each pass: the way of the middle of its planes, `rowRuns` in `sim/salvo.js` has theirs) `strafe{id,x,y}` `rail{id,x,y}` `emp{id,x,y,r}` `shieldUp{id,x,y,r}` `shieldHit` `sentryShot{id,x,y,aim,kind,spin,town}` `wingUp{id,name,count}` `wingShot{id,x,y,z,aim}` `wingLeave{id,name,kills}` `sentryEnd{x,y,name,kind,kills,town,place,cause 'spent'|'lost'|'replaced'|'left'}`
-- Enemies: `spawn{x,y,enemy}` `telegraph{kind,x,y,r,source,t}` `enemyShot{x,y,z,enemy}` (mortars add `lob,tx,ty`) `leap{x,y,tx,ty}`
-  `fuse{x,y,r,t}` `charge{x,y,enemy,phase}` `summon` `bossArrive` `flank{x,y,n,side}` `burrow{x,y,r,t,phase 'warn'|'emerge',n}`
+- Enemies: `spawn{x,y,enemy}` `telegraph{kind,x,y,r,source,t,enemy (whose it is)}` `enemyShot{x,y,z,enemy}` (mortars add `lob,tx,ty`) `leap{x,y,tx,ty}`
+  `fuse{x,y,r,t}` `charge{x,y,enemy,phase}` `summon` `bossArrive{x,y,enemy,spots [[x,y]] (one for each that comes)}` `flank{x,y,n,side}` `burrow{x,y,r,t,phase 'warn'|'emerge',n}`
 - Swarm: `pack{a,x,y,n}` (n set off together, a: seen from the player) `baseAlert{id,name,size,x,y}` (first time the player comes near)
   `raid{id,name,size,x,y,a,n}` (a pack leaves a base) `coreBared{id,name,size,x,y}` (its last furnace is out, the core can be hurt) `baseDown{id,name,size,x,y,r,salvage,score}`
-  `furnaceDown{name (of the gate or base it fed),x,y,left,of}` `titanWarn{x,y,a,t}` (the giant shows on the horizon, t s before it crosses the border; then `bossArrive{x,y,enemy}`)
+  `shieldWear{id,x,y,z,owner,amount,left (share),locked}` (a base's shield was hit) `shieldTouch{id,x,y,z}` (the player leans on it) `shieldDown{id,name,size,x,y,r,h}`
+  `furnaceDown{name (of the gate or base it fed),x,y,left,of}` `titanWarn{x,y,a,t}` (the giant shows on the horizon, t s before it crosses the border; then `bossArrive`)
   `giantHurt{x,y,enemy,slabs,left}` (a slab of its hull broke away) `volley{x,y,kind,tx,ty,t}` (it opens a burst of its strikes; every round has its `telegraph`, whose source is the kind)
 - Allies: `allySpawn{x,y,allyType,id,name}` `allyShot{x,y,z,ally,allyType,aim}` `allyReload{x,y,ally,allyType}` `allyHit` `allyDown{x,y,id,allyType,name}`
   `allyCallout{id,kind,x,y,name,allyType}` (kind 'contact', 'moving', 'reloading', 'man down', 'thanks', 'big one')
@@ -181,7 +184,7 @@ so a payload must never have a field called `type` (hence `enemy`, `allyType`, `
 - Mission: `dawn{left}` `assault{x,y,a,n,t,phase 'warn'|'pour',pour,horde}` `wave{n | spawn,count}` `waveIncoming{n,t}` `breather{n,t}` `surge{n}` `structureHit{x,y,kind,name}` `structureDown{x,y,kind,name}` `truck` `truckLost` `truckSafe`
   `sideStart` `sideDone{…, reward}` (the reward as it turned out) `sideFail` `extractCall` `extractArrive` `extracted{score}` `extractFail` `picksOffer{options,t}` `picked{id,name,level}` `missionWon`
   `gateWarn{name,share,x,y}` `lineFall{line,name,next,x,y,t}` `lineReady{line,name}` (defence)
-  `lineBreak{index (lines broken by now),name,next (line or base),x,y (the gate that opened),last}` `barrierTouch{x,y}` (the player leans on a screen) (breach)
+  `lineBreak{index (lines broken by now),name,next (line or base),x,y (the gate that opened),last}` `barrierTouch{x,y}` (the player leans on a screen) `allyDrop{x,y,n}` (pods at the rally point) (breach)
 
 ## Render, audio and ui entry points
 - `createRenderer(canvas, {quality, checkShaders})` -> `prepare()`, `buildScene(world)` (see Loading), `frame(world, view, dt)`,
@@ -241,6 +244,8 @@ Reading the size of an element between style writes forces a layout: `project()`
 (`shipOver(arena)` with its ports) and how things come down (`onWay`, `progress`, `flightTime`; numbers in `config/ship.js`). Effects draw all of it
 through `effects/fromship.js`, pod models and sounds use the same helpers. A new strike picks a port and a way there and never falls from
 the empty sky. `ctx.env.ship {fire, charge}` tells the ship's model (`sky/ship.js`) what it is doing. The simulation does not know the ship.
+Strike planes are the exception to the port: `planFlight` (`core/flight.js`) brings them out of the haze on the ship's side, in on a wide turn onto the
+lane the simulation gives them and off on another; planes and their sound start at `throw` so that there is time for it.
 
 **Performance display.** `core/perf.js` records frame times, CPU sections, hitches (named by `PERF.notes`) and loading phases;
 `ui/perf.js` draws the overlay and writes the text report behind the copy buttons.

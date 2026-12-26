@@ -15,9 +15,9 @@ const GROUND = { ash: [92, 90, 88], grass: [70, 104, 56], dirt: [120, 98, 70], f
 const ROADS = { rail: ['#d8d0c0', 2, [6, 4]], highway: ['#ffd860aa', 1, [10, 8]], street: ['#ffffff44', 1, []], dirt: ['#e0c09055', 1, []] };
 const DECOR = { lamp: '#ffe070', crop: '#c8d060', grass: '#6a9a50', flowers: '#ff80c0', neon: '#ff40ff', reeds: '#a0c080', skeleton: '#ffffff', powerpole: '#a07040' };
 const OBSTACLES = Object.fromEntries(Object.entries({
-  '#2f6a2a': 'tree bush', '#8a807a': 'rock cliff boulder mesa icewall minemouth', '#d08850': 'house barn greenhouse kiosk', '#c07858': 'apartment', '#e0a060': 'shop',
+  '#2f6a2a': 'tree bush eggs', '#8a807a': 'rock cliff boulder mesa icewall minemouth spire rib', '#d08850': 'house barn greenhouse kiosk', '#c07858': 'apartment', '#e0a060': 'shop',
   '#f0e0b0': 'church', '#b08870': 'building', '#9aa8e0': 'highrise', '#b0b0d0': 'tower pylon turbine chimney crane', '#7090a0': 'silo watertower piperack wagon container rig conveyor',
-  '#5a7d90': 'factory', '#6a8898': 'warehouse', '#a0c0d0': 'tank', '#c8c060': 'wall fence sandbag bunker watchtower crate haystack billboard', '#e04848': 'car bus truck gasstation', '#704030': 'wreck ruin',
+  '#5a7d90': 'factory', '#6a8898': 'warehouse', '#a0c0d0': 'tank', '#c8c060': 'wall fence sandbag bunker watchtower crate haystack billboard scutes', '#e04848': 'car bus truck gasstation', '#704030': 'wreck ruin',
 }).flatMap(([color, kinds]) => kinds.split(' ').map((kind) => [kind, color])));
 
 /** A mission that brings its own recipe: the nights and modes with lines of gates. */

@@ -9,18 +9,18 @@ export const FX = {
    */
   quality: {
     // detail: a second, domain-warped noise layer in the fire and smoke shaders (one extra texture read per pixel);
-    // haze: share of the lingering battlefield haze each blast leaves behind
+    // haze: share of the lingering battlefield haze each blast leaves behind; shieldHits: rings a base's shield shows at once
     low: {
       fire: 1400, smoke: 1100, splash: 700, sparks: 2200, debris: 160, lights: 2, ash: 500, ripples: 300, birds: 40, burners: 8, motes: 40,
-      emitScale: 0.5, detail: false, haze: 0.5,
+      emitScale: 0.5, detail: false, haze: 0.5, shieldHits: 4,
     },
     medium: {
       fire: 2600, smoke: 2400, splash: 1500, sparks: 5400, debris: 420, lights: 4, ash: 1100, ripples: 700, birds: 96, burners: 16, motes: 90,
-      emitScale: 0.8, detail: true, haze: 1,
+      emitScale: 0.8, detail: true, haze: 1, shieldHits: 6,
     },
     high: {
       fire: 4000, smoke: 3800, splash: 2400, sparks: 8400, debris: 640, lights: 5, ash: 1800, ripples: 1200, birds: 160, burners: 24,
-      motes: 140, emitScale: 1, detail: true, haze: 1,
+      motes: 140, emitScale: 1, detail: true, haze: 1, shieldHits: 8,
     },
   },
 
@@ -254,6 +254,24 @@ export const FX = {
       soot: '#37302b', embers: 7, rise: [30, 90], smoke: 1.3,
     },
     fall: { last: 3.4, blast: 0.55, most: 118, sparks: 22, dust: 12, pit: 0.75, fountain: 150 },
+  },
+
+  /**
+   * The energy shields over large bases (effects/shields.js; their size and strength: BASES). max: more than any map has; cells: how fine the
+   * hexagons are, under: how far the dome goes on below its foot (share of its radius); floor: as in giants.halo; hits: light rounds shown [a second, at once].
+   * look: gain of the inside of the cells, of the outline, of the seams and (within `foot` units of the ground) of the foot, seam: their width (0..1),
+   * behind: × what is seen from inside, dead: share of the cells that have gone out at the end, crack: gain of the seams around those. hit: a
+   * ring of `reach` units × its force; force: a hit of `at` hp counts 1. falter: below `from` of its strength it flickers. shard: the triangles
+   * of a dome that bursts: s from the top to the foot, s they scatter by, s each one flies, s until the last is gone.
+   */
+  shield: {
+    max: 2, cells: 11, under: 0.12, color: '#ff6a1f', hot: '#ffc98a', floor: 0.4, hits: [12, 5],
+    look: { body: 0.035, rim: 0.7, seam: 0.05, seamGain: 0.42, foot: 34, footGain: 0.22, behind: 0.45, dead: 0.85, crack: 1.1 },
+    hit: { life: 0.6, reach: 95, gain: 1.1 }, force: { at: 150, range: [0.45, 3.2] },
+    falter: { from: 0.45, rate: 11, depth: 0.7 },
+    shard: { spread: 0.45, scatter: 0.3, life: 1.5, last: 2.3, spin: 9, speed: 210, gravity: 260, gain: 0.5 },
+    spark: { count: 3, speed: [60, 220], side: 90, life: [0.25, 0.6], width: 1.3, gain: 2, flash: 16 },
+    burst: { sparks: 220, speed: [80, 360], life: [0.8, 2.2], width: 2, gravity: 220, flash: 1.1, wave: 2, shell: 1.5, light: 1.8, reach: 3 },
   },
 
   /**
@@ -526,15 +544,17 @@ export const FX = {
       canister: { width: 6, head: 22, gain: 1.7, thread: 0.3, flash: 0.6 },
       guide: { lead: 1.1, width: 1.6, gain: 0.9 }, // the thin beam that finds the spot before the sunlance or the lullaby: s before it, look
     },
-    // pool: planes in the air at once, on their way out and home too
-    jet: { altitude: 320, scale: 2.4, color: '#9ad8ff', engine: '#ffc070', contrail: '#9aa0a8', nav: ['#ff4040', '#40ff80'], navBlink: 1.4,
+    // altitude: over the highest ground under their lane; looks: points at which they feel for it, and for mountains as far as they fly in
+    // `beyond` s past its ends; pool: planes in the air at once, on their way in and off too; catchUp: 1/s at which they make up for frames
+    // that took too long
+    jet: { altitude: 320, looks: 20, beyond: 1, catchUp: 4, scale: 2.4, color: '#9ad8ff', engine: '#ffc070', contrail: '#9aa0a8', nav: ['#ff4040', '#40ff80'], navBlink: 1.4,
       pool: 16, roughness: 0.5, metalness: 0.6, glowGain: 3,
       // every: s between two puffs of a plane's contrail (bombers come in numbers); where the engines (`out` to either side) and the wingtips sit on each model; these and the sizes below × scale
       craft: { fighter: { every: 0.006, tail: 16, out: [0], wing: { back: 6, half: 19.5 } }, bomber: { every: 0.014, tail: 22, out: [-13, 13], wing: { back: 10, half: 29 } } },
       flame: { len: 30, width: 2.2, gain: 2, glow: 5, glowGain: 2.5 },
       navLight: { lift: 0.5, size: 1.6, gain: 2, on: 0.15, dim: 0.15 }, // on: lit share of a blink; dim: brightness in between
-      puff: { size: [4, 14], life: 2.5, drag: 0.5, drift: 5 },
-      far: { seconds: 0.45, segments: 6, width: 5, gain: 1.4, least: 0.006 } }, // the way behind it between the ship and its pass, in the strike's colour
+      puff: { size: [4, 14], life: 2.5, drag: 0.5, drift: 5, before: 0.6, after: 1.8, fade: 0.8 }, // from s before a plane's run until s after it, thinner over `fade` s at both ends
+      far: { seconds: 0.45, segments: 6, width: 5, gain: 1.4, least: 0.006, back: 1 } }, // the way behind it away from its lane, in the strike's colour; back: s it takes to glow again
     // glow, core: sizes of its light and the white in it; trail: s of its fall that glow behind it
     bomb: { fall: 0.9, width: 8, glow: 17, core: 6, gain: 1.5, trail: 0.12 },
     // Flying escorts between the ship and the player: the light under them and the way of `seconds` behind it, dark within `fade` s of
@@ -577,7 +597,7 @@ export const FX = {
   /** Falling ash around the camera: the share drawn is byWeather[weather] + byBiome[biome] (rain and snow come from render-ground). */
   ash: {
     box: 900, fall: 14, drift: 9, size: 2.4, maxPx: 5, color: '#b9b0a6', emberColor: '#ff8a3a', emberShare: 0.12,
-    byWeather: { ash: 1, clear: 0.15, fog: 0.15, rain: 0, snow: 0, storm: 0 }, byBiome: { ashplain: 0.45, industrial: 0.3, badlands: 0.15 }, fallback: 0.5,
+    byWeather: { ash: 1, clear: 0.15, fog: 0.15, rain: 0, snow: 0, storm: 0 }, byBiome: { ashplain: 0.45, industrial: 0.3, badlands: 0.15, hive: 0.15 }, fallback: 0.5,
   },
 
   /**
@@ -596,6 +616,8 @@ export const FX = {
     sand: { dust: '#a8925c', chunk: '#a8904e', shapes: ['chunk', 'leaf'], bounce: 0.12 }, // clods and torn sacking
     rock: { dust: '#7c766e', chunk: '#4e4a44', shapes: ['chunk'], bounce: 0.25 },
     ice: { dust: '#c8d6e0', chunk: '#b8d4e6', shapes: ['shard', 'chunk'], bounce: 0.3, glints: true },
+    chitin: { dust: '#5e5450', chunk: '#3a2e34', shapes: ['slab', 'shard'], bounce: 0.3 },
+    ichor: { dust: '#8a8c4a', chunk: '#6e7030', shapes: ['leaf', 'chunk'], bounce: 0.05 },
   },
   /** Kinds that shed glass glints whatever they are made of. */
   windowed: ['house', 'shop', 'apartment', 'highrise', 'building', 'church', 'greenhouse', 'kiosk', 'gasstation', 'car', 'bus', 'truck', 'watchtower'],

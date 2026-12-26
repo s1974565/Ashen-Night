@@ -1,6 +1,7 @@
 // Rounds and rockets in flight: they stop on enemies, cover and the ground.
 import { PLAYER, ENEMIES, ENEMY_AI } from '../../config/index.js';
 import { dist2, norm } from '../../core/math.js';
+import { shieldEntry, wearShield } from '../shields.js';
 import { shotBlocked, heightAt } from '../terrain.js';
 import { canHurt, hitFactor } from './armor.js';
 import { ignite } from './burning.js';
@@ -51,21 +52,22 @@ function glance(world, e) {
   if (e.post) e.post.alarm = true;
 }
 
-// the bullet being tested (one at a time, no closure per bullet): it, its path this step and whether it has stopped
-const SHOT = { world: null, b: null, x0: 0, y0: 0, z0: 0, dt: 0, dx: 0, dy: 0, len: 0, stopped: false };
+// the bullet being tested (one at a time, no closure per bullet): it, its path this step, how much of that is open (a shield may cross it) and
+// whether it has stopped
+const SHOT = { world: null, b: null, x0: 0, y0: 0, z0: 0, dt: 0, dx: 0, dy: 0, len: 0, open: 0, stopped: false };
 
 /**
  * Does the bullet's path this step meet e? Hits it at the point of contact; a round that kills may fly on (`pierce`), some also
  * through those it only wounds (`through`).
  */
 function meetBody(e) {
-  const { world, b, x0, y0, dx, dy, len } = SHOT;
-  if (SHOT.stopped || e.dead || b.struck?.includes(e)) return;
+  const { world, b, x0, y0, dx, dy, len, open } = SHOT;
+  if (SHOT.stopped || e.dead || e.sheltered || b.struck?.includes(e)) return;
   const def = ENEMIES[e.type], rr = b.radius + def.radius;
   const ex = e.x - x0, ey = e.y - y0, along = ex * dx + ey * dy, off2 = ex * ex + ey * ey - along * along;
   if (off2 >= rr * rr) return;
   const half = Math.sqrt(rr * rr - off2), at = Math.max(0, along - half);
-  if (at > len || along + half < 0) return;
+  if (at > open || along + half < 0) return;
   const aimed = b.z !== undefined, z = aimed ? SHOT.z0 + b.vz * (at / len) * SHOT.dt : 0;
   const foot = aimed ? heightAt(world.map, e.x, e.y) + (e.z || 0) : 0;
   if (aimed) { // over or under the body?
@@ -103,14 +105,24 @@ function meetBodies(world, b, dt) {
   SHOT.dt = dt;
   SHOT.dx = (b.vx * dt) / len;
   SHOT.dy = (b.vy * dt) / len;
+  const z0 = b.z === undefined ? -Infinity : SHOT.z0, entry = shieldEntry(world, SHOT.x0, SHOT.y0, z0, b.vx * dt, b.vy * dt, b.vz * dt);
   SHOT.len = len;
+  SHOT.open = entry ? len * entry.at : len;
   SHOT.stopped = false;
   world.forEnemiesNear(b.x, b.y, b.radius + len + ENEMY_AI.bigRadius, meetBody);
+  if (entry && !SHOT.stopped) meetShield(world, b, entry.base);
   return SHOT.stopped;
 }
 
+/** A round ends on a shield and wears it, one that burns with a second of its fire on top; what bursts does its part as a blast. */
+function meetShield(world, b, base) {
+  stopAt(b, SHOT.open);
+  const z = b.z === undefined ? base.shield.ground : SHOT.z0 + b.vz * SHOT.dt * (SHOT.open / SHOT.len);
+  if (!b.rocket) wearShield(world, base, b.damage + (b.burn ? b.burn.dps * b.burnMult : 0), b.x, b.y, z, b.owner);
+}
+
 const burst = (world, b) => explode(world, b.x, b.y, b.splash, b.blast, {
-  ap: b.ap, knock: b.knock, source: b.source, friendly: false, owner: b.owner, from: b.from, rocket: b.rocket,
+  ap: b.ap, knock: b.knock, source: b.source, friendly: false, owner: b.owner, from: b.from, rocket: b.rocket, wear: 1,
 });
 
 /** The height of the middle of a machine's body: what a rocket sent at it flies for. */

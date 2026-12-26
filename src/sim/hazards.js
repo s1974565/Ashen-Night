@@ -6,7 +6,7 @@ export function addHazard(world, h) {
   const total = Math.max(FAIRNESS.minTelegraph, h.t);
   const hz = { ...h, t: total, total, tick: 0 };
   world.hazards.push(hz);
-  world.events.emit('telegraph', { kind: h.kind, x: h.x, y: h.y, r: h.r, source: h.source, t: total });
+  world.events.emit('telegraph', { kind: h.kind, x: h.x, y: h.y, r: h.r, source: h.source, t: total, enemy: h.owner?.type });
   return hz;
 }
 

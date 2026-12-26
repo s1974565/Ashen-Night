@@ -1,9 +1,10 @@
 // Friendly strike visuals, each in the colour of its strike: beacons (beacons.js), strike areas, what falls and shines from the ship
 // (fromship.js), bombs, rail, lance, fields (stasis, napalm, resonance, shield, EMP), gun runs and the strike jets.
 import { ENEMIES, STRIKES, FX, SHIP } from '../../config/index.js';
-import { clamp, norm, TAU } from '../../core/math.js';
+import { clamp, lerp, norm, TAU } from '../../core/math.js';
 import { beaconSpot, throwPoint } from '../../sim/calls.js';
-import { laneHalf, landsAt, passSpeed } from '../../sim/salvo.js';
+import { jetRun, laneHalf, landsAt, passSpeed } from '../../sim/salvo.js';
+import { shieldTop } from '../../sim/shields.js';
 import { rgb, rand, count, NO_FLOOR } from './util.js';
 import { createBeacons } from './beacons.js';
 import { MARK } from './marks.js';
@@ -25,12 +26,12 @@ const reachOf = (def) => (def.spread ? def.spread + def.splash : def.seek ?? def
 /** Step generator: strike effects on the shared toolkit -> {handlers, draw(world, dt), dispose()}. */
 export function* buildStrikes(fx) {
   const { fireball, smokePuff, spark, sparkBurst, flash, puff, dustRing, transient, streaks, marks, domes, lights, discGround, outline, DUST } = fx;
-  const ground = fx.ground;
+  const ground = (x, z) => fx.ground(x, z) + (fx.world ? shieldTop(fx.world, x, z) : 0); // what falls ends on the shield of a base
   const em = fx.em;
   const C = { ...fx.C, fireTint: rgb(S.fire.color, X.fire.gain), fireGlow: rgb(S.fire.glowColor) };
   let shieldFlash = 0, barrel = 1, arsenal = STRIKES; // the player's own from the first frame on
   const fromShip = createFromShip(fx);
-  const beacons = createBeacons(fx);
+  const beacons = createBeacons(fx, ground);
   const jets = yield* buildJets(fx, fromShip), escorts = createEscorts(fx, fromShip);
 
   /**
@@ -66,9 +67,9 @@ export function* buildStrikes(fx) {
     if (q > 0 && (def.kind === 'lance' || def.kind === 'resonance')) fromShip.beam('lamp', b.x, g, b.y, G.width, colorOf(b.id), G.gain * q);
   }
 
-  /** Bombs under a bomber's path, falling for the last S.bomb.fall seconds before each impact. */
+  /** Bombs out of the bombers, falling under them for the last S.bomb.fall seconds before each impact. */
   function drawBombs(s, def) {
-    const B = S.bomb, c = colorOf(s.id), speed = passSpeed(def), alt = S.jet.altitude;
+    const B = S.bomb, c = colorOf(s.id), speed = passSpeed(def), top = jets.level(jetRun(s, def));
     for (let n = s.n; n < s.points.length; n++) {
       const tti = landsAt(def, n) - s.t;
       if (tti >= B.fall) break;
@@ -76,8 +77,8 @@ export function* buildStrikes(fx) {
       const [ix, iz] = s.points[n];
       const q = tti / B.fall;
       const px = ix - s.dirX * speed * tti, pz = iz - s.dirY * speed * tti;
-      const y = ground(px, pz) + alt * q * q;
-      const vy = (2 * alt * q) / B.fall;
+      const g = ground(ix, iz), y = lerp(g, top, q * q);
+      const vy = (2 * (top - g) * q) / B.fall;
       const back = Math.min(B.trail, B.fall - tti);
       streaks.add(px - s.dirX * speed * back, y + vy * back, pz - s.dirY * speed * back, px, y, pz, B.width, c, B.gain, 0.1);
       streaks.glow(px, y, pz, B.glow, c, B.gain);
@@ -156,7 +157,7 @@ export function* buildStrikes(fx) {
           marks.add(MARK.GLOW, f.x, g + TG.lift, f.y, 0, r, r, 0, c, 0.25 * fade, 0, 2);
           break;
         case 'fire': fx.flameField(f.x, f.y, g, r, fade, dt, S.fire, C.fireTint, C.fireGlow, f); break;
-        case 'lance': drawLance(f, r, g, fade, dt, c); break;
+        case 'lance': drawLance(f, r, ground(f.x, f.y), fade, dt, c); break;
         case 'resonance': {
           const R = S.resonance;
           for (let i = 0; i < R.rings; i++) {
@@ -290,7 +291,10 @@ export function* buildStrikes(fx) {
     beacon: (ev) => {
       const def = arsenal[ev.id];
       beacons.land(ev, def, colorOf(ev.id));
-      if (def.jet) jets.launch(ev, def);
+      if (def.jet && ev.free) jets.launch(ev, def, def.delay);
+    },
+    throw({ id, tx, ty, dirX, dirY, flight }) {
+      if (arsenal[id].jet) jets.launch({ id, x: tx, y: ty, dirX, dirY }, arsenal[id], flight + arsenal[id].delay);
     },
     jet: (ev) => jets.begin(ev, arsenal[ev.id]),
     strafe: strafeHit,

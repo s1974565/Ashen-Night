@@ -6,7 +6,7 @@ import { joinSquad } from './allies.js';
 /** One more (or `n` more) mechs in reserve. */
 export function gainReinforcement(world, n = 1) {
   world.reinforce += n;
-  world.events.emit('reinforceGain', { left: world.reinforce });
+  world.events.emit('reinforceGain', { left: world.reinforce, n });
 }
 
 /** What each perk level changes (PERKS in config/game.js); levels compound. */

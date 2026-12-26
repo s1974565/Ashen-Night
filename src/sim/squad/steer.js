@@ -3,6 +3,7 @@
 // a stuck ally detours sideways. resolveContacts is the hard safety net that runs after everyone has moved.
 import { ALLY_AI } from '../../config/index.js';
 import { angleDiff, clamp } from '../../core/math.js';
+import { heldAtShield } from '../shields.js';
 import { heldAtFrontier } from '../sites.js';
 import { overlapsObstacle, resolveObstacles } from '../terrain.js';
 
@@ -175,6 +176,7 @@ export function resolveContacts(world, list, dt) {
     a.x = clamp(a.x, T.edge, w - T.edge);
     a.y = clamp(a.y, T.edge, h - T.edge);
     heldAtFrontier(world, a, a.radius);
+    heldAtShield(world, a, a.radius);
     clearOfPlayer(world, a);
   }
   for (const a of list) a.speed = Math.hypot(a.x - a.ai.ox, a.y - a.ai.oy) / dt;

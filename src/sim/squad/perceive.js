@@ -4,6 +4,7 @@
 import { ALLY_AI, ALLY_CALLOUTS, ENEMIES } from '../../config/index.js';
 import { dist2, lerp } from '../../core/math.js';
 import { canHurt, penetration, softSpot } from '../combat.js';
+import { shieldMark } from '../shields.js';
 import { lineOfSight, shotBlocked } from '../terrain.js';
 import { callout } from './callouts.js';
 import { roll, setTarget, squadState } from './state.js';
@@ -111,7 +112,7 @@ export function perceive(world, a, def, g) {
   ai.close = q.close;
   ai.awayX = q.awayX;
   ai.awayY = q.awayY;
-  const target = def.rocket ? bestBlast() : q.target;
+  const target = (def.rocket ? bestBlast() : q.target) ?? shieldMark(world, a.x, a.y, def.range);
   if (target) {
     if (fresh) ai.react = roll(ai, def.reaction); // a beat to react
     ai.seenAt = world.time;

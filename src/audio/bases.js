@@ -1,7 +1,8 @@
 // What the swarm holds (sim/director/bases.js, furnaces.js): the roar of the furnaces and how one chokes out, the screen over a large
-// base's core tearing open, a base that wakes, sends its own and falls, the heavier the larger it is. The screens of its gates are in gates.js.
+// base's core tearing open, the energy shield over it (struck, leaned on, bursting), a base that wakes, sends its own and falls, the
+// heavier the larger it is. The screens of its gates are in gates.js.
 import { addBurst, addGrains, addModes, addThump, ad, Biquad, brownGen, scatter, wander } from './dsp.js';
-import { TAU } from '../core/math.js';
+import { TAU, lerp } from '../core/math.js';
 import { placedVoices, playScore } from './playback.js';
 import { LOW, mono } from './synth.js';
 
@@ -75,6 +76,13 @@ export function createBases({ E, S }) {
     on: {
       furnaceDown: (ev) => tell(B.furnaceDown, ev, ev.left ? undefined : B.lastFurnace),
       coreBared: (ev) => tell(B.coreBared, ev),
+      shieldDown: (ev) => tell(B.shieldDown, ev),
+      shieldTouch: (ev) => tell(B.shieldTouch, ev),
+      /** A zap where it was hit, the louder the harder; what the player shoots at it is never lost in the noise. */
+      shieldWear(ev) {
+        const { gain, full, others } = B.shieldWear, mine = ev.owner === 'player';
+        tell(B.shieldWear, ev, { gain: (mine ? 1 : others) * lerp(...gain, Math.min(1, ev.amount / full)), rate: 0.7 + 0.3 * ev.left });
+      },
       baseAlert: bySize(B.alert),
       raid: bySize(B.raid),
       baseDown: bySize(B.down),

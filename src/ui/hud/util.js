@@ -49,4 +49,3 @@ export const assaultCounts = (w) => (w.heads ? headShares(w) : [1]).map((share) 
 
 /** The boss while it stands, or null. */
 export const liveBoss = (w) => (w.boss && !w.boss.dead ? w.boss : null);
-export const bossName = (w) => ENEMIES[w.boss?.type ?? 'colossus'].name;

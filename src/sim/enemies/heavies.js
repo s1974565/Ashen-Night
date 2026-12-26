@@ -1,5 +1,5 @@
 // The big ones: the charger, the hives that breed, the colossus and the giant.
-import { ENEMY_AI as AI } from '../../config/index.js';
+import { ENEMY_AI as AI, GIANT } from '../../config/index.js';
 import { TAU } from '../../core/math.js';
 import { addHazard } from '../hazards.js';
 import { lob, ram } from './attacks.js';
@@ -113,8 +113,16 @@ const BOSS_ATTACKS = {
   },
 };
 
+/** Beyond the border: straight on along its valley. */
+function marchIn(e) {
+  steer.x = Math.cos(e.facing);
+  steer.y = Math.sin(e.facing);
+  steer.speed = GIANT.way.pace;
+}
+
 /** The colossus and the giant: `walk` them where they want to go (at the player) and use whichever attack is ready and fits. */
 export function boss(world, e, def, dt, walk = chase) {
+  if (e.abroad && e.state === 'move') return marchIn(e);
   const mult = e.hp < e.maxHp * def.enrage.below ? def.enrage.cooldownMult : 1;
   for (const k in e.cds) e.cds[k] -= dt * e.slow;
   if (e.state !== 'move') {
@@ -126,8 +134,9 @@ export function boss(world, e, def, dt, walk = chase) {
   if (!seen.ok) return;
   for (const id in BOSS_ATTACKS) {
     const attack = BOSS_ATTACKS[id], a = def[id];
-    if (!a || e.cds[id] > 0 || !attack.may(world, e, a)) continue;
+    if (!a || e.cds[id] > 0 || world.time < (world.bossNext[id] ?? 0) || !attack.may(world, e, a)) continue;
     e.cds[id] = a.cooldown * mult;
+    world.bossNext[id] = world.time + (AI.bossGap[id] ?? 0);
     setState(e, id, attack.go(world, e, a, def));
     return;
   }

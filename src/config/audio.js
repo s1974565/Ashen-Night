@@ -71,7 +71,7 @@ export const SOUND = {
   // minimum gap (s) between two plays of the same event type (`explosion:source`: of that source, apart from the other explosions)
   throttle: {
     enemyShot: 0.05, hit: 0.03, footstep: 0.08,
-    shieldHit: 0.07, telegraph: 0.06, allyHit: 0.12, allySpawn: 0.6, allyDown: 0.2, allyReload: 0.3, spawn: 0.18, strafe: 0.025,
+    shieldHit: 0.07, shieldWear: 0.07, telegraph: 0.06, allyHit: 0.12, allySpawn: 0.6, allyDown: 0.2, allyReload: 0.3, spawn: 0.18, strafe: 0.025,
     structureHit: 0.25, explosion: 0.02,
     impact: 0.04, ui: 0.03, hover: 0.05, charge: 0.12, leap: 0.1, obstacleHit: 0.035, shove: 0.07, 'shove:blocked': 0.15, chainBlast: 0.05, summon: 0.3,
     ignite: 0.11, 'explosion:mine': 0.08, 'explosion:autocannon': 0.05, 'explosion:stomp': 0.1,
@@ -364,6 +364,16 @@ export const SOUND = {
     furnaceDown: { range: 'huge', prio: 6, len: 4, score: [['furnaceChoke', 0.08, 0.7]] },
     lastFurnace: { gain: 1.5, rate: 0.88 },
     coreBared: { range: 'huge', prio: 7, len: 4, score: [['screenTear', 0.35, 1], ['blastSub', 0.95, 0.6, 0.8]] },
+    // level of a zap from the lightest hit to one of `full` hp, × those of others than the player; it sinks with the shield's strength
+    shieldWear: { range: 'large', prio: 2, len: 0.6, gain: [0.3, 0.8], full: 1500, others: 0.6, score: [['gateZap', 0, 1, 0.8]] },
+    shieldTouch: { range: 'tiny', prio: 2.5, len: 0.45, score: [['screenPush', 0, 0.5, 0.9]] },
+    shieldDown: {
+      range: 'huge', prio: 7, len: 5,
+      score: [
+        ['blastSub', 0, 1, 0.7], ['gateDown', 0, 1, 0.6], ['glassShatter', 0.03, 1, 0.55], ['glassShatter', 0.3, 0.8, 0.75], ['screenTear', 0.1, 0.8, 0.8],
+        ['glassShatter', 0.65, 0.5, 0.9], ['blastTail', 0.2, 0.7, 0.8],
+      ],
+    },
   },
   strikes: {
     whistle: 1.5, whistleEvery: 2.2, whistles: { barrage: {}, carpet: { f0: 2600, f1: 900 } }, // s a shell is heard falling at most, s between two of a salvo
@@ -375,7 +385,9 @@ export const SOUND = {
     flight: { range: 'huge', gain: 0.3, whine: 0.1, freq: 760, slide: 2.4, every: 0.11, rate: [0.75, 1.5] },
     beacon: { range: 'huge', land: 0.6, motif: 0.34, after: 0.3 },
     carpetRoll: 0.8, railCharge: 0.35, empHum: 0.18, lanceCharge: 0.25,
-    podFall: 0.5, podClang: 0.4, flybySteps: 24, jet: 0.8, jetHeight: 260, dopplerMin: 0.7, dopplerMax: 1.45, gatling: 0.75,
+    podFall: 0.5, podClang: 0.4, jet: 0.8, dopplerMin: 0.7, dopplerMax: 1.45, gatling: 0.75,
+    // s between two points at which a plane is heard, how high over its lane it flies (units), s it is heard after its run, s it takes to fall silent
+    flyby: { step: 0.1, height: 260, after: 3, fade: 0.8 },
     planes: { strafe: { gain: 1, rate: 1.1 }, airstrike: { gain: 1.35, rate: 0.62 } }, // × the jets' level and pitch, per strike: a bomber drones deep, a fighter whistles past
     strafeHit: 0.45, railMuffle: 500,
     // a shot of the rail gun: [sample, level, pitch], and how much lower each of the three is than the one before
@@ -401,6 +413,7 @@ export const SOUND = {
     chip: {
       stone: 'chipStone', rock: 'chipStone', brick: 'chipBrick', concrete: 'chipStone', wood: 'chipWood', metal: 'chipMetal',
       glass: 'chipGlass', foliage: 'chipFoliage', hay: 'chipFoliage', ice: 'chipIce', sand: 'chipSand',
+      chitin: 'chipWood', ichor: 'chipFoliage',
     },
     glassy: ['house', 'shop', 'apartment', 'highrise', 'building', 'church', 'kiosk', 'gasstation', 'greenhouse', 'car', 'bus', 'truck'],
     vehicles: ['car', 'bus', 'truck', 'wreck'],
@@ -451,6 +464,7 @@ export const SOUND = {
       industrial: { wind: 0.25, industrial: 0.55, city: 0.1 },
       metro: { wind: 0.25, city: 0.5, howl: 0.1 },
       frost: { wind: 0.45, howl: 0.55 },
+      hive: { wind: 0.4, howl: 0.35, ash: 0.15 },
     },
     zone: {
       forest: { forest: 0.6, crickets: 0.15 }, lake: { water: 0.5, frogs: 0.3 }, river: { water: 0.6, frogs: 0.2 },
@@ -505,7 +519,7 @@ export const SOUND = {
     rise: 1.2, fall: 0.07, // intensity per s
     heat: {
       kill: 0.004, explosion: 0.03, hurt: 0.06, bossArrive: 0.6, wave: 0.3, surge: 0.15, assault: 0.3, chainBlast: 0.08, collapse: 0.03,
-      extractArrive: 0.1, gateWarn: 0.12, lineFall: 0.6, lineBreak: 0.4, furnaceDown: 0.06, coreBared: 0.3, baseAlert: 0.12, baseDown: 0.2,
+      extractArrive: 0.1, gateWarn: 0.12, lineFall: 0.6, lineBreak: 0.4, furnaceDown: 0.06, coreBared: 0.3, shieldDown: 0.3, baseAlert: 0.12, baseDown: 0.2,
     },
     stingGap: 3, // s: the same stinger twice within this plays once (extracted + missionWon)
     heatDecay: 0.1,

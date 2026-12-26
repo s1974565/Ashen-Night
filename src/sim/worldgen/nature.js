@@ -7,6 +7,7 @@ import { TAU } from '../../core/math.js';
 import { warped, fbm } from '../../core/noise.js';
 import { M, W, cellIndex, outside, inArena, perArea, perEdge } from './context.js';
 import { hAt } from './heightfield.js';
+import { growHive } from './hive.js';
 import { place, compound, commitCompound, addDecor, strew } from './place.js';
 import { polyLength, alongPoly } from './grid.js';
 
@@ -175,6 +176,7 @@ export function* growNature(ctx) {
   leftovers(ctx);
   iceRidges(ctx);
   yield* rocks(ctx);
+  if (ctx.biomeId === 'hive') yield* growHive(ctx);
   yield* forests(ctx);
   yield* bushes(ctx);
   yield* groundCover(ctx);

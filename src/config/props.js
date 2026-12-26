@@ -84,6 +84,8 @@ export const PROPS = {
     rubber: [0x161617, 0.8, 0, 'plain'], hazard: [0xd8ae2e, 0.6, 0.1, 'stripes'], snow: [0xdfe6ee, 0.8, 0, 'plain'],
     soil: [0x4a3c30, 0.97, 0, 'plain'], rubble: [0x5d5952, 0.95, 0, 'rock'], charred: [0x171615, 0.95, 0.1, 'plain'],
     bone: [0xcdc5b0, 0.7, 0, 'plain'], ice: [0xaabdc6, 0.18, 0.05, 'rock'], chain: [0x9aa3ab, 0.5, 0.6, 'chainlink'],
+    // grown by the swarm
+    chitin: [0x6e4644, 0.42, 0.1, 'plain'], sinew: [0x8a6a5c, 0.6, 0, 'bark'], eggshell: [0xa09a68, 0.38, 0, 'plain'], resin: [0x6a5a20, 0.14, 0.1, 'plain'],
     billboard: [0xffffff, 0.6, 0, 'billboard'], ceramic: [0xe8e6e0, 0.25, 0, 'plain'],
     // glows: emissive (colour x intensity), drawn in the same material so they cost no extra draw calls
     lamp: [0xffc27a, 0, 0, 'glow', 5], warmGlow: [0xffb35c, 0, 0, 'glow', 2.4], coolGlow: [0xcfe4ff, 0, 0, 'glow', 2.6],
@@ -91,6 +93,7 @@ export const PROPS = {
     tail: [0xff3020, 0, 0, 'glow', 2.6], medical: [0x5ff0dc, 0, 0, 'glow', 2.2], allyGlow: [0x46d8ff, 0, 0, 'glow', 3.2],
     enemyGlow: [0xff7a1f, 0, 0, 'glow', 3.4], traffic: [0xffffff, 0, 0, 'traffic', 4], screen: [0xffffff, 0.3, 0, 'billboard', 1.4],
     fireGlow: [0xff7a2a, 0, 0, 'glow', 3], cacheGlow: [0x59e6ff, 0, 0, 'pulse', 3.4],
+    hiveGlow: [0x8ca62c, 0, 0, 'glow', 0.32], broodGlow: [0xb4c84a, 0, 0, 'pulse', 1.1],
   },
   // procedural pattern scales (units): brick course, siding board, rib pitch, panel grid, roof rows, plank width
   pattern: { brick: [5, 2], siding: 2.6, rib: 2.2, panel: [36, 28], shingle: [4, 2.8], tile: [3.6, 3.2], plank: 3.4, stone: [9, 5],
@@ -134,7 +137,8 @@ export const PROPS = {
   },
   // biome cover on up-facing surfaces (snow, dust, ash) and grime: [colour, amount]
   cover: { frost: [0xe3eaf2, 0.9], badlands: [0xa6825a, 0.5], ashplain: [0x8b8b8d, 0.42], township: [0x77736c, 0.18],
-    farmland: [0x7b7056, 0.15], industrial: [0x5d5a55, 0.3], metro: [0x6a6a6c, 0.15], legacy: [0x7d7c7c, 0.28] },
+    farmland: [0x7b7056, 0.15], industrial: [0x5d5a55, 0.3], metro: [0x6a6a6c, 0.15], hive: [0x5c5a34, 0.3],
+    legacy: [0x7d7c7c, 0.28] },
   coverSnowWeather: 0.6, snowCover: [0.78, 0.8, 0.84], // extra cover when it is snowing, and its colour (linear)
   wetWeather: { rain: 1, storm: 1.2 }, // wetness (darker, glossier) per weather kind x intensity
   traffic: { period: 9, amber: 0.12 }, // traffic lights cycle green -> amber -> red; amber share of the cycle
@@ -147,13 +151,13 @@ export const PROPS = {
   collapse: {
     crumble: { dur: 1.6, refHeight: 150, durScale: [0.7, 2.2], tilt: 0.22, spread: 0.32, shake: 1.8, smallDur: 0.6, smallBelow: 40 },
     topple: { dur: 1.35, refHeight: 200, durScale: [0.7, 1.6], linger: 6, sink: 2.5,
-      kinds: ['tree', 'watertower', 'pylon', 'turbine', 'chimney', 'crane', 'silo'], lying: ['tree'] }, // lying: stay where they land
+      kinds: ['tree', 'watertower', 'pylon', 'turbine', 'chimney', 'crane', 'silo', 'spire', 'rib'], lying: ['tree'] }, // lying: stay where they land
     burst: { dur: 0.9, hop: 16, roll: 0.42, kinds: ['car', 'bus', 'truck', 'wreck'] },
     appear: { dur: 0.9, crumbleDelay: 0.55, toppleDelay: 1.1, burstDelay: 0.5 }, // rubble rises while the object goes down (delays × its duration)
     // seconds a fresh rubble pile smokes / burns (plainFire: share of it for kinds that are not explosive); rate: smoke at the
     // start and the end; never: kinds that leave no smoke; height, spread × the pile's
     smolder: { smoke: 25, fire: 9, plainFire: 0.4, rate: [1, 0.3], fireRate: 0.8, height: 0.8, spread: 0.8, maxSpread: 120,
-      light: { height: 20, intensity: 1.3, distance: 1.2 }, never: ['tree', 'bush', 'fence', 'pylon', 'sandbag', 'crate', 'kiosk', 'wall'] },
+      light: { height: 20, intensity: 1.3, distance: 1.2 }, never: ['tree', 'bush', 'fence', 'pylon', 'sandbag', 'crate', 'kiosk', 'wall', 'spire', 'eggs', 'rib', 'scutes'] },
     forget: 10, // seconds a collapse waits for its rubble entry
     poll: 0.2, // seconds in which every obstacle's hp is polled once (for damage without an event)
     // rubble is written into preallocated meshes ("pages") per chunk: pages made while loading and vertices per page, per kind;
@@ -185,6 +189,12 @@ export const PROPS = {
     leaves: { broad: [0x4a6a34, 0x557538, 0x5e7a3a, 0x46602f], birch: [0x7a9640, 0x8aa246, 0x96a84a, 0x6e8a3c],
       pine: [0x2f4a30, 0x35502f, 0x2a422c], green: [0x405c30, 0x4a6634, 0x3a5230], dry: [0x7a6c44, 0x857650, 0x6e6440], snow: [0x2e4a34, 0x34503a] },
   },
+  // what the swarm grows (render/props/hive.js). tones: of the shells, bone: of the ribs; half sizes and height the instanced models are made at;
+  // the rib: how far it reaches over the way, how far it swings out first
+  hive: {
+    tones: [0xffffff, 0xc8b4c0, 0xe6d8c4, 0xb4a4b4], shells: [0xffffff, 0xe8dcc0, 0xd8dcb0], bone: 0xf0dcc8, husk: 0xc8a488,
+    spire: { W: 28, D: 28, H: 300 }, eggs: { W: 26, D: 26, H: 33 }, rib: { W: 18, D: 18, H: 300, reach: 272, belly: 70 },
+  },
   // object slots (state texture): decor that sways gets one each, so the sway is measured from its own foot
   slots: { swayDecor: ['crop', 'grass', 'reeds', 'flowers'], swayHeight: 24, spare: 96 },
   bucketRoom: 8192, // vertices reserved per chunk and kind before its models are known
@@ -198,5 +208,6 @@ export const PROPS = {
     ashplain: { tree: 'dead', bush: 'dry', rock: 'ash' },
     farmland: { tree: 'broad', house: 'farmhouse' },
     township: { tree: 'birch', house: 'cottage' },
+    hive: { cliff: 'chitin', rock: 'chitin', boulder: 'chitin', tree: 'dead', bush: 'dry', house: 'prefab' },
   },
 };

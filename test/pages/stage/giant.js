@@ -1,6 +1,8 @@
 // Scenarios for the gigantic enemy (산괴) and the swarm bases. The world stands still but for what the scenario moves.
 import { ENEMIES, GIANT as VISITS } from '../../../src/config/index.js';
 import { killEnemy } from '../../../src/sim/combat.js';
+import { wearShield } from '../../../src/sim/shields.js';
+import { heightAt } from '../../../src/sim/terrain.js';
 import { query, number } from '../../lib/scene.js';
 import { SOUTH, NORTH } from './director.js';
 import { faceShip } from './ship.js';
@@ -56,7 +58,7 @@ function base(S, id, [x, y], state = 'active') {
 }
 
 export const GIANT = {
-  /** ?far=300|1200|2500, ?face=, ?act=slam|beam|summon|volley (?kind= of GIANT.volley), ?with=1 puts a colossus and mites beside it. */
+  /** ?far=300|1200|2500, ?face=, ?act=slam|beam|summon|volley (?kind= of GIANT.volley), ?with= colossi walk ahead of it, with mites. */
   massif: {
     seconds: 3,
     run(S) {
@@ -65,7 +67,7 @@ export const GIANT = {
       const e = giant(S, far, act ? { state: act } : {});
       if (act) attack(S, e, far);
       if (query.has('with')) {
-        S.enemy('colossus', S.ahead(far * 0.9, 420), { vy: 46 });
+        for (let i = 0; i < number('with'); i++) S.enemy('colossus', S.ahead(far * (0.8 - (i >> 1) * 0.12), (i % 2 ? -1 : 1) * (400 + (i >> 1) * 260)), { vy: 46 });
         for (let i = 0; i < 40; i++) S.enemy('mite', S.ahead(far * 0.5 + (i % 8) * 24, -200 + (i >> 3) * 50 + (i % 3) * 9), { vy: 90 });
       }
       lookUp(S, far);
@@ -124,6 +126,25 @@ export const GIANT = {
         });
       }
       S.look([S.p.x, number('high', EYE), S.p.y], [S.p.x, number('at', 60), S.p.y - far]);
+    },
+  },
+  /** The shield of the last night's base under fire: ?far= units south of it, ?high= over the ground there, ?left= of its strength, ?after= s since it burst. */
+  shield: {
+    map: 6, seconds: 2,
+    run(S) {
+      const { world } = S, base = world.bases.find((b) => b.shield), { shield, x, y } = base, far = number('far', 1140), after = number('after', 0);
+      const g = heightAt(world.map, x, y + far), hit = (amount, a, up) => {
+        const out = Math.cos(up);
+        if (base.shield) wearShield(world, base, amount, x + Math.cos(a) * out * shield.r, y + Math.sin(a) * out * shield.r, shield.ground + Math.sin(up) * shield.h);
+      };
+      shield.hp *= number('left', 1);
+      for (let t = 0; t < S.duration; t += 0.07) S.at(t, () => hit(10, SOUTH + 0.2 + Math.sin(t * 5) * 0.06, 0.15));
+      S.at(S.duration - 0.25, () => hit(800, SOUTH - 0.4, 0.6));
+      if (after) {
+        S.duration = after + 1;
+        S.at(1, () => hit(Infinity, SOUTH, 0.4));
+      }
+      S.look([x + number('side', 0), g + number('high', EYE), y + far], [x, g + number('at', 90), y]);
     },
   },
 };

@@ -1,6 +1,7 @@
 // Scenarios that look at 등대 and at what comes down from it, from the player's own cockpit.
 import { PLAYER } from '../../../src/config/index.js';
-import { launchStrike } from '../../../src/sim/calls.js';
+import { launchStrike, updateCallInput } from '../../../src/sim/calls.js';
+import { emptyInput } from '../../../src/sim/world.js';
 import { shipOver } from '../../../src/core/ship.js';
 import { query, number } from '../../lib/scene.js';
 
@@ -26,6 +27,19 @@ export const SHIP_VIEWS = {
         if (id !== 'reinforce') { launchStrike(world, id, x, y, -sy, cx); return; }
         p.mode = 'dropping';
         world.respawn = { x, y, t: PLAYER.reinforce.delay, total: PLAYER.reinforce.delay };
+      });
+    },
+  },
+  /** The player throws the beacon of ?strike= (one with planes) ?dist= ahead, at ?yaw= degrees. */
+  runs: {
+    mission: 1, seconds: 9,
+    run(S) {
+      const { world, p, view } = S, yaw = number('yaw', -90) * (Math.PI / 180), dist = number('dist', 500);
+      S.live = true;
+      Object.assign(view, { yaw, pitch: 0.15 });
+      S.at(0, () => {
+        world.call.ready = query.get('strike') || 'airstrike';
+        updateCallInput(world, { ...emptyInput(), throwPressed: true, ax: p.x + Math.cos(yaw) * dist, ay: p.y + Math.sin(yaw) * dist }, 0);
       });
     },
   },

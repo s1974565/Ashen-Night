@@ -37,7 +37,7 @@ function put(i, e) {
   all.r[i] = def.radius;
   all.m[i] = def.mass;
   all.fly[i] = def.flying ? 1 : 0;
-  all.soft[i] = def.static || def.boss ? 0 : 1;
+  all.soft[i] = def.static ? 0 : 1; // a boss feels only another boss
 }
 
 /**

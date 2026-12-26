@@ -2,24 +2,18 @@
 import { ENEMIES, ENEMY_AI } from '../../config/index.js';
 import { TAU } from '../../core/math.js';
 import { spawnCrowd } from '../crowd.js';
-import { handful, spawnEnemy } from '../enemies.js';
+import { handful } from '../enemies.js';
 import { addHazard } from '../hazards.js';
 import { findSpot, spawnPoint } from '../spawn.js';
-
-/** The boss of the moment walks in: the boss bar, the music and the camera of the whole game follow world.boss. */
-export function bringBoss(world, type, [x, y]) {
-  world.boss = spawnEnemy(world, type, x, y);
-  world.events.emit('bossArrive', { x, y, enemy: type });
-  return world.boss;
-}
+import { bringBosses } from './bosses.js';
 
 /** A scripted group: `count` machines of one type at a spawn rule (spawnPoint), as a flanking pair of packs or out of the ground. */
 export function spawnGroup(world, type, count, at = 'front') {
   if (at === 'flank') return flankPack(world, { [type]: 1 }, count);
   if (at === 'burrow') return queueBurrow(world, { [type]: 1 }, count);
-  const n = ENEMIES[type].boss ? 1 : handful(world, count);
-  if (ENEMIES[type].boss) bringBoss(world, type, spawnPoint(world, 'bossSpawn'));
-  else spawnCrowd(world, n, { [type]: 1 }, () => spawnPoint(world, at), { worth: count / n });
+  if (ENEMIES[type].boss) return bringBosses(world, type, count);
+  const n = handful(world, count);
+  spawnCrowd(world, n, { [type]: 1 }, () => spawnPoint(world, at), { worth: count / n });
   world.events.emit('wave', { spawn: type, count: n });
 }
 

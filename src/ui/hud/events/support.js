@@ -24,6 +24,10 @@ export function supportEvents({ world, notice, radio }) {
     allyDown,
     sentryEnd,
     allyCallout: radio.callout,
+    allyDrop: (ev) => {
+      notice(T.hud.events.allyDrop(ev.n), 'ally');
+      radio.once('allyDrop');
+    },
     wingUp: (ev) => notice(T.hud.events.wingUp(ev.name), 'ally'),
     wingLeave: (ev) => notice(`${T.hud.events.wingLeave(ev.name)} · ${T.hud.support.kills(ev.kills)}`, 'ally'),
     supplyEnd: () => notice(T.hud.events.supplyEnd(STRIKES.resupply.name), 'supply'),

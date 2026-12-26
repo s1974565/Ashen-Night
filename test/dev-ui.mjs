@@ -1,5 +1,5 @@
 // Pictures of the menus and the HUD. usage: node test/dev-ui.mjs [scene ...] → out/ui/<scene>.png
-// scenes: title settings controls pause results endless prep[:parts] prepmap[:night[:parts]] skirmish[:biome] loadout defence breach defenceloadout defenceresults[:lost] loading:<percent|ready|fail>
+// scenes: title replay settings controls pause results endless prep[:parts] prepmap[:night[:parts]] skirmish[:biome] loadout defence breach defenceloadout defenceresults[:lost] loading:<percent|ready|fail>
 //   parts: what the player owns, poor | broke | rich | some | all | long (CAMPAIGNS in test/pages/ui.js)
 //   HUD over a fake view: mech calling armed pilot pilotready boss convoy nests hold (the three lines) break (the swarm's) lock perf hudmap[:biome[:side]] tacmap[:biome[:side]] (side of the arena, 5000)
 //   HUD over the real renderer: live[:biome[:weather[:time[:tab]]]]

@@ -54,9 +54,9 @@ export function spawnEnemy(world, type, x, y, { emerge = 0, flank = 0, march = f
     target: null, tk: 'player', retarget: 0, dirX: 1, dirY: 0, tx: x, ty: y, sx: x, sy: y, airT: 0, shots: 0,
     orbit: rng.chance(0.5) ? 1 : -1, wob: rng.next() * 10, hits: def.dashDamage ? [] : null, cds: null,
     worth: def.static || def.boss ? 1 : worth ?? (world.mission.worth ?? 1) / Math.min(1, world.swarm),
-    // of a base's core: how slowly it breeds, what, and whether furnaces keep a screen over it
-    flank, emerge, march, post, breed: 1, brood: null, screened: false,
-    // of the giant: where it is, the site it stands at, slabs of its hull it has lost and armour levels gone with them
+    // of a base's core: how slowly it breeds, what, and whether furnaces keep a screen over it; of anyone: standing in a shield (sim/shields.js)
+    flank, emerge, march, post, breed: 1, brood: null, screened: false, sheltered: false,
+    // of the giant and who walks in with it: where it is, the site it stands at, slabs of its hull it has lost and armour levels gone with them
     abroad, siege: null, slabs: 0, shed: 0,
     cover: def.cover ? rng.chance(def.cover.chance) : false, coverT: 0, covered: false, cx: x, cy: y,
   };

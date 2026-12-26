@@ -4,6 +4,7 @@ import { LANGUAGES, T, language } from '../../text/index.js';
 import { esc, h, keyLabel } from '../dom.js';
 import { lockIcon } from '../icons.js';
 import { panel } from './kit.js';
+import { difficultyRow } from './sortie.js';
 
 const kbds = (codes) => codes.map((c) => `<kbd>${keyLabel(c)}</kbd>`).join('');
 
@@ -18,14 +19,17 @@ function controlKeys({ mouse, leftClick, rightClick, click, hold, afterCode }) {
 }
 
 /** The ways to play beside the story, in the order of the title screen. */
-const FREE_MODES = ['defence', 'breach', 'skirmish'];
-const modeName = (id) => (id === 'skirmish' ? T.screens.freePlay : MISSIONS[id].title);
+const FREE_MODES = ['replay', 'defence', 'breach', 'skirmish'];
+const modeName = (id) => ({ replay: T.screens.replay, skirmish: T.screens.freePlay })[id] ?? MISSIONS[id].title;
+
+const NIGHTS = Object.keys(MISSIONS).map(Number).filter(Boolean);
 
 /** 'Third night', as the title of that night has it; nothing for a number past the last. */
 const nightName = (night) => MISSIONS[night]?.title.split(' · ')[0];
 
 /** perfCopy() -> node with the button that copies the performance record, or null. */
-export function createMenus({ show, menu, button }, perfCopy) {
+export function createMenus(kit, perfCopy) {
+  const { show, menu, button } = kit;
   const toTitle = (done, how) => button(T.screens.toTitle, () => done('title'), how);
 
   /** Buttons to every language but the one that is on, each in its own words. */
@@ -59,6 +63,16 @@ export function createMenus({ show, menu, button }, perfCopy) {
       h('h2', {}, T.screens.difficulty),
       Object.entries(DIFFICULTY).map(([id, { label }]) => button([label, h('small', {}, T.screens.difficulties[id])], () => done(id), { primary: id === 'normal' })),
       button(T.screens.back, () => done(null)))),
+
+    /** The nights of the story to play again, the last one played in front. Resolves {night, difficulty}, or null (back). */
+    replay({ night: last = 1, difficulty = 'normal' }) {
+      const setup = { difficulty };
+      return menu((done) => panel({ width: 680 },
+        h('h2', {}, T.screens.replay),
+        difficultyRow(kit, setup),
+        h('div', { class: 'nights' }, NIGHTS.map((night) => button(MISSIONS[night].title, () => done({ ...setup, night }), { primary: night === last }))),
+        h('div', { class: 'row actions' }, button(T.screens.back, () => done(null)))));
+    },
 
     controls() {
       const { keys, controls, close } = T.screens, markup = controlKeys(keys);

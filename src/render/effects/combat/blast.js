@@ -160,9 +160,9 @@ export function createBlast(fx, C) {
     sparksAndEmbers(B);
     smokeOf(B);
     if (!gl.wet && lift < R * 0.3) ejecta(x, z, y0, R, k * o.ejecta, gl);
-    dustRing(x, z, y0, R * 0.6, count(X.counts.dust * Math.sqrt(k) * o.dust, 3), fx.blastDust(gl.name));
-    clods(B);
+    if (lift < R) dustRing(x, z, y0, R * 0.6, count(X.counts.dust * Math.sqrt(k) * o.dust, 3), fx.blastDust(gl.name));
+    if (lift < R) clods(B);
     haze(x, z, y0, R, (X.counts.haze * fx.Q.haze * o.haze * em) / (1 + crowded * K.smoke), gl.dust);
-    if (huge) transient('shock', x, z, y0, radius, X.shock.life, C.ring, X.shock.blast / X.shock.gain);
+    if (huge && lift < R) transient('shock', x, z, y0, radius, X.shock.life, C.ring, X.shock.blast / X.shock.gain);
   };
 }

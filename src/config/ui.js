@@ -30,10 +30,10 @@ export const MAPVIEW = {
     industry: ['warehouse', 'factory', 'crane', 'piperack', 'container', 'rig', 'conveyor', 'minemouth', 'silo', 'chimney'],
     tall: ['watertower', 'tower', 'pylon', 'turbine'],
     tank: ['tank'],
-    tree: ['tree', 'bush'],
-    stone: ['rock', 'cliff', 'boulder', 'mesa', 'icewall'],
+    tree: ['tree', 'bush', 'eggs'],
+    stone: ['rock', 'cliff', 'boulder', 'mesa', 'icewall', 'spire', 'rib'],
     vehicle: ['car', 'bus', 'truck', 'wagon'],
-    cover: ['wall', 'fence', 'sandbag', 'bunker', 'watchtower', 'crate', 'haystack', 'billboard'],
+    cover: ['wall', 'fence', 'sandbag', 'bunker', 'watchtower', 'crate', 'haystack', 'billboard', 'scutes'],
   },
   colors: {
     home: '#c9a77e', block: '#a9b4c0', ruin: '#7d7266', industry: '#8692a0', tall: '#9aa6b0', tank: '#e0874a',
@@ -93,6 +93,7 @@ export const RECORDS = {
   defence: { bestKey: ':defence-best', lastKey: ':defence-last' },
   breach: { bestKey: ':breach-best', lastKey: ':breach-last' },
   taughtKey: ':taught', // abilities whose hint has been shown
+  replayKey: ':replay', // how each night of the story was last begun (app/replays.js)
   finishedKey: ':finished', // the story has been finished once (core/unlocks.js)
 };
 
@@ -200,12 +201,14 @@ export const RADIO_RATE = {
   burrow: { cooldown: 25, near: 1200 },
   horde: { cooldown: 0, gap: 0 },
   baseDown: { cooldown: 0, gap: 1 },
+  bossDown: { cooldown: 0, gap: 1 },
   zone: { cooldown: 20 },
   cache: { cooldown: 0, once: true },
   lineFall: { cooldown: 0, gap: 0 },
   lineReady: { cooldown: 0, gap: 0 },
   lineBreak: { cooldown: 0, gap: 0 },
   coreBared: { cooldown: 0, gap: 1 },
+  shieldDown: { cooldown: 0, gap: 1 },
 };
 
 /** Cockpit symbology colours: a cool white ink with restrained team cues. CSS mirrors them as #hud variables (page.html). */

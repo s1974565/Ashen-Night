@@ -1,9 +1,10 @@
 // Explosions and the map breaking: obstacles chip, collapse, topple onto what stands beside them and (fuel tanks, cars)
 // chain-explode after a visible warning, so every big moment has a cause the player saw coming.
-import { ARMOR, FAIRNESS, ENEMIES, DESTRUCTION, EXPLOSION as X } from '../../config/index.js';
+import { ARMOR, BASES, FAIRNESS, ENEMIES, DESTRUCTION, EXPLOSION as X } from '../../config/index.js';
 import { dist2, norm, segDist } from '../../core/math.js';
 import { damageObstacles, damageObstacle } from '../terrain.js';
 import { addHazard } from '../hazards.js';
+import { shieldTop, wearShields } from '../shields.js';
 import { nearestX } from '../sites.js';
 import { blowShell, damageAlly, damageStructure, hurtPlayer } from './damage.js';
 
@@ -14,7 +15,8 @@ const fade = (d, rim) => 1 - X.falloff * Math.min(1, d / rim);
  * Area explosion. friendly=true means it came from the player's side (can hurt the player, capped).
  * opts: {ap (penetration, a level less toward the rim; without one it goes through everything), friendly, friendlyFrac (this blast's cap
  * on the player), knock, source, noSelf, hitsStructures, owner and from (kill credit), rocket (it was one: ENEMIES[type].rockets)}.
- * Every explosion also damages the map.
+ * wear: the share of its damage that it wears the shield of a base by (none of the swarm's own does); one that lies on a shield bursts up there.
+ * Every other explosion also damages the map.
  */
 export function explode(world, x, y, radius, damage, opts = {}) {
   const knock = opts.knock ?? X.knock, ap = opts.ap ?? Infinity;
@@ -50,7 +52,10 @@ export function explode(world, x, y, radius, damage, opts = {}) {
       if (s.hp > 0 && dist2(nearestX(s, x), s.y, x, y) < (radius + s.radius) ** 2) damageStructure(world, s, damage * X.structureFrac);
     }
   }
-  world.events.emit('explosion', { x, y, radius, big: radius > X.bigFrom, source: opts.source || 'strike', owner: opts.owner || 'strike' });
+  const ours = opts.owner !== DESTRUCTION.envOwner, lift = ours ? shieldTop(world, x, y) : 0; // lift: how high above the ground it bursts
+  world.events.emit('explosion', { x, y, radius, big: radius > X.bigFrom, source: opts.source || 'strike', owner: opts.owner || 'strike', lift });
+  if (ours) wearShields(world, x, y, radius, damage * (opts.wear ?? BASES.shield.blast), opts.owner);
+  if (lift) return;
   if (radius > X.scorch.from) world.decals.push({ x, y, r: radius * X.scorch.size });
   blastObstacles(world, x, y, radius, damage, opts.source || 'strike');
 }

@@ -1,12 +1,13 @@
 // Called-in support: direction-code entry, thrown beacons, salvos, areas and drop pods (what they bring lives in sentries.js,
 // supply.js, wing.js and allies.js; where and when the rounds of a salvo land in salvo.js).
-import { CONTROLS, STRIKES, STRIKE_RULES, PLAYER, ENEMIES, EXPLOSION } from '../config/index.js';
+import { BASES, CONTROLS, STRIKES, STRIKE_RULES, PLAYER, ENEMIES, EXPLOSION } from '../config/index.js';
 import { TAU, clamp, dist2, lerp, norm } from '../core/math.js';
 import { blowShell, explode, damageAlly, blastObstacles } from './combat.js';
 import { spawnAlly } from './allies.js';
 import { callSentry } from './sentries.js';
 import { addStation } from './supply.js';
 import { jetRun, landsAt, passStarts, planSalvo, salvoCount } from './salvo.js';
+import { clearOfShields, shieldEntry, shieldMark, shieldOver, shieldTop, wearShields } from './shields.js';
 import { callWing } from './wing.js';
 import { heightAt, openGround } from './terrain.js';
 
@@ -90,16 +91,25 @@ function enterCodes(world, c, codes) {
 
 /** The kinds of strike that set something down for the player's side: not behind a wall the swarm still holds. */
 const LANDS = new Set(['sentry', 'resupply', 'squad', 'mechdrop']);
+/** The kinds that come down from above, and so onto the shield of a base; the others land beside it. */
+const FALLS = new Set(['barrage', 'carpet', 'strafe', 'airstrike', 'rail', 'lance']);
 
 /** The point a beacon is thrown at: `hit`, the ground under the crosshair, or where it meets none as far out along `angle` as a beacon flies. */
 export const throwPoint = ({ x, y }, angle, hit) => hit ?? { x: x + Math.cos(angle) * CONTROLS.throwFallback, y: y + Math.sin(angle) * CONTROLS.throwFallback };
+
+/** Where a throw from p by (dx, dy) ends when nothing may land in a shield: before the one it would end in. */
+function besideShields(world, p, dx, dy) {
+  const at = shieldEntry(world, p.x, p.y, -Infinity, dx, dy, 0)?.at ?? 1;
+  return clearOfShields(world, p.x + dx * at, p.y + dy * at);
+}
 
 /** Where the armed beacon thrown at (ax, ay) comes down, within reach and inside the arena, and how far that is: {x, y, d}. */
 export function beaconSpot(world, ax, ay) {
   const p = world.player, m = STRIKE_RULES.edgeMargin, [nx, ny] = norm(ax - p.x, ay - p.y);
   const far = Math.min(B.range, Math.hypot(ax - p.x, ay - p.y));
-  const north = world.frontier !== null && LANDS.has(STRIKES[world.call.ready]?.kind) ? world.frontier + m : m;
-  const x = clamp(p.x + nx * far, m, world.arena.w - m), y = clamp(p.y + ny * far, north, world.arena.h - m);
+  const kind = STRIKES[world.call.ready]?.kind, north = world.frontier !== null && LANDS.has(kind) ? world.frontier + m : m;
+  const [tx, ty] = FALLS.has(kind) ? [p.x + nx * far, p.y + ny * far] : besideShields(world, p, nx * far, ny * far);
+  const x = clamp(tx, m, world.arena.w - m), y = clamp(ty, north, world.arena.h - m);
   return { x, y, d: Math.hypot(x - p.x, y - p.y) };
 }
 
@@ -108,7 +118,7 @@ function flyBeacon(world, b) {
   const s = Math.min(1, b.t / b.flight), { map } = world;
   b.x = lerp(b.sx, b.tx, s);
   b.y = lerp(b.sy, b.ty, s);
-  b.z = Math.max(0, lerp(b.from, heightAt(map, b.tx, b.ty), s) + 4 * b.apex * s * (1 - s) - heightAt(map, b.x, b.y));
+  b.z = Math.max(0, lerp(b.from, heightAt(map, b.tx, b.ty) + shieldTop(world, b.tx, b.ty), s) + 4 * b.apex * s * (1 - s) - heightAt(map, b.x, b.y));
   if (s < 1) return;
   b.landed = true;
   world.events.emit('beacon', { id: b.id, x: b.x, y: b.y, dirX: b.dirX, dirY: b.dirY });
@@ -119,21 +129,22 @@ function throwBeacon(world, ax, ay) {
   const id = world.call.ready;
   const def = world.arsenal[id];
   const [nx, ny] = norm(ax - p.x, ay - p.y), { x: tx, y: ty, d } = beaconSpot(world, ax, ay);
+  const way = { tx, ty, dirX: nx || 1, dirY: ny, flight: Math.max(B.minFlight, d / B.speed) };
   world.call.ready = null;
   world.call.cooldowns[id] = def.cooldown * world.cooldownMult;
   world.stats.strikesCalled++;
-  world.beacons.push({ id, x: p.x, y: p.y, z: p.z + PLAYER.muzzle[p.mode], tx, ty, dirX: nx || 1, dirY: ny, landed: false, timer: def.delay, t: 0,
-    sx: p.x, sy: p.y, from: heightAt(world.map, p.x, p.y) + p.z + PLAYER.muzzle[p.mode], flight: Math.max(B.minFlight, d / B.speed), apex: clamp(d * B.rise, ...B.apex) });
+  world.beacons.push({ id, x: p.x, y: p.y, z: p.z + PLAYER.muzzle[p.mode], ...way, landed: false, timer: def.delay, t: 0,
+    sx: p.x, sy: p.y, from: heightAt(world.map, p.x, p.y) + p.z + PLAYER.muzzle[p.mode], apex: clamp(d * B.rise, ...B.apex) });
   if (id === 'mechdrop') world.mechPending = true;
-  world.events.emit('throw', { id, x: p.x, y: p.y });
+  world.events.emit('throw', { id, x: p.x, y: p.y, ...way });
 }
 
 /**
  * A strike the player did not pay for (a side objective's reward): its beacon is already down at (x, y) and counts down
- * as usual; no cooldown, no code. Emits `beacon` with `free: true`.
+ * as usual; no cooldown, no code. force: who a squad brings, if not its own. Emits `beacon` with `free: true`.
  */
-export function launchStrike(world, id, x, y, dirX = 1, dirY = 0) {
-  world.beacons.push({ id, x, y, tx: x, ty: y, dirX, dirY, landed: true, timer: world.arsenal[id].delay, t: 0, free: true });
+export function launchStrike(world, id, x, y, dirX = 1, dirY = 0, force = null) {
+  world.beacons.push({ id, x, y, tx: x, ty: y, dirX, dirY, landed: true, timer: world.arsenal[id].delay, t: 0, free: true, force });
   world.events.emit('beacon', { id, x, y, dirX, dirY, free: true });
 }
 
@@ -167,11 +178,12 @@ function forEnemiesIn(world, x, y, r, fn) {
   });
 }
 
-/** The machine a railgun picks for itself: the one with the most hull around its beacon that no screen covers, null where there is none. */
+/** The machine a railgun picks for itself: the one with the most hull around its beacon that no screen covers, or a shield. Null: none. */
 function biggestNear(world, b, def) {
   let best = null;
-  forEnemiesIn(world, b.x, b.y, def.seek, (e) => { if (!e.screened && (!best || e.hp > best.hp)) best = e; });
-  return best;
+  forEnemiesIn(world, b.x, b.y, def.seek, (e) => { if (!e.screened && !e.sheltered && (!best || e.hp > best.hp)) best = e; });
+  const shield = shieldMark(world, b.x, b.y, def.seek, true);
+  return shield?.hp > (best?.hp ?? 0) ? shield : best;
 }
 
 function startSalvo(world, b, def) {
@@ -186,7 +198,7 @@ function startField(world, b, def) {
 }
 
 /** Open ground at or near (x, y), where the player can reach what a pod brings: [x, y]. */
-const podSite = (world, x, y) => openGround(world.map, x, y, PLAYER.mech.radius, STRIKE_RULES.podSearch);
+const podSite = (world, x, y) => openGround(world.map, ...clearOfShields(world, x, y), PLAYER.mech.radius, STRIKE_RULES.podSearch);
 
 function landPod(world, id, def, x, y, big = false) {
   explode(world, x, y, def.dropRadius, def.dropDamage, {
@@ -209,7 +221,8 @@ function planPods(world, b, def) {
     const [x, y] = podSite(world, b.x + Math.cos(a) * def.podSpread, b.y + Math.sin(a) * def.podSpread);
     return { x, y, after: i * def.podGap, crew: [] };
   });
-  const crew = Object.entries({ ...def.force, trooper: def.force.trooper + world.squadBonus }).flatMap(([type, n]) => Array(n).fill(type));
+  const force = b.force ?? { ...def.force, trooper: def.force.trooper + world.squadBonus };
+  const crew = Object.entries(force).flatMap(([type, n]) => Array(n).fill(type));
   crew.forEach((type, i) => pods[i % pods.length].crew.push(type));
   return pods;
 }
@@ -236,13 +249,14 @@ const START = {
     forEnemiesIn(world, x, y, def.radius, (e) => {
       if (ENEMIES[e.type].radius >= def.bigRadius) blowShell(world, e, def.ap, def.damage * (def.bossMult - 1));
     });
-    explode(world, x, y, def.radius, def.damage, { ap: def.ap, friendly: true, knock: STRIKE_RULES.railKnock, source: b.id });
+    explode(world, x, y, def.radius, def.damage, { ap: def.ap, friendly: true, knock: STRIKE_RULES.railKnock, source: b.id, wear: def.bossMult });
     return b.fired < def.shots ? WAIT : undefined;
   },
   emp(world, b, def) {
     startField(world, b, def);
     world.events.emit('emp', { id: b.id, x: b.x, y: b.y, r: def.radius });
     forEnemiesIn(world, b.x, b.y, def.radius, (e) => blowShell(world, e, def.ap, def.damage * (def.bonus[e.type] || 1)));
+    wearShields(world, b.x, b.y, def.radius, BASES.shield.emp);
   },
   shield(world, b, def) {
     startField(world, b, def);
@@ -329,7 +343,8 @@ export function updateFields(world, dt, input) {
     if (def.kind === 'lance') moveLance(world, f, def, dt, input);
     if (def.kind === 'shield') shieldBlock(world, f, def, dt);
     const effect = FIELD_EFFECT[def.kind];
-    if (effect) forEnemiesIn(world, f.x, f.y, def.radius, (e) => effect(world, e, def, dt, f));
+    if (effect) forEnemiesIn(world, f.x, f.y, def.radius, (e) => { if (!e.sheltered) effect(world, e, def, dt, f); });
+    if (def.dps) wearShields(world, f.x, f.y, def.radius, def.dps * dt);
     if (def.dps && crossed(f.t, dt, STRIKE_RULES.allyTick)) {
       burnAllies(world, f, def);
       if (def.wreck) blastObstacles(world, f.x, f.y, def.radius, def.dps * STRIKE_RULES.allyTick * def.wreck, f.id);
@@ -351,7 +366,7 @@ function moveLance(world, f, def, dt, input) {
       f.y += (ay - f.y) * step;
     }
   }
-  if (crossed(f.t, dt, STRIKE_RULES.scorchEvery)) world.decals.push({ x: f.x, y: f.y, r: def.radius * 0.6 });
+  if (crossed(f.t, dt, STRIKE_RULES.scorchEvery) && !shieldOver(world, f.x, f.y)) world.decals.push({ x: f.x, y: f.y, r: def.radius * 0.6 });
 }
 
 /** Allies standing in friendly fire or under the lance take a share of its damage in ticks. */

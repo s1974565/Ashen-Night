@@ -48,7 +48,7 @@ const EVENTS = [
   { type: 'telegraph', x: 400, y: 0, source: 'slam', t: 1.5 }, { type: 'telegraph', x: 400, y: 0, source: 'beam', t: 1.3 },
   { type: 'sentryShot', x: 150, y: 0, id: 1, kind: 'rocket' },
   { type: 'beacon', id: 'barrage', x: 400, y: 0 }, { type: 'beacon', id: 'railgun', x: 400, y: 0 }, { type: 'beacon', id: 'squad', x: 300, y: 0 },
-  { type: 'jet', id: 'strafe', x0: -1300, y0: 200, x1: 1940, y1: 200, dur: 2.4 }, { type: 'jet', id: 'airstrike', x0: -1100, y0: -300, x1: 1997, y1: -300, dur: 3.5 },
+  { type: 'jet', id: 'strafe', x0: -1300, y0: 200, x1: 1940, y1: 200, dur: 2.4, lead: 1.1, pass: 0 }, { type: 'jet', id: 'airstrike', x0: -1100, y0: -300, x1: 1997, y1: -300, dur: 3.5, lead: 1.25, pass: 0 },
   { type: 'strafe', x: 300, y: 0 }, { type: 'rail', x: 400, y: 0 }, { type: 'emp', x: 300, y: 0 }, { type: 'shieldUp', x: 200, y: 0 },
   { type: 'shieldHit', x: 150, y: 0 }, { type: 'field', id: 'napalm', x: 300, y: 0 },
   { type: 'field', id: 'resonance', x: 300, y: 0 }, { type: 'pod', x: 300, y: 0, big: true }, { type: 'reinforce', x: 0, y: 0 },
@@ -65,7 +65,7 @@ const EVENTS = [
   { type: 'tankWarn', id: 8, x: 250, y: 0, kind: 'tank', t: 1.2 }, { type: 'chainBlast', x: 300, y: 0, radius: 200, kind: 'tank' },
   { type: 'lightning', x: 600, y: 200, phase: 'strike' }, { type: 'lightning', x: 4000, y: 0, phase: 'strike' },
   { type: 'cache', kind: 'salvage', x: 0, y: 0 }, { type: 'cache', kind: 'medkit', x: 0, y: 0 },
-  { type: 'structureDown', x: 400, y: 0, kind: 'clinic' }, { type: 'bossArrive', x: 1500, y: 0 },
+  { type: 'structureDown', x: 400, y: 0, kind: 'clinic' }, { type: 'bossArrive', x: 1500, y: 0, enemy: 'colossus' },
   { type: 'codeKey', dir: 'U', step: 1 }, { type: 'codeOk' }, { type: 'codeFail' }, { type: 'ui' }, { type: 'hover' }, { type: 'choice' },
   { type: 'allyDown', x: 150, y: 0, allyType: 'trooper' }, { type: 'missionWon' },
   // squads, side objectives and free play
@@ -87,7 +87,7 @@ const EVENTS = [
   { type: 'structureHit', x: 200, y: 0, kind: 'gate', name: '중앙 관문' }, { type: 'structureHit', x: 200, y: 0, kind: 'relay' }, { type: 'structureDown', x: 400, y: 0, kind: 'gate' },
   { type: 'lineFall', x: 0, y: 1500, t: 22 }, { type: 'lineReady' },
   // the breakthrough and the bases
-  { type: 'furnaceDown', x: 500, y: 0, left: 1 }, { type: 'furnaceDown', x: 510, y: 0, left: 0 }, { type: 'coreBared', x: 600, y: 0 }, { type: 'lineBreak', x: 500, y: 0 }, { type: 'lineBreak', x: 510, y: 0, last: true }, { type: 'barrierTouch', x: 30, y: 0 }, { type: 'kill', x: 500, y: 0, enemy: 'furnace', radius: 36 }, ...['baseAlert', 'raid', 'baseDown'].flatMap((type) => ['small', 'large'].map((size) => ({ type, size, kind: size, x: 700, y: 0 }))),
+  { type: 'furnaceDown', x: 500, y: 0, left: 1 }, { type: 'furnaceDown', x: 510, y: 0, left: 0 }, { type: 'coreBared', x: 600, y: 0 }, { type: 'shieldWear', x: 300, y: 0, owner: 'player', amount: 12, left: 0.6 }, { type: 'shieldWear', x: 300, y: 0, owner: 'strike', amount: 2600, left: 0.3 }, { type: 'shieldTouch', x: 30, y: 0 }, { type: 'shieldDown', x: 600, y: 0 }, { type: 'lineBreak', x: 500, y: 0 }, { type: 'lineBreak', x: 510, y: 0, last: true }, { type: 'barrierTouch', x: 30, y: 0 }, { type: 'kill', x: 500, y: 0, enemy: 'furnace', radius: 36 }, ...['baseAlert', 'raid', 'baseDown'].flatMap((type) => ['small', 'large'].map((size) => ({ type, size, kind: size, x: 700, y: 0 }))),
   { type: 'shove', x: 60, y: 0, enemy: 'mite', blocked: false }, { type: 'shove', x: 60, y: 0, enemy: 'charger', blocked: true, kind: 'blocked' }, { type: 'surge', n: 3 },
 ];
 

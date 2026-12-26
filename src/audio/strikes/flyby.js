@@ -1,58 +1,67 @@
-// A plane's pass, from the ship over the battlefield and away: its engines, and its gun run or its bombs.
+// The planes of a pass, heard all along their way (core/flight.js): in on their turn, over the battlefield and off again, with their gun run or bombs.
+import { planFlight } from '../../core/flight.js';
 import { clamp, lerp } from '../../core/math.js';
+import { jetRun } from '../../sim/salvo.js';
+
+const here = {}; // scratch point on a way
 
 /**
- * @param {{E: object, S: object, at: Function, incoming: Function, defOf: Function}} ctx engine, SOUND, the voices of the strikes,
- *   the whistle of a shell, a strike's definition by its id
+ * @param {{E: object, S: object, at: Function, ship: object, incoming: Function, defOf: Function}} ctx engine, SOUND, the voices of the strikes,
+ *   the ship's sounds, the whistle of a shell, a strike's definition by its id
  */
-export function createFlyby({ E, S, at, incoming, defOf }) {
-  const K = S.strikes;
+export function createFlyby({ E, S, at, ship, incoming, defOf }) {
+  const K = S.strikes, F = K.flyby;
 
-  /** What the plane sounds like where the listener stands, step by step along its path: [[time, gain, pan, cut, rate], ...]. */
-  function heard(ev, dur, vx, vy, from, pitch) {
-    const N = K.flybySteps, c = S.space.speed, pts = [];
-    for (let k = 0; k <= N; k++) {
-      const u = k / N, px = lerp(ev.x0, ev.x1, u), py = lerp(ev.y0, ev.y1, u);
-      const s = E.locate(px, py, S.ranges.sky, false, K.jetHeight);
-      const dx = px - E.L.x, dy = py - E.L.y, d = Math.hypot(dx, dy, K.jetHeight);
-      const toward = -(vx * dx + vy * dy) / d; // closing speed
-      pts.push([from + u * dur + d / c, s.gain, s.pan, s.cut, pitch * clamp(1 / (1 - toward / c), K.dopplerMin, K.dopplerMax)]);
-    }
-    return pts;
+  /** What a plane sounds like where the listener stands, step by step from time `from` of its run to `to`: [[time, gain, pan, cut, rate], ...]. */
+  function heard(way, from, to, start, pitch) {
+    const c = S.space.speed, n = Math.ceil((to - from) / F.step);
+    return Array.from({ length: n + 1 }, (_, k) => {
+      const t = lerp(from, to, k / n), { x, y: h, z: y, dx, dy, dz } = way(t, 0, here);
+      const s = E.locate(x, y, S.ranges.sky, false, h);
+      const rx = x - E.L.x, ry = y - E.L.y, d = Math.hypot(rx, ry, h) || 1, toward = -(dx * rx + dz * ry + dy * h) / d; // closing speed
+      return [start + t - from + d / c, s.gain, s.pan, s.cut, pitch * clamp(1 / (1 - toward / c), K.dopplerMin, K.dopplerMax)];
+    });
   }
 
-  /** The gun run or the bombs, from where the plane is when they fire; `start`: when the pass begins. */
-  function fire(ev, def, vx, vy, start) {
-    const speed = Math.hypot(vx, vy), { lead } = def.jet, t0 = lead / speed;
-    const gx = ev.x0 + (vx / speed) * lead, gy = ev.y0 + (vy / speed) * lead;
+  /** The engines of pass `pass` over `run` from time `from` of it to `to`: doppler, propagation delay, pan and air absorption along the way. */
+  function engines(id, run, pass, from, to) {
+    const plane = K.planes[id] ?? K.planes.strafe, v = E.voice({ prio: 6, len: to - from + 2, er: 0.6, wet: 1.2 });
+    if (!v) return;
+    const { src } = E.sample(v, 'jetRoar', v.t, { loop: true, gain: K.jet * plane.gain, rate: plane.rate, dur: to - from + 2 });
+    const g = v.spat.gain, p = v.pan.pan, f = v.lp.frequency, r = src.playbackRate;
+    let last = 0;
+    g.setValueAtTime(0, v.t);
+    for (const [time, gain, pan, cut, rate] of heard(planFlight(run, pass, ship.place(), F.height), from, to, v.t, plane.rate)) {
+      g.linearRampToValueAtTime(gain, time);
+      p.linearRampToValueAtTime(pan, time);
+      f.linearRampToValueAtTime(cut, time);
+      r.linearRampToValueAtTime(rate, time);
+      last = Math.max(last, time);
+    }
+    g.linearRampToValueAtTime(0, last + F.fade);
+  }
+
+  /** The gun run or the bombs, from where the plane is when they fire. */
+  function fire(ev, def) {
+    const vx = (ev.x1 - ev.x0) / ev.dur, vy = (ev.y1 - ev.y0) / ev.dur, { lead } = ev, gx = ev.x0 + vx * lead, gy = ev.y0 + vy * lead;
     if (def.kind === 'airstrike') { // each bomb whistles down onto the point where it bursts
       for (let i = 0; i < def.count; i++) {
-        incoming(gx + vx * i * def.interval, gy + vy * i * def.interval, t0 + i * def.interval, { f0: 1300, f1: 450 });
+        incoming(gx + vx * i * def.interval, gy + vy * i * def.interval, lead + i * def.interval, { f0: 1300, f1: 450 });
       }
       return;
     }
-    const v = at(gx, gy, 'sky', 5, 3, { at: start + t0, lag: true, lagMax: 3, er: 1, wet: 1.3 });
+    const v = at(gx, gy, 'sky', 5, 3, { at: E.ac.currentTime + lead, lag: true, lagMax: 3, er: 1, wet: 1.3 });
     if (v) E.sample(v, 'gatling', v.t, { gain: K.gatling });
   }
 
-  /** A plane crossing (x0,y0)→(x1,y1) over dur s: doppler, propagation delay, pan and air absorption along the path. */
-  return function flyby(ev) {
-    const def = defOf(ev.id), plane = K.planes[ev.id] ?? K.planes.strafe, dur = ev.dur || 2;
-    const v = E.voice({ prio: 6, len: dur + 4, er: 0.6, wet: 1.2 });
-    if (!v) return;
-    const h = E.sample(v, 'jetRoar', v.t, { loop: true, gain: K.jet * plane.gain, rate: plane.rate, dur: dur + 3 });
-    const vx = (ev.x1 - ev.x0) / dur, vy = (ev.y1 - ev.y0) / dur;
-    const g = v.spat.gain, p = v.pan.pan, f = v.lp.frequency, r = h.src.playbackRate;
-    let last = 0;
-    g.setValueAtTime(0, v.t);
-    for (const [ta, gain, pan, cut, rate] of heard(ev, dur, vx, vy, v.t, plane.rate)) {
-      g.linearRampToValueAtTime(gain, ta);
-      p.linearRampToValueAtTime(pan, ta);
-      f.linearRampToValueAtTime(cut, ta);
-      r.linearRampToValueAtTime(rate, ta);
-      last = Math.max(last, ta);
-    }
-    g.linearRampToValueAtTime(0, last + 0.4);
-    if (def?.kind === 'strafe' || def?.kind === 'airstrike') fire(ev, def, vx, vy, v.t);
+  return {
+    /** Pass `pass` of the strike at beacon `ev` begins in `wait` s: its planes come in. */
+    comeIn: (ev, def, pass, wait) => engines(ev.id, jetRun(ev, def), pass, -wait, 0),
+    /** A pass has begun. */
+    cross(ev) {
+      const def = defOf(ev.id);
+      engines(ev.id, ev, ev.pass, 0, ev.dur + F.after);
+      if (def) fire(ev, def);
+    },
   };
 }

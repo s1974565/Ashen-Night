@@ -26,7 +26,7 @@
 //   mortar    dug-in artillery         8.4 m × 6 m                         42      60
 //   brood     walking hive             11 m × 8 m                          55      80
 //   nest      hive mound               18 m × 11 m                         90     110
-//   colossus  boss                     22 m × 28 m                        110     280
+//   colossus  boss                     29 m × 37 m                        145     370
 //   massif    walking mountain         44 m × 90 m                        220     900
 // Fodder stays under 2.6 m so hordes still pour through 15 m streets six abreast. Only the mortar, brood, nest and
 // colossus reach ENEMY_AI.bigRadius (tested directly, outside the spatial grid), and few of them are ever alive.
@@ -142,20 +142,20 @@ export const ENEMIES = worded({
     deathBlast: { r: 100, damage: 60, knock: 300 }, // shot or bombed: goes off among the swarm, and sets off the next one
   },
   colossus: {
-    radius: 110, height: 280, hp: 10000, armor: 5, speed: 46, damage: 35, mass: 999, salvage: 40,
+    radius: 145, height: 370, hp: 26000, armor: 5, speed: 46, damage: 35, mass: 999, salvage: 40,
     color: '#ffcf70', body: '#544a40', boss: true, strides: true, turnRate: 0.9,
-    slam: { range: 270, radius: 275, windup: 1.5, damage: 120, cooldown: 6 },
-    beam: { minRange: 260, range: 1000, width: 64, windup: 1.3, time: 1.4, dps: 160, cooldown: 9 },
+    slam: { range: 310, radius: 315, windup: 1.5, damage: 120, cooldown: 6 },
+    beam: { minRange: 300, range: 1100, width: 72, windup: 1.3, time: 1.4, dps: 140, cooldown: 9 },
     // back-mounted spore launchers: a staggered rain of circles around the target
-    barrage: { range: 1200, cooldown: 12, cast: 0.8, count: 7, scatter: 300, delay: 1.1, stagger: 0.2, splash: 84, damage: 70 },
+    barrage: { range: 1200, cooldown: 12, cast: 0.8, count: 7, scatter: 300, delay: 1.1, stagger: 0.2, splash: 84, damage: 60 },
     summon: { cooldown: 10, cast: 0.9, count: 6, mix: { mite: 3, bomber: 1 } },
     enrage: { below: 0.5, cooldownMult: 0.7 }, // below half armour it attacks more often
     // it wades through the town: crushable things flatten under its feet, sturdier ones are ground down at `grind` hp/s
     crush: { grind: 900 },
-    takes: { wing: 0.5 }, // the escorts come six and more at a time, and their rounds go through its eye whole
+    takes: { player: 0.6, strike: 0.75, wing: 0.3 }, // share of a blow that counts, by who deals it: no gun and no single strike brings it down at once
     weak: { band: [0.8, 0.93], side: 'any', mult: 2.2, armor: 1 }, // the burning eye under its crown
   },
-  // 산괴: three times the colossus. A mine that got up and walked: seen on the horizon long before it is here, and nothing the player
+  // 산괴: more than twice the height of the colossus, which walks at its side on the last night. A mine that got up and walked: seen on the horizon long before it is here, and nothing the player
   // carries counts for much against it (takes). When it comes, its strikes and how it falls apart: config/giant.js
   massif: {
     radius: 220, height: 900, hp: 52000, armor: 5, speed: 48, damage: 0, mass: 9999, salvage: 60,
@@ -181,6 +181,7 @@ export const ENEMY_AI = {
   maxShellsInAir: 9, // fairness: cap simultaneous mortar shells
   firstAttack: [1, 3], // s before a machine that has just appeared may attack
   bossFirst: { slam: 3, beam: 6, barrage: 9, summon: 8 }, // the same for each attack of a boss
+  bossGap: { beam: 3, barrage: 6 }, // s between two of these from different bosses: several at once leave a way out
   reachSpeed: 0.2, // share of its speed a runner keeps while it touches its target
   minSpawnDist: 620, // a lone machine turns up at least this far from the player, and at most `spawnBand` farther
   spawnBand: 260,

@@ -34,6 +34,7 @@ export function killEnemy(world, e, owner = 'strike', crit = false, from = undef
   if (e.dead) return;
   world.stats.kills++;
   world.stats.killsBy[owner]++;
+  if (ENEMIES[e.type].boss) world.stats.bosses++;
   if (from) from.kills++;
   const def = ENEMIES[e.type];
   earn(world, e.type === GIANT.enemy ? 'giant' : 'kills', def.salvage * e.worth);

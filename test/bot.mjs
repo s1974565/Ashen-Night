@@ -5,6 +5,7 @@
 import { emptyInput } from '../src/sim/world.js';
 import { GAME, STRIKES, ENEMIES, PLAYER } from '../src/config/index.js';
 import { footing, heightAt } from '../src/sim/terrain.js';
+import { wallOf } from '../src/sim/director.js';
 import { availableStrikes, strikeCooldown } from '../src/sim/calls.js';
 
 /** A person of middling skill. */
@@ -29,9 +30,10 @@ export function createBot(opts = {}) {
     // goal: objective (nest / boss) or a slow circle; plus repulsion from nearby enemies and telegraphs
     let gx = world.arena.w / 2 + Math.cos(t * 0.4) * 400, gy = world.arena.h / 2 + Math.sin(t * 0.4) * 400;
     if (world.defence) [gx, gy] = standAt(world);
-    const nest = world.enemies.find((e) => e.objective);
+    const nest = world.breach ? siegeTarget(world) : world.enemies.find((e) => e.objective);
     if (nest) { gx = nest.x; gy = nest.y; }
-    if (world.boss && !world.boss.dead && !world.defence) { gx = world.boss.x + (p.x - world.boss.x) * 1.5; gy = world.boss.y + (p.y - world.boss.y) * 1.5; }
+    if (world.breach) [gx, gy] = siegeSpot(world, nest);
+    if (world.boss && !world.boss.dead && !world.defence && !world.breach) { gx = world.boss.x + (p.x - world.boss.x) * 1.5; gy = world.boss.y + (p.y - world.boss.y) * 1.5; }
     // a quiet moment: go and grab a nearby supply cache
     const cache = bd > 300 * 300 && world.map.caches?.find((c) => !c.taken && (c.x - p.x) ** 2 + (c.y - p.y) ** 2 < 500 * 500);
     if (cache) { gx = cache.x; gy = cache.y; }
@@ -96,6 +98,30 @@ function standAt(world) {
   const trouble = (s) => world.enemies.reduce((n, e) => n + (Math.abs(e.x - s.x) < 500 && Math.abs(e.y - s.y) < 700 ? 1 : 0), 0) * (2 - s.hp / s.maxHp) + (s === nearest ? 10 : 0);
   const worst = sites.reduce((a, b) => (trouble(b) > trouble(a) ? b : a));
   return [worst.x, worst.y + 130];
+}
+
+/** In a breakthrough: the core of the nearest base before the wall, then the furnaces of the gate that has the least left; at the end those of the large base and its core. */
+function siegeTarget(world) {
+  const { base } = world.breach, wall = wallOf(world), p = world.player;
+  const least = (list, by) => list.reduce((a, b) => (a && by(a) <= by(b) ? a : b), null);
+  const away = (o) => Math.hypot(o.x - p.x, o.y - p.y);
+  if (world.breach.lull || world.dawn) return null;
+  const outposts = (wall?.bases ?? []).filter((b) => b.state !== 'done');
+  if (outposts.length) return least(outposts, away).core;
+  if (wall) return least(least(wall.gates, (g) => g.hp / g.maxHp + away(g) / 1e5).furnaces.filter((f) => !f.dead), away);
+  if (base.state === 'done') return null;
+  return base.core.screened ? least(base.furnaces.filter((f) => !f.dead), away) : base.core;
+}
+
+/** Where it stands for that: in front of the target, through the gates of the walls that are open. */
+function siegeSpot(world, target) {
+  const p = world.player, wall = wallOf(world), t = world.time * 0.4, [rx, ry] = world.rally ?? world.map.anchors.player;
+  let [x, y] = target ? [target.x + Math.cos(t) * 120, target.y + 330] : [rx + Math.cos(t) * 150, ry + 150];
+  if (wall && target?.y < wall.y) [x, y] = [wall.gates.reduce((a, b) => (Math.abs(b.x - target.x) < Math.abs(a.x - target.x) ? b : a)).x, wall.y + 200];
+  const between = world.breach.lines.find((l) => l.y > y && l.y < p.y - 20);
+  if (!between) return [x, y];
+  const gate = between.gates.reduce((a, b) => (Math.abs(b.x - p.x) < Math.abs(a.x - p.x) ? b : a));
+  return [gate.x, between.y + (Math.abs(gate.x - p.x) > 80 ? 380 : -200)];
 }
 
 /** Where a sensible player aims on e (fraction of its height): a weak point it can see, else under a front plate. */

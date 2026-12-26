@@ -45,7 +45,7 @@ export function createCombat(fx) {
   }
 
   const handlers = {
-    explosion: (ev) => explosion(ev.x, ev.y, ev.radius || 60, ev.big, ev.source),
+    explosion: (ev) => explosion(ev.x, ev.y, ev.radius || 60, ev.big, ev.source, ev.lift),
     impact,
     kill: kills.kill,
     hit: createHits(fx, C, wound),
@@ -57,7 +57,7 @@ export function createCombat(fx) {
     charge: enemyBurst('charge'),
     fuse: enemyBurst('fuse'),
     summon: (ev) => burst('summon', ev.x, ev.y),
-    bossArrive: (ev) => burst('bossArrive', ev.x, ev.y),
+    bossArrive: (ev) => { for (const spot of ev.spots) burst('bossArrive', ...spot); },
     eject: (ev) => burst('eject', ev.x, ev.y),
     embark: (ev) => burst('embark', ev.x, ev.y),
     allySpawn: (ev) => burst('allySpawn', ev.x, ev.y),

@@ -1,8 +1,8 @@
 // Top-left panel: the main goal with what stands or falls, the side goals, a quiet line of kills and score, the extraction prompt and
 // short notices. The boss bar of the top centre is here too.
-import { HUD } from '../../config/index.js';
+import { BOSS_GROUP, ENEMIES, HUD } from '../../config/index.js';
 import { OBJECTIVE_UI } from '../../config/ui.js';
-import { endlessScore } from '../../sim/director.js';
+import { bosses, endlessScore } from '../../sim/director.js';
 import { T } from '../../text/index.js';
 import { h, createDiff } from '../dom.js';
 import { bestFor } from '../skirmish.js';
@@ -10,7 +10,7 @@ import { createFeed } from './feed.js';
 import { createGateList } from './gates.js';
 import { createMainGoal, createSideGoals } from './goalpanel.js';
 import { mainGoal, sideGoals } from './goals.js';
-import { bossName, liveBoss } from './util.js';
+import { liveBoss } from './util.js';
 
 /** prompt: the extraction prompt. onRecord() runs once, when the record of free play falls. */
 export function createMissionPanel(world, prompt, onRecord) {
@@ -43,17 +43,20 @@ export function createMissionPanel(world, prompt, onRecord) {
   };
 }
 
+/** The health of the boss the game follows, and how many of those that walk with a leader or beside each other are left. */
 export function createBossBar() {
   const set = createDiff();
-  const name = h('div', { class: 'nm' }), percent = h('span', { class: 'pct' }), bar = h('i', { class: 'hp' }), trail = h('i', { class: 'trail' });
-  const el = h('div', { class: 'hud-boss hidden' }, h('div', { class: 'head' }, name, percent), h('div', { class: 'bar' }, trail, bar));
+  const name = h('div', { class: 'nm' }), left = h('span', { class: 'left' }), percent = h('span', { class: 'pct' }), bar = h('i', { class: 'hp' }), trail = h('i', { class: 'trail' });
+  const el = h('div', { class: 'hud-boss hidden' }, h('div', { class: 'head' }, name, left, percent), h('div', { class: 'bar' }, trail, bar));
   return {
     el,
     update(w) {
       const boss = liveBoss(w);
       set('on', !!boss, (v) => el.classList.toggle('hidden', !v));
       if (!boss) return;
-      set('name', bossName(w), (v) => { name.textContent = v; });
+      const pack = bosses(w).filter((e) => e.type === BOSS_GROUP.type).length, many = pack > (boss.type === BOSS_GROUP.type ? 1 : 0);
+      set('name', ENEMIES[boss.type].name, (v) => { name.textContent = v; });
+      set('left', many ? T.hud.events.bossesLeft(ENEMIES[BOSS_GROUP.type].name, pack) : '', (v) => { left.textContent = v; });
       set('hp', Math.round((boss.hp / boss.maxHp) * 1000) / 10, (v) => {
         bar.style.width = trail.style.width = v + '%'; // the trail follows after a CSS delay
         percent.textContent = Math.ceil(v) + '%';

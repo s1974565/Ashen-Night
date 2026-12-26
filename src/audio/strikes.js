@@ -17,7 +17,8 @@ export function createStrikes({ E, S, blast, incoming }) {
   const defOf = (id) => arsenal[id];
   const at = placedVoices(E, S, { er: 0.4 });
   const ship = createShipSounds({ E, S, at });
-  const arrivals = createArrivals({ E, S, at, ship, incoming, defOf });
+  const flyby = createFlyby({ E, S, at, ship, incoming, defOf });
+  const arrivals = createArrivals({ E, S, at, ship, flyby, incoming, defOf });
   const beacons = createBeacons({ E, S, at }), fields = createFields({ E, S, at });
 
   return {
@@ -38,7 +39,7 @@ export function createStrikes({ E, S, blast, incoming }) {
     on: {
       ...arrivals.on,
       ...fields.on,
-      jet: createFlyby({ E, S, at, incoming, defOf }),
+      jet: flyby.cross,
       throw() {
         const v = E.voice({ prio: 4, len: 0.4 });
         if (!v) return;

@@ -5,8 +5,9 @@ import { OPENING_TIME, dropCue } from '../core/opening.js';
 import { blowShell, explode, wreckObstacle } from './combat.js';
 import { feedMagazine, fillMagazine, fire, launchSalvo, loaded, queueSalvo } from './player/guns.js';
 import { isLow, moveFeet, reach, setDown, takeOff } from './player/jump.js';
+import { leanOnShield } from './shields.js';
 import { heldAtFrontier } from './sites.js';
-import { resolveObstacles, terrainSpeed, surfaceAt, stepMaterial, crushObstacles } from './terrain.js';
+import { heightAt, resolveObstacles, terrainSpeed, surfaceAt, stepMaterial, crushObstacles } from './terrain.js';
 
 export function createPlayer(x, y, world) {
   const p = {
@@ -87,6 +88,7 @@ function walk(world, p, k, input, dt) {
   p.x = clamp(p.x, p.radius, world.arena.w - p.radius);
   p.y = clamp(p.y, p.radius, world.arena.h - p.radius);
   heldAtFrontier(world, p, p.radius);
+  leanOnShield(world, p, heightAt(world.map, p.x, p.y) + p.z, dt);
   moveFeet(world, p, k, dt);
 }
 

@@ -9,9 +9,9 @@ import { MARK } from './marks.js';
 const B = FX.beacon;
 const LIFT = FX.telegraph.lift;
 
-/** Beacon effects on the shared toolkit. */
-export function createBeacons(fx) {
-  const { tracers, marks, spark, sparkBurst, flash, transient, lights, outline, ground, camPos, C } = fx;
+/** Beacon effects on the shared toolkit; ground(x, y): how high whatever stands there is met. */
+export function createBeacons(fx, ground) {
+  const { tracers, marks, spark, sparkBurst, flash, transient, lights, outline, camPos, C } = fx;
   const distance = (x, y, z) => Math.hypot(x - camPos.x, y - camPos.y, z - camPos.z);
   /** `size` kept between the shares `least` and `most` of its distance d: it neither vanishes far away nor fills the view up close. */
   const seen = (size, d, { least, most = Infinity }) => clamp(size, d * least, d * most);

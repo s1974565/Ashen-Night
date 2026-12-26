@@ -6,11 +6,14 @@
 // events: {t, assault, mix?}: a one-sided assault (ASSAULT) of that many machines, or {t, spawn, count, at?} with at:
 // 'front' (the side the swarm leans on, default), 'near' (ENEMY_AI.nearSpawn ring, ambush),
 // 'flank' (a pincer from behind the player's view), 'burrow' (telegraphed: climbs out of the ground near the player),
-// 'bossSpawn' (map.anchors.bossSpawn). None of them comes any more once the horde is announced.
+// 'bossSpawn' (map.anchors.bossSpawn). left: it waits until no more bosses than that stand on the field. None of them comes any more once the horde is announced.
+// stages: what a breakthrough has instead of phases and events: by the wall that stands (siege).
 // horde: {count, mix}: what covers a whole side before dawn (HORDE): so long before the end of a night with a `duration`, or once
 // the objective of one without is met.
 // sides: optional side objectives {t, kind (SIDES)} offered during the night.
+// spoils: mechs in reserve that every fallen boss brings.
 // worth: × the parts every machine of a crowd pays, where so many come that a night would pay too much (1 without it).
+// reserve: mechs in reserve beyond those of the difficulty.
 // trucks, truckFirst, truckGap: how many cross on the convoy's night, s until the first leaves, s between two of them.
 // recipe: what the map is built from, where it is not the night's own (NIGHT_RECIPES).
 import { BREACH, BREACH_RECIPE } from './breach.js';
@@ -19,7 +22,35 @@ import { T, worded } from '../text/index.js';
 
 /** Two nights of the story are the two walled battles of free play in short (their maps and rules: DEFENCE, BREACH). */
 const LINES = { arena: DEFENCE.arena, recipe: DEFENCE_RECIPE, objective: 'lines', siteBias: DEFENCE.siteBias, lean: DEFENCE.lean };
-const BREAKTHROUGH = { arena: BREACH.arena, recipe: BREACH_RECIPE, duration: 0, objective: 'breach' };
+const BREAKTHROUGH = { arena: BREACH.arena, recipe: BREACH_RECIPE, duration: 0, objective: 'breach', phases: [], events: [] };
+
+/**
+ * What a breakthrough sends, one stage per wall that stands and one more for the base behind them: `rate` machines a second as packs of
+ * `size`, an `assault` of `count` every `every` s, and `big` machines, the next group of the list every `every` s. Their raids, the
+ * bases' own, come on top (BREACH.sizes). k: × every crowd.
+ */
+const siege = (k) => [
+  {
+    rate: 26 * k, size: [110, 150], mix: { mite: 0.93, beetle: 0.025, spitter: 0.006, flyer: 0.03, charger: 0.004 },
+    assault: { every: 40, count: 450 * k, mix: { mite: 34, leaper: 1 } },
+    big: { every: 34, groups: [['charger', 4], ['brood', 1], ['reaver', 3]] },
+  },
+  {
+    rate: 33 * k, size: [120, 170], mix: { mite: 0.92, beetle: 0.025, spitter: 0.006, bomber: 0.015, leaper: 0.01, flyer: 0.02, charger: 0.005 },
+    assault: { every: 38, count: 580 * k, mix: { mite: 34, leaper: 1, bomber: 1 } },
+    big: { every: 30, groups: [['charger', 6], ['colossus', 1], ['reaver', 4], ['brood', 2]] },
+  },
+  {
+    rate: 39 * k, size: [130, 190], mix: { mite: 0.915, beetle: 0.03, spitter: 0.006, bomber: 0.015, leaper: 0.01, flyer: 0.02, charger: 0.006 },
+    assault: { every: 36, count: 700 * k, mix: { mite: 34, leaper: 1, bomber: 1 } },
+    big: { every: 27, groups: [['reaver', 5], ['charger', 8], ['brood', 2], ['colossus', 1]] }, // and the giant (GIANT.when)
+  },
+  {
+    rate: 44 * k, size: [140, 200], mix: { mite: 0.91, beetle: 0.03, spitter: 0.006, bomber: 0.015, leaper: 0.01, flyer: 0.02, charger: 0.007 },
+    assault: { every: 34, count: 800 * k, mix: { mite: 34, leaper: 1, bomber: 1 } },
+    big: { every: 25, groups: [['colossus', 1], ['charger', 9], ['reaver', 6], ['brood', 3]] },
+  },
+];
 
 export const MISSIONS = worded({
   1: {
@@ -150,51 +181,39 @@ export const MISSIONS = worded({
     reward: 75,
   },
   6: {
-    ...BREAKTHROUGH,
-    pack: [90, 120],
-    phases: [
-      { t: 0, rate: 5, mix: { mite: 0.95, beetle: 0.03, spitter: 0.015 } },
-      { t: 40, rate: 9, mix: { mite: 0.88, beetle: 0.04, spitter: 0.015, flyer: 0.05 } },
-      { t: 150, rate: 11, mix: { mite: 0.85, beetle: 0.04, spitter: 0.015, bomber: 0.03, leaper: 0.03, flyer: 0.03 } },
-      { t: 300, rate: 14, mix: { mite: 0.84, beetle: 0.04, spitter: 0.015, bomber: 0.03, leaper: 0.03, flyer: 0.03, charger: 0.01 } },
-      { t: 480, rate: 18, mix: { mite: 0.83, beetle: 0.04, spitter: 0.015, bomber: 0.04, leaper: 0.03, flyer: 0.03, charger: 0.01 } },
-    ],
-    events: [
-      { t: 110, spawn: 'charger', count: 2 },
-      { t: 200, spawn: 'reaver', count: 2 },
-      { t: 290, spawn: 'brood', count: 1 },
-      { t: 380, spawn: 'reaver', count: 3 },
-    ],
-    horde: { count: 1400, mix: { mite: 22, beetle: 1, leaper: 1 } },
-    reward: 20, // the base itself pays (BASES)
+    ...BREAKTHROUGH, worth: 0.1,
+    stages: siege(1),
+    horde: { count: 2400, mix: { mite: 36, beetle: 1, leaper: 1 } },
+    reward: 20, // the bases themselves pay (BASES)
   },
   7: {
-    arena: [5000, 5000], duration: 0, objective: 'boss',
+    // colossi in twos and threes, then the giant with an escort of them (GIANT.when): the night is won when all of them have fallen
+    arena: [5000, 5000], duration: 0, objective: 'boss', worth: 0.6, reserve: 2, spoils: 1,
     pack: [130, 170],
     phases: [
-      { t: 0, rate: 10, mix: { mite: 0.86, beetle: 0.04, spitter: 0.015, bomber: 0.03, flyer: 0.04 } },
-      { t: 25, rate: 14, mix: { mite: 0.83, beetle: 0.04, spitter: 0.015, bomber: 0.03, leaper: 0.02, charger: 0.01, flyer: 0.025 } },
-      { t: 45, rate: 8, mix: { mite: 0.93, flyer: 0.07 } }, // the colossus arrives: room to face it
-      { t: 95, rate: 12, mix: { mite: 0.83, beetle: 0.04, spitter: 0.015, bomber: 0.03, leaper: 0.02, charger: 0.01, flyer: 0.025 } },
-      { t: 160, rate: 16, mix: { mite: 0.82, beetle: 0.04, spitter: 0.015, bomber: 0.03, leaper: 0.02, charger: 0.01, reaver: 0.005, flyer: 0.03 } },
-      { t: 230, rate: 10, mix: { mite: 0.9, bomber: 0.05, flyer: 0.05 } }, // breather
-      { t: 250, rate: 21, mix: { mite: 0.82, beetle: 0.04, spitter: 0.015, bomber: 0.03, leaper: 0.02, charger: 0.01, reaver: 0.005, flyer: 0.03 } },
+      { t: 0, rate: 14, mix: { mite: 0.88, beetle: 0.03, spitter: 0.01, bomber: 0.03, flyer: 0.03 } },
+      { t: 25, rate: 18, mix: { mite: 0.88, beetle: 0.03, spitter: 0.01, bomber: 0.025, leaper: 0.015, charger: 0.005, flyer: 0.025 } },
+      { t: 95, rate: 20, mix: { mite: 0.88, beetle: 0.03, spitter: 0.01, bomber: 0.025, leaper: 0.015, charger: 0.005, flyer: 0.025 } },
+      { t: 185, rate: 14, mix: { mite: 0.94, bomber: 0.02, flyer: 0.03 } }, // the giant comes over the horizon
+      { t: 260, rate: 22, mix: { mite: 0.885, beetle: 0.03, spitter: 0.01, bomber: 0.025, leaper: 0.015, charger: 0.004, reaver: 0.002, flyer: 0.025 } },
     ],
     events: [
-      { t: 20, spawn: 'reaver', count: 2 },
-      { t: 26, assault: 500, mix: { mite: 18, bomber: 1 } },
-      { t: 45, spawn: 'colossus', count: 1, at: 'bossSpawn' },
-      { t: 85, spawn: 'bomber', count: 16 },
-      { t: 100, assault: 600, mix: { mite: 18, leaper: 1 } },
-      { t: 125, spawn: 'brood', count: 2 },
-      { t: 140, spawn: 'mortar', count: 1 },
-      { t: 170, spawn: 'reaver', count: 2 },
+      { t: 14, spawn: 'reaver', count: 2 },
+      { t: 26, assault: 600, mix: { mite: 24, bomber: 1 } },
+      { t: 40, spawn: 'colossus', count: 2, at: 'bossSpawn' },
+      { t: 85, assault: 700, mix: { mite: 24, leaper: 1 } },
+      { t: 100, spawn: 'brood', count: 2 },
+      { t: 125, spawn: 'colossus', count: 3, at: 'bossSpawn', left: 1 },
+      { t: 155, assault: 800, mix: { mite: 28, bomber: 1 } },
+      { t: 155, spawn: 'mortar', count: 1 },
+      { t: 175, spawn: 'reaver', count: 2 },
       { t: 200, spawn: 'leaper', count: 8, at: 'burrow' },
-      { t: 225, spawn: 'mite', count: 34, at: 'flank' },
-      { t: 182, assault: 720, mix: { mite: 20, leaper: 1 } },
-      { t: 255, assault: 880, mix: { mite: 14, flyer: 1, bomber: 1 } },
+      { t: 225, assault: 900, mix: { mite: 28, leaper: 1 } },
+      { t: 250, spawn: 'mite', count: 40, at: 'flank' },
+      { t: 290, assault: 1000, mix: { mite: 24, flyer: 1, bomber: 1 } },
+      { t: 350, assault: 1100, mix: { mite: 24, bomber: 1, leaper: 1 } },
     ],
-    sides: [{ t: 70, kind: 'survivors' }, { t: 150, kind: 'beacon' }],
+    sides: [{ t: 70, kind: 'cache' }, { t: 150, kind: 'beacon' }], // no machines to wake: none are left
     horde: { count: 3000, mix: { mite: 18, beetle: 1, flyer: 2, leaper: 1 } },
     reward: 0,
   },
@@ -230,7 +249,7 @@ export const MISSIONS = worded({
       { t: 340, spawn: 'charger', count: 6 },
       { t: 355, assault: 1400, mix: { mite: 36, bomber: 1, leaper: 1 } },
       { t: 395, assault: 1400, mix: { mite: 36, bomber: 1, leaper: 1 } },
-      { t: 420, spawn: 'colossus', count: 1, at: 'bossSpawn' },
+      { t: 470, spawn: 'colossus', count: 1, at: 'bossSpawn' },
       { t: 435, assault: 1400, mix: { mite: 36, bomber: 1, leaper: 1 } },
       { t: 475, assault: 1500, mix: { mite: 36, bomber: 1, leaper: 1 } },
       { t: 500, spawn: 'brood', count: 3 },
@@ -241,27 +260,9 @@ export const MISSIONS = worded({
   },
   // the same turned round: the swarm holds the lines, and what stands at the end of them is its large base (BREACH, director/breach.js)
   breach: {
-    ...BREAKTHROUGH,
-    pack: [100, 135],
-    phases: [
-      { t: 0, rate: 7, mix: { mite: 0.95, beetle: 0.03, spitter: 0.015 } },
-      { t: 40, rate: 11, mix: { mite: 0.88, beetle: 0.04, spitter: 0.015, flyer: 0.05 } },
-      { t: 130, rate: 14, mix: { mite: 0.85, beetle: 0.04, spitter: 0.015, bomber: 0.03, leaper: 0.03, flyer: 0.03 } },
-      { t: 270, rate: 17, mix: { mite: 0.84, beetle: 0.04, spitter: 0.015, bomber: 0.03, leaper: 0.03, flyer: 0.03, charger: 0.01 } },
-      { t: 420, rate: 20, mix: { mite: 0.83, beetle: 0.04, spitter: 0.015, bomber: 0.04, leaper: 0.03, flyer: 0.03, charger: 0.015 } },
-      // no time to lose from here on
-      { t: 600, rate: 24, mix: { mite: 0.82, beetle: 0.05, spitter: 0.015, bomber: 0.04, leaper: 0.03, flyer: 0.03, charger: 0.015 } },
-    ],
-    events: [
-      { t: 60, assault: 300 },
-      { t: 120, spawn: 'charger', count: 3 },
-      { t: 190, spawn: 'reaver', count: 2 },
-      { t: 260, spawn: 'brood', count: 2 },
-      { t: 340, spawn: 'reaver', count: 4 },
-      { t: 430, spawn: 'charger', count: 5 },
-      { t: 520, spawn: 'brood', count: 3 },
-    ],
-    horde: { count: 1800, mix: { mite: 20, beetle: 1, leaper: 1 } },
+    ...BREAKTHROUGH, worth: 0.1,
+    stages: siege(1.12),
+    horde: { count: 3000, mix: { mite: 36, beetle: 1, leaper: 1 } },
     reward: 0,
   },
 }, () => T.missions);
@@ -273,7 +274,6 @@ export const MISSIONS = worded({
 export const STORY_EFFECTS = {
   earlyBridge: { trucks: 2, truckGap: 26 }, // the convoy left at once, before all of it was ready
   frontGate: { held: 3, spawnMult: 0.9 }, // with all three lines standing after the gates' night, fewer come round by the river
-  escortLeft: 0.5, // share of the machines taken to the breakthrough that stand again on the last night; story.ink says half
   clinicHeld: { pilotMult: 1.5, regenMult: 1.4 },
   mechanics: { saved: 3, cooldownMult: 0.92 }, // from so many saved trucks on they repair the relay
   lullaby: { bossHpMult: 0.85 },

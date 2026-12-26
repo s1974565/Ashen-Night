@@ -55,6 +55,11 @@ export const OBSTACLE_TUNING = {
   tree: { hp: 140, bullet: 0.5, blast: 1.2, crush: 2, rubble: 0.06, topple: true },
   bush: { hp: 40, bullet: 1, blast: 1.5, crush: 1, rubble: 0.3 },
   boulder: { hp: 2400, bullet: 0, blast: 0.6, crush: 0, rubble: 0.35 },
+  // grown by the swarm: eggs burst at the first shots
+  spire: { hp: 900, bullet: 0.08, blast: 0.9, crush: 2, rubble: 0.08, topple: true },
+  eggs: { hp: 45, bullet: 1.2, blast: 1.8, crush: 1, rubble: 0.25 },
+  rib: { hp: 1600, bullet: 0.04, blast: 0.8, crush: 2, rubble: 0.06, topple: true },
+  scutes: { hp: 320, bullet: 0.12, blast: 0.9, crush: 1, rubble: 0.5 },
   // homes and shops: a house falls to one strike call (a bomb run or most of a barrage), a highrise to sustained bombardment
   house: { hp: 700, bullet: 0.08, blast: 1, crush: 2, rubble: 0.25, perFloor: 0.35 },
   barn: { hp: 600, bullet: 0.12, blast: 1, crush: 2, rubble: 0.2 },

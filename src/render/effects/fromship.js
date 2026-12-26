@@ -90,7 +90,7 @@ export function createFromShip(fx) {
     },
     port,
     wide,
-    /** The ship's rotation about y: its near flank faces (sin, cos) on the ground. */
-    facing: () => ship.yaw,
+    /** Where the ship is. */
+    place: () => ship,
   };
 }

@@ -5,6 +5,7 @@
 import { ENEMIES, STRIKE_RULES } from '../config/index.js';
 import { angleDiff, clamp, dist2 } from '../core/math.js';
 import { canHurt, spawnBullet } from './combat.js';
+import { shieldMark } from './shields.js';
 import { targetZ } from './squad/perceive.js';
 import { heightAt, lineOfSight } from './terrain.js';
 
@@ -68,7 +69,7 @@ function updateTarget(world, s, dt) {
   s.look -= dt;
   if (s.target?.dead) { s.target = null; s.look = 0; }
   if (s.look > 0) return;
-  s.target = pickTarget(world, s);
+  s.target = pickTarget(world, s) ?? shieldMark(world, s.x, s.y, s.def.range);
   s.look = s.target ? R.retarget : s.town ? R.idle : R.look;
 }
 

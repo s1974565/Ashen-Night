@@ -109,6 +109,7 @@ export const RENDER = {
         footfall: { base: 0.2, perRadius: 0, range: 2200 }, // a giant's foot (render/units/footfalls.js); range: how far this one carries
         giantDown: { base: 0.95, perRadius: 0, range: 4500 },
         baseDown: { base: 0.5, perRadius: 0, range: 2200 },
+        shieldDown: { base: 0.55, perRadius: 0, range: 2200 },
         eject: { base: 0.85, global: true },
         dropRelease: { base: 0.4, global: true }, dropLand: { base: 0.7, global: true }, // of the opening drop (config/opening.js)
         bossArrive: { base: 0.8, global: true },
@@ -244,6 +245,11 @@ export const RENDER = {
       skyline: null, city: 0, scorch: 0.1, aurora: 2.4, snowCover: 0.35,
       palette: { ash: { a: 0x6e7684, b: 0x8a92a0 }, grass: { a: 0x4a5450, b: 0x5e6662 }, dirt: { a: 0x50484a, b: 0x605a5c },
         rock: { a: 0x4a5260, b: 0x646e7c }, gravel: { a: 0x626a74, b: 0x767e88 } } },
+    // ground overgrown with dark creep: sand is where it shines with resin
+    hive: { fog: 0x2c3318, fogMul: 0.9, fires: [0.25, 0, 0, 0.15], relief: { amp: 1300, style: 'peaks', snowline: 9000 },
+      skyline: null, city: 0, scorch: 0, aurora: 1.2,
+      palette: { ash: { a: 0x54404a, b: 0x6a5254 }, dirt: { a: 0x684650, b: 0x7c5a56 }, sand: { a: 0x55512e, b: 0x6e663a, rough: 0.5 },
+        rock: { a: 0x4a363e, b: 0x624a4e }, gravel: { a: 0x5a484a, b: 0x6e5a58 }, grass: { a: 0x4c4a2c, b: 0x626038 } } },
   },
 
   // ---------- weather (scaled by map.weather.intensity unless noted) ----------

@@ -41,16 +41,16 @@ export const passSpeed = (def) => def.length / steps(def) / def.interval;
 
 /** The way of the planes' middle over a beacon, the same on every pass: { x0, y0, x1, y1, dur, lead (s before its first impact) }. */
 export function jetRun({ x, y, dirX, dirY }, def) {
-  const speed = passSpeed(def), { lead } = def.jet, past = def.length + lead;
-  return { x0: x - dirX * lead, y0: y - dirY * lead, x1: x + dirX * past, y1: y + dirY * past, dur: (lead + past) / speed, lead: lead / speed };
+  const speed = passSpeed(def), { lead, past } = def.jet, on = def.length + past;
+  return { x0: x - dirX * lead, y0: y - dirY * lead, x1: x + dirX * on, y1: y + dirY * on, dur: (lead + on) / speed, lead: lead / speed };
 }
 
-/** The ways of the planes of a pass, one over each row beside `run`, the way of their middle; each with `after`: s it flies behind the first. */
+/** The ways of the planes of a pass, one over each row beside `run`, the way of their middle; each with `side`: how far to the right of it, `after`: s it flies behind the first. */
 export function rowRuns(def, run) {
   const rows = rowsOf(def), dx = run.x1 - run.x0, dy = run.y1 - run.y0, length = Math.hypot(dx, dy) || 1;
   return Array.from({ length: rows.n }, (_, k) => {
-    const side = sideOf(rows, k) / length, ox = -dy * side, oy = dx * side;
-    return { ...run, x0: run.x0 + ox, y0: run.y0 + oy, x1: run.x1 + ox, y1: run.y1 + oy, after: rankOf(rows, k) * rows.lag };
+    const side = sideOf(rows, k), ox = (-dy * side) / length, oy = (dx * side) / length;
+    return { ...run, x0: run.x0 + ox, y0: run.y0 + oy, x1: run.x1 + ox, y1: run.y1 + oy, side, after: rankOf(rows, k) * rows.lag };
   });
 }
 

@@ -1,6 +1,7 @@
 // Rubble piles left by destroyed obstacles (map.rubble): a mound in the ruin's own materials with slabs, wall stubs,
 // rebar and planks; toppled tall things leave a debris trail along their fall; vehicles leave burnt scraps.
 import { clamp } from '../../core/math.js';
+import { hiveRubble } from './hive.js';
 import { pick, range, chance } from './parts.js';
 
 const LOOK = {
@@ -21,12 +22,16 @@ const KIND_LOOK = {
 const STYLE_LOOK = { brick: 'brick', timber: 'wood', prefab: 'metal', farmhouse: 'wood', stone: 'stone', wood: 'wood', concrete: 'concrete',
   panel: 'concrete', balcony: 'concrete', glass: 'concrete', red: 'wood', metal: 'metal', hangar: 'metal' };
 
+/** What the swarm grew breaks into plates. */
+const GROWN = new Set(['spire', 'eggs', 'rib', 'scutes']);
+
 /** Draw one rubble entry in the builder's frame (origin = rubble centre on the ground, +X = its rot). */
 export function rubbleModel(b, e, info) {
   const W = e.hw ?? e.r ?? 20, D = e.hh ?? e.r ?? 20, h = Math.max(3, e.height ?? 12);
   if (e.kind === 'tree' || e.kind === 'bush') return twigs(b, W, e.kind === 'tree');
   if (e.kind === 'car' || e.kind === 'bus' || e.kind === 'truck' || e.kind === 'wreck') return scraps(b, W, D);
   if (e.kind === 'fence' || e.kind === 'sandbag') return brokenLine(b, W, D, h, e.kind);
+  if (info?.rec.style === 'chitin' || GROWN.has(e.kind)) return hiveRubble(b, e.kind, W, D, h, info && { a: info.dir - (e.rot || 0), len: info.len });
   const look = LOOK[STYLE_LOOK[e.style] ?? KIND_LOOK[e.kind] ?? 'concrete'];
   if (info && (e.kind === 'watertower' || e.kind === 'pylon' || e.kind === 'turbine' || e.kind === 'chimney' || e.kind === 'crane' || e.kind === 'silo')) {
     trail(b, e, info, look);

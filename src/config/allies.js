@@ -143,11 +143,7 @@ export const MISSION_ALLIES = {
     { type: 'walker', count: 1, at: 'player', mode: 'follow', spread: 0 },
   ],
   6: SPEARHEAD,
-  7: [
-    { type: 'trooper', count: 8, at: 'player', mode: 'follow', spread: 110 },
-    { type: 'launcher', count: 3, at: 'allies', index: 1, mode: 'hold', spread: 90 },
-    { type: 'walker', count: 2, at: 'player', mode: 'follow', spread: 60 },
-  ],
+  7: [], // the breakthrough used them up: only what the story kept (STORY_ALLIES) and what is called
   skirmish: [
     { type: 'walker', count: 1, at: 'player', mode: 'follow', spread: 0 },
     { type: 'trooper', count: 6, at: 'player', mode: 'follow', spread: 90 },
