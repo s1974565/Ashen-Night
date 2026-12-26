@@ -189,7 +189,7 @@ export function createRenderer(canvas, opts = {}) {
       }],
       ['units', function* units() {
         content.units = yield* part(buildUnits(ctx), 0, progress.units);
-        content.effects = yield* part(buildEffects(ctx), progress.units, 1);
+        content.effects = yield* part(buildEffects({ ...ctx, muzzleAt: content.units.muzzleAt }), progress.units, 1);
       }],
       ['shaders', function* shaders() {
         rig.reset(w);

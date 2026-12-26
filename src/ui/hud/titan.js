@@ -5,11 +5,14 @@ import { T } from '../../text/index.js';
 import { h, createDiff } from '../dom.js';
 import { RAD2DEG, relAngle } from './util.js';
 
+/** Its name, or what stands for one the night it is first seen. */
+export const giantName = (world) => (world.missionId === GIANT.first ? T.hud.titanUnknown : ENEMIES[GIANT.enemy].name);
+
 export function createTitanStrip(world) {
   const set = createDiff();
   const arrow = h('i', { class: 'way' }), left = h('b', { class: 'left' });
   const el = h('div', { class: 'hud-titan hidden' },
-    h('span', { class: 'bars' }), arrow, h('b', {}, T.hud.titan(ENEMIES[GIANT.enemy].name)), left, h('span', { class: 'bars' }));
+    h('span', { class: 'bars' }), arrow, h('b', {}, T.hud.titan(giantName(world))), left, h('span', { class: 'bars' }));
 
   return {
     el,

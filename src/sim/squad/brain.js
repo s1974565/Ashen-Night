@@ -48,9 +48,10 @@ export function think(world, a, def, g) {
     ai.restT = roll(ai, T.rest);
     goTo(ai, a.x, a.y);
   }
+  const roams = follow || a.mode === 'push'; // its place moves on
   const off = follow ? dist(a.x, a.y, g.cx, g.cy) : dist(a.x, a.y, ai.postX, ai.postY);
-  ai.far = follow && off > F.catchUp;
-  ai.useNav = follow && off > F.navUse && !lineOfSight(world.map, a.x, a.y, ai.gx, ai.gy);
+  ai.far = roams && off > F.catchUp;
+  ai.useNav = roams && off > F.navUse && !lineOfSight(world.map, a.x, a.y, ai.gx, ai.gy);
   if (!ai.engaged) return calm(world, a);
   const leash = follow ? F.leash : H.leash;
   if (ai.role !== 'heavy' && ai.close && off < leash) return kite(world, a, g, leash);
@@ -113,13 +114,14 @@ export function act(world, a, def, dt) {
 
 /**
  * Followers take their new place when the formation re-forms, each after its own delay; stragglers at once. A defender sets off
- * when its post is somewhere else than where it was going: it was given another one, or gave up on the way there.
+ * when its post is somewhere else than where it was going: it was given another one, or gave up on the way there; on a push
+ * it goes along with its company.
  */
 function keepStation(world, a, def) {
   const ai = a.ai, { rev } = squadState(world).form;
   if (ai.restT > 0) return;
   if (a.mode !== 'follow') {
-    if (!ai.queued && dist(ai.gx, ai.gy, ai.postX, ai.postY) > H.leash) goTo(ai, ai.postX, ai.postY);
+    if (!ai.queued && dist(ai.gx, ai.gy, ai.postX, ai.postY) > (a.mode === 'push' ? ai.tol : H.leash)) goTo(ai, ai.postX, ai.postY);
     return;
   }
   if (ai.formRev === rev && !ai.far) return;

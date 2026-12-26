@@ -1,5 +1,7 @@
 // Scenarios that show a world as it is, or play it.
-import { STRIKES, STRUCTURES, WEAPONS } from '../../../src/config/index.js';
+import { sendCarrier } from '../../../src/sim/carriers.js';
+import { killEnemy } from '../../../src/sim/combat.js';
+import { BREACH, STRIKES, STRUCTURES, WEAPONS } from '../../../src/config/index.js';
 import { fillMagazine } from '../../../src/sim/player/guns.js';
 import { query, number } from '../../lib/scene.js';
 import { NORTH } from './director.js';
@@ -62,6 +64,30 @@ export const PLAY = {
       if (query.has('strike')) S.at(0.2, () => callStrike(S, query.get('strike')));
       if (query.get('overcharge')) S.each(() => { p.overcharge = 10; });
       if (query.has('high')) S.look([p.x + 150, number('high'), p.y + 120], [p.x + 20, 10, p.y - 260]);
+    },
+  },
+  /** The push of a breakthrough from above, ?walls= of them broken: ?high=, ?back= behind the newest camp. */
+  push: {
+    map: '6', seconds: 24,
+    run(S) {
+      const { world, p } = S;
+      Object.assign(S, { live: true, fire: false });
+      for (let i = 0; i < number('walls', 0); i++) S.at(0.1 + i * 0.1, () => world.breach.lines[i].gates[0].furnaces.forEach((f) => killEnemy(world, f, 'player')));
+      S.each(() => { p.hp = p.maxHp; });
+      const walls = number('walls', 0), { x, y } = walls ? world.breach.lines[walls - 1].gates[0] : BREACH.start;
+      S.look([x + number('side', 120), number('high', 330), y + number('back', 420)], [x, 0, y - number('ahead', 200)]);
+    },
+  },
+  /** A carrier bringing a tank to a place ?far= ahead. */
+  carrier: {
+    map: '1', seconds: 6,
+    run(S) {
+      Object.assign(S, { live: true, fire: false });
+      const [x, y] = S.ahead(number('far', 520), 60);
+      S.at(0, () => sendCarrier(S.world, 'tank', x, y, NORTH, 'hold'));
+      S.each(() => { S.p.hp = S.p.maxHp; });
+      if (query.has('high')) S.look([x + 420, number('high'), y + 420], [x, 120, y]);
+      else S.watch(number('up', 0.12));
     },
   },
   horde: {

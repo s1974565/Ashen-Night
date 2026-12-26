@@ -64,6 +64,7 @@ function scanOne(e) {
   const claims = q.claims.get(e.id);
   let score = d * (1 + TG.sector * off);
   if (claims) score *= 1 + TG.claim * claims * Math.min(1, (TG.salvo * q.damage) / e.hp);
+  if (q.def.hunts) score /= e.maxHp ** q.def.hunts;
   if (score < q.score && canHit(e)) { q.score = score; q.target = e; }
 }
 
@@ -93,6 +94,18 @@ function bestBlast() {
     const v = (q.value * (1 - BL.near * Math.sqrt(dist2(e.x, e.y, q.x, q.y) / q.range2))) / (1 + (q.claims.get(e.id) || 0));
     if (v > bestV && canHit(e)) { bestV = v; best = e; }
   }
+  return best;
+}
+
+/** The nearest enemy that `gun` at (x, y) can harm and see, or null. */
+export function nearestTo(world, a, gun) {
+  let best = null, bd = gun.range * gun.range;
+  Q.world = world; Q.x = a.x; Q.y = a.y; Q.def = gun;
+  world.forEnemiesNear(a.x, a.y, gun.range, (e) => {
+    const d = dist2(e.x, e.y, a.x, a.y);
+    if (d < bd && !e.dead && canHurt(gun.ap, e) && canHit(e)) { bd = d; best = e; }
+  });
+  Q.world = Q.def = null;
   return best;
 }
 

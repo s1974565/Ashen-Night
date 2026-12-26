@@ -41,12 +41,14 @@ export function createRadio(world) {
     return true;
   }
 
-  /** The mission's line for an event type or other key of T.radio.events, if it has one that was not said yet. */
+  /** The mission's line for an event type or other key of T.radio.events, if it has one that was not said yet; of several the others follow it. */
   function once(key) {
     const line = eventLine(world.missionId, key);
     if (!line || said.has(key)) return;
     said.add(key);
-    say(line);
+    const lines = Array.isArray(line[0]) ? line : [line];
+    say(lines[0]);
+    lines.slice(1).forEach((next, i) => timed.push({ t: world.time + (i + 1) * RADIO_RATE.answer, line: next }));
   }
 
   /** A type of machine turns up for the first time; what stands there from the start is met later (meetGarrison). */

@@ -362,7 +362,7 @@ export const FX = {
    */
   muzzleFx: {
     life: [0.025, 0.05], size: [5.5, 9.5], length: [1.2, 2.8], prongs: 0.45, sparks: 1, rocket: 1.8,
-    ally: { trooper: 0.9, launcher: 1.7, proxy: 1.2, walker: 1.3 }, town: 1, wing: 0.75,
+    ally: { trooper: 0.9, launcher: 1.7, proxy: 1.2, walker: 1.3, tank: 3.4 }, town: 1, wing: 0.75,
     gain: 2.4, smoke: 0.3, smokeColor: '#8c8780', smokeSize: [2, 7], smokeLife: [0.6, 1.1], rich: [70, 20], range: 800,
     backblast: { count: 3, speed: 90, size: [4, 16], life: [0.8, 1.5] }, // smoke out of the back of a rocket launcher
   },
@@ -374,6 +374,8 @@ export const FX = {
     size: 7.5, length: [1.6, 4.4], arm: [0.7, 1.6], arms: 3, width: 0.26, gain: [1.3, 2.6], glow: 1.1, light: 0.5, lightReach: 240,
     heat: 0.7, cool: 2.6, smoke: { hot: 5, after: 16, size: [2.2, 13], life: [1.1, 2.2], rise: 26, opacity: 0.4, color: '#a9a6a0' },
   },
+  /** The shell of a tank in flight: half width, white core and head × that; len: s of its flight that glow behind it. */
+  cannon: { color: '#9fe0ff', width: 5, core: 0.45, head: 3, len: 0.07, gain: 2.6 },
   /**
    * The mech's main guns (effects/maingun.js), by WEAPONS id and in that gun's colour; the gatling's rounds are the plain tracers.
    * round: how one looks in flight (half widths, head and core sizes, gain; len: s of its flight that glow behind it; wisps of flame or smoke
@@ -382,7 +384,6 @@ export const FX = {
    * vent: smoke [count, size, life] that rolls out of both barrels as it starts to load; brass: size of the casing ×, 0: none.
    */
   guns: {
-    muzzleAt: [12, -11, -42], // seen from the eye, for the right barrel
     gatling: { brass: 1 },
     incendiary: {
       brass: 0, round: { size: 7.5, core: 0.42, gain: 2.2, len: 0.034, width: 3.6, tail: 0.1, coreColor: '#ffe2a8',
@@ -465,7 +466,8 @@ export const FX = {
   tracer: {
     speedLen: 0.045, minLen: 18, maxLen: 66, width: { player: 0.32, ally: 0.24, sentry: 0.34 }, rocketWidth: 1.3, tail: 0.02,
     height: { player: 44, pilot: 13, ally: 18, sentry: 25 }, // of rounds without a z of their own
-    clip: { mech: 40, pilot: 9 }, // the player's tracers start this far out (at the muzzles)
+    clip: 40, // the tails of the player's rockets start this far out
+    straighten: 500, // the player's rounds leave the drawn barrel and are on their true path after at most this far
     every: { player: 1.6, ally: 3, sentry: 2.4 }, // may be a fraction: about 19, 4 and 19 tracers a second per gun
     color: { player: '#ffa060', ally: '#7fc4ff', sentry: '#9fdcff' },
     intensity: { player: 2.4, ally: 1.8, sentry: 2.2 },
@@ -544,10 +546,10 @@ export const FX = {
       canister: { width: 6, head: 22, gain: 1.7, thread: 0.3, flash: 0.6 },
       guide: { lead: 1.1, width: 1.6, gain: 0.9 }, // the thin beam that finds the spot before the sunlance or the lullaby: s before it, look
     },
-    // altitude: over the highest ground under their lane; looks: points at which they feel for it, and for mountains as far as they fly in
+    // altitude: over the highest ground under their lane, and `over` whatever machine of at least `tall` is on the field; looks: points at which they feel for it, and for mountains as far as they fly in
     // `beyond` s past its ends; pool: planes in the air at once, on their way in and off too; catchUp: 1/s at which they make up for frames
     // that took too long
-    jet: { altitude: 320, looks: 20, beyond: 1, catchUp: 4, scale: 2.4, color: '#9ad8ff', engine: '#ffc070', contrail: '#9aa0a8', nav: ['#ff4040', '#40ff80'], navBlink: 1.4,
+    jet: { altitude: 420, over: 150, tall: 250, looks: 20, beyond: 1, catchUp: 4, scale: 2.4, color: '#9ad8ff', engine: '#ffc070', contrail: '#9aa0a8', nav: ['#ff4040', '#40ff80'], navBlink: 1.4,
       pool: 16, roughness: 0.5, metalness: 0.6, glowGain: 3,
       // every: s between two puffs of a plane's contrail (bombers come in numbers); where the engines (`out` to either side) and the wingtips sit on each model; these and the sizes below × scale
       craft: { fighter: { every: 0.006, tail: 16, out: [0], wing: { back: 6, half: 19.5 } }, bomber: { every: 0.014, tail: 22, out: [-13, 13], wing: { back: 10, half: 29 } } },
@@ -765,6 +767,14 @@ export const FX = {
     smoke: { color: '#8a3a30', perSec: 7, size: [10, 55], life: [6, 9], rise: 46, wind: 0.8, drift: 14 },
     engines: { hover: 230, spread: [70, 36], color: '#ffc890', glow: 7, gain: 2.4, plume: 40, light: 0.8, reach: 600, nav: '#ff4040', navBlink: 1.2 },
     downwash: { perSec: 18, radius: 200, size: [0.12, 0.3], life: [1.4, 2.4], speed: 2.4, glow: 0.35 }, // size and speed × radius
+  },
+  /**
+   * Carriers (effects/carriers.js): plume length, half width and glow of each engine, nav: blinking lamps at the wing tips;
+   * wash: the dust under one lower than `from`: puffs a second at the ground, from a ring, driven out.
+   */
+  carrier: {
+    color: '#7fc4ff', core: '#eef8ff', plume: 95, width: 11, glow: 24, gain: 1.7, light: 1.4, reach: 700, nav: '#ff4040', lamp: 7, blink: 1.2,
+    wash: { from: 420, rate: 90, ring: [20, 90], speed: [160, 420], size: [12, 62], life: [1.2, 2.4] },
   },
   /**
    * Side objectives (world.sides): a ring on the ground, dashed until the player stands in it, and posts of light around it that fill from

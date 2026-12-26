@@ -36,6 +36,26 @@ export function createWeapons(fx) {
   /** Is this round a tracer? Stable for a bullet's whole flight (its velocity never changes), so no per-bullet state. */
   const isTracer = (b, every) => hash(b.vx * 0.0731 + b.vy * 0.0173 + (b.vz || 0) * 0.11) * every < 1;
 
+  const starts = new WeakMap(), tip = new THREE.Vector3(); // shot of the player's -> {dx, dy, dz (the drawn barrel's end off where it left), seen}
+  const seen = { b: null, gun: null, x: 0, y: 0, high: 0, ux: 0, s: 0, uz: 0, room: 0, first: false };
+  /**
+   * How a round of the player's looks: it leaves the end of the drawn barrel, which is not quite where the simulation has it start, and is on its
+   * true path by the point it was aimed at. In its first frame its trace reaches back to the barrel, however far it has come by then.
+   */
+  function fromBarrel(b, ux, s, uz) {
+    const { shot } = b, d = Math.hypot(b.x - shot.x, b.y - shot.y);
+    if (!starts.has(shot)) {
+      fx.muzzleAt(shot.side, tip);
+      starts.set(shot, { dx: tip.x - shot.x, dy: tip.y - shot.z, dz: tip.z - shot.y, seen: fx.now });
+    }
+    const o = starts.get(shot), goal = Math.min(shot.goal, TR.straighten), off = Math.max(0, 1 - d / goal);
+    const first = o.seen === fx.now, bend = !d ? 0 : first ? (1 - off) / d : off && 1 / goal;
+    return Object.assign(seen, {
+      b, gun: b.gun, x: b.x + o.dx * off, y: b.y + o.dz * off, high: b.z + o.dy * off,
+      ux: ux - o.dx * bend, s: s - o.dy * bend, uz: uz - o.dz * bend, room: d, first,
+    });
+  }
+
   function drawBullets(w) {
     const p = w.player;
     const pilot = p?.mode === 'pilot', O = p?.overcharge > 0 ? TR.overcharge : null;
@@ -43,8 +63,8 @@ export function createWeapons(fx) {
       const sp = Math.hypot(b.vx, b.vy);
       if (!(sp > 0)) continue;
       const mine = b.owner === 'player';
-      // the player's streaks start at the muzzles, not inside the cockpit
-      const room = mine ? Math.hypot(b.x - p.x, b.y - p.y) - (pilot ? TR.clip.pilot : TR.clip.mech) : Infinity;
+      if (b.shot) { drawShot(b, sp, O); continue; }
+      const room = mine ? Math.hypot(b.x - p.x, b.y - p.y) - TR.clip : Infinity;
       if (room <= 0) continue;
       const len = Math.min(room, clamp(sp * TR.speedLen, TR.minLen, TR.maxLen));
       const ux = b.vx / sp, uz = b.vy / sp;
@@ -52,15 +72,26 @@ export function createWeapons(fx) {
       const s = b.z !== undefined ? b.vz / sp : 0;
       const y = b.z ?? ground(b.x, b.y) + (mine ? (pilot ? TR.height.pilot : TR.height.player) : TR.height[b.owner] ?? TR.height.ally);
       if (b.rocket) { drawRocket(b, ux, s, uz, y, sp, len); continue; }
-      const who = C.tracer[b.owner] ? b.owner : 'ally', hot = mine ? O : null;
-      if (guns.rounds[b.gun]) { guns.rounds[b.gun](b, ux, s, uz, y, sp, room, hot ? hot.gain : 1); continue; }
-      if (isTracer(b, hot ? hot.every : TR.every[who])) {
-        streaks.add(b.x - ux * len, y - s * len, b.y - uz * len, b.x, y, b.y, TR.width[who] * (hot ? hot.width : 1), hot ? C.overcharge : C.tracer[who],
-          TR.intensity[who] * (hot ? hot.gain : 1), TR.tail);
-      } else {
-        const L = len * TR.shimmer.len;
-        streaks.add(b.x - ux * L, y - s * L, b.y - uz * L, b.x, y, b.y, TR.shimmer.width, C.shimmer, TR.shimmer.gain, 0);
-      }
+      if (guns.rounds[b.gun]) guns.rounds[b.gun](b, ux, s, uz, y, sp, room, 1);
+      else drawRound(b, b, ux, s, uz, y, len, C.tracer[b.owner] ? b.owner : 'ally', null);
+    }
+  }
+
+  function drawShot(b, sp, hot) {
+    if (b.x === b.shot.x && b.y === b.shot.y) return; // it leaves next
+    const { ux, s, uz, high: y, room, first } = fromBarrel(b, b.vx / sp, b.vz / sp, b.vy / sp), fast = first ? Infinity : sp;
+    if (guns.rounds[b.gun]) guns.rounds[b.gun](seen, ux, s, uz, y, sp, room, hot ? hot.gain : 1, fast);
+    else drawRound(b, seen, ux, s, uz, y, first ? room : Math.min(room, clamp(sp * TR.speedLen, TR.minLen, TR.maxLen)), 'player', hot);
+  }
+
+  /** A plain round b at `at`: a tracer, or no more than a shimmer. */
+  function drawRound(b, at, ux, s, uz, y, len, who, hot) {
+    if (isTracer(b, hot ? hot.every : TR.every[who])) {
+      streaks.add(at.x - ux * len, y - s * len, at.y - uz * len, at.x, y, at.y, TR.width[who] * (hot ? hot.width : 1), hot ? C.overcharge : C.tracer[who],
+        TR.intensity[who] * (hot ? hot.gain : 1), TR.tail);
+    } else {
+      const L = len * TR.shimmer.len;
+      streaks.add(at.x - ux * L, y - s * L, at.y - uz * L, at.x, y, at.y, TR.shimmer.width, C.shimmer, TR.shimmer.gain, 0);
     }
   }
 
@@ -184,6 +215,11 @@ export function createWeapons(fx) {
       casing(eject.x, eject.y, eject.z, fx.world.player.aim || 0, ev.side, size);
     },
     allyShot: (ev) => {
+      if (ev.second) { // from the roof of a tank
+        const { up, ahead } = VISUALS.allies[ev.allyType].second;
+        muzzle(ev.x + Math.cos(ev.aim) * ahead, ev.y + Math.sin(ev.aim) * ahead, up, ev.aim, M.ally.walker, C.ally);
+        return;
+      }
       // the queue overwrites a payload field named `type` with the event name, so the shooter's type comes as allyType
       const { muzzle: [ahead, up, right], twin: both } = VISUALS.allies[ev.allyType], def = ALLIES[ev.allyType];
       const a = ev.aim ?? 0, side = both ? right * (twin = -twin) : right, d = ahead - def.radius; // the event stands a radius ahead already

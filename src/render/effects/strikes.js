@@ -69,7 +69,7 @@ export function* buildStrikes(fx) {
 
   /** Bombs out of the bombers, falling under them for the last S.bomb.fall seconds before each impact. */
   function drawBombs(s, def) {
-    const B = S.bomb, c = colorOf(s.id), speed = passSpeed(def), top = jets.level(jetRun(s, def));
+    const B = S.bomb, c = colorOf(s.id), speed = passSpeed(def), top = jets.topOf(jetRun(s, def));
     for (let n = s.n; n < s.points.length; n++) {
       const tti = landsAt(def, n) - s.t;
       if (tti >= B.fall) break;

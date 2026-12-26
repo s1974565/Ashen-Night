@@ -3,7 +3,6 @@
 
 export default {
   title: 'Ashen Night',
-  subtitle: '잿빛 밤',
 
   enemies: {
     mite: { name: 'Mite' }, leaper: { name: 'Leaper' }, beetle: { name: 'Beetle' }, spitter: { name: 'Spitter' }, bomber: { name: 'Burster' },
@@ -11,7 +10,7 @@ export default {
     nest: { name: 'Nest' }, thorn: { name: 'Thorn tower' }, furnace: { name: 'Furnace' }, mine: { name: 'Ember mine' }, colossus: { name: 'Colossus' }, massif: { name: 'Massif' },
   },
   allies: {
-    trooper: { name: 'Light mech' }, launcher: { name: 'Gun mech' }, walker: { name: 'Sentinel' }, proxy: { name: "Dara's remote mech" },
+    trooper: { name: 'Light mech' }, launcher: { name: 'Gun mech' }, walker: { name: 'Sentinel' }, tank: { name: 'Anti-armor tank' }, proxy: { name: "Dara's remote mech" },
   },
   /** Call signs of the squad's machines, in the order they arrive. */
   callSigns: ['Wedge', 'Hammer', 'Tongs', 'Cog', 'Bolt', 'Lever', 'Bellows', 'Whetstone', 'Pulley', 'Flint', 'Hearth', 'Rivet', 'Clamp', 'Axle', 'Trivet', 'Latch'],

@@ -45,7 +45,6 @@ export function createMenus(kit, perfCopy) {
       const { title: words, controls, settings } = T.screens;
       return menu((done) => h('div', { class: 'overlay light' }, h('div', { class: 'title-wrap main' },
         h('h1', { class: 'title' }, T.title),
-        T.subtitle && h('div', { class: 'subtitle' }, T.subtitle),
         h('div', { class: 'story-start' }, night === null
           ? button(words.start, () => done('new'), { primary: true })
           : [button([words.resume, nightName(night) && h('small', {}, nightName(night))], () => done('continue'), { primary: true }),

@@ -142,7 +142,7 @@ export function* buildToolkit(ctx) {
   }
   let now = 0, dtLast = 1 / 60;
   const fx = {
-    scene, camera, env: ctx.env, Q, em: Q.emitScale, U, C, DUST, ground: heightAt, discGround,
+    scene, camera, muzzleAt: ctx.muzzleAt, env: ctx.env, Q, em: Q.emitScale, U, C, DUST, ground: heightAt, discGround,
     fire, smoke, sparks, ripples, streaks, tracers, marks, decals, splats, domes, debris, lights, ash,
     ...emitters, outline: createOutline(streaks, heightAt), dustRing, transient: transients.start, flameField, surface,
     waterY, surfaceDust, blastDust, varied, wind,

@@ -1,11 +1,11 @@
 // Path distances to the player: Dijkstra over the cells, each step weighted by what the ground of its two cells costs. A field grows
-// from the player's cell outward, as far as somebody asks.
+// from its goal's cell outward (the player's, or another place's: nav.toward), as far as somebody asks.
 import { NAV } from '../../config/index.js';
 import { MinHeap } from '../../core/heap.js';
 import { clamp } from '../../core/math.js';
 import { STEP } from './ground.js';
 
-/** How the fields over a ground grow toward world.player; every function takes the field it is about. */
+/** How the fields over a ground grow; every function takes the field it is about. */
 export function createSpread(world, { cell, cols, rows, n, blocked, cost, offset, exits }) {
 
   /** Path distances, the cells reached but not settled, `asked` (the farthest distance needed), and vx, vy where drawn === stamp. */
@@ -14,9 +14,9 @@ export function createSpread(world, { cell, cols, rows, n, blocked, cost, offset
     stamp: 0, drawn: new Uint32Array(n), vx: new Float32Array(n), vy: new Float32Array(n),
   });
 
-  /** Start a field over from the player's cell. */
-  function start(field) {
-    const { x: px, y: py } = world.player, { dist, frontier } = field;
+  /** Start a field over from the cell of `goal`. */
+  function start(field, { x: px, y: py } = world.player) {
+    const { dist, frontier } = field;
     dist.fill(Infinity);
     frontier.clear();
     field.stamp++;

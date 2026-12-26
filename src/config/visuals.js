@@ -44,7 +44,7 @@ export const VISUALS = {
    * doubles its buffers, which is a hitch where it happens. furnace: the breakthrough has two at each of its six gates and three in its base; basePart: the most of one part is
    * the cables of a large base (`bases.sizes`: 26), for as many bases as FX.base.max.
    */
-  capacity: { mite: 1280, unit: 640, ally: 96, few: 16, sentry: 72, massif: 16, furnace: 32, basePart: 112 },
+  capacity: { mite: 1280, unit: 640, ally: 224, few: 16, sentry: 72, massif: 16, furnace: 32, basePart: 112 },
 
   /** Shared unit material look. */
   material: {
@@ -361,6 +361,11 @@ export const VISUALS = {
       glow: 1, muzzle: [16, 23.5, 8.2], twin: true, legAmp: 0.42, maxGait: 1.4, walkSpeed: 60, overstride: 1.2, bob: 0.01,
       wreck: { drop: 0.3, tilt: 0.3, breaks: 0.4 },
     },
+    tank: { // on tracks: nothing swings
+      glow: 1, muzzle: [56, 36, 0], second: { ahead: 9, up: 54 }, // second: the machine guns on its roof
+      legAmp: 0.1, maxGait: 1, walkSpeed: 60, overstride: 1, bob: 0,
+      wreck: { drop: 0.12, tilt: 0.12, breaks: 0.5 },
+    },
   },
   /**
    * How they move: the legs walk the way they go (backwards when the aim is behind by more than `backpedal`), the torso turns to the
@@ -392,6 +397,8 @@ export const VISUALS = {
    * air, share of the way in from which they turn from their course to their aim, jolt of a firing one (units), glow of their lamps.
    */
   escorts: { scale: 11, rotor: 23, lean: 0.32, full: 320, most: 0.6, bob: [1.6, 0.7], turnIn: 0.55, jolt: 0.35, glow: 1.4 },
+  /** Carriers (config/carrier.js): scale (units per metre, that of the tank they bring), nozzle [ahead, up, out] of their engines (metres), glow of their lamps. */
+  carrier: { scale: 15.4, nozzle: [2.9, 4.3, 5.4], glow: 1.3 },
   pickups: { mechHeight: 58, pulseRate: 0.6, pulse: [0.75, 0.25], glow: 1.5 }, // pulse: glow = [mean, swing]
   /**
    * Drop pods (their way down: SHIP.falls.pod): scale (units per metre), height at which they right themselves, and what is left of the

@@ -16,6 +16,7 @@ export * from './field.js';
 export * from './economy.js';
 export * from './strikes.js';
 export * from './ship.js';
+export * from './carrier.js';
 export * from './opening.js';
 export * from './allies.js';
 export * from './maps.js';

@@ -52,13 +52,14 @@ function fireGun(world, p, gun, input, side) {
   const dx = hit.x - m.x, dy = hit.y - m.y, dz = hit.z - m.z, len = Math.hypot(dx, dy, dz) || 1;
   const boost = (p.mode === 'mech' ? world.cannonMult : 1) * (p.overcharge > 0 ? STRIKE_RULES.station.boost : 1);
   const stray = () => (world.rng.next() - 0.5) * 2 * gun.spread;
+  const shot = { x: m.x, y: m.y, z: m.z, side, goal: Math.hypot(dx, dy) || 1 };
   for (let i = gun.pellets ?? 1; i > 0; i--) {
     const sx = dx / len + stray(), sy = dy / len + stray(), sz = dz / len + stray() * 0.5;
     const k = gun.speed / (Math.hypot(sx, sy, sz) || 1);
     spawnBullet(world, {
       x: m.x, y: m.y, z: m.z, vx: sx * k, vy: sy * k, vz: sz * k, gun: gun.id, life: (gun.range * 1.15) / gun.speed,
       damage: gun.damage * boost, ap: gun.ap, radius: gun.radius, knock: gun.knock, pierce: gun.pierce, through: gun.through,
-      splash: gun.splash, blast: gun.blast && gun.blast * boost, source: gun.source, burn: gun.burn, burnMult: boost,
+      splash: gun.splash, blast: gun.blast && gun.blast * boost, source: gun.source, burn: gun.burn, burnMult: boost, shot,
     });
   }
 }

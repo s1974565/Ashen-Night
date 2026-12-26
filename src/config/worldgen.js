@@ -509,6 +509,7 @@ export const STRONGHOLD = {
   approach: {
     cover: [[-230, 400, 120], [230, 400, 120], [0, 610, 180]], litter: 10, clear: 560, arches: { off: 285, apart: 650, at: [250, 530, 810, -330, -610] },
   },
+  barricade: { hw: 27, hh: 8, height: 16, style: 'barricade', shots: false }, // a piece of those a camp is given (BREACH.camps)
 };
 
 // ---------- skirmish ----------

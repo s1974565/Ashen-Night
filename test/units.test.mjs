@@ -28,7 +28,7 @@ function stage(world, quality) {
       if (typeof value === 'number') progress.push(value);
     }
   };
-  const units = run(buildUnits(ctx)), unitProgress = progress.splice(0), effects = run(buildEffects(ctx));
+  const units = run(buildUnits(ctx)), unitProgress = progress.splice(0), effects = run(buildEffects({ ...ctx, muzzleAt: units.muzzleAt }));
   return { scene, camera, units, effects, slices, progress: [unitProgress, progress] };
 }
 

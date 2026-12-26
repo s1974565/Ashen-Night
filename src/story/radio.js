@@ -25,13 +25,16 @@ export const RADIO_TIMES = {
 /** A mission's timed lines: [{ t | before, line }]. */
 export const timedLines = (missionId) => (RADIO_TIMES[missionId] ?? []).map((when, i) => ({ ...when, get line() { return T.radio.timed[missionId][i]; } }));
 
-/** The part of T.radio with the event lines that a mission says in its own words. */
-const EVENTS_IN = { 1: 'eventsAtNight1', 4: 'eventsAtGates', defence: 'eventsAtGates', 6: 'eventsAtWalls', breach: 'eventsAtWalls', 7: 'eventsAtLast' };
+/** The parts of T.radio with the event lines that a mission says in its own words, the first that has one speaks. */
+const EVENTS_IN = { 1: ['eventsAtNight1'], 4: ['eventsAtNight4', 'eventsAtGates'], defence: ['eventsAtGates'], 6: ['eventsAtWalls'], breach: ['eventsAtWalls'], 7: ['eventsAtLast'] };
 
-/** A mission's line for a simulation event type, or for a key the HUD gives (said once per mission); null or undefined: nothing at all. */
+/**
+ * What a mission says to a simulation event type, or to a key the HUD gives (once per mission): a line, or a list of them that answer each
+ * other; null or undefined: nothing at all.
+ */
 export function eventLine(missionId, key) {
-  const own = T.radio[EVENTS_IN[missionId]]?.[key];
-  return own === undefined ? T.radio.events[key] : own;
+  const part = EVENTS_IN[missionId]?.find((name) => T.radio[name][key] !== undefined);
+  return T.radio[part ?? 'events'][key];
 }
 
 /** The line for the first sighting of an enemy type in a mission; null: no announcement. */

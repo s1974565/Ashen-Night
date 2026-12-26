@@ -5,6 +5,7 @@
 // Sizes: 1 unit = 10 cm (see config/enemies.js).
 // Many weak rounds at a shorter reach than the player's: one machine alone is soon overrun, a line of them holds a crowd
 // off while the player's guns do the heavy work. Kill share is very sensitive to numbers: check test/dev-firepower.mjs.
+// hunts: how much more a machine is worth to it by its hull (hp to this power). second: guns that aim for themselves (squad/weapon.js).
 // role: 'line' stands in the firing line, 'rocket' behind it, 'heavy' abreast of the player and never stepping back.
 // Movement and handling: aimRate / turnRate (rad/s, weapon and body), accel (units/s²), muzzleZ (shot height above the
 // ground), walkFrac and sprint (× speed; the sprint beats PLAYER.mech.speed, or they never catch up),
@@ -37,10 +38,20 @@ export const ALLIES = worded({
     mag: 90, reload: [1.2, 1.6], burst: [12, 24], burstGap: [0.12, 0.3], reaction: [0.08, 0.2],
     aimRate: 4, turnRate: 3, accel: 600, muzzleZ: 27, walkFrac: 0.5, sprint: 1.55, strafe: 0.6,
   },
+  // Falls with every wall of the swarm's that is broken (BREACH.tank), one at a time. Its cannon goes for the biggest machine in reach
+  // (`hunts`), through the small ones in the way, with half of what a railgun strike's shot does (bossMult against the big ones of STRIKES.railgun)
+  // and a burst of `blast` where it ends; it was built against 산괴, whose shell takes nothing off it (sim/squad/weapon.js). The machine guns on its roof (second) keep the crowd off meanwhile, in any direction.
+  tank: {
+    radius: 30, height: 50, hp: 5200, speed: 95, range: 900, role: 'heavy', hunts: 0.6,
+    rate: 1, damage: 650, bossMult: 2, ap: 8, spread: 0.008, bulletSpeed: 2600, knock: 420, pierce: 40, splash: 95, blast: 220, color: '#8fd0ff',
+    mag: 1, reload: [2.8, 3.2], burst: [1, 1], burstGap: [0, 0], reaction: [0.2, 0.4],
+    aimRate: 1.8, turnRate: 0.9, accel: 180, muzzleZ: 36, walkFrac: 0.6, sprint: 1.6, strafe: 0.12,
+    second: { rate: 22, damage: 3.4, ap: 3, range: 480, spread: 0.06, bulletSpeed: 1250, knock: 28, pierce: 1, muzzleZ: 54, look: 0.2 }, // look: s between two targets
+  },
 }, () => T.allies);
 
 export const ALLY_AI = {
-  maxAlive: 64, // machines on the field at once: a night's own and a squad at its top level; a drop brings only as many as there is room for
+  maxAlive: 64, // machines on the field at once, crews and those on a push (push.maxAlive) apart: a night's own and a squad at its top level; a drop brings only as many as there is room for
   think: [0.22, 0.42], // s between decisions (each rolls its own, so they never act in lockstep); a dead target ends the wait
   aware: 680, // enemies this close are noticed (sight is checked only for targets)
   engage: 1.1, // a threat inside range × this puts the machine in a fight
@@ -86,6 +97,16 @@ export const ALLY_AI = {
     // stuck (moving forgives it at `stuckEase`, trembling on the spot does not): detour sideways, then stay put for rest s
     stuckSpeed: 10, stuckTime: 0.7, stuckEase: 0.4, detour: 0.8, giveUp: 3, rest: [1.5, 3],
     edge: 30, // stay inside the arena by this much
+  },
+  /**
+   * On a push (sim/squad/push.js): machines that come down within `join` of a company's middle belong to it. Its middle marches toward the
+   * nearest aim (turning at `turn`, 1/s), `calm` units/s or `fight` in a fight, and waits while its machines are farther than `lag` from their places on average.
+   * It stops `near` before a base and `gate` before a gate, `behind` farther back for every company there already. most: machines in one. crowd: an aim counts this much farther for every company on its way there.
+   * Places: `wide` to a rank, `gap` between them, `rank` behind each other, the first rank `ahead`; `every`: s between two looks at it all.
+   */
+  push: {
+    maxAlive: 150, most: 56, join: 320, calm: 85, fight: 34, turn: 1.5, lag: 120, near: 300, gate: 95, behind: 260, crowd: 0.5, every: 0.4,
+    places: { line: { wide: 10, gap: 46, rank: 48, ahead: 60 }, rocket: { wide: 6, gap: 66, rank: 44, ahead: -70 }, heavy: { wide: 5, gap: 118, rank: 80, ahead: 100 } },
   },
   pose: { run: 0.62, walk: 9, shootHold: 0.5 }, // run above run × speed, walk above walk units/s
   idle: {

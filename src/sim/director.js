@@ -30,7 +30,7 @@ export { bosses };
 export { isLeft, lastBoss } from './director/dawn.js';
 export { dawnAt } from './director/horde.js';
 export { isLull, manStand, standOf } from './director/defence.js';
-export { fieldBases, wallOf } from './director/breach.js';
+export { fieldBases, pitchFirstCamp, wallOf } from './director/breach.js';
 export { burning } from './director/furnaces.js';
 export { giantDueIn } from './director/giant.js';
 export { endlessScore, missionResult } from './director/result.js';

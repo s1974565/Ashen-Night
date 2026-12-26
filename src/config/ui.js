@@ -189,6 +189,7 @@ export const TUTORIAL_LOOK = 0.6;
 /** Radio rate limits for reactive lines: global gap and per-reaction cooldown (s), distance gates (sim units). */
 export const RADIO_RATE = {
   gap: 10, // min s between any two reactive lines
+  answer: 3, // s between the lines that answer each other
   side: { cooldown: 0 }, // side objective started / done / failed (the panel always shows it; the radio keeps the gap)
   // squad callouts (allyCallout): their own shorter gap, per-kind cooldowns; only allies within `near` get on the radio
   callout: { near: 1300, gap: 5, cooldown: 30, kinds: { contact: 26, moving: 40, reloading: 34, 'man down': 16, thanks: 36, 'big one': 24 } },
@@ -231,8 +232,8 @@ export const RETICLE = {
 
 /** Turrets, the supply station and the machine squad: rows of the panel over the armour bar, heights of the world marks, line of a loss. */
 export const SUPPORT_UI = {
-  maxTurrets: 4,
-  ending: { ammo: 0.15, hp: 0.35, escort: 3 }, // shares of its rounds and of its armour from which a turret's row warns; s left of the escorts'
+  maxTurrets: 4, maxCalls: 5, // rows
+  ending: { ammo: 0.15, hp: 0.35, escort: 3, call: 3 }, // shares of its rounds and of its armour from which a turret's row warns; s left of the escorts' and a strike's
   postNear: 900, // a settlement's gun has a label in the world from here
   turretHeight: 62,
   stationHeight: 70,

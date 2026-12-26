@@ -97,6 +97,22 @@ export default {
   eventsAtNight1: {
     bounce: ['crane', '탄이 튕겨요. 위쪽의 빛나는 곳을 쏴요.'],
   },
+  // night 4: nobody has ever seen a 산괴
+  eventsAtNight4: {
+    titanWarn: [
+      ['dara', '잠깐, 저거… 산이 움직여. 저 거대한 건 뭐야?!'],
+      ['crane', '저런 건 등대 기록에 없어요! 저게… 저게 걸어 다닌다고요?'],
+      ['moru', '높이 구십 미터. 이쪽으로 옵니다, 솔. 저도 처음 봅니다.'],
+    ],
+    massifArrive: [
+      ['moru', '이름이 없으니 산괴라고 부르겠습니다.'],
+      ['dara', '저런 걸 무슨 수로 막아! 솔, 관문에서 떨어져!'],
+      ['crane', '가운데가 빛나요! 뚫을 데는 저기뿐이에요. 폭격이든 로켓이든 다 거기로!'],
+    ],
+    massifBounce: ['crane', '안 박혀요. 저 껍데기를 뚫을 무기가 우리한텐 없어요! 가운데 불빛만 노려요!'],
+    giantHurt: ['dara', '껍데기가 떨어졌어! 저것도 부서지긴 하는구나. 계속해!'],
+    massifDown: ['dara', '무너졌어… 산이 무너졌어! 솔, 네가 뭘 잡은 건지 알아?'],
+  },
   // where the player's side holds the gates (night 4 and the defence)
   eventsAtGates: {
     dawn: ['dara', '해 떴다! 탑이 아직 서 있어.'],
@@ -108,6 +124,8 @@ export default {
   eventsAtWalls: {
     dawn: ['dara', '해 떴어! 기지도 꺼졌고.'],
     allyDrop: ['crane', '아군 기갑을 계속 내려보낼게요. 방어벽을 뚫으면 더 앞쪽에 떨어져요.'],
+    allyTank: ['crane', '방어벽 돌파 확인! 수송선이 대장갑 전차를 싣고 가요. 산괴 잡으려고 만든 거예요!'],
+    titanWarn: ['moru', '산괴입니다. 이번에는 저 껍데기를 뚫을 전차가 있습니다.'],
   },
   // the last night, against the giant and the colossi it leads
   eventsAtLast: {

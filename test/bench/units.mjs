@@ -40,7 +40,8 @@ function move(world, frame) {
 export default function run() {
   const world = crowdedWorld(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
   const ctx = { THREE, scene, camera, renderer: { getDrawingBufferSize: (v) => v.set(1280, 720) }, env: { ship: { fire: 0, charge: 0 } }, heightAt: (x, y) => heightAt(world.map, x, y), quality: { name: 'high', shadows: true } };
-  const parts = { units: bestBuild(() => buildUnits(ctx), 1), effects: bestBuild(() => buildEffects(ctx), 1) }, ms = { units: 0, effects: 0 };
+  const units = bestBuild(() => buildUnits(ctx), 1), effects = bestBuild(() => buildEffects({ ...ctx, muzzleAt: units.muzzleAt }), 1);
+  const parts = { units, effects }, ms = { units: 0, effects: 0 };
   camera.position.set(world.player.x, 40, world.player.y);
   for (let frame = 1; frame <= FRAMES; frame++) {
     move(world, frame);

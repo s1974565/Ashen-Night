@@ -10,7 +10,7 @@ import { buildTemplates } from './templates.js';
 import { createBuilder, meshesFrom } from './builder.js';
 import { createInstances } from './instances.js';
 import { applyEnvironment, syncEnvironment } from './environment.js';
-import { buildCaches, buildDecor, buildObstacles, slotsNeeded } from './place.js';
+import { buildCaches, buildDecor, buildObstacles, slotsNeeded, standing } from './place.js';
 import { createSlots } from './slots.js';
 import { buildDestruction } from './destruction.js';
 import { createHalos, createPuffs, createLightPool, burstSparks } from './lights.js';
@@ -30,7 +30,7 @@ export function* buildProps(ctx, world) {
   const Q = P.quality[ctx.quality?.name] ?? P.quality.high;
   const tex = createTextureArrays(ctx);
   // every obstacle may leave a rubble pile, which takes a slot of its own
-  const capacity = slotsNeeded(map) + (map.obstacles?.length ?? 0) + (map.rubble?.length ?? 0) + (world.structures?.length ?? 0)
+  const capacity = slotsNeeded(map) + standing(map).length + (map.rubble?.length ?? 0) + (world.structures?.length ?? 0)
     + gateSlots(map, [...world.structures ?? [], ...world.barriers ?? []]) + (world.convoy?.total ?? 0) + P.slots.spare;
   const shading = createPropShading(THREE, capacity, { low: !Q.bump, interior: Q.interior, tex });
   const slots = createSlots(shading);
@@ -114,10 +114,10 @@ export function* buildProps(ctx, world) {
       lights.update(b.out.lights, dynLights, cam, dt, time);
       slots.flush();
     },
-    /** World events: collapse / obstacleHit drive destruction, barrierTouch a ripple in a gate (renderer3d forwards every event). */
+    /** World events: collapse / obstacleHit / campUp drive destruction, barrierTouch a ripple in a gate (renderer3d forwards every event). */
     handleEvent(ev) {
       if (ev.type === 'barrierTouch') dynamic.touch(ev);
-      if (ev.type === 'collapse' || ev.type === 'obstacleHit') destruction.handleEvent(ev);
+      if (ev.type === 'collapse' || ev.type === 'obstacleHit' || ev.type === 'campUp') destruction.handleEvent(ev);
     },
     /** Texture layers, object slots and instance counts. */
     stats: () => ({ texLayers: tex?.layers ?? 0, slots: slots.count, ...inst.stats() }),

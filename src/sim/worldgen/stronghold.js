@@ -2,6 +2,7 @@
 // between the ways that lead to them. Where people hold the gates (DEFENCE, whose core they guard) each has a yard behind it with bunkers,
 // sandbags, lamps and supplies; the swarm's have what it has grown over the way in, and cover for whoever attacks them.
 // Leaves map.anchors.lines [{gates: [[x, y]], heads: [[x, y]]}] and anchors.core.
+import { campAt } from '../../config/breach.js';
 import { STRONGHOLD } from '../../config/worldgen.js';
 import { keepClear } from './context.js';
 import { cliff, cliffRow } from './cliffs.js';
@@ -49,9 +50,22 @@ function approach(ctx, x, y, half) {
   strew(ctx, ['husk', 'resin', 'root', 'skeleton'], litter, x, y + 380, 260, 160);
 }
 
+/** The barricades a camp around (x, y) is given once it is pitched (sim/director/breach.js): until then they wait, out of everybody's way. */
+function barricades(ctx, x, y, runs) {
+  const { hw, ...piece } = S.barricade, group = ctx.groupSeq++;
+  for (const [dx, dy, len] of runs) {
+    const n = Math.round(len / (2 * hw));
+    for (let i = 0; i < n; i++) {
+      const o = place(ctx, 'wall', { ...piece, hw, x: x + dx + (i - (n - 1) / 2) * 2 * hw, y: y + dy, rot: 0, group }, anywhere);
+      if (o) o.camp = campAt(x, y);
+    }
+  }
+}
+
 export function stronghold(ctx) {
-  const { lines, core, gate, headStart } = ctx.recipe.special.stronghold, dress = core ? yard : approach;
+  const { lines, core, gate, headStart, camps, start } = ctx.recipe.special.stronghold, dress = core ? yard : approach;
   ctx.anchors.lines = [];
+  if (camps) barricades(ctx, start.x, start.y, camps[0].barricades);
   for (const { y, gates, dividers } of lines) {
     wall(ctx, y, gates, gate.half);
     for (const [x, y0] of dividers) cliffRow(ctx, [[x, y0], [x, y]], S.cliffR, ROCK);
@@ -61,6 +75,7 @@ export function stronghold(ctx) {
       if (!core) keepClear(ctx, x, y, S.way, x, y + S.approach.clear);
       keepClear(ctx, x, y, S.way, x, y - headStart); // the open ground the swarm crosses
     }
+    if (camps) for (const { x } of gates) barricades(ctx, x, y, camps[ctx.anchors.lines.length + 1].barricades);
     ctx.anchors.lines.push({ gates: gates.map((g) => [g.x, y]), heads: gates.map((g) => [g.x, y - headStart]) });
   }
   if (!core) return;

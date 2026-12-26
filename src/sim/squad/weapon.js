@@ -1,11 +1,11 @@
 // Ally weapons: a beat to react on first sight, aimed bursts from a magazine, reload pauses (called out on the radio),
 // shots that lead their target and fly in 3D from the muzzle to its body, so they clear low cover and draw at the right height.
-import { ALLY_AI, ENEMIES } from '../../config/index.js';
+import { ALLY_AI, ENEMIES, STRIKES } from '../../config/index.js';
 import { angleDiff } from '../../core/math.js';
 import { spawnBullet } from '../combat.js';
 import { heightAt } from '../terrain.js';
 import { callout } from './callouts.js';
-import { targetZ } from './perceive.js';
+import { nearestTo, targetZ } from './perceive.js';
 
 /** Start a reload unless one runs or the magazine is full; `announce` lets the ally call it on the radio. */
 export function startReload(world, a, def, announce) {
@@ -53,6 +53,9 @@ export function updateWeapon(world, a, def, dt, moving) {
   else if (ai.burstLeft <= 0) ai.burstCd = ai.rng.range(def.burstGap[0], def.burstGap[1]);
 }
 
+/** What a gun made for the big ones (bossMult) does more to one: that shell turns none of it away (ENEMIES takes). */
+const againstBig = ({ bossMult }, { radius, takes }) => (bossMult && radius >= STRIKES.railgun.bigRadius ? bossMult / (takes?.ally ?? 1) : 1);
+
 function shoot(world, a, def, t, moving) {
   const map = world.map, ai = a.ai, d = Math.max(ai.aimD - a.radius, 1);
   const ang = a.aim + (ai.rng.next() - 0.5) * def.spread * (moving ? ALLY_AI.moveSpread : 1);
@@ -62,8 +65,8 @@ function shoot(world, a, def, t, moving) {
   const rise = def.rocket ? d : Math.max(d - ENEMIES[t.type].radius, 1); // a round is at that height where it meets the body
   a.fireT = 0;
   const shot = {
-    x: mx, y: my, z, vz: ((tz - z) * def.bulletSpeed) / rise, vx: cx * def.bulletSpeed, vy: cy * def.bulletSpeed, damage: a.damage, owner: 'ally',
-    ap: def.ap, radius: ALLY_AI.bulletRadius, life: def.range / def.bulletSpeed, knock: def.knock, pierce: def.pierce,
+    x: mx, y: my, z, vz: ((tz - z) * def.bulletSpeed) / rise, vx: cx * def.bulletSpeed, vy: cy * def.bulletSpeed, damage: a.damage * againstBig(def, ENEMIES[t.type]), owner: 'ally',
+    ap: def.ap, radius: ALLY_AI.bulletRadius, life: def.range / def.bulletSpeed, knock: def.knock, pierce: def.pierce, splash: def.splash, blast: def.blast, gun: def.blast && 'cannon',
   };
   if (def.rocket) {
     Object.assign(shot, {
@@ -72,4 +75,23 @@ function shoot(world, a, def, t, moving) {
   }
   spawnBullet(world, shot);
   world.events.emit('allyShot', { x: mx, y: my, z, ally: a.id, allyType: a.type, aim: ang });
+}
+
+/** The guns that aim for themselves (def.second): the nearest enemy all around, whatever the main one is at. */
+export function updateSecond(world, a, def, dt) {
+  const { second: gun } = def, { ai } = a, s = (ai.second ??= { target: null, lookT: 0, cd: 0 });
+  s.cd = Math.max(s.cd - dt, -dt);
+  if ((s.lookT -= dt) <= 0 || s.target?.dead) {
+    s.lookT = gun.look;
+    s.target = nearestTo(world, a, gun);
+  }
+  const t = s.target;
+  if (!t || s.cd > 0) return;
+  s.cd += 1 / gun.rate;
+  const flight = Math.hypot(t.x - a.x, t.y - a.y) / gun.bulletSpeed, tx = t.x + t.vx * flight, ty = t.y + t.vy * flight;
+  const ang = Math.atan2(ty - a.y, tx - a.x) + (ai.rng.next() - 0.5) * gun.spread, cx = Math.cos(ang), cy = Math.sin(ang);
+  const z = heightAt(world.map, a.x, a.y) + gun.muzzleZ, tz = heightAt(world.map, tx, ty) + targetZ(t), d = Math.max(Math.hypot(tx - a.x, ty - a.y), 1);
+  spawnBullet(world, { x: a.x, y: a.y, z, vz: ((tz - z) * gun.bulletSpeed) / d, vx: cx * gun.bulletSpeed, vy: cy * gun.bulletSpeed, damage: gun.damage, owner: 'ally',
+    ap: gun.ap, radius: ALLY_AI.bulletRadius, life: gun.range / gun.bulletSpeed, knock: gun.knock, pierce: gun.pierce });
+  world.events.emit('allyShot', { x: a.x, y: a.y, z, ally: a.id, allyType: a.type, aim: ang, second: true });
 }

@@ -126,7 +126,7 @@ export function createSquad({ E, S, space }) {
     update, radio,
     clear() { phase.clear(); guns.clear(); },
     on: {
-      allyShot(ev) { guns.fire(ev.allyType, ev.x, ev.y); },
+      allyShot(ev) { guns.fire(ev.second ? 'walker' : ev.allyType, ev.x, ev.y); },
       wingShot(ev) { guns.fire('wing', ev.x, ev.y); },
       sentryShot(ev) { if (SENTRY_GUNS[ev.kind]) guns.fire(SENTRY_GUNS[ev.kind], ev.x, ev.y); },
       telegraph(ev) { // an attack about to land near the player has to come through the gunfire

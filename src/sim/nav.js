@@ -4,6 +4,7 @@
 // starts from the player's cell every NAV.interval seconds, grows by NAV.cellsPerStep a step as far as the one in use was asked
 // about, and then takes its place. So the cost of a step does not depend on the size of the arena. Asked about cells
 // beyond that, a field grows there at once.
+// toward() gives the way to a place that stays where it is, a field of its own that is never started over.
 // When obstacles are destroyed (map.rev changes) the blocked grid is patched around their footprints only, at most every
 // NAV.rebuildInterval seconds.
 import { NAV } from '../config/index.js';
@@ -42,9 +43,8 @@ export function* buildNav(world) {
     return out;
   }
 
-  /** Unit vector toward the player around obstacles ([0, 0] at the goal). Returns a shared array: copy it to keep it. */
-  function dir(x, y) {
-    const p = world.player;
+  /** Unit vector down field F to its goal p, around obstacles ([0, 0] at the goal). Returns a shared array: copy it to keep it. */
+  function down(F, p, x, y) {
     if (x < 0 || y < 0 || x >= w || y >= h) return direct(x, y, clamp(x, cell, w - cell), clamp(y, cell, h - cell));
     const gx = x / cell - 0.5, gy = y / cell - 0.5;
     const c0 = Math.floor(gx), r0 = Math.floor(gy), tx = gx - c0, ty = gy - r0;
@@ -64,6 +64,21 @@ export function* buildNav(world) {
     out[0] = ax / l;
     out[1] = ay / l;
     return out;
+  }
+
+  /** The way to a place that does not move: dir(x, y) as above, ready(x, y) grows the field by a step's share and tells whether it reaches there. */
+  function toward({ x: tx, y: ty }) {
+    const field = createField(), goal = { x: tx, y: ty };
+    start(field, goal);
+    return {
+      ready(x, y) {
+        const k = clamp(Math.floor(y / cell), 0, rows - 1) * cols + clamp(Math.floor(x / cell), 0, cols - 1), { frontier } = field;
+        const short = () => frontier.size > 0 && field.dist[k] > frontier.min;
+        for (let i = 0; i < NAV.cellsPerStep && short(); i++) expand(field);
+        return !short();
+      },
+      dir: (x, y) => down(field, goal, x, y),
+    };
   }
 
   /** Path distance to the player (straight-line fallback where the field has no value). */
@@ -93,7 +108,9 @@ export function* buildNav(world) {
       }
       if (growing) grow();
     },
-    dir,
+    /** Unit vector toward the player. */
+    dir: (x, y) => down(F, world.player, x, y),
+    toward,
     dist: distAt,
   };
 }

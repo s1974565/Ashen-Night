@@ -7,7 +7,7 @@ import { buildRubblePool } from './rubblepool.js';
 
 const C = PROPS.collapse, D = PROPS.damage, S = C.smolder;
 const TOPPLE = new Set(C.topple.kinds), BURST = new Set(C.burst.kinds), LYING = new Set(C.topple.lying), NO_SMOLDER = new Set(S.never);
-const FOREVER = 1e6;
+const FOREVER = 1e6, NEVER = 1e9;
 
 /** Seconds a collapse takes for an object of height H. */
 const scaledDur = ({ dur, refHeight, durScale }, H) => dur * clamp(Math.sqrt(H / refHeight), durScale[0], durScale[1]);
@@ -128,12 +128,14 @@ export function* buildDestruction(ctx, map, shading, slots, records, group, chun
     }
   }
 
+  for (const o of map.stowed ?? []) slots.collapse(byId.get(o.id).slot, MODE.appear, NEVER, 0, C.raise.dur, 0);
   takeRubble();
   yield* rubble.buildQueued();
   return {
     emitters, lights,
     /** World events (forwarded by the renderer when it does). */
     handleEvent(ev) {
+      if (ev.type === 'campUp') ev.ids.forEach((id, i) => slots.collapse(byId.get(id).slot, MODE.appear, time + i * C.raise.apart, 0, C.raise.dur, 0));
       const rec = byId.get(ev.id);
       if (!rec) return;
       if (ev.type === 'collapse') collapse(rec, ev.topple);

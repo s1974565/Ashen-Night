@@ -1,7 +1,7 @@
 // Destroying obstacles: hit points from OBSTACLE_TUNING, bullets, blasts and crushing feet, rubble and falling towers.
 import { OBSTACLE_RULES, OBSTACLE_TUNING } from '../../config/index.js';
 import { lerp, TAU } from '../../core/math.js';
-import { nearList, unindex } from './obstacles.js';
+import { nearList, reindex, unindex } from './obstacles.js';
 
 const tuningCache = new Map();
 const FALLBACK_TUNING = { hp: Infinity, bullet: 0, blast: 0, crush: 0, rubble: 1 };
@@ -25,6 +25,28 @@ export function applyTuning(o) {
   o.explosive = !!t.explode;
   o.gnawed = !!t.gnawed;
   o.rot ??= 0;
+}
+
+/**
+ * What a camp is to be given later (`camp` on the obstacle, from worldgen) is taken off the ground until then: map.stowed has it, and
+ * raiseCamp sets up what belongs to camp `id` and returns it.
+ */
+export function stowCamps(map) {
+  map.stowed = map.obstacles.filter((o) => o.camp !== undefined);
+  map.obstacles = map.obstacles.filter((o) => o.camp === undefined);
+  for (const o of map.stowed) unindex(map.index, map.index.slotOf.get(o.id));
+  map.rev = (map.rev ?? 0) + 1;
+}
+
+export function raiseCamp(map, id) {
+  const up = map.stowed.filter((o) => o.camp === id);
+  map.stowed = map.stowed.filter((o) => o.camp !== id);
+  for (const o of up) {
+    reindex(map.index, map.index.slotOf.get(o.id));
+    map.obstacles.push(o);
+  }
+  map.rev = (map.rev ?? 0) + 1;
+  return up;
 }
 
 /** Deterministic 0..1 value per obstacle id (fuse jitter, topple direction without a known cause). */

@@ -19,10 +19,13 @@ const KINDS = { ...HOMES, ...CITY, ...RURAL, ...INDUSTRY, ...MILITARY, ...VEHICL
 const DECOR = { ...STREET, ...NATURE_DECOR, ...RURAL_DECOR, ...HIVE_DECOR };
 const SWAY_DECOR = new Set(S.swayDecor);
 
+/** Every obstacle there is or will be: those of the camps wait (map.stowed) until they are set up. */
+export const standing = (map) => [...map.obstacles ?? [], ...map.stowed ?? []];
+
 /** Object slots the placed things of a map need. */
 export function slotsNeeded(map) {
   const decor = map.decor || [];
-  return (map.obstacles?.length ?? 0) + (map.caches?.length ?? 0) + decor.reduce((n, d) => n + (SWAY_DECOR.has(d.kind) ? 1 : 0), 0);
+  return standing(map).length + (map.caches?.length ?? 0) + decor.reduce((n, d) => n + (SWAY_DECOR.has(d.kind) ? 1 : 0), 0);
 }
 
 /** Lowest ground under a footprint so nothing floats on a slope (foundations sink in). */
@@ -45,7 +48,7 @@ const seedOf = (o) => Math.round(o.x) * 31 + Math.round(o.y) * 17;
 /** Every obstacle and the power lines between them; returns the records destruction.js works on. */
 export function* buildObstacles(site) {
   const { ctx, b, slots, map, decks, chunkOf } = site;
-  const records = [], list = map.obstacles || [];
+  const records = [], list = standing(map);
   for (const o of list) {
     const box = o.shape === 'box';
     const W = box ? o.hw : o.r, D = box ? o.hh : o.r, H = o.height ?? P.defaultHeight[o.kind] ?? P.defaultHeight.other;

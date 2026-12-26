@@ -33,7 +33,7 @@ src/config/     game, enemies, swarm, missions, opening, strikes, weapons, abili
 src/core/       math, geom, rng, noise, heap, spatial (grid), events (queue), tasks (step generators), perf (log), storage, unlocks (which modes are open), campaign, arsenal (strikes at their upgrade levels), health (how hurt the player is), ship, opening (the path of the first drop)
 src/sim/        world (create, step), player, finds (caches and places walked into), perks (and mechs in reserve), aim, combat, enemies, shields (over large bases), allies, squad/ (their minds), calls (strike codes and strikes), salvo (where and when what they drop lands),
                 player/ (guns: main guns and rockets; jump), combat/ (armour, bullets, blasts, damage, burning),
-                sentries (turrets), wing (flying escorts), supply (stations, the replacement mech),
+                sentries (turrets), wing (flying escorts), carriers (transports that set a heavy machine down), supply (stations, the replacement mech),
                 sites (what has to be held), crowd (many climbing out together), salvage (the night's parts), spawn (where machines appear),
                 terrain (what others import of terrain/), nav + nav/ (flow field: the ground, the spreading, the ways). `x.js` beside a folder `x/` is its front door: others import only that
 src/sim/director/   objectives, packs, assault, garrison (what is dug in around a nest), ambush, bosses, bases, giant, endless, defence, care (of what is held), convoy, sides, picks, extract, storm, dawn, result
@@ -86,13 +86,14 @@ enemies  [{id, type, x, y, z, vx, vy, facing, hp, maxHp, dead, flash, stun, stat
           burn, burnT, burnDps, burnBy, burnLeaps, burnNext (on fire: combat/burning.js), bare (s left with an opened shell)}]
 allies   [{id, type, name, x, y, vx, vy, facing, aim, hp, maxHp, damage (of a round), dead, flash, state, fireT, speed,
           pose 'run'|'walk'|'idle'|'shoot'}]                   all of them machines (ALLIES)
-bullets  [{x, y, z?, vx, vy, vz, damage, radius, life, owner, rocket, splash, pierce, through, struck, from}]     z on aimed shots (the player's, turrets', allies')
+bullets  [{x, y, z?, vx, vy, vz, damage, radius, life, owner, rocket, splash, pierce, through, struck, from, shot}]     z on aimed shots (the player's, turrets', allies')
 enemyShots [{x, y, z, vx, vy, vz, damage, radius, life, kind}]
 hazards  [{kind 'circle'|'line', x, y, r | x2, y2, w, t, total, damage, source, big?, visualOnly?, active?, dps?, brood?}]       the telegraphs; `active`: s a circle goes on burning once it has landed, `brood`: what climbs out of it
 beacons [{id, x, y, tx, ty, landed, timer, dirX, dirY, pods? [{x, y, after, crew, landed}], points? [[x, y]]}]    strikes, fields [{id, def, x, y, t…}] (def: row of STRIKES)
 sentries [{id, x, y, radius, aim, ammo, maxAmmo, hp, maxHp (Infinity: never runs dry / cannot be hurt), kind 'gun'|'rocket', spin 0..1, firing, kills, town, place, dead, def}]
 pickups [{kind 'resupply'|'mech', x, y, life, maxLife, def}]
 wings    [{id, def, life, maxLife, up, gone, kills, yaw, x, y, craft: [{id, phase 'arrive'|'hover'|'leave', t, x, y, z (absolute), vx, vy, vz, aim, target, owed, passed, firing}]}]     flying escorts; core/ship.js escortAt draws their way
+carriers [{type (of the ally it brings), x, y, z (ground), face, mode, t, down}]     core/carrier.js carrierAt gives their way
 bigEnemies [enemies too large for one grid cell]     stats.killsBy {player, ally, wing, sentry, strike, env}
 dawn     {t, left, quiet} | null     set once nothing new comes: the rest has to fall, no defeat any more, then 'won'; quiet: s since one fell
 bases    [{id, size 'small'|'medium'|'large', def (row of BASES.sizes), name, x, y, r, core (enemy 'nest'), furnaces [enemy 'furnace'], lit (how many burn),

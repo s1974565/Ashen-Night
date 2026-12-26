@@ -99,7 +99,7 @@ test('the breach is a valid map whose hive grows arches over every gate and leav
   for (const [x, y] of map.anchors.lines.flatMap((l) => l.gates)) {
     const near = map.obstacles.filter((o) => Math.abs(o.y - y) < REACH && Math.abs(o.x - x) < 330);
     assert.ok(near.filter((o) => o.kind === 'rib').length >= 4, 'arches');
-    for (const o of near) assert.ok(o.kind === 'scutes' || Math.abs(o.y - y) < 150 || Math.abs(o.x - x) > WIDEST + o.r, `${o.kind} in the way at ${x}, ${y}`);
+    for (const o of near) assert.ok(o.kind === 'scutes' || o.camp || Math.abs(o.y - y) < 150 || Math.abs(o.x - x) > WIDEST + o.r, `${o.kind} in the way at ${x}, ${y}`);
   }
 });
 

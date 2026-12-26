@@ -13,11 +13,12 @@ export function createMainGuns(fx) {
   const { fireball, droplet, spark, sparkBurst, flash, streaks, lights, transient, ground, C: { white, trailSmoke } } = fx;
   const colors = Object.fromEntries(Object.keys(WEAPONS).map((id) => [id, rgb(WEAPONS[id].color)]));
   const cores = { incendiary: rgb(G.incendiary.round.coreColor) };
+  const shellColor = rgb(FX.cannon.color);
   const smokes = { incendiary: rgb(G.incendiary.round.smoke.color) };
 
   /** A glowing glob at (b.x, y, b.y) with its tail, leaving wisps along its way. */
-  function glob(b, ux, s, uz, y, speed, room, k) {
-    const R = G[b.gun].round, c = colors[b.gun], len = Math.min(room, speed * R.len), way = speed * fx.dt;
+  function glob(b, ux, s, uz, y, speed, room, k, fast) {
+    const R = G[b.gun].round, c = colors[b.gun], len = Math.min(room, fast * R.len), way = speed * fx.dt;
     streaks.add(b.x - ux * len, y - s * len, b.y - uz * len, b.x, y, b.y, R.width, c, R.gain * k, R.tail);
     streaks.glow(b.x, y, b.y, R.size, c, R.gain * k);
     streaks.glow(b.x, y, b.y, R.size * R.core, cores[b.gun], R.gain * k);
@@ -41,26 +42,33 @@ export function createMainGuns(fx) {
     return null;
   }
 
-  /** How a round of each gun flies: (b, ux, s, uz, y, speed, room behind it to the muzzle, k its brightness ×). */
+  /** How a round of each gun flies: (b, ux, s, uz, y, speed, room behind it to the muzzle, k its brightness ×, fast: its speed, endless in its first frame). */
   const rounds = {
     incendiary: glob,
-    autocannon(b, ux, s, uz, y, speed, room, k) {
-      const R = G.autocannon.round, len = Math.min(room, speed * R.len);
+    autocannon(b, ux, s, uz, y, speed, room, k, fast) {
+      const R = G.autocannon.round, len = Math.min(room, fast * R.len);
       streaks.add(b.x - ux * len, y - s * len, b.y - uz * len, b.x, y, b.y, R.width, colors.autocannon, R.gain * k, R.tail);
       streaks.add(b.x - ux * len * 0.6, y - s * len * 0.6, b.y - uz * len * 0.6, b.x, y, b.y, R.width * R.core, white, R.gain * k, R.tail);
     },
-    scatter(b, ux, s, uz, y, speed, room, k) {
-      const R = G.scatter.round, len = Math.min(room, speed * R.len);
+    scatter(b, ux, s, uz, y, speed, room, k, fast) {
+      const R = G.scatter.round, len = Math.min(room, fast * R.len);
       streaks.add(b.x - ux * len, y - s * len, b.y - uz * len, b.x, y, b.y, R.width, colors.scatter, R.gain * k, R.tail);
     },
-    piercing(b, ux, s, uz, y, speed, room, k) {
+    /** A tank's shell: a thick white-hot bolt. */
+    cannon(b, ux, s, uz, y, speed) {
+      const R = FX.cannon, len = speed * R.len;
+      streaks.add(b.x - ux * len, y - s * len, b.y - uz * len, b.x, y, b.y, R.width, shellColor, R.gain, 0);
+      streaks.add(b.x - ux * len * 0.5, y - s * len * 0.5, b.y - uz * len * 0.5, b.x, y, b.y, R.width * R.core, white, R.gain, 0);
+      streaks.glow(b.x, y, b.y, R.width * R.head, shellColor, R.gain);
+    },
+    piercing({ b, x, y: z }, ux, s, uz, y, speed, room, k) {
       let l = lineOf(b);
       if (!l) {
         l = lines[nextLine];
         nextLine = (nextLine + 1) % lines.length;
-        Object.assign(l, { b, x0: b.x - ux * room, y0: y - s * room, z0: b.y - uz * room, k });
+        Object.assign(l, { b, x0: x - ux * room, y0: y - s * room, z0: z - uz * room, k });
       }
-      Object.assign(l, { x: b.x, y, z: b.y, t: 0, seen: fx.now });
+      Object.assign(l, { x, y, z, t: 0, seen: fx.now });
     },
   };
 
@@ -98,8 +106,8 @@ export function createMainGuns(fx) {
   function muzzle({ side, gun }) {
     const M = G[gun]?.muzzle;
     if (!M) return;
-    const [mx, my, mz] = G.muzzleAt, c = colors[gun];
-    at.set(mx * side, my, mz).applyMatrix4(fx.camera.matrixWorld);
+    const c = colors[gun];
+    fx.muzzleAt(side, at);
     fx.camera.getWorldDirection(way);
     if (M.fan) fan(at.x, at.y, at.z, way.x, way.y, way.z, count(M.fan[0] * fx.em, 2), M.fan[1], M.fan[2], M.fan[3], M.fan[4], c);
     if (M.flame) flame(M.flame, c);
@@ -115,11 +123,11 @@ export function createMainGuns(fx) {
 
   /** Smoke rolling out of both barrels, hot from a whole magazine. */
   function vent({ gun }) {
-    const [n, size, life] = G[gun].vent, [mx, my, mz] = G.muzzleAt;
+    const [n, size, life] = G[gun].vent;
     fx.camera.getWorldDirection(way);
     for (let i = 0; i < n * 2; i++) {
       const v = rand(6, 46);
-      at.set(i % 2 ? mx : -mx, my, mz).applyMatrix4(fx.camera.matrixWorld);
+      fx.muzzleAt(i % 2 ? 1 : -1, at);
       droplet(at.x, at.y, at.z, way.x * v + rand(-5, 5), rand(6, 22), way.z * v + rand(-5, 5), trailSmoke, size * 0.25, size,
         life * rand(0.6, 1.3), 12, 1.6, 0.02, NO_FLOOR, 0, null, 0.32);
     }

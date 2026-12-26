@@ -21,6 +21,7 @@ VAR asked_archive = false
 VAR asked_mina = false
 VAR asked_pilot = false
 VAR gates_held = 3
+VAR giant_down = false
 VAR heard_log = false
 VAR escort = ""
 
@@ -303,6 +304,22 @@ Dawn. Smoke lies low over the pass. The light on the guide tower never went out.
     Not one gate is left. In the middle of the rubble the guide tower stands alone, blinking.
     Dara: Not a gate left, and you kept the tower. ...How the hell did you do that?
 }
+-> giant_talk
+
+= giant_talk
+Footprints the size of houses run down the middle of the pass. A mountain came this way in the night.
+{giant_down: Where they end, the Massif lies fallen. The shells stuck in its hide went in less than a finger's width. | They turn and lead back north. When the sun rose, it walked home on its own. Where it walked, the ground is littered with shells squashed flat.}
+Dara: I've lived in this valley my whole life. Never seen a thing like that. ...My legs went. Took me a good while to get back up.
+Crane: I've been through twelve years of records. It's nowhere. We had no idea something like that was out there.
+Anvil: To be frank, last night was luck. Most of what we carry cannot get through that shell.
+* [Ask if anything can # default] Do we have anything that gets through it?
+    Crane: No. ...Not yet.
+* [Say you can't stop another one] If another one comes, I can't stop it.
+    Crane: I know. I've been thinking about it all night.
+- Crane: There's a rock-boring cannon in the blueprints the company left behind. Put that on a tank, and it goes through that shell. The Lighthouse workshop starts on it today.
+Dara: A tank? In a few days?
+Crane: Two. It's a prototype, so even I don't know which part blows up first.
+Anvil: Then it will fit in well with these nights.
 -> pilot_log
 
 = pilot_log
@@ -377,6 +394,9 @@ Anvil: Ten years of running into our gates will have taught them. Theirs, howeve
 Crane: Beyond that is the biggest base I've ever seen, sitting right on the mine entrance. While it stands, no strike and no signal gets inside. And next year, the same seven nights come again.
 Dara: So holding them off doesn't end it.
 Crane: No. So tonight I'm sending down every mech I can. There's no next time to save them for.
+Crane: And the tank I promised is done. It's an anti-armor tank, built to go through the Massif's shell. There are three prototypes, and that's all of them. No test drive.
+Anvil: Tonight can be the test drive.
+Crane: They're too heavy for a drop pod. Every time a wall falls, a carrier will fly one down to you. I'm picking up those footsteps again, deep in the canyon.
 {drone == "hidden": Echo: There's houses at the end of the canyon. We built them. But nobody lives there.}
 {saved > 0: -> escort_choice | -> night6_start}
 
@@ -414,10 +434,10 @@ Dara has come up with the tow cable. She stops at one of the doors. The nameplat
 = purge_reveal
 Crane's voice is lower than usual.
 Crane: Lantern One. We need to talk about the final night.
-Crane: Support first. We lost almost every allied mech in the canyon last night. What's left is what you can call by code. Tonight, if you don't call it, nothing comes down.
+Crane: Support first. We lost almost every allied mech in the canyon last night, and all three tanks. What's left is what you can call by code. Tonight, if you don't call it, nothing comes down.
 {escort == "home": Dara: The {saved * 2} that Downriver fixed are still here. They'll be next to you, like I said.}
-Crane: And with the base gone, I can see inside. There are enormous machines in there. Not one or two. A whole herd of Colossi, and in the middle of them, something the size of a mountain.
-Anvil: The Massif. The Colossi stand around it and wait for orders. That one is their leader.
+Crane: And with the base gone, I can see inside. There are enormous machines in there. Not one or two. A whole herd of Colossi, and in the middle of them, a Massif.
+Anvil: The Colossi stand around it and wait for orders. The Massif was their leader all along.
 Crane: What they're guarding is the swarm's core, deep in the mine. And in that core... are the brain maps of everyone who settled this planet. The swarm read them out of the archive. It was trying to 'make people again' from them. People to live in those houses.
 Crane: The company's order is a purge. On the final night, we burn the mine with the Sunlance at full power. That's the end of the swarm. And of the memories inside it.
 {drone == "handed": Crane: I analyzed the machine you sent me. It had a signal in it that puts the swarm to sleep. It was a song. A child singing. The company told me to bury it. It would only give them more to answer for.}

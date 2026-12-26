@@ -17,6 +17,7 @@ import { createSquad } from './squad.js';
 import { createTurrets } from './turret.js';
 import { createStation } from './station.js';
 import { createEscorts } from './escorts.js';
+import { createCarriers } from './carriers.js';
 import { createGates } from './gates.js';
 import { createBases } from './bases.js';
 import { createMission } from './mission.js';
@@ -85,6 +86,7 @@ export function createAudio(opts = {}) {
       turrets: createTurrets({ E, S: SOUND }),
       station: createStation({ E, S: SOUND }),
       escorts: createEscorts({ E, S: SOUND }),
+      carriers: createCarriers({ E, S: SOUND }),
       gates: createGates({ E, S: SOUND }),
       bases: createBases({ E, S: SOUND }),
       mission: createMission({ E, S: SOUND, music, radio: squad.radio }),
@@ -181,6 +183,7 @@ export function createAudio(opts = {}) {
     mods.turrets.update(w);
     mods.station.update(w);
     mods.escorts.update(w);
+    mods.carriers.update(w, dt);
     mods.gates.update(w);
     mods.mission.update(w, dt);
     mods.strikes.update(w);

@@ -164,11 +164,16 @@ export const SOUND = {
   station: { hum: 0.3, busyRate: 1.12, busyTime: 0.4, fadeIn: 1.2, fadeOut: 0.8, powerUp: 0.34, powerDown: 0.4, turretDown: 0.3, turretRate: 1.3 },
   // the flying escorts (escorts.js): rate of the rotors up by `rise` at `fast` units/s, each `apart` from the next
   escorts: { level: 0.17, fade: 0.5, fast: 900, rise: 0.35, apart: 0.06, ease: 0.15 },
+  // carriers (carriers.js): their engines, and [sample, gain, rate, s after] as they set down what they bring
+  carrier: {
+    engine: 0.75, rate: 0.82, fade: 0.8, doppler: [0.8, 1.25],
+    down: [['subThump', 0.8, 0.6, 0], ['frameClank', 0.6, 0.6, 0.05], ['hydraulic', 0.5, 0.7, 0.3], ['dropshipRoar', 0.6, 1.1, 0.5]],
+  },
   // allied machines (squad.js, guns.js): footsteps of the nearest few, guns (the rocket turret's too), hits, shutdowns, radio callouts
   squad: {
     hear: 700, maxSteps: 5, forgetAfter: 64,
     hit: [['plateHit', 0.26, 1.1]], // [sample, gain, rate]
-    down: { gain: 0.4, rate: { trooper: 1.15, launcher: 1, walker: 0.75, proxy: 0.9 } },
+    down: { gain: 0.4, rate: { trooper: 1.15, launcher: 1, walker: 0.75, proxy: 0.9, tank: 0.55 } },
     hush: { level: 0.5, reach: 900, hold: 1.2 }, // allied guns' share left for `hold` s after an attack is announced within `reach` units of the player
     // stride: units per step at speed (cadence clamps steps/s); ground: share and rate of the surface's own sound; weight: share of the mech's tread
     steps: {
@@ -176,6 +181,7 @@ export const SOUND = {
       launcher: { range: 'tiny', gain: 0.2, rate: 0.95, stride: 50, cadence: [1.7, 3.2], minSpeed: 12, ground: 0.9, groundRate: 1.5 },
       proxy: { range: 'small', gain: 0.19, rate: 0.9, stride: 58, cadence: [1.5, 3], minSpeed: 12, ground: 0.9, groundRate: 1.4, weight: 0.25, weightRate: 2 },
       walker: { range: 'small', gain: 0.24, rate: 0.6, stride: 84, cadence: [1, 1.9], minSpeed: 10, ground: 1, groundRate: 1.2, weight: 0.5, weightRate: 1.6 },
+      tank: { range: 'small', gain: 0.3, rate: 0.45, stride: 40, cadence: [2, 3.2], minSpeed: 8, ground: 1.2, groundRate: 0.7, weight: 0.45, weightRate: 1.1 },
     },
     // every allied gun (guns.js)
     fire: {
@@ -197,12 +203,13 @@ export const SOUND = {
       walker: { range: 'large', level: 0.62, shot: 'walkerShot', rate: 1, farRate: 0.72, tail: 0.36, gap: 0.042 },
       wing: { range: 'medium', level: 0.34, shot: 'trooperShot', rate: 1.35, farRate: 1.3, tail: 0.16, gap: 0.03 },
       launcher: { range: 'large', level: 0.5, shot: 'launcherShot', rate: 1, farRate: 0.7, tail: 0.36, gap: 0.06, whoosh: 0.55 },
+      tank: { range: 'large', level: 0.9, shot: 'launcherShot', rate: 0.55, farRate: 0.45, tail: 0.6, gap: 0.08 },
       rocketSentry: { range: 'large', level: 0.55, shot: 'launcherShot', rate: 1.22, farRate: 0.8, tail: 0.36, gap: 0.06, whoosh: 0.55 },
       townGun: { range: 'medium', level: 0.55, shot: 'trooperShot', rate: 0.72, farRate: 0.9, tail: 0.32, gap: 0.05 },
     },
     // allyReload: [sample, gain, rate] layers
     reloads: {
-      trooper: [['drumSwap', 0.2, 1.15]], proxy: [['drumSwap', 0.22, 0.95]], launcher: [['tubeLoad', 0.3, 1]],
+      trooper: [['drumSwap', 0.2, 1.15]], proxy: [['drumSwap', 0.22, 0.95]], launcher: [['tubeLoad', 0.3, 1]], tank: [['tubeLoad', 0.4, 0.7], ['hydraulic', 0.16, 0.7]],
       walker: [['drumSwap', 0.3, 0.65], ['hydraulic', 0.12, 0.8]],
     },
     radio: { gain: 0.11, squelch: 0.8, hiss: 0.05, lead: 0.07, tail: 0.08, lean: 0.35 },

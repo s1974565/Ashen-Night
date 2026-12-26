@@ -2,16 +2,19 @@
 // A gate of theirs (world.barriers) is shut by a screen its furnaces feed; with the last furnace of one gate the whole line gives way.
 // Shots, strikes and the swarm itself pass a screen, nobody else does (world.frontier, sim/sites.js).
 // The field before each wall has bases of its own, and what comes grows with every wall (the mission's `stages`); fresh machines for the
-// player's side drop at the rally point all the while.
+// player's side drop at the rally point all the while and push on toward world.breach.aims by themselves (sim/squad/push.js).
 // world.breach: {lines [{name, y, gates, bases}], index (the line that stands; past the last: the base lies open), lull (s without anything
 // new after one fell, the next furnaces still covered; then they lie open and an assault answers), base (the large one, of world.bases),
-// assaultT, bigT, dropT (s to the next assault, group of big machines and drop), bigs, drops (how many of these came)}.
-// Events: lineBreak {index, name, next, x, y, last}, allyDrop {x, y, n}, barrierTouch {x, y}, and those of furnaces and bases.
-import { BREACH, ENEMIES, STRIKES } from '../../config/index.js';
+// assaultT, bigT, dropT (s to the next assault, group of big machines and drop), bigs (how many of these came), aims (what the push goes for)}.
+// Events: lineBreak {index, name, next, x, y, last}, allyDrop {x, y, n}, allyTank {x, y}, campUp {ids (of its barricades)}, barrierTouch {x, y}, and those of furnaces and bases.
+import { BREACH, ENEMIES, STRIKES, campAt } from '../../config/index.js';
 import { launchStrike, quicken } from '../calls.js';
+import { sendCarrier } from '../carriers.js';
+import { pushing } from '../squad/push.js';
 import { gainReinforcement } from '../perks.js';
 import { earn } from '../salvage.js';
 import { addStation } from '../supply.js';
+import { raiseCamp, stowCamps } from '../terrain.js';
 import { spawnGroup } from './ambush.js';
 import { startAssault } from './assault.js';
 import { bosses } from './bosses.js';
@@ -63,7 +66,7 @@ export function setupBreach(world) {
   const lines = B.lines.map(({ name, y, gates, tough, bases }, line) => ({
     name, y, gates: gates.map((g) => raiseGate(world, g, { y, line, tough })), bases: outposts.splice(0, bases.length),
   }));
-  world.breach = { lines, index: 0, lull: 0, base, touchT: 0, assaultT: B.press[0], bigT: B.press[1], dropT: B.drop.first, bigs: 0, drops: 0 };
+  world.breach = { lines, index: 0, lull: 0, base, touchT: 0, assaultT: B.press[0], bigT: B.press[1], dropT: B.drop.first, bigs: 0 };
   for (const b of world.bases) {
     const { tough, raid, reward } = B.sizes[b.size];
     b.def = { ...b.def, raid: { ...b.def.raid, ...raid }, reward: { ...b.def.reward, ...reward } };
@@ -72,7 +75,8 @@ export function setupBreach(world) {
   }
   for (const f of base.furnaces) f.screened = true;
   if (base.shield) base.shield.locked = true;
-  world.rally = [...world.map.anchors.player];
+  world.breach.aims = aims(world);
+  stowCamps(world.map);
   faceWall(world);
   openField(world);
   unseal(world);
@@ -103,13 +107,22 @@ function unseal(world) {
   }
 }
 
-/** A gate broken through is the player's: a camp to fall back on. */
-function pitchCamp(world, gate) {
-  const { rally, turrets, crew, station } = B.camp;
-  world.rally = [gate.x, gate.y + rally];
-  mountGuns(world, gate, turrets);
-  manPosts(world, { sites: [gate], crew, rally: world.rally });
-  addStation(world, { ...STRIKES.resupply, ...station }, ...world.rally);
+/** The place around {x, y} is the player's: barricades come up, guns and a crew hold it, and the reinforcements drop behind it from now on. */
+function pitchCamp(world, { x, y }) {
+  const { turrets, crew } = B.camps[world.breach.index], up = raiseCamp(world.map, campAt(x, y));
+  world.rally = [x, y + B.rally];
+  mountGuns(world, { x, y }, turrets);
+  manPosts(world, { sites: [{ x, y }], crew, rally: world.rally });
+  world.events.emit('campUp', { x, y, ids: up.map((o) => o.id) });
+}
+
+/** The camp the push sets out from, once the world has its allies. */
+export const pitchFirstCamp = (world) => pitchCamp(world, B.start);
+
+/** What the machines on the push go for next: the bases of the field, then the gates of the wall, then the large base. */
+function aims(world) {
+  const near = fieldBases(world).filter((b) => b.state !== 'done');
+  return near.length ? near : wallOf(world)?.gates ?? [];
 }
 
 /** `gate` lies open and its whole line gives way: what guarded it dies (garrison.js), and whatever was on its way is thrown into confusion. */
@@ -126,6 +139,8 @@ function breakLine(world, gate) {
   faceWall(world);
   openField(world);
   pitchCamp(world, gate);
+  addStation(world, { ...STRIKES.resupply, ...B.station }, ...world.rally);
+  sendTank(world);
   rouseGiant(world, b.index);
   if (!wallOf(world) && b.base.shield) b.base.shield.locked = false;
   gainReinforcement(world, R.reinforce);
@@ -151,9 +166,9 @@ function feelScreen(world, dt) {
   world.events.emit('barrierTouch', { x: p.x, y: world.frontier });
 }
 
-/** The assaults and the big machines of this stage, one group after another; no more than BREACH.bosses bosses at once. */
+/** The assaults and the big machines of this stage, one group after another; no more than its `bosses` at once, the giant among them. */
 function press(world, dt) {
-  const b = world.breach, { assault, big } = stageOf(world);
+  const b = world.breach, { assault, big, bosses: most } = stageOf(world);
   b.assaultT -= dt;
   if (b.assaultT <= 0) {
     b.assaultT = assault.every;
@@ -163,23 +178,31 @@ function press(world, dt) {
   if (b.bigT > 0) return;
   b.bigT = big.every;
   const [type, count] = big.groups[b.bigs++ % big.groups.length];
-  if (!ENEMIES[type].boss || bosses(world).length < B.bosses) spawnGroup(world, type, count);
+  if (!ENEMIES[type].boss || bosses(world).length < most) spawnGroup(world, type, count);
 }
 
-/** Pods with fresh machines for the push, while the player's side has room for them (BREACH.drop). */
+/** A carrier with the tank that a broken wall brings. */
+function sendTank(world) {
+  const [x, y] = world.rally;
+  sendCarrier(world, B.tank, x, y, -SOUTH, 'push');
+  world.events.emit('allyTank', { x, y });
+}
+
+/** Pods with fresh machines for the push, while it has room for them (BREACH.drop). */
 function reinforce(world, dt) {
-  const b = world.breach, { every, force, heavyEach, most } = B.drop;
+  const b = world.breach, { every, waves } = B.drop, { force, pods, most } = waves[b.index];
   b.dropT -= dt;
-  if (b.dropT > 0 || world.allies.filter((a) => !a.dead && a.mode === 'follow').length >= most) return;
+  if (b.dropT > 0 || pushing(world) >= most) return;
   b.dropT = every;
-  const crew = { ...force, walker: ++b.drops % heavyEach ? 0 : 1 }, [x, y] = world.rally;
-  launchStrike(world, 'squad', x, y, 0, -1, crew);
-  world.events.emit('allyDrop', { x, y, n: crew.trooper + crew.launcher + crew.walker });
+  const [x, y] = world.rally;
+  launchStrike(world, 'squad', x, y, 0, -1, { force, pods, mode: 'push' });
+  world.events.emit('allyDrop', { x, y, n: Object.values(force).reduce((sum, n) => sum + n, 0) });
 }
 
 export function updateBreach(world, dt) {
   const b = world.breach, wall = wallOf(world);
   for (const g of world.barriers) g.flash = Math.max(0, g.flash - dt);
+  b.aims = aims(world);
   feelScreen(world, dt);
   reinforce(world, dt);
   if (b.lull > 0) {

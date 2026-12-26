@@ -1,5 +1,6 @@
-// Over the armour panel: what the called turrets, the flying escorts and the machine squad are doing right now, and what they have destroyed.
+// Over the armour panel: how long the strikes still take, and what the called turrets, the flying escorts and the machine squad are doing right now, and what they have destroyed.
 import { SUPPORT_UI } from '../../config/ui.js';
+import { callsUnderWay } from '../../sim/calls.js';
 import { T } from '../../text/index.js';
 import { h, createDiff } from '../dom.js';
 import { healthLeft, percentLeft } from './util.js';
@@ -7,6 +8,9 @@ import { healthLeft, percentLeft } from './util.js';
 export const ammoText = (s) => T.hud.support.ammo(percentLeft(s.ammo, s.maxAmmo));
 /** What is left of a turret's armour once something has hit it. */
 export const hurtText = (s) => (s.hp < s.maxHp ? T.hud.support.armor(healthLeft(s)) : '');
+
+/** How long a call takes to come down, or still goes on. */
+export const callTime = (left, coming) => T.hud.support[coming ? 'comingIn' : 'timeLeft'](Math.ceil(left));
 
 function createRow(name) {
   const set = createDiff();
@@ -21,8 +25,23 @@ function createRow(name) {
 export function createSupport() {
   const set = createDiff();
   const turrets = new Map(); // sentry → its row
-  const turretList = h('div'), escort = createRow(''), squad = createRow('');
-  const el = h('div', { class: 'hud-support hidden' }, turretList, escort.el, squad.el);
+  const turretList = h('div'), calls = Array.from({ length: SUPPORT_UI.maxCalls }, () => createRow('')), escort = createRow(''), squad = createRow('');
+  const el = h('div', { class: 'hud-support hidden' }, calls.map((row) => row.el), turretList, escort.el, squad.el);
+
+  /** What was called and is on its way or still going on; returns how many there are. */
+  function updateCalls(w) {
+    const list = callsUnderWay(w);
+    calls.forEach((row, i) => {
+      const call = list[i];
+      set(`call${i}`, !!call, (v) => row.el.classList.toggle('hidden', !v));
+      if (!call) return;
+      row.name(call.def.name);
+      row.state(callTime(call.left, call.coming));
+      row.lit(!call.coming, 'firing');
+      row.lit(!call.coming && call.left < SUPPORT_UI.ending.call, 'ending');
+    });
+    return list.length;
+  }
 
   function updateTurrets(w) {
     for (const [s, row] of turrets) {
@@ -57,13 +76,13 @@ export function createSupport() {
   }
 
   return { el, update(w) {
-    const allies = w.allies.length, escorted = updateEscort(w);
+    const allies = w.allies.length, escorted = updateEscort(w), called = updateCalls(w);
     updateTurrets(w);
     set('squad', allies > 0, (v) => squad.el.classList.toggle('hidden', !v));
     if (allies) {
       squad.name(T.hud.support.allies(allies));
       squad.state(T.hud.support.kills(w.stats.killsBy?.ally ?? 0));
     }
-    set('on', allies > 0 || escorted || turrets.size > 0, (v) => el.classList.toggle('hidden', !v));
+    set('on', allies > 0 || escorted || called > 0 || turrets.size > 0, (v) => el.classList.toggle('hidden', !v));
   } };
 }

@@ -7,6 +7,7 @@ import { DEFENCE } from './defence.js';
 import { T, worded } from '../text/index.js';
 
 const W = 4200, H = 7800; // the player comes from the south (y = H)
+const START = 7130;
 
 /** Dug in at every gate: the furnaces, seen through its screen. `away`: on the far side of the wall. */
 const FEED = { furnace: { n: 2, ring: [214, 214], arc: 1.86, away: true } };
@@ -16,7 +17,7 @@ const MINES = (n) => ({ mine: { n, ring: [130, 520], arc: 2 } });
 
 export const BREACH = worded({
   arena: [W, H],
-  start: 7300, // y of the player's start
+  start: { x: W / 2, y: START }, // the middle of the first camp; the player starts at its rally point
   gate: DEFENCE.gate,
   headStart: 850, // the swarm climbs out this far behind the wall that stands
   /**
@@ -53,20 +54,53 @@ export const BREACH = worded({
     large: { tough: 4, raid: { size: 150, every: [18, 26] } },
   },
   raidAfter: [4, 12],
-  bosses: 2, // on the field at once, the giant among them
   press: [20, 32], // s into the night until the first assault and the first group of big machines (MISSIONS stages)
   /**
-   * Fresh machines for the push, dropped by the squad strike's pods at the rally point: the first after `first` s, then every `every` s, as
-   * long as fewer than `most` follow the player; every `heavyEach`th time a walker comes too.
+   * Fresh machines from orbit, dropped by the squad strike's pods at the rally point: the first after `first` s, then every `every` s. They
+   * push on by themselves (ALLY_AI.push) and only those the player calls follow. By the walls that have fallen: who comes, in how many
+   * pods, and `most`, the machines on the push at once: no drop while there are so many.
    */
-  drop: { first: 7, every: 28, force: { trooper: 6, launcher: 1 }, heavyEach: 3, most: 46 },
-  /** What the player's side sets up in a gate it has broken through [kind, dx, dy] (dy < 0: toward the enemy); its guns are DEFENCE.turrets. */
-  camp: {
-    rally: 170, // the place reinforcements drop from then on, this far behind the wall
-    turrets: [['gun', -112, -60], ['gun', 112, -60]],
-    crew: [['trooper', -70, -130], ['trooper', 70, -130], ['launcher', 0, -60]],
-    station: { radius: 190, life: 60 }, // smaller than one that is called
+  drop: {
+    first: 6, every: 26,
+    waves: [
+      { force: { trooper: 14, launcher: 4, walker: 2 }, pods: 4, most: 56 },
+      { force: { trooper: 17, launcher: 5, walker: 3 }, pods: 5, most: 78 },
+      { force: { trooper: 20, launcher: 7, walker: 4 }, pods: 6, most: 100 },
+      { force: { trooper: 28, launcher: 10, walker: 6 }, pods: 8, most: 140 },
+    ],
   },
+  /**
+   * What the player's side sets up where it stands, by the walls that have fallen (the first where it starts, the others in the gate it broke
+   * through), [.., dx, dy] from the middle of that gate (dy < 0: toward the enemy): guns (DEFENCE.turrets), crew, and barricades [dx, dy, length].
+   */
+  camps: [
+    {
+      turrets: [['gun', -130, -150], ['gun', 130, -150], ['rocket', 0, -60]],
+      crew: [['trooper', -60, -190], ['trooper', 60, -190], ['launcher', -40, -100], ['launcher', 40, -100]],
+      barricades: [[-140, -230, 162], [140, -230, 162]],
+    },
+    {
+      turrets: [['gun', -130, -180], ['gun', 130, -180], ['rocket', -70, -80], ['rocket', 70, -80]],
+      crew: [['trooper', -90, -205], ['trooper', -30, -200], ['trooper', 30, -200], ['trooper', 90, -205], ['launcher', -40, -110], ['launcher', 40, -110], ['walker', 0, -140]],
+      barricades: [[-140, -250, 162], [140, -250, 162], [0, -330, 108]],
+    },
+    {
+      turrets: [['gun', -150, -190], ['gun', -80, -190], ['gun', 80, -190], ['gun', 150, -190], ['rocket', -70, -80], ['rocket', 70, -80], ['heavy', 0, -50]],
+      crew: [['trooper', -120, -215], ['trooper', -50, -210], ['trooper', 0, -205], ['trooper', 50, -210], ['trooper', 120, -215],
+        ['launcher', -110, -110], ['launcher', 0, -110], ['launcher', 110, -110], ['walker', -50, -145], ['walker', 50, -145]],
+      barricades: [[-140, -250, 162], [140, -250, 162], [0, -340, 162]],
+    },
+    {
+      turrets: [['gun', -150, -190], ['gun', -80, -190], ['gun', 80, -190], ['gun', 150, -190], ['rocket', -120, -90], ['rocket', 120, -90],
+        ['heavy', -110, 20], ['heavy', -40, -50], ['heavy', 40, -50], ['heavy', 110, 20]],
+      crew: [['trooper', -120, -215], ['trooper', -80, -215], ['trooper', -40, -210], ['trooper', 40, -210], ['trooper', 80, -215], ['trooper', 120, -215],
+        ['launcher', -130, -130], ['launcher', -70, -120], ['launcher', 70, -120], ['launcher', 130, -130], ['walker', -60, -155], ['walker', 60, -155]],
+      barricades: [[-140, -250, 162], [140, -250, 162], [0, -340, 162]],
+    },
+  ],
+  tank: 'tank', // the heavy one: a carrier brings a single one for every wall that falls
+  rally: 170, // the place reinforcements drop, this far behind the middle of a camp
+  station: { radius: 190, life: 60 }, // the supplies of a new camp, smaller than one that is called
   lull: 12, // s without new machines after a line has fallen, then the assault that answers it
   reward: { reinforce: 2, cooldownCut: 0.25, salvage: 8 }, // for each line
   touch: 0.5, // s between two sparks of a screen the player leans on
@@ -74,15 +108,18 @@ export const BREACH = worded({
 }, () => T.breach);
 
 const at = (x, y) => [x / W, y / H];
-const { base, lines: walls } = BREACH;
+const { base, lines: walls } = BREACH, HOME = BREACH.start.y + BREACH.rally;
+
+/** Names the camp whose middle is (x, y): what worldgen lays ready for it (obstacles with `camp`) and the sim sets up. */
+export const campAt = (x, y) => `${Math.round(x)}:${Math.round(y)}`;
 
 /** What worldgen builds it from (a recipe like the nights'). */
 export const BREACH_RECIPE = worded({
   biome: 'hive', weather: { kind: 'ash', intensity: 0.45 }, time: 'night', country: false, poles: false,
-  anchors: { player: at(W / 2, BREACH.start), bossSpawn: at(W / 2, 200),
+  anchors: { player: at(W / 2, HOME), bossSpawn: at(W / 2, 200),
     bases: [[base.x, base.y, base.size], ...walls.flatMap(({ bases }) => bases)].map(([x, y, size]) => [...at(x, y), size]) },
   relief: { amp: 10 },
-  roads: [{ kind: 'dirt', exit: 's', via: [at(W / 2, BREACH.start)], to: at(W / 2, walls[0].y + 200) }],
+  roads: [{ kind: 'dirt', exit: 's', via: [at(W / 2, HOME)], to: at(W / 2, walls[0].y + 200) }],
   valleys: [['n', 0.5]], // behind the base: the giant's way
   special: { stronghold: BREACH },
   water: { lakes: 0, rivers: 0 },

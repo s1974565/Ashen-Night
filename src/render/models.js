@@ -11,6 +11,7 @@ export {
   buildPodModel, buildStationModel, buildBomberModel, buildJetModel,
 } from './models/hardware.js';
 export { buildWingModel } from './models/wing.js';
+export { buildCarrierModel } from './models/carrier.js';
 export { buildMechArmsModel, buildPistolModel } from './models/viewmodel.js';
 export { buildMechHullModel, buildMechLegsModel } from './models/hull.js';
 export { buildMechGunModel } from './models/guns.js';

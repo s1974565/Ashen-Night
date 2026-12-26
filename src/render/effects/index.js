@@ -5,7 +5,7 @@
 // gun's own rounds), afflictions (machines on fire, opened shells, guns that gather light),
 // objectives (extraction zone, side objectives), strikes (beacons, salvos, fields, jets),
 // destruction (collapses, topples, chips, tank warnings, chain blasts, lingering fires), storm (lightning),
-// station (supply stations), ground (footsteps by surface, wakes, water blasts, rain on units), opening (the player's drop),
+// station (supply stations), carriers (their engines and the dust under them), ground (footsteps by surface, wakes, water blasts, rain on units), opening (the player's drop),
 // life (birds, fireflies, moths, embers, ash), onslaught (the dust line of a one-sided assault),
 // giants (smoke, slag, steps, omens and fall of the gigantic ones),
 // bases (the burnt ground and glow of the swarm's bases, the dome over a large one's core, and their end), shields (the energy shield
@@ -30,6 +30,7 @@ import { createGateEffects } from './gates.js';
 import { buildShieldEffects } from './shields.js';
 import { createFurnaceEffects } from './furnaces.js';
 import { createStation } from './station.js';
+import { createCarrierEffects } from './carriers.js';
 import { createAfflictions } from './afflictions.js';
 import { DECAL } from './decals.js';
 
@@ -58,6 +59,7 @@ export function* buildEffects(ctx) {
     createLife(fx),
     createOnslaught(fx),
     createStation(fx),
+    createCarrierEffects(fx),
     createGiants(fx, combat),
     createBaseEffects(fx, combat),
     shields,

@@ -6,7 +6,7 @@ import { blowShell, explode, damageAlly, blastObstacles } from './combat.js';
 import { spawnAlly } from './allies.js';
 import { callSentry } from './sentries.js';
 import { addStation } from './supply.js';
-import { jetRun, landsAt, passStarts, planSalvo, salvoCount } from './salvo.js';
+import { jetRun, landsAt, passStarts, planSalvo, salvoCount, salvoSpan } from './salvo.js';
 import { clearOfShields, shieldEntry, shieldMark, shieldOver, shieldTop, wearShields } from './shields.js';
 import { callWing } from './wing.js';
 import { heightAt, openGround } from './terrain.js';
@@ -141,10 +141,11 @@ function throwBeacon(world, ax, ay) {
 
 /**
  * A strike the player did not pay for (a side objective's reward): its beacon is already down at (x, y) and counts down
- * as usual; no cooldown, no code. force: who a squad brings, if not its own. Emits `beacon` with `free: true`.
+ * as usual; no cooldown, no code. brings: of a squad that is not the
+ * player's own {force, pods, mode (how its machines behave, sim/allies.js)}. Emits `beacon` with `free: true`.
  */
-export function launchStrike(world, id, x, y, dirX = 1, dirY = 0, force = null) {
-  world.beacons.push({ id, x, y, tx: x, ty: y, dirX, dirY, landed: true, timer: world.arsenal[id].delay, t: 0, free: true, force });
+export function launchStrike(world, id, x, y, dirX = 1, dirY = 0, brings = null) {
+  world.beacons.push({ id, x, y, tx: x, ty: y, dirX, dirY, landed: true, timer: world.arsenal[id].delay, t: 0, free: true, brings });
   world.events.emit('beacon', { id, x, y, dirX, dirY, free: true });
 }
 
@@ -216,12 +217,12 @@ function dropPod(world, b, def, big) {
 
 /** Where and when each pod of a squad comes down (`after` s past the beacon's timer) and which machines it holds. */
 function planPods(world, b, def) {
-  const pods = Array.from({ length: def.pods }, (_, i) => {
-    const a = Math.atan2(b.dirY, b.dirX) + (i / def.pods) * TAU;
+  const n = b.brings?.pods ?? def.pods, pods = Array.from({ length: n }, (_, i) => {
+    const a = Math.atan2(b.dirY, b.dirX) + (i / n) * TAU;
     const [x, y] = podSite(world, b.x + Math.cos(a) * def.podSpread, b.y + Math.sin(a) * def.podSpread);
     return { x, y, after: i * def.podGap, crew: [] };
   });
-  const force = b.force ?? { ...def.force, trooper: def.force.trooper + world.squadBonus };
+  const force = b.brings?.force ?? { ...def.force, trooper: def.force.trooper + world.squadBonus };
   const crew = Object.entries(force).flatMap(([type, n]) => Array(n).fill(type));
   crew.forEach((type, i) => pods[i % pods.length].crew.push(type));
   return pods;
@@ -279,7 +280,7 @@ const START = {
       landPod(world, b.id, def, pod.x, pod.y);
       pod.crew.forEach((type, i) => {
         const a = (i / pod.crew.length) * TAU;
-        spawnAlly(world, type, pod.x + Math.cos(a) * def.ring, pod.y + Math.sin(a) * def.ring, { mode: 'follow', fresh: def.fresh });
+        spawnAlly(world, type, pod.x + Math.cos(a) * def.ring, pod.y + Math.sin(a) * def.ring, { mode: b.brings?.mode ?? 'follow', fresh: def.fresh });
       });
     }
     return b.pods.every((pod) => pod.landed) ? undefined : WAIT;
@@ -293,6 +294,18 @@ const START = {
 /** The planes of a strike set out on their passes one after another. */
 function sendJets(world, s) {
   for (; s.jets < s.passes.length && s.t >= s.passes[s.jets]; s.jets++) world.events.emit('jet', { id: s.id, pass: s.jets, ...jetRun(s, s.def) });
+}
+
+/** What the player's calls are doing: [{id, def, x, y, left (s), coming (it has not begun yet)}], the drops of others left out. */
+export function callsUnderWay(world) {
+  const list = [];
+  for (const b of world.beacons) if (b.landed && !b.brings) list.push({ id: b.id, def: world.arsenal[b.id], x: b.x, y: b.y, left: Math.max(0, b.timer), coming: true });
+  for (const { id, def, x, y, dirX, dirY, t } of world.strikes) {
+    const half = (def.length ?? 0) / 2; // the middle of what it covers
+    list.push({ id, def, x: x + dirX * half, y: y + dirY * half, left: Math.max(0, salvoSpan(def) - t), coming: false });
+  }
+  for (const { id, def, x, y, t } of world.fields) list.push({ id, def, x, y, left: Math.max(0, def.life - t), coming: false });
+  return list;
 }
 
 /** Ongoing salvos: shells, bombs and gun runs landing over time. */

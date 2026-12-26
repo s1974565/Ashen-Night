@@ -12,13 +12,14 @@ import { updateCaches, updateZones } from './finds.js';
 import { createCallState, updateCallInput, updateBeacons, updateStrikes, updateFields } from './calls.js';
 import { updateSentries } from './sentries.js';
 import { updateWings } from './wing.js';
+import { updateCarriers } from './carriers.js';
 import { updatePickups } from './supply.js';
 import { updateEnemies, updateHazards, updateEnemyShots } from './enemies.js';
 import { createAllies, updateAllies } from './allies.js';
 import { buildNav } from './nav.js';
 import { updateBullets, updatePendingBlasts } from './combat.js';
 import { buildMapSteps, skirmishRecipe, skirmishArena } from './worldgen/index.js';
-import { manStand, setupDirector, updateDirector } from './director.js';
+import { manStand, pitchFirstCamp, setupDirector, updateDirector } from './director.js';
 import { openLedger } from './salvage.js';
 
 /**
@@ -86,7 +87,7 @@ export function* buildWorld(missionId, opts = {}) {
     diff: DIFFICULTY[opts.difficulty || 'normal'],
     time: 0, status: 'running', nextId: 1,
     reinforce: DIFFICULTY[opts.difficulty || 'normal'].reinforce + (mission.reserve ?? 0), respawn: null, opening: null,
-    enemies: [], bigEnemies: [], enemyShots: [], allies: [], bullets: [], hazards: [], beacons: [], strikes: [], fields: [], sentries: [], wings: [], pickups: [],
+    enemies: [], bigEnemies: [], enemyShots: [], allies: [], bullets: [], hazards: [], beacons: [], strikes: [], fields: [], sentries: [], wings: [], carriers: [], pickups: [],
     structures: [], trucks: [], decals: [], convoy: null, boss: null, bossNext: {}, wreck: null, mechPending: false,
     pendingBlasts: [], // queued chain blasts, falling towers and lightning (combat.updatePendingBlasts)
     obstacleHits: new Map(), // obstacle id -> time of its last obstacleHit event
@@ -145,6 +146,7 @@ export function* buildWorld(missionId, opts = {}) {
   setupDirector(world, { mods, campaignSeed: opts.seed, giant: opts.giant });
   createAllies(world);
   if (world.defence) manStand(world);
+  if (world.breach) pitchFirstCamp(world);
   return world;
 }
 
@@ -163,6 +165,7 @@ export function stepWorld(world, input, dt) {
   updateFields(world, dt, input);
   updateSentries(world, dt);
   updateWings(world, dt);
+  updateCarriers(world, dt);
   updatePickups(world, dt);
   updateDirector(world, dt, input);
   world.nav.update(world, dt);

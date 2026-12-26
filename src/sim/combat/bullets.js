@@ -17,6 +17,7 @@ export function spawnBullet(world, b) {
     burn: b.burn, burnMult: b.burnMult ?? 1, gun: b.gun, // what it sets alight, the main gun it left (its look)
     // bodies it still flies on through as it kills them (through: also as it only wounds them; struck: those)
     pierce: b.pierce ?? 0, through: !!b.through, struck: null,
+    shot: b.shot, // the player's: {x, y, z, side, goal} where and from which barrel it left, and how far off the aimed point was (for its look)
     from: b.from, // the turret whose kill count it adds to
     z: b.z, vz: b.vz ?? 0, // z (absolute height) only on aimed shots: they fly in 3D and stop on the ground
   });

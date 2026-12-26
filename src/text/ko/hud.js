@@ -39,6 +39,7 @@ export default {
   support: {
     ammo: (percent) => `탄약 ${percent}%`, armor: (percent) => ` · 장갑 ${percent}%`,
     kills: (n) => `처치 ${n}`, allies: (n) => `아군 기갑 ${n}대`, onTheWay: '오는 중',
+    comingIn: (s) => `${s}초 뒤 도착`, timeLeft: (s) => `${s}초 남음`,
   },
 
   goals: {
@@ -88,6 +89,7 @@ export default {
   },
   picks: { title: '강화 선택', auto: (s) => `${s}초 뒤 자동 선택`, picked: '강화' },
   tray: { throw: '투척', ready: '준비', arrows: '방향키', cancel: '취소', strikes: '폭격' },
+  titanUnknown: '정체불명',
   titan: (name) => `${name} 접근`,
 
   /** Banners and notices. */
@@ -110,7 +112,7 @@ export default {
     lineFall: (line) => `${line}으로 후퇴`, lineReady: '적이 다시 몰려와요',
     wave: (n) => `웨이브 ${n}`, waveBeaten: (n) => `웨이브 ${n} 격퇴`,
     coming: (name) => `${name} 접근`, comingMany: (name, n) => `${name} ${n}기 접근`, largePack: '대규모 적 접근',
-    objectiveMet: '목표 달성', raid: (base) => `${base}에서 적 출격`, allyDrop: (n) => `아군 기갑 ${n}대 낙하`, baseDown: '적 기지 파괴',
+    objectiveMet: '목표 달성', raid: (base) => `${base}에서 적 출격`, allyDrop: (n) => `아군 기갑 ${n}대 낙하`, allyTank: '수송선이 대장갑 전차를 싣고 오는 중', baseDown: '적 기지 파괴',
     lineBreak: (wall) => `${wall} 돌파`, shieldDown: '보호막 파괴', coreBared: '핵이 드러났어요', surge: '적의 공세가 거세져요',
     dawnNear: '동이 튼다', dawn: '동이 텄다',
     wingUp: (name) => `${name} 도착`, wingLeave: (name) => `${name} 복귀`,

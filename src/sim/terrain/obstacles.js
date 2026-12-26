@@ -107,6 +107,20 @@ export function unindex(ix, slot) {
   ix.log.push(ix.geo[i] - ex, ix.geo[i + 1] - ey, ix.geo[i] + ex, ix.geo[i + 1] + ey);
 }
 
+/** Put slot `slot` back in: the buckets still have the room it had. Logged for nav like its removal. */
+export function reindex(ix, slot) {
+  const [c0, r0, c1, r1] = slotSpan(ix, slot);
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) {
+      const k = r * ix.cols + c;
+      ix.items[ix.start[k] + ix.count[k]++] = slot;
+    }
+  }
+  ix.alive[slot] = 1;
+  const i = slot * G, [ex, ey] = geoExtents(ix.geo, i);
+  ix.log.push(ix.geo[i] - ex, ix.geo[i + 1] - ey, ix.geo[i] + ex, ix.geo[i + 1] + ey);
+}
+
 /** Bucket key containing (x, y), or -1 outside the indexed area. */
 export function bucket(ix, x, y) {
   const c = Math.floor((x - ix.x0) / ix.cell), r = Math.floor((y - ix.y0) / ix.cell);

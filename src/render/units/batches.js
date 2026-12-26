@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ALLIES, ENEMIES, VISUALS } from '../../config/index.js';
 import {
   BASE_PARTS, bodiesOf, buildAllyModel, buildBaseModel, buildEnemyModel, buildMechLegsModel, buildPodModel, buildSentryBarrels,
-  buildSentryBase, buildSentryHead, buildStationModel, buildTownGunBase, buildTownGunHead, buildWingModel,
+  buildSentryBase, buildSentryHead, buildStationModel, buildTownGunBase, buildTownGunHead, buildWingModel, buildCarrierModel,
 } from '../models.js';
 import { prefixUploader } from '../geometry.js';
 
@@ -91,7 +91,7 @@ export function* buildBatches(scene, mats, Q) {
   const lods = Q.tess ? [0, Q.tess] : [0];
   const all = [], enemies = {}, allies = {}, sentryHeads = {}, baseParts = {};
   const bodies = Object.keys(ENEMIES).reduce((n, type) => n + bodiesOf(type), 0);
-  const total = (bodies + Object.keys(ALLIES).length) * lods.length + BASE_PARTS.length + (Q.selfShadow ? 10 : 9);
+  const total = (bodies + Object.keys(ALLIES).length) * lods.length + BASE_PARTS.length + (Q.selfShadow ? 11 : 10);
 
   function* batch(model, set, cap, o) {
     const b = createBatch(scene, yield* model, set, cap, { castShadow: Q.shadows, ally: set !== mats.enemy && set !== mats.giant, ...o });
@@ -119,7 +119,8 @@ export function* buildBatches(scene, mats, Q) {
   const pod = yield* batch(buildPodModel(), mats.ally, C.few);
   const station = yield* batch(buildStationModel(), mats.ally, C.few);
   const wing = yield* batch(buildWingModel(), mats.ally, C.few);
+  const carrier = yield* batch(buildCarrierModel(), mats.ally, 2);
   const mechLegs = yield* batch(buildMechLegsModel(Q.tess), mats.own, 1, { castShadow: false });
   const selfShadow = Q.selfShadow ? yield* batch(buildAllyModel('walker'), mats.shadow, 1, { castShadow: true }) : null;
-  return { all, enemies, allies, baseParts, sentryBase, sentryHeads, sentryBarrels, townGun, pod, station, wing, mechLegs, selfShadow };
+  return { all, enemies, allies, baseParts, sentryBase, sentryHeads, sentryBarrels, townGun, pod, station, wing, carrier, mechLegs, selfShadow };
 }

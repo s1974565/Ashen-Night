@@ -87,7 +87,7 @@ export function steer(world, a, def, gx, gy, maxSpeed, dt) {
     // a defender on a long way that is stuck for the second time lets the flow field lead it out of the corner
     const lost = a.mode !== 'follow' && ai.detourT > 0 && ai.stuckN > 1 && d > ALLY_AI.hold.leash;
     if (ai.useNav || lost) {
-      const n = world.nav.dir(a.x, a.y);
+      const n = (ai.way ?? world.nav).dir(a.x, a.y); // a company's own way, or the one to the player
       if (n[0] || n[1]) { ux = n[0]; uy = n[1]; }
     }
     if (ai.detourT > 0 && !lost) { // sidestep the jam: a quarter turn toward the current side

@@ -78,6 +78,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 1px sol
 .row .btn { width: auto; flex: 1; }
 h1.title { font-family: var(--serif); font-weight: 600; font-size: clamp(48px, 9vw, 96px); letter-spacing: calc(0.2em * var(--track)); margin: 0 0 0 calc(0.2em * var(--track));
   color: #ece4d8; text-shadow: 0 0 40px rgba(255,160,80,0.3), 0 2px 0 rgba(0,0,0,0.6); }
+.main h1.title { margin-bottom: 36px; }
 .subtitle { letter-spacing: calc(0.6em * var(--track)); color: var(--amber); font-size: var(--fs-text); margin: 8px 0 36px calc(0.6em * var(--track)); display: flex; align-items: center;
   justify-content: center; gap: 14px; }
 .subtitle::before, .subtitle::after { content: ''; width: 46px; height: 1px; background: linear-gradient(90deg, transparent, var(--amber)); }
@@ -112,7 +113,7 @@ h1.title { font-family: var(--serif); font-weight: 600; font-size: clamp(48px, 9
   .story-start { grid-template-columns: minmax(0, 1fr); } .story-start .primary { grid-column: 1; } .story-start .quiet { justify-self: center; }
   .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }
-@media (max-height: 520px) { .title-wrap .subtitle { margin-bottom: 16px; } .modes { margin-top: 16px; } .links { margin-top: 10px; }
+@media (max-height: 520px) { .title-wrap .subtitle, .main h1.title { margin-bottom: 16px; } .modes { margin-top: 16px; } .links { margin-top: 10px; }
 .title-wrap .foot { margin-top: 4px; } }
 .foot { color: var(--muted); font-size: var(--fs-small); margin-top: 14px; line-height: 1.7; }
 h2 { font-family: var(--serif); font-size: var(--fs-screen); font-weight: 600; line-height: 1.25; margin: 0 0 6px; }

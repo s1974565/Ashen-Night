@@ -1,5 +1,5 @@
 // The machines that fight beside the player, in metres (+X forward, ground at y = 0): 경기갑 (trooper), 포격 기갑 (launcher),
-// 다라's remote mech (proxy) and 파수꾼 (walker). All walk on two reverse-jointed legs; everything above the hips turns with
+// 다라's remote mech (proxy) and 파수꾼 (walker), which walk on two reverse-jointed legs, and 대장갑 전차 (tank) on tracks; everything above the hips turns with
 // the aim ({ torso } joint) and the guns kick back in their cradles (recoil: metres). Lamps sit front and back, so that a
 // machine reads as a friend from behind as well.
 import { ball, box, collect, cone, cyl, dome, ring } from './kit.js';
@@ -214,9 +214,59 @@ function listWalker(k) {
   });
 }
 
+/** 대장갑 전차: a broad hull between two tracks, and a turret with a long cannon under a dome of machine guns. */
+function listTank(k) {
+  const L = 2.7; // half its length
+  k.mirror((s) => {
+    const z = 1.62 * s;
+    k.body(box(2 * L - 0.9, 0.24, 0.62), { at: [0, 0.16, z], m: 'joint' }); // the run on the ground
+    k.body(box(2 * L - 0.5, 0.2, 0.62), { at: [0, 1.02, z], m: 'joint' }); // and the one above
+    for (const x of [-L + 0.42, L - 0.42]) k.body(cyl(0.52, 0.52, 0.6, 14), { at: [x, 0.6, z], rot: ACROSS, m: 'joint' });
+    for (let i = 0; i < 5; i++) {
+      k.body(cyl(0.36, 0.36, 0.66, 12), { at: [-1.6 + i * 0.8, 0.42, z], rot: ACROSS, m: 'steel' });
+      k.body(cyl(0.13, 0.13, 0.7, 8), { at: [-1.6 + i * 0.8, 0.42, z], rot: ACROSS, m: 'plate' });
+    }
+    for (let i = 0; i < 12; i++) k.body(box(0.1, 0.07, 0.68), { at: [-1.95 + i * 0.355, 1.14, z], m: 'steel' }); // grousers
+    k.body(box(2 * L - 0.7, 0.62, 0.1), { at: [0, 1.02, z + 0.36 * s], m: 'armor' }); // skirt
+    k.body(box(1.0, 0.14, 0.12), { at: [1.3, 1.02, z + 0.37 * s], m: 'accent' });
+    k.glow(box(0.5, 0.06, 0.05), { at: [-1.4, 1.2, z + 0.42 * s] });
+    k.glow(box(0.05, 0.12, 0.3), { at: [2.36, 1.28, 0.8 * s], c: 'lamp' });
+    k.glow(box(0.05, 0.1, 0.4), { at: [-2.42, 1.4, 0.8 * s] });
+    k.body(cyl(0.12, 0.14, 0.6, 8), { at: [-2.2, 1.95, 0.8 * s], m: 'steel' }); // exhausts
+  });
+  k.body(box(4.6, 0.9, 2.6), { at: [-0.05, 1.05, 0], m: 'paint' }); // hull
+  k.body(box(1.1, 0.75, 2.56), { at: [2.0, 1.0, 0], rot: [0, 0, -0.62], m: 'armor' }); // glacis
+  k.body(box(1.4, 0.22, 2.3), { at: [-1.55, 1.6, 0], m: 'plate' }); // engine deck
+  for (let i = 0; i < 5; i++) k.body(box(0.08, 0.05, 1.8), { at: [-2.05 + i * 0.24, 1.73, 0], m: 'joint' });
+  k.body(cyl(1.02, 1.1, 0.26, 16), { at: [0.1, 1.62, 0], m: 'steel' }); // slewing ring
+  k.on({ torso: {} }, () => {
+    k.body(box(2.0, 0.82, 1.9), { at: [-0.05, 2.12, 0], m: 'paint' });
+    k.mirror((s) => k.body(box(1.7, 0.7, 0.3), { at: [0, 2.12, 1.0 * s], rot: [0.25 * s, 0, 0], m: 'armor' }));
+    k.body(box(0.7, 0.6, 1.5), { at: [1.05, 2.1, 0], rot: [0, 0, -0.4], m: 'armor' });
+    k.body(box(0.8, 0.5, 1.5), { at: [-1.35, 2.15, 0], m: 'plate' }); // bustle
+    k.glow(box(0.05, 0.1, 0.5), { at: [1.18, 2.42, 0.45], rot: [0, 0, 0.3], c: 'eye' });
+    k.glow(box(0.3, 0.05, 0.05), { at: [-1.4, 2.42, 0.78] });
+    k.glow(box(0.3, 0.05, 0.05), { at: [-1.4, 2.42, -0.78] });
+    k.body(cyl(0.44, 0.52, 0.3, 14), { at: [-0.25, 2.66, 0], m: 'steel' }); // the roof station: a dome with guns all around
+    k.body(dome(0.42), { at: [-0.25, 2.8, 0], m: 'armor' });
+    for (let i = 0; i < 4; i++) {
+      const t = (i + 0.5) * (PI / 2), c = Math.cos(t), z = Math.sin(t);
+      k.strut('body', [-0.25 + c * 0.3, 2.94, z * 0.3], [-0.25 + c * 0.95, 2.98, z * 0.95], 0.045, { m: 'gun' });
+    }
+    k.strut('body', [-1.5, 2.4, 0.6], [-1.55, 4.0, 0.62], 0.018, { m: 'joint' });
+    k.on({ torso: { recoil: 0.7 } }, () => {
+      k.body(cyl(0.3, 0.36, 0.7, 14), { at: [1.45, 2.14, 0], rot: ALONG, m: 'steel' }); // mantlet
+      k.body(cyl(0.14, 0.18, 3.0, 14), { at: [3.1, 2.14, 0], rot: ALONG, m: 'gun' });
+      k.body(cyl(0.21, 0.21, 0.6, 14), { at: [3.0, 2.14, 0], rot: ALONG, m: 'plate' }); // fume extractor
+      k.body(box(0.55, 0.3, 0.46), { at: [4.7, 2.14, 0], m: 'steel' }); // muzzle brake
+      k.glow(box(1.0, 0.05, 0.05), { at: [2.0, 2.34, 0] });
+    });
+  });
+}
+
 /** What each type is built by, and its height in metres without antennas (ALLIES[type].height decides the drawn size). */
 const ROBOTS = {
-  trooper: [listTrooper, 2.4], launcher: [listLauncher, 2.8], proxy: [listProxy, 3.2], walker: [listWalker, 3.6],
+  trooper: [listTrooper, 2.4], launcher: [listLauncher, 2.8], proxy: [listProxy, 3.2], walker: [listWalker, 3.6], tank: [listTank, 3.25],
 };
 
 /** Step generator: {body, glow, height} of an allied machine. */

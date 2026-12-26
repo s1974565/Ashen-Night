@@ -4,6 +4,8 @@
 // they spread out and share the crowd between them; light ones step back from a melee swarm, still firing. All movement is
 // steered (no teleporting); see sim/squad/*.
 //
+// Those on a push (a breakthrough's, sim/squad/push.js) march on the swarm in companies by themselves.
+//
 // Per ally, for render/ui/audio: pose ('run'|'walk'|'idle'|'shoot'), speed (actual ground speed), state (tactic:
 // 'idle'|'move'|'fight'|'kite'|'flee'), aim (weapon), facing (body), fireT.
 // Events: allySpawn, allyShot, allyReload, allyCallout {id, kind, x, y, name, allyType}.
@@ -16,7 +18,8 @@ import { createRng } from '../core/rng.js';
 import { collectDanger, dangerPush } from './squad/danger.js';
 import { steer, settle, resolveContacts } from './squad/steer.js';
 import { think, act } from './squad/brain.js';
-import { leadTarget, updateWeapon } from './squad/weapon.js';
+import { companyAt, joinCompany, pushing, updatePush } from './squad/push.js';
+import { leadTarget, updateSecond, updateWeapon } from './squad/weapon.js';
 import { callout, nearestListener } from './squad/callouts.js';
 
 const AI = ALLY_AI, PO = AI.pose, PERS = AI.personality;
@@ -32,14 +35,15 @@ export function createAllies(world) {
   if (mods.escort > 0) groups.push({ ...STORY_ALLIES.escort, count: mods.escort });
   if (mods.walkers > 0) groups.push({ ...STORY_ALLIES.walkers, count: mods.walkers });
   if (mods.proxy) groups.push(STORY_ALLIES.proxy);
-  for (const g of groups) spawnGroup(world, g);
+  const called = world.mission.pushOn ? 'push' : 'follow'; // in a breakthrough only those the player calls follow
+  for (const g of groups) spawnGroup(world, g.mode === 'follow' ? { ...g, mode: called } : g);
 }
 
 /** Followers gather loosely around the spot; defenders stand in a ring around it, facing outward. */
 function spawnGroup(world, g) {
   const [cx, cy] = anchorPoint(world, g), { rng } = world;
-  const hold = g.mode !== 'follow';
-  const group = hold ? addGroup(world, cx, cy) : FOLLOW;
+  const hold = g.mode === 'hold';
+  const group = hold ? addGroup(world, cx, cy) : undefined;
   const turn = rng.next() * TAU;
   for (let i = 0; i < g.count; i++) {
     const a = turn + (i / g.count) * TAU;
@@ -58,26 +62,27 @@ function anchorPoint(world, g) {
   return start;
 }
 
-/** Is there room for one more machine on the field (ALLY_AI.maxAlive)? */
-function hasRoom(world) {
+/** Is there room for one more machine on the field (ALLY_AI.maxAlive)? Those on a push are counted for themselves. */
+function hasRoom(world, mode) {
+  if (mode === 'push') return pushing(world) < AI.push.maxAlive;
   let n = 0;
-  for (const a of world.allies) if (!a.dead) n++;
+  for (const a of world.allies) if (!a.dead && a.mode !== 'push' && !a.crew) n++;
   return n < AI.maxAlive;
 }
 
 const AS_MADE = { hp: 1, damage: 1 };
 
 /**
- * Add one allied machine and return it, or null (nothing added) when the field is full. opts: { mode 'hold'|'follow',
+ * Add one allied machine and return it, or null (nothing added) when the field is full. opts: { mode 'hold'|'follow'|'push',
  * name, group (squad group id; hold units without one get their own), face (angle it looks at first), fresh {hp, damage} (× its kind's),
  * crew: true for a line's crew (sim/director/posts.js), which always finds room }.
  */
 export function spawnAlly(world, type, x, y, opts = {}) {
-  if (!opts.crew && !hasRoom(world)) return null;
+  if (!opts.crew && !hasRoom(world, opts.mode)) return null;
   const def = ALLIES[type];
   const sq = squadState(world);
   const mode = opts.mode || 'hold';
-  const group = opts.group ?? (mode === 'follow' ? FOLLOW : addGroup(world, x, y));
+  const group = opts.group ?? (mode === 'follow' ? FOLLOW : mode === 'push' ? companyAt(world, x, y) : addGroup(world, x, y));
   const id = world.nextId++, { fresh = AS_MADE } = opts, hp = def.hp * fresh.hp;
   const a = {
     id, type, x, y, vx: 0, vy: 0, facing: 0, aim: 0, radius: def.radius, hp, maxHp: hp, damage: def.damage * fresh.damage,
@@ -90,6 +95,7 @@ export function spawnAlly(world, type, x, y, opts = {}) {
   a.ai.gx = a.ai.postX = a.ai.ox = a.x;
   a.ai.gy = a.ai.postY = a.ai.oy = a.y;
   if (mode === 'follow') a.ai.slot = freeSlot(world.allies, def.role);
+  if (mode === 'push') joinCompany(world, a);
   world.allies.push(a);
   world.events.emit('allySpawn', { x: a.x, y: a.y, allyType: type, id, name: a.name });
   return a;
@@ -113,7 +119,7 @@ function newMind(world, def, group) {
   const rng = createRng(Math.floor(world.rng.next() * 2 ** 32)), j = PERS.jitter;
   const draw = ([lo, hi]) => rng.range(lo, hi);
   return {
-    rng, role: def.role, group, slot: 0, postX: 0, postY: 0,
+    rng, role: def.role, group, slot: 0, way: null, postX: 0, postY: 0,
     // personality: no two move alike
     paceK: draw(PERS.pace), tol: draw(PERS.tolerance), offLat: rng.range(-j, j), offDep: rng.range(-j, j),
     // what it knows
@@ -141,6 +147,7 @@ export function updateAllies(world, dt) {
   if (!list.length) return;
   tally(world, sq, list, dt);
   updateFormation(world, sq.groups.get(FOLLOW));
+  updatePush(world, sq, list, dt);
   collectDanger(world);
   for (const a of list) updateAlly(world, a, ALLIES[a.type], sq.groups.get(a.ai.group), dt);
   resolveContacts(world, list, dt);
@@ -198,6 +205,7 @@ function updateAlly(world, a, def, g, dt) {
   if (ai.target) leadTarget(a, def);
   orient(a, def, dt);
   updateWeapon(world, a, def, dt, a.speed > PO.walk);
+  if (def.second) updateSecond(world, a, def, dt);
 }
 
 const turn = (from, to, rate) => from + clamp(angleDiff(from, to), -rate, rate);

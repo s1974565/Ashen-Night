@@ -97,6 +97,22 @@ export default {
   eventsAtNight1: {
     bounce: ['crane', 'Shots are bouncing. Aim for the glow up top.'],
   },
+  // night 4: nobody has ever seen a Massif
+  eventsAtNight4: {
+    titanWarn: [
+      ['dara', "Hold on, that's... The mountain's moving. What the hell is that thing?!"],
+      ['crane', "There's nothing like that in our records! That thing... walks?"],
+      ['moru', 'Ninety meters tall, and coming this way, Sol. I have never seen one either.'],
+    ],
+    massifArrive: [
+      ['moru', 'It has no name. I will call it the Massif.'],
+      ['dara', 'How are we supposed to stop that? Sol, get clear of the gates!'],
+      ['crane', "Its middle's glowing! That's the only way in. Strikes, rockets, all of it, there!"],
+    ],
+    massifBounce: ['crane', "Nothing's getting in. We don't have a gun for that shell! Only the glow in its middle!"],
+    giantHurt: ['dara', 'Part of its shell came off! So it does break. Keep going!'],
+    massifDown: ['dara', 'It came down... The mountain came down! Sol, do you know what you just killed?'],
+  },
   // where the player's side holds the gates (night 4 and the defence)
   eventsAtGates: {
     dawn: ['dara', "Sun's up! Tower's still standing."],
@@ -108,6 +124,8 @@ export default {
   eventsAtWalls: {
     dawn: ['dara', "Sun's up! And that base is dead."],
     allyDrop: ['crane', "I'll keep the mechs dropping. Break a wall and they land farther in."],
+    allyTank: ['crane', "You're through! A carrier's bringing an anti-armor tank. We built it for the Massif!"],
+    titanWarn: ['moru', 'The Massif. This time, we have a tank that goes through that shell.'],
   },
   // the last night, against the giant and the colossi it leads
   eventsAtLast: {

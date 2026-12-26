@@ -2,6 +2,7 @@
 import { ENEMIES, GIANT } from '../../../config/index.js';
 import { T } from '../../../text/index.js';
 import { wallOf } from '../gates.js';
+import { giantName } from '../titan.js';
 import { compassWord, dirTo } from '../util.js';
 import { baseReward } from './reward.js';
 
@@ -47,7 +48,7 @@ export function swarmEvents({ world, banner, notice, radio, title, approaches })
       radio.once(ev.enemy !== GIANT.enemy && world.giant?.state === 'here' ? 'giantCalls' : `${ev.enemy}Arrive`);
     },
     titanWarn: (ev) => {
-      title.titan(T.hud.events.titan, ENEMIES[GIANT.enemy].name, T.hud.events.titanIn(dir(ev), Math.ceil(ev.t)), world.time);
+      title.titan(T.hud.events.titan, giantName(world), T.hud.events.titanIn(dir(ev), Math.ceil(ev.t)), world.time);
     },
     volley: (ev) => radio.once(`volley_${ev.kind}`),
     giantHurt: (ev) => {

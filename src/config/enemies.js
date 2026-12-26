@@ -153,6 +153,7 @@ export const ENEMIES = worded({
     // it wades through the town: crushable things flatten under its feet, sturdier ones are ground down at `grind` hp/s
     crush: { grind: 900 },
     takes: { player: 0.6, strike: 0.75, wing: 0.3 }, // share of a blow that counts, by who deals it: no gun and no single strike brings it down at once
+    rockets: 3, // × for a rocket's blast, whoever sends it, and the player's own burst inside the eye on top (as with the massif)
     weak: { band: [0.8, 0.93], side: 'any', mult: 2.2, armor: 1 }, // the burning eye under its crown
   },
   // 산괴: more than twice the height of the colossus, which walks at its side on the last night. A mine that got up and walked: seen on the horizon long before it is here, and nothing the player

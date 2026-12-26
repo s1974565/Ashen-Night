@@ -154,6 +154,7 @@ export const PROPS = {
       kinds: ['tree', 'watertower', 'pylon', 'turbine', 'chimney', 'crane', 'silo', 'spire', 'rib'], lying: ['tree'] }, // lying: stay where they land
     burst: { dur: 0.9, hop: 16, roll: 0.42, kinds: ['car', 'bus', 'truck', 'wreck'] },
     appear: { dur: 0.9, crumbleDelay: 0.55, toppleDelay: 1.1, burstDelay: 0.5 }, // rubble rises while the object goes down (delays × its duration)
+    raise: { dur: 0.7, apart: 0.08 }, // what a camp is given comes up out of the ground, one piece after another
     // seconds a fresh rubble pile smokes / burns (plainFire: share of it for kinds that are not explosive); rate: smoke at the
     // start and the end; never: kinds that leave no smoke; height, spread × the pile's
     smolder: { smoke: 25, fire: 9, plainFire: 0.4, rate: [1, 0.3], fireRate: 0.8, height: 0.8, spread: 0.8, maxSpread: 120,

@@ -12,6 +12,7 @@
 // the objective of one without is met.
 // sides: optional side objectives {t, kind (SIDES)} offered during the night.
 // spoils: mechs in reserve that every fallen boss brings.
+// pushOn: the machines of the player's side that nobody called march on by themselves (sim/squad/push.js).
 // worth: × the parts every machine of a crowd pays, where so many come that a night would pay too much (1 without it).
 // reserve: mechs in reserve beyond those of the difficulty.
 // trucks, truckFirst, truckGap: how many cross on the convoy's night, s until the first leaves, s between two of them.
@@ -22,33 +23,34 @@ import { T, worded } from '../text/index.js';
 
 /** Two nights of the story are the two walled battles of free play in short (their maps and rules: DEFENCE, BREACH). */
 const LINES = { arena: DEFENCE.arena, recipe: DEFENCE_RECIPE, objective: 'lines', siteBias: DEFENCE.siteBias, lean: DEFENCE.lean };
-const BREAKTHROUGH = { arena: BREACH.arena, recipe: BREACH_RECIPE, duration: 0, objective: 'breach', phases: [], events: [] };
+const BREAKTHROUGH = { arena: BREACH.arena, recipe: BREACH_RECIPE, duration: 0, objective: 'breach', pushOn: true, phases: [], events: [] };
 
 /**
  * What a breakthrough sends, one stage per wall that stands and one more for the base behind them: `rate` machines a second as packs of
- * `size`, an `assault` of `count` every `every` s, and `big` machines, the next group of the list every `every` s. Their raids, the
+ * `size`, an `assault` of `count` every `every` s, and `big` machines, the next group of the list every `every` s, no more than
+ * `bosses` colossi and the like at once. Their raids, the
  * bases' own, come on top (BREACH.sizes). k: × every crowd.
  */
 const siege = (k) => [
   {
-    rate: 26 * k, size: [110, 150], mix: { mite: 0.93, beetle: 0.025, spitter: 0.006, flyer: 0.03, charger: 0.004 },
-    assault: { every: 40, count: 450 * k, mix: { mite: 34, leaper: 1 } },
-    big: { every: 34, groups: [['charger', 4], ['brood', 1], ['reaver', 3]] },
+    rate: 32 * k, size: [110, 150], mix: { mite: 0.925, beetle: 0.028, spitter: 0.007, flyer: 0.03, charger: 0.006 },
+    assault: { every: 38, count: 520 * k, mix: { mite: 34, leaper: 1 } },
+    big: { every: 32, groups: [['charger', 5], ['brood', 1], ['reaver', 4]] }, bosses: 1,
   },
   {
-    rate: 33 * k, size: [120, 170], mix: { mite: 0.92, beetle: 0.025, spitter: 0.006, bomber: 0.015, leaper: 0.01, flyer: 0.02, charger: 0.005 },
-    assault: { every: 38, count: 580 * k, mix: { mite: 34, leaper: 1, bomber: 1 } },
-    big: { every: 30, groups: [['charger', 6], ['colossus', 1], ['reaver', 4], ['brood', 2]] },
+    rate: 44 * k, size: [130, 190], mix: { mite: 0.902, beetle: 0.034, spitter: 0.009, bomber: 0.016, leaper: 0.01, flyer: 0.02, charger: 0.009 },
+    assault: { every: 35, count: 740 * k, mix: { mite: 34, leaper: 1, bomber: 1, beetle: 1 } },
+    big: { every: 25, groups: [['charger', 9], ['colossus', 1], ['reaver', 7], ['brood', 2]] }, bosses: 2,
   },
   {
-    rate: 39 * k, size: [130, 190], mix: { mite: 0.915, beetle: 0.03, spitter: 0.006, bomber: 0.015, leaper: 0.01, flyer: 0.02, charger: 0.006 },
-    assault: { every: 36, count: 700 * k, mix: { mite: 34, leaper: 1, bomber: 1 } },
-    big: { every: 27, groups: [['reaver', 5], ['charger', 8], ['brood', 2], ['colossus', 1]] }, // and the giant (GIANT.when)
+    rate: 56 * k, size: [150, 220], mix: { mite: 0.88, beetle: 0.042, spitter: 0.011, bomber: 0.018, leaper: 0.012, flyer: 0.022, charger: 0.015 },
+    assault: { every: 32, count: 980 * k, mix: { mite: 34, leaper: 1, bomber: 1, beetle: 2, charger: 0.3 } },
+    big: { every: 20, groups: [['reaver', 10], ['colossus', 1], ['charger', 13], ['brood', 4], ['colossus', 1]] }, bosses: 4, // and the giant (GIANT.when)
   },
   {
-    rate: 44 * k, size: [140, 200], mix: { mite: 0.91, beetle: 0.03, spitter: 0.006, bomber: 0.015, leaper: 0.01, flyer: 0.02, charger: 0.007 },
-    assault: { every: 34, count: 800 * k, mix: { mite: 34, leaper: 1, bomber: 1 } },
-    big: { every: 25, groups: [['colossus', 1], ['charger', 9], ['reaver', 6], ['brood', 3]] },
+    rate: 95 * k, size: [200, 290], mix: { mite: 0.855, beetle: 0.05, spitter: 0.014, bomber: 0.02, leaper: 0.014, flyer: 0.024, charger: 0.023 },
+    assault: { every: 28, count: 1900 * k, mix: { mite: 34, leaper: 1, bomber: 1, beetle: 3, charger: 0.6 } },
+    big: { every: 15, groups: [['colossus', 2], ['reaver', 14], ['charger', 18], ['brood', 5]] }, bosses: 8,
   },
 ];
 
@@ -181,7 +183,7 @@ export const MISSIONS = worded({
     reward: 75,
   },
   6: {
-    ...BREAKTHROUGH, worth: 0.1,
+    ...BREAKTHROUGH, worth: 0.07,
     stages: siege(1),
     horde: { count: 2400, mix: { mite: 36, beetle: 1, leaper: 1 } },
     reward: 20, // the bases themselves pay (BASES)
@@ -260,7 +262,7 @@ export const MISSIONS = worded({
   },
   // the same turned round: the swarm holds the lines, and what stands at the end of them is its large base (BREACH, director/breach.js)
   breach: {
-    ...BREAKTHROUGH, worth: 0.1,
+    ...BREAKTHROUGH, worth: 0.07,
     stages: siege(1.12),
     horde: { count: 3000, mix: { mite: 36, beetle: 1, leaper: 1 } },
     reward: 0,

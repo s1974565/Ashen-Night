@@ -3,7 +3,6 @@
 
 export default {
   title: '잿빛 밤',
-  subtitle: 'ASHEN NIGHT',
 
   enemies: {
     mite: { name: '진드기' }, leaper: { name: '도약충' }, beetle: { name: '갑충' }, spitter: { name: '포격충' }, bomber: { name: '자폭충' },
@@ -11,7 +10,7 @@ export default {
     nest: { name: '둥지' }, thorn: { name: '가시탑' }, furnace: { name: '화로' }, mine: { name: '불씨 지뢰' }, colossus: { name: '거상' }, massif: { name: '산괴' },
   },
   allies: {
-    trooper: { name: '경기갑' }, launcher: { name: '포격 기갑' }, walker: { name: '파수꾼' }, proxy: { name: '다라의 원격 기갑' },
+    trooper: { name: '경기갑' }, launcher: { name: '포격 기갑' }, walker: { name: '파수꾼' }, tank: { name: '대장갑 전차' }, proxy: { name: '다라의 원격 기갑' },
   },
   /** Call signs of the squad's machines, in the order they arrive. */
   callSigns: ['쐐기', '망치', '집게', '톱니', '나사', '지레', '풀무', '숫돌', '도르래', '부싯돌', '화덕', '징', '꺾쇠', '굴대', '받침', '빗장'],

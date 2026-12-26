@@ -39,6 +39,7 @@ export default {
   support: {
     ammo: (percent) => `Ammo ${percent}%`, armor: (percent) => ` · Armor ${percent}%`,
     kills: (n) => `Kills ${n}`, allies: (n) => (n === 1 ? '1 ally mech' : `${n} ally mechs`), onTheWay: 'On the way',
+    comingIn: (s) => `In ${s} s`, timeLeft: (s) => `${s} s left`,
   },
 
   goals: {
@@ -88,6 +89,7 @@ export default {
   },
   picks: { title: 'Choose an upgrade', auto: (s) => `Auto-pick in ${s} s`, picked: 'Upgrade' },
   tray: { throw: 'Throw', ready: 'Ready', arrows: 'Arrows', cancel: 'Cancel', strikes: 'Strikes' },
+  titanUnknown: 'Unknown machine',
   titan: (name) => `${name} approaching`,
 
   /** Banners and notices. */
@@ -111,7 +113,7 @@ export default {
     lineFall: (line) => `Fall back to ${the(line)}`, lineReady: 'The swarm is coming again',
     wave: (n) => `Wave ${n}`, waveBeaten: (n) => `Wave ${n} beaten`,
     coming: (name) => `${name} approaching`, comingMany: (name, n) => `${name} ×${n} approaching`, largePack: 'Large pack approaching',
-    objectiveMet: 'Objective done', raid: (base) => `Pack leaving ${the(base)}`, allyDrop: (n) => `${n} mechs dropping in`, baseDown: 'Enemy base destroyed',
+    objectiveMet: 'Objective done', raid: (base) => `Pack leaving ${the(base)}`, allyDrop: (n) => `${n} mechs dropping in`, allyTank: 'Anti-armor tank on its way by carrier', baseDown: 'Enemy base destroyed',
     lineBreak: (wall) => `Broke through ${the(wall)}`, shieldDown: 'Shield broken', coreBared: 'The core is exposed', surge: 'The swarm is growing',
     dawnNear: 'Dawn is breaking', dawn: 'Dawn',
     wingUp: (name) => `${name} here`, wingLeave: (name) => `${name} leaving`,

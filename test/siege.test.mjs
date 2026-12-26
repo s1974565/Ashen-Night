@@ -14,7 +14,7 @@ import { watch } from './lib/battle.mjs';
 /** A siege nobody comes to, except for what stands guard. */
 function quiet(opts) {
   const w = createWorld('breach', { seed: 1, ...opts });
-  const nobody = { rate: 0, mix: { mite: 1 }, size: [1, 1], assault: { every: Infinity, count: 0 }, big: { every: Infinity, groups: [['mite', 1]] } };
+  const nobody = { rate: 0, mix: { mite: 1 }, size: [1, 1], assault: { every: Infinity, count: 0 }, big: { every: Infinity, groups: [['mite', 1]] }, bosses: 0 };
   w.mission = { ...w.mission, stages: w.mission.stages.map(() => nobody) };
   Object.assign(w.breach, { assaultT: Infinity, bigT: Infinity });
   return w;
@@ -42,7 +42,7 @@ test('with each wall the next bases wake up, allies drop farther in, and the gia
     let drop = null;
     watch(w, 3, (ev) => { if (ev.type === 'allyDrop') drop = ev; return !!drop; });
     assert.equal(w.breach.index, i + 1);
-    assert.deepEqual([drop.x, drop.y], [line.gates[0].x, line.y + BREACH.camp.rally]);
+    assert.deepEqual([drop.x, drop.y], [line.gates[0].x, line.y + BREACH.rally]);
     watch(w, BREACH.lull + 1);
   }
   assert.deepEqual(fieldBases(w), [w.breach.base]);

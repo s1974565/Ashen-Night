@@ -151,6 +151,12 @@ function* buildCannons(mats, flashMat, tess) {
       gun.fire();
       at.set((M.arm[0] + x * M.scale) * side, M.arm[1] + y * M.scale, M.arm[2] + (z - C.muzzle.ahead) * M.scale);
     },
+    /** The tip of the right (side 1) or left (-1) barrel in the world. */
+    tip(side, out) {
+      const arm = arms[sides.indexOf(side)];
+      arm.updateWorldMatrix(true, false);
+      return arm.localToWorld(out.fromArray(gun.muzzle));
+    },
     launch() { podKick.v += 1; },
     /** share: of the reload that is done, 1: loaded. */
     sync(dt, share) {
@@ -192,6 +198,10 @@ function* buildSidearm(mats, flashMat, tess) {
       flash.fire(P.flash.scale, C.muzzle.time);
       const [x, y, z] = P.flash.light;
       at.set(P.gun[0] + x, P.gun[1] + y, P.gun[2] + z - C.muzzle.ahead * P.scale);
+    },
+    tip(side, out) {
+      group.updateWorldMatrix(true, false);
+      return group.localToWorld(out.fromArray(P.flash.at));
     },
     sync(dt) {
       stepSpring(kick, dt);
@@ -287,6 +297,8 @@ export function* buildViewModel(camera, scene, mats, tess) {
       lightT -= dt;
       light.intensity = lightT > 0 ? C.muzzle.light * level * (lightT / time) : 0;
     },
+    /** Where the gun's barrel ends as drawn, in the world; side: 1 right, -1 left, 0 the sidearm's. */
+    muzzleAt: (side, out) => (side ? cannons : sidearm).tip(side, out),
     handleEvent(ev) {
       if (ev.type === 'shot') {
         const gun = ev.mode === 'pilot' ? sidearm : cannons;

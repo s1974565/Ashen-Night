@@ -62,7 +62,7 @@ function markSites(ctx) {
 }
 
 const roundTurn = (rot) => Math.round(rot * 1000) / 1000;
-const OBSTACLE_KEEP = ['id', 'kind', 'shape', 'x', 'y', 'r', 'hw', 'hh', 'rot', 'height', 'blocksShots', 'style', 'floors', 'base'];
+const OBSTACLE_KEEP = ['id', 'kind', 'shape', 'x', 'y', 'r', 'hw', 'hh', 'rot', 'height', 'blocksShots', 'style', 'floors', 'base', 'camp'];
 
 /** Clean obstacle record (rounded, internal fields dropped). */
 function obstacleRecord(o, id) {

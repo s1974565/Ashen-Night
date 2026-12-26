@@ -4,9 +4,10 @@ import { ENEMIES, HUD, HUD_COLORS, STRIKES } from '../../config/index.js';
 import { BASE_UI, DAWN_UI, FURNACE_UI, GARRISON_UI, MAPVIEW, OBJECTIVE_UI, SUPPORT_UI, TARGETS, WORLD_HUD } from '../../config/ui.js';
 import { angleDiff, angleTo, dist, dist2 } from '../../core/math.js';
 import { clock } from '../../core/text.js';
+import { callsUnderWay } from '../../sim/calls.js';
 import { bosses, burning, fieldBases, giantDueIn, isLeft } from '../../sim/director.js';
 import { T } from '../../text/index.js';
-import { ammoText, hurtText } from './support.js';
+import { ammoText, callTime, hurtText } from './support.js';
 import { gathering, retreating, standOf, troubleOf, underAttack } from './gates.js';
 import { activeExtract } from './extraction.js';
 import { assaultCounts, assaultSpots, enemyTop, healthLeft, isBuried, percentLeft } from './util.js';
@@ -57,12 +58,14 @@ function nameable(p, e) {
 
 /** The sources, in drawing order: what matters most comes last and lies on top. Each calls add(kind, x, y, height) and fills in the target it returns. */
 const SOURCES = [
-  /** Beacons, and the salvos they called for as long as those go on: the middle of what they cover. */
+  /** Beacons in the air and those of others, then the player's calls with the time they still take. */
   function strikes(w, add) {
-    for (const b of w.beacons) add('beacon', b.tx, b.ty).color = STRIKES[b.id]?.color ?? HUD_COLORS.objective;
-    for (const { def, x, y, dirX, dirY } of w.strikes) {
-      const half = (def.length ?? 0) / 2;
-      add('beacon', x + dirX * half, y + dirY * half).color = def.color;
+    for (const b of w.beacons) if (!b.landed || b.brings) add('beacon', b.tx, b.ty).color = STRIKES[b.id]?.color ?? HUD_COLORS.objective;
+    for (const { def, x, y, left, coming } of callsUnderWay(w)) {
+      const t = add('beacon', x, y);
+      t.color = def.color;
+      t.marker = true;
+      t.label = callTime(left, coming);
     }
   },
   function turrets(w, add) {

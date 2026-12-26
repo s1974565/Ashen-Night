@@ -17,7 +17,7 @@ function createObstacleIndex() {
     sync(m) {
       if (m === map) return;
       map = m;
-      byId = new Map((m?.obstacles || []).map((o) => [o.id, o]));
+      byId = new Map([...m?.obstacles ?? [], ...m?.stowed ?? []].map((o) => [o.id, o]));
     },
   };
 }

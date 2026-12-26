@@ -17,6 +17,7 @@ import { createMech } from './units/mech.js';
 import { resetPose } from './units/pose.js';
 import { createSupport } from './units/support.js';
 import { createEscorts } from './units/escorts.js';
+import { createCarriers } from './units/carriers.js';
 import { createTrack } from './units/track.js';
 import { buildViewModel } from './units/viewmodel.js';
 
@@ -59,7 +60,7 @@ export function* buildUnits(ctx) {
   const footfalls = createFootfalls(), corpses = createCorpses(Q.corpses, Q.corpseLife, footfalls.fell);
   const sight = createSight();
   const bases = createBases(batches.baseParts, corpses, heightAt, sight);
-  const support = createSupport(batches, heightAt), escorts = createEscorts(batches.wing);
+  const support = createSupport(batches, heightAt), escorts = createEscorts(batches.wing), carriers = createCarriers(batches);
   const site = { map: null, heightAt };
 
   /** The batch of a [far, near] pair for a unit at (x, y): the smooth model near the camera, the cheap one beyond `near`. */
@@ -102,6 +103,7 @@ export function* buildUnits(ctx) {
   return {
     /** What this frame's poses did to the ground (units/footfalls.js), for the camera and the effects. */
     felt: footfalls.events,
+    muzzleAt: view.muzzleAt,
     /** Rebuilds every instance buffer from the world. */
     sync(world, dt, time, viewState) {
       site.map = world.map || null;
@@ -118,6 +120,7 @@ export function* buildUnits(ctx) {
       support.syncSentries(world, dt, time);
       support.syncPods(world, dt, time);
       escorts.sync(world, time);
+      carriers.sync(world);
       for (const b of batches.all) b.end();
       enemyTrack.tick(); allyTrack.tick();
       view.sync(world, dt, viewState);

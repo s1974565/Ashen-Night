@@ -4,13 +4,14 @@
 
 export const GIANT = {
   enemy: 'massif',
+  first: 4,
   /**
    * By night or mode: chance that it comes (the campaign's seed decides), s into the night when it shows on the horizon (`at`), or, with
    * `walls`, s after so many of the swarm's have fallen, and again {chance, rest}: another one, `rest` s after the first has fallen.
    * escort: bosses of `type` at its command. It
    * comes once no more than `after` of them are left on the field, `count` walk in `ahead` of it, `apart` from each other; while it
    * stands `more` follow, one every `every` s and never above `most` on the field.
-   * The fourth night is where the story brings it in.
+   * The fourth night is where the story brings it in: nobody has seen one before (`first`), so it has no name yet.
    */
   when: {
     4: { chance: 1, at: [55, 65] },

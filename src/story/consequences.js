@@ -36,7 +36,7 @@ export const missionModsFromStory = (id, st) => MODS[id]?.(st) ?? {};
 /** What a night's result leaves in the story, besides whether it was won. */
 const RESULTS = {
   2: (r) => ({ n2_held: !!r.structureAlive }),
-  4: (r) => ({ gates_held: r.linesHeld | 0 }),
+  4: (r) => ({ gates_held: r.linesHeld | 0, giant_down: !!r.parts?.some(({ id }) => id === 'giant') }),
   5: (r) => ({ saved: r.trucksSaved | 0, trucks_total: r.trucksTotal | 0 }),
 };
 
