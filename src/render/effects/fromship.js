@@ -77,6 +77,17 @@ export function createFromShip(fx) {
       tracers.glow(from.x, from.y, from.z, F.beamGlow, c, clamp(k, 0, F.muzzle.gain));
       if (name === 'lamp') live.charge = Math.min(1, live.charge + (2 * dt) / F.lampFade);
     },
+    /** The rail gun's slug, there in `left` of its `flight` s: too fast to follow, a bolt with the flash of the muzzle behind it. */
+    slug(x, y, z, left, c, { flight, length, width, head, gain, muzzle }) {
+      const from = port('rail', 0), u = clamp(1 - left / flight, 0, 1), v = Math.max(0, u - length);
+      const hx = lerp(from.x, x, u), hy = lerp(from.y, y, u), hz = lerp(from.z, z, u);
+      Object.assign(a, { x: hx, y: hy, z: hz });
+      const w = wide(width, a);
+      tracers.add(lerp(from.x, x, v), lerp(from.y, y, v), lerp(from.z, z, v), hx, hy, hz, w, c, gain, 0);
+      tracers.add(lerp(from.x, x, v), lerp(from.y, y, v), lerp(from.z, z, v), hx, hy, hz, w * 0.4, WHITE, gain, 0.2);
+      tracers.glow(hx, hy, hz, wide(head, a, F.leastHead), WHITE, gain);
+      flash(from, { x, y, z }, c, muzzle * (1 - u * 0.5));
+    },
     port,
     wide,
     /** The ship's rotation about y: its near flank faces (sin, cos) on the ground. */

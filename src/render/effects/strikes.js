@@ -1,6 +1,6 @@
 // Friendly strike visuals, each in the colour of its strike: beacons (beacons.js), strike areas, what falls and shines from the ship
 // (fromship.js), bombs, rail, lance, fields (stasis, napalm, resonance, shield, EMP), gun runs and the strike jets.
-import { STRIKES, FX, SHIP } from '../../config/index.js';
+import { ENEMIES, STRIKES, FX, SHIP } from '../../config/index.js';
 import { clamp, norm, TAU } from '../../core/math.js';
 import { beaconSpot, throwPoint } from '../../sim/calls.js';
 import { laneHalf, landsAt, passSpeed } from '../../sim/salvo.js';
@@ -102,7 +102,7 @@ export function* buildStrikes(fx) {
       if (!b.landed) continue;
       const g = ground(b.x, b.y);
       if (b.points && !def.jet) drawShells(def, b.points, 0, -b.timer, c);
-      if (def.kind === 'rail' && b.timer < S.rail.charge) drawRailCharge(b.prey ?? b, 1 - b.timer / S.rail.charge, c);
+      if (def.kind === 'rail') drawRail(b, def, c);
       drawForerunner(b, def, g);
     }
     eachPod(w, drawPod);
@@ -114,12 +114,21 @@ export function* buildStrikes(fx) {
     }
   }
 
+  /** The next shot of a rail gun: its beam charges, then the slug is there in an instant. */
+  function drawRail(b, def, c) {
+    const R = S.rail, at = b.prey ?? b.spot ?? b, left = b.timer + (b.fired ?? 0) * def.gap;
+    if (left >= R.charge) return;
+    const { gx, g, gz } = railWay(at.x, at.y, b.prey ? ENEMIES[b.prey.type].height : b.spot?.h);
+    if (left <= R.slug.flight) fromShip.slug(gx, g, gz, left, c, R.slug);
+    else drawRailCharge(gx, g, gz, 1 - left / R.charge, c);
+  }
+
   /** The rail cannon's aiming beam on its target, narrowing and brightening as the shot charges (q 0 → 1). */
-  function drawRailCharge({ x, y }, q, c) {
-    const R = S.rail, g = ground(x, y);
+  function drawRailCharge(x, g, y, q, c) {
+    const R = S.rail;
     const flick = 0.75 + 0.25 * Math.sin(fx.now * 60);
-    fromShip.beam('rail', x, g, y, R.core * (1.4 - q), c, R.intensity * q * q * flick);
-    marks.add(MARK.GLOW, x, g + TG.lift, y, 0, R.ring * (1 - q * 0.7), R.ring * (1 - q * 0.7), 0, c, q * 1.5, 0, 0);
+    fromShip.beam('rail', x, g, y, R.aim * (1.4 - q), c, R.intensity * q * q * flick);
+    marks.add(MARK.GLOW, x, g + TG.lift, y, 0, R.ring * 0.6 * (1 - q * 0.7), R.ring * 0.6 * (1 - q * 0.7), 0, c, q * 1.5, 0, 0);
   }
 
   /** Re-entry of drop pod n: the fiery way from its bay, shed sparks, a smoke trail and glow on the ground. */
@@ -206,17 +215,35 @@ export function* buildStrikes(fx) {
     transient('shell', ev.x, ev.y, y, L.height, L.life, colorOf(ev.source), (x - ev.x) / h, (z - ev.y) / h);
   }
 
-  /** The railgun hit: a blinding beam, a flash, a shock ring and shell, a fan of sparks, dust and a hard light. */
-  function railHit(ev) {
-    const R = S.rail, c = colorOf(ev.id);
-    const y = ground(ev.x, ev.y), from = fromShip.port('rail', 0);
-    transient('rail', ev.x, ev.y, y, from.y, R.life, c, from.x, from.z);
-    transient('shock', ev.x, ev.y, y, R.ring, R.life, c);
-    transient('shockDome', ev.x, ev.y, y, R.ring * 0.8, R.life * 0.6, c);
-    flash(ev.x, y + 40, ev.y, R.flash, c, 2.5, 0.25, 1.5);
-    sparkBurst(ev.x, y + 4, ev.y, count(R.sparks * em, 10), R.sparkSpeed, c, 0.9, 1.4, 700, 0.06, y + 0.5, 0.6);
-    dustRing(ev.x, ev.y, y, R.dust[0], R.dust[1], DUST.blast);
-    lights.pulse(ev.x, y + 80, ev.y, STRIKES[ev.id].color, R.light, R.lightReach, R.life);
+  /**
+   * The way of a rail gun's shot at a machine h high at (x, z), which it runs through: aim: the height it strikes at, (lx, lz): how far it leans
+   * for every unit up, (gx, g, gz): where it goes into the ground.
+   */
+  function railWay(x, z, h = 0) {
+    const from = fromShip.port('rail', 0), y = ground(x, z), aim = y + h * S.rail.through;
+    const lx = (from.x - x) / (from.y - aim), lz = (from.z - z) / (from.y - aim), gx = x - lx * (aim - y), gz = z - lz * (aim - y);
+    return { from, aim, lx, lz, gx, gz, g: ground(gx, gz) };
+  }
+
+  /** A shot of the railgun: a blinding beam and the air it tore open, flashes and splinters where it goes into a big hull and out of it, shock rings, and the ground torn up. */
+  function railHit({ id, x, y: z, h = 0, r = 0 }) {
+    const R = S.rail, c = colorOf(id), { from, aim, lx, lz, gx, gz, g } = railWay(x, z, h);
+    transient('rail', gx, gz, g, from.y, R.life, c, from.x, from.z);
+    transient('railWake', gx, gz, g, from.y, R.wake, c, from.x, from.z);
+    for (const up of R.rings.at) if (aim + up > g + 20) transient('railRing', x + lx * up, z + lz * up, aim + up, R.rings.size, R.rings.life, c, lx, lz);
+    const n = count(R.sparks * em, 10), rise = r / Math.hypot(lx, lz);
+    if (h * R.through > 40) {
+      for (const up of [rise, -rise]) {
+        flash(x + lx * up, aim + up, z + lz * up, R.flash, c, 1.7, 0.18, 0.8);
+        sparkBurst(x + lx * up, aim + up, z + lz * up, n, R.sparkSpeed, c, 1.1, 2, 700, 0.06, g + 0.5, 0.2);
+      }
+    }
+    transient('shock', gx, gz, g, R.ring, R.life * 1.3, c, 1.6);
+    transient('shockDome', gx, gz, g, R.ring * 0.8, R.life, c);
+    flash(gx, g + 40, gz, R.flash, c, 1.7, 0.18, 0.8);
+    sparkBurst(gx, g + 4, gz, n, R.sparkSpeed, c, 0.9, 1.4, 700, 0.06, g + 0.5, 0.6);
+    dustRing(gx, gz, g, R.dust[0], R.dust[1], DUST.blast);
+    lights.pulse(gx, g + 80, gz, STRIKES[id].color, R.light, R.lightReach, R.life);
   }
 
   function empBlast(ev) {

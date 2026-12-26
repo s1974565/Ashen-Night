@@ -221,7 +221,7 @@ const LIVE_STATES = {
   sidemap(w, hud, input) { LIVE_STATES.side(w, hud, input); input.mapHeld = true; },
   /** Swarm bases: one beside the player, one further off, one already broken; a raid and a pack on their way. */
   bases(w, hud) {
-    const place = (id, name, d, a, more) => { const [x, y] = ahead(w, d, a); return { id, name, x, y, r: 260, state: 'active', raidT: 20, core: { type: 'nest', x, y, hp: 1650, maxHp: 2550 }, ...more }; };
+    const place = (id, name, d, a, more) => { const [x, y] = ahead(w, d, a); return { id, name, x, y, r: 260, size: 'medium', state: 'active', raidT: 20, core: { type: 'nest', x, y, hp: 1650, maxHp: 2550 }, ...more }; };
     w.bases = [place(1, '북쪽 거점', 620, 0.22, {}), place(2, '서쪽 거점', 2100, -1.4, {}), place(3, '동쪽 거점', 900, 1.9, { state: 'done', core: null })];
     const [near, far, gone] = w.bases;
     hud.handleEvent({ type: 'baseAlert', id: 1, name: near.name, x: near.x, y: near.y });
@@ -234,7 +234,7 @@ const LIVE_STATES = {
   /** Dawn: seven machines left. */
   dawn(w, hud) {
     w.enemies.length = 7;
-    w.dawn = { t: 12, left: 7, limit: 60 };
+    w.dawn = { t: 12, left: 7, quiet: 0 };
     hud.handleEvent({ type: 'dawn', left: 7 });
   },
   dawnmap(w, hud, input) { LIVE_STATES.dawn(w, hud); input.mapHeld = true; },

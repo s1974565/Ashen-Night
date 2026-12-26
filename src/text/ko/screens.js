@@ -133,7 +133,7 @@ export default {
       wave: '적 무리', assault: '적 대공세', bossArrive: '거대 개체 등장', summon: '적 소환', extractArrive: '철수선 도착', embark: '기갑 탑승', eject: '사출',
       truckLost: '차량 폭발', structureDown: '건물 파괴', lineFall: '방어선 후퇴', lineBreak: '방어벽 붕괴', furnaceDown: '화로 폭발', coreBared: '기지 막 걷힘',
       lightning: '번개', picksOffer: '강화 선택', pack: '적 무리', raid: '기지 습격', baseAlert: '기지 발견', baseDown: '기지 파괴', dawn: '동틀 녘',
-      titanWarn: '산괴 예고', titanLeave: '산괴 떠남', volley: '산괴 포격', giantHurt: '산괴 장갑판 파괴',
+      titanWarn: '산괴 예고', volley: '산괴 포격', giantHurt: '산괴 장갑판 파괴',
     },
   },
 };

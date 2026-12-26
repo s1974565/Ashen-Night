@@ -61,7 +61,7 @@ function farOut(p, { x, y, dx, dy }) {
 /** s until the giant that is walking in crosses the border, or null while none is. */
 export function giantDueIn(world) {
   const g = world.giant, { w, h } = world.arena;
-  if (g?.state !== 'coming' || g.enemy.dead || world.dawn) return null;
+  if (g?.state !== 'coming' || g.enemy.dead) return null;
   const { x, y, facing } = g.enemy, dx = Math.cos(facing), dy = Math.sin(facing);
   const way = Math.max(x < 0 ? -x / dx : x > w ? (w - x) / dx : 0, y < 0 ? -y / dy : y > h ? (h - y) / dy : 0);
   return way / (ENEMIES[GIANT.enemy].speed * GIANT.way.pace);

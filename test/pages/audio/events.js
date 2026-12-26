@@ -40,7 +40,7 @@ const EVENTS = [
   { type: 'kill', x: 80, y: 0, enemy: 'mite', radius: 13 }, { type: 'kill', x: 120, y: 0, enemy: 'charger', radius: 34 },
   { type: 'kill', x: 300, y: 0, enemy: 'nest', radius: 90 }, { type: 'kill', x: 600, y: 0, enemy: 'colossus', radius: 110 },
   { type: 'kill', x: 900, y: 0, enemy: 'massif', radius: 220 }, { type: 'bossArrive', x: 1600, y: 0, enemy: 'massif' }, { type: 'titanWarn', x: 2600, y: 0, a: 0, t: 12 },
-  { type: 'titanLeave', x: 1600, y: 0 }, { type: 'baseDown', x: 500, y: 0, r: 260 }, { type: 'telegraph', x: 700, y: 0, source: 'slam', t: 1.9, enemy: 'massif' },
+  { type: 'baseDown', x: 500, y: 0, r: 260 }, { type: 'telegraph', x: 700, y: 0, source: 'slam', t: 1.9, enemy: 'massif' },
   { type: 'enemyShot', x: 400, y: 0, enemy: 'reaver' }, { type: 'enemyShot', x: 400, y: 0, enemy: 'spitter', lob: true },
   { type: 'enemyShot', x: 900, y: 0, enemy: 'mortar', lob: true }, { type: 'leap', x: 250, y: 0 },
   { type: 'fuse', x: 100, y: 0, t: 1 }, { type: 'charge', x: 300, y: 0, phase: 'windup' }, { type: 'charge', x: 300, y: 0, phase: 'dash' },

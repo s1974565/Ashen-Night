@@ -54,7 +54,7 @@ export default {
     trucks: 'Protect the trucks', boss: 'Bring down the Colossus', bossSoon: 'Get ready for the Colossus',
     holdLanding: 'Hold the landing zone', toLanding: 'Go to the landing zone',
     wave: (n) => `Survive wave ${n}`, waveSoon: (n) => `Get ready for wave ${n}`,
-    dawn: "Clear out what's left",
+    dawn: "Clear out what's left", dawnBoss: (name) => `Bring down ${the(name)}`,
     bases: 'Destroy enemy bases', caches: 'Find hidden supplies',
   },
   panel: {
@@ -103,7 +103,7 @@ export default {
     newRecord: 'New record',
     extractCall: 'Dropship called', extractArrive: 'Dropship landed', extracted: 'Extracted', extractFail: 'Extraction failed',
     eject: 'Pilot ejected', reinforce: 'Mech dropping in', embark: 'Back in the mech',
-    bossArrive: (name) => `The ${name} is here`, titan: 'Giant machine', titanIn: (dir, s) => `${dir} · in ${s} s`, titanLeaves: 'The Massif is leaving',
+    bossArrive: (name) => `The ${name} is here`, titan: 'Giant machine', titanIn: (dir, s) => `${dir} · in ${s} s`,
     giantHurt: (name, n, of) => `${name}: hull plate ${n}/${of} destroyed`,
     lineFall: (line) => `Fall back to ${the(line)}`, lineReady: 'The swarm is coming again',
     wave: (n) => `Wave ${n}`, waveBeaten: (n) => `Wave ${n} beaten`,

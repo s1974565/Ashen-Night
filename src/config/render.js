@@ -101,6 +101,7 @@ export const RENDER = {
       events: {
         explosion: { base: 0.18, big: 0.32, perRadius: 0.0012 },
         impact: { base: 0.18, big: 0.4, perRadius: 0.0012 },
+        rail: { base: 0.85, perRadius: 0, range: 3600 }, // each shot of the rail gun
         pod: { base: 0.35, big: 0.7, perRadius: 0 },
         chainBlast: { base: 0.3, big: 0.3, perRadius: 0.0018 },
         collapse: { base: 0.16, big: 0.16, perRadius: 0.0008 },

@@ -2,7 +2,7 @@
 import { T, worded } from '../text/index.js';
 
 export const GAME = {
-  version: '0.14.1',
+  version: '0.14.2',
   saveKey: 'ashen-night-save-v2',
   fixedDt: 1 / 60, // simulation step (s)
   maxStepsPerFrame: 5,
@@ -108,7 +108,7 @@ export const PERKS = worded({
   cannon: { max: 3, per: 0.15 },
   feeder: { max: 3, per: 0.12 },
   rockets: { max: 3, per: 2 },
-  uplink: { max: 3, per: 0.12 },
+  uplink: { max: 3, per: 0.07 },
   plating: { max: 3, per: 0.15 },
   squad: { max: 3, ally: 'trooper', join: 6, per: 5, ring: 60 },
   servo: { max: 2, speed: 0.08, dash: 0.2 },

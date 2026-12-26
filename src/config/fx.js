@@ -66,7 +66,9 @@ export const FX = {
     max: 256,
     shock: { from: 0.2, edge: 0.14 },
     shockDome: { from: 0.3, height: 0.8 },
-    rail: { widen: 0.6, tail: 0.6, coreGain: 1.5, coreTail: 0.8 },
+    rail: { widen: 0.55, tail: 0.7, coreGain: 1.6, coreTail: 0.9 },
+    railWake: { from: 0.5, to: 1.5, gain: 0.5, tail: 0.15 }, // half width × the beam's, over its life
+    railRing: { from: 0.25, segments: 18, width: 11, gain: 2.4 },
     line: { width: 2, gain: 1.7, tail: 0.2 },
     dome: { from: 0.4, height: 0.6, gain: 1.2 },
   },
@@ -117,10 +119,10 @@ export const FX = {
       railgun: { scale: 1.7, sparks: 2, debris: 2 },
       airstrike: { scale: 1.6, column: 2, sparks: 1.6, debris: 1.6, ejecta: 1.6, smoke: 0.8 }, // the heaviest there is: a wall of fire and earth
       cluster: { scale: 0.9, column: 0.3, smoke: 0.3, dust: 0.7, debris: 0.5, haze: 0.3, thin: 0.6, linger: 0.4 }, // some twenty a second
-      // several a second, or a dozen at once: compact, and gone in a moment
+      // several a second, or a dozen at once: a shell that cracks into splinters, not a bomb: no ball of fire as the rockets have, gone in a moment
       autocannon: {
-        scale: 1.15, glow: 1.6, fire: 1.1, sparks: 1.8, smoke: 0.12, dust: 0.5, ejecta: 1, debris: 0.8, haze: 0, thin: 0.6, linger: 0.3,
-        fireColor: '#ffe0b8', sparkColor: '#ffdca0',
+        glow: 1.5, fire: 0, column: 0, sparks: 3.4, smoke: 0.14, dust: 0.35, ejecta: 0.7, debris: 0.4, haze: 0, thin: 0.5, linger: 0.25,
+        sparkColor: '#e2ff9a', emberColor: '#a8e04a', flashColor: '#efffc8',
       },
       mine: { glow: 0.8, fire: 0.5, column: 0, sparks: 1.1, smoke: 0.12, dust: 0.4, ejecta: 0.4, debris: 0.3, haze: 0, thin: 0.6, linger: 0.4,
         fireColor: '#ffb0c8', sparkColor: '#ff8fb4', emberColor: '#ff4f8a', flashColor: '#ffd4e2' },
@@ -388,8 +390,9 @@ export const FX = {
       puncture: { flash: [9, 2.6, 0.08], sparks: 9, speed: [480, 1000], spread: 0.2, life: [0.12, 0.26], width: 0.8 }, // sparks out of the far side
     },
     autocannon: {
-      brass: 1.9, round: { size: 6, core: 0.5, gain: 2.6, len: 0.06, width: 1.9, tail: 0, coreColor: '#fff2dc',
-        smoke: { every: 34, size: [1.6, 8], life: [0.5, 0.9], color: '#8c8780', opacity: 0.4 } },
+      // a solid shell: a long hard line with a white core and no smoke, in a green that no rocket, fire or enemy has
+      brass: 1.9, round: { width: 2.1, core: 0.45, gain: 3, len: 0.075, tail: 0 },
+      burst: { ring: 0.95, life: 0.16, gain: 1.5, rays: 7, ray: [0.5, 1.15] }, // a hard ring and rays of splinters, sizes × the radius it bursts
       muzzle: { fan: [10, [320, 700], 0.24, [0.07, 0.14], 0.8], flash: [14, 1.6, 0.07], flame: [4, [180, 460], 6, 20, [0.12, 0.24]], smoke: [2, 19, 1.1] },
       vent: [8, 16, 1.4],
     },
@@ -539,8 +542,12 @@ export const FX = {
     escort: { glow: 9, width: 3.2, seconds: 0.4, segments: 5, gain: 1.5, least: 0.0045, fade: 0.7 },
     pod: { smokeEvery: 0.015, near: 1600, light: 1.2, landing: { dust: [50, 12], sparks: 24, sparkSpeed: 300, big: 1.6 } },
     rail: {
-      life: 0.7, width: 26, core: 7, ring: 150, light: 2, lightReach: 900, intensity: 3.2, charge: 0.6, flash: 260, sparks: 60,
-      sparkSpeed: 700, dust: [70, 14],
+      life: 0.6, width: 88, core: 30, ring: 260, light: 1.8, lightReach: 1300, intensity: 3.4, charge: 0.6, aim: 7, flash: 190, sparks: 90,
+      sparkSpeed: 1150, dust: [110, 22],
+      slug: { flight: 0.14, length: 0.55, width: 34, head: 60, gain: 3.6, muzzle: 3.2 }, // s from the ship to the ground, share of the way that glows behind it
+      wake: 1.5, // s the scorched air behind it glows
+      rings: { at: [-170, 200, 460, 820, 1300], size: 210, life: 0.38 }, // pressure rings around its way, so far above where it strikes
+      through: 0.45, // it strikes a machine at this share of its height, and goes on through it into the ground
     },
     lance: { radius: 0.3, sparksPerSec: 70, light: 0.9, intensity: 0.9, core: 1.1, boil: 30 },
     fire: {

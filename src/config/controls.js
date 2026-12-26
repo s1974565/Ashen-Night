@@ -48,7 +48,7 @@ export const HUD = {
   damageArc: 1.4,
   damageArcs: 6, // pooled arc elements
   radioLife: 7, // s a radio line stays
-  radioMax: 3,
+  radioMax: 2,
   bannerLife: 3.2,
   noticeLife: 4.5,
   noticeMax: 3,

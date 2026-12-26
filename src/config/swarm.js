@@ -44,7 +44,7 @@ export const HORDE = {
   mass: 0.85,
   waves: [0.2, 0.25, 0.3], // after the mass, one every `every` s, counted from when it breaks loose
   every: 15,
-  refresh: 0.35, // share of every strike's cooldown the ship makes up for as a wave is announced (all of it for the mass)
+  refresh: 0.15, // share of every strike's cooldown the ship makes up for as a wave is announced (all of it for the mass)
   rest: 4, // s of quiet before that on a night that ends with its objective
   warn: 15,
   pour: 9,
@@ -114,8 +114,7 @@ export const GARRISON = {
   nest: { thorn: { n: 3 }, mine: { n: 14 } },
 };
 
-/** The end of a night (sim/director/dawn.js): nothing new comes, what is left hunts the player, and withers after `limit` s. */
+/** The end of a night (sim/director/dawn.js): nothing new comes, what is left hunts the player and has to fall, giants too. */
 export const DAWN = {
-  limit: 60,
-  few: { count: 4, after: 25 }, // the last few give up sooner, so nobody has to search for them
+  stuck: 90, // s without one of them falling, no giant among them: they cannot be reached, and wither
 };

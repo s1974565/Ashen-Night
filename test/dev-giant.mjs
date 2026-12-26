@@ -36,7 +36,7 @@ function strikes(only) {
   }
 }
 
-const TOLD = ['titanWarn', 'bossArrive', 'giantHurt', 'titanLeave', 'dawn', 'missionWon', 'missionLost', 'eject', 'reinforce', 'structureDown'];
+const TOLD = ['titanWarn', 'bossArrive', 'giantHurt', 'dawn', 'missionWon', 'missionLost', 'eject', 'reinforce', 'structureDown'];
 
 function night(mission, seed, heavy) {
   const w = createWorld(Number(mission) || mission, { seed, loadout: ['strafe', 'cluster', 'sentry'], giant: heavy[0] !== 'none' }), bot = createBot(), ready = {}, log = [];

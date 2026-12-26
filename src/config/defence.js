@@ -32,7 +32,7 @@ export const DEFENCE = worded({
     {
       y: 4650, hp: 7500, dividers: [],
       gates: [{ x: 1800 }],
-      turrets: [['gun', -118, 44], ['gun', 118, 44], ['gun', -60, 90], ['gun', 60, 90], ['rocket', -110, 230], ['rocket', 110, 230]],
+      turrets: [['gun', -118, 44], ['gun', 118, 44], ['gun', -60, 90], ['gun', 60, 90], ['heavy', -110, 230], ['heavy', 110, 230], ['heavy', -330, 150], ['heavy', 330, 150]],
       crew: [
         ['trooper', -130, 130], ['trooper', -65, 150], ['trooper', 0, 130], ['trooper', 65, 150], ['trooper', 130, 130],
         ['launcher', -50, 240], ['launcher', 50, 240],
@@ -46,12 +46,13 @@ export const DEFENCE = worded({
   turrets: {
     gun: { gun: 'gun', rate: 12, damage: 8, pierce: 1, ap: 3, range: 560 },
     rocket: { gun: 'rocket', rate: 0.6, damage: 60, pierce: 0, ap: 5, range: 720, splash: 90, rocketSpeed: 620 },
+    heavy: { gun: 'rocket', rate: 0.6, damage: 110, pierce: 0, ap: 6, prefers: 4, range: 1050, splash: 90, rocketSpeed: 800 }, // for the thick ones: at the last gate, where the giant has to be stopped
   },
   guard: 0.025, // a gate or the core loses at most this share of its hp a second, however many are at it: its fall can be seen coming
   repair: { after: 6, rate: 0.012 }, // a gate left alone for `after` s mends itself, share of its hp a second
   warnAt: [0.5, 0.25], // shares of a gate's hp at which the player is told
   /** Falling back from each line: s without new machines; the ship shells the ground `cover.ahead` in front of the lost gates. */
-  fallBack: { time: [16, 16, 10], cover: { strike: 'barrage', ahead: 260 }, reinforce: 1, cooldownCut: 0.6 },
+  fallBack: { time: [16, 16, 10], cover: { strike: 'barrage', ahead: 260 }, reinforce: 1, cooldownCut: 0.3 },
   lean: 0.55, // share of all that comes that takes the way to the gate nearest to the player; the rest is spread evenly
   siteBias: 0.7, // share of the swarm that goes for the gates (ENEMY_AI.siteBias elsewhere)
   score: { line: 1500, dawn: 3000 }, // for each line never lost, and for seeing the dawn

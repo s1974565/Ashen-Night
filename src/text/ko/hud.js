@@ -54,7 +54,7 @@ export default {
     trucks: '피난 차량을 지키세요', boss: '거상을 쓰러뜨리세요', bossSoon: '거상에 대비하세요',
     holdLanding: '착륙 지점을 지키세요', toLanding: '착륙 지점으로 가세요',
     wave: (n) => `${n}번째 웨이브를 막아 내세요`, waveSoon: (n) => `${n}번째 웨이브에 대비하세요`,
-    dawn: '남은 적을 처리하세요',
+    dawn: '남은 적을 처리하세요', dawnBoss: (name) => `${withObject(name)} 쓰러뜨리세요`,
     bases: '적 기지 파괴', caches: '숨은 보급품 찾기',
   },
   panel: {
@@ -103,7 +103,7 @@ export default {
     newRecord: '신기록',
     extractCall: '철수선 요청', extractArrive: '철수선 도착', extracted: '철수 완료', extractFail: '철수 실패',
     eject: '조종사 사출', reinforce: '증원 기갑 투하', embark: '기갑 탑승',
-    bossArrive: (name) => `${name} 출현`, titan: '초대형 개체', titanIn: (dir, s) => `${dir} · ${s}초 뒤`, titanLeaves: '산괴가 물러나요',
+    bossArrive: (name) => `${name} 출현`, titan: '초대형 개체', titanIn: (dir, s) => `${dir} · ${s}초 뒤`,
     giantHurt: (name, n, of) => `${name} 장갑판 파괴 ${n}/${of}`,
     lineFall: (line) => `${line}으로 후퇴`, lineReady: '적이 다시 몰려와요',
     wave: (n) => `웨이브 ${n}`, waveBeaten: (n) => `웨이브 ${n} 격퇴`,

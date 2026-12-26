@@ -30,7 +30,7 @@ export function collectDanger(world) {
   }
   for (const b of world.beacons) {
     if (b.pods) for (const pod of b.pods) { if (!pod.landed) addStrikeZone(world.arsenal[b.id], pod.x, pod.y); }
-    else if (b.landed) addStrikeZone(world.arsenal[b.id], b.x, b.y, b.dirX, b.dirY);
+    else if (b.landed) addStrikeZone(world.arsenal[b.id], (b.prey ?? b).x, (b.prey ?? b).y, b.dirX, b.dirY);
   }
   for (const s of world.strikes) addStrikeZone(s.def, s.x, s.y, s.dirX, s.dirY);
   for (const f of world.fields) if (f.def.dps) addZone(f.x, f.y, f.x, f.y, f.def.radius);

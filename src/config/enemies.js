@@ -160,14 +160,14 @@ export const ENEMIES = worded({
   massif: {
     radius: 220, height: 900, hp: 52000, armor: 5, speed: 48, damage: 0, mass: 9999, salvage: 60,
     color: '#ff9a4a', body: '#4a4540', boss: true, strides: true, turnRate: 0.35, lobFrom: 0.8, // its launchers sit at this share of its height
-    leave: 1.6, // × speed once dawn sends it home
     slam: { range: 420, radius: 230, at: [205, 225], windup: 1.9, damage: 130, cooldown: 7.5, batter: 0.09 }, // at: where the reared foot comes down, ahead and to its left; batter: share of its hp a gate under it loses
     beam: { minRange: 420, range: 1700, width: 96, windup: 2, time: 1.8, dps: 150, cooldown: 13 },
     summon: { cooldown: 18, cast: 1.4, count: 26, mix: { mite: 12, bomber: 1, leaper: 1 } }, // a flank opens and a pack pours out
     enrage: { below: 0.35, cooldownMult: 0.75 },
     crush: { grind: 4000 },
     takes: { player: 0.35, ally: 0.35, wing: 0.35, sentry: 0.5 }, // share of a blow that counts, by who deals it: strikes are what brings it down
-    weak: { band: [0.42, 0.62], side: 'any', mult: 1, armor: 3 }, // the furnaces glowing through its belly
+    rockets: 4, // × on top of that for a rocket, whoever sends it: the one thing everybody carries that it feels; the player's own into the weak band counts once more, × its mult
+    weak: { band: [0.4, 0.64], side: 'any', mult: 2.5, armor: 2 }, // the furnaces glowing through its belly: even a gatling gets in there, a rocket bursts inside
   },
 }, () => T.enemies);
 

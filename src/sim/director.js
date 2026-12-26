@@ -25,7 +25,7 @@ import { HORDE, TOWN_SENTRY } from '../config/index.js';
 import { earn } from './salvage.js';
 import { addSentry } from './sentries.js';
 
-export { isLeft } from './director/dawn.js';
+export { isLeft, lastBoss } from './director/dawn.js';
 export { dawnAt } from './director/horde.js';
 export { isLull, manStand, standOf } from './director/defence.js';
 export { wallOf } from './director/breach.js';
@@ -105,8 +105,10 @@ function updateEnd(world) {
 export function updateDirector(world, dt, input) {
   bookBases(world); // these two also after dawn
   bookGarrisons(world);
-  if (world.dawn) updateDawn(world, dt);
-  else updateArrivals(world, dt);
+  if (world.dawn) {
+    updateGiant(world, dt, false); // it fights on
+    updateDawn(world, dt);
+  } else updateArrivals(world, dt);
   if (world.endless) {
     updatePicks(world, input, dt);
     updateExtract(world, input, dt);

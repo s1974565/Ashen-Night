@@ -1,8 +1,8 @@
 // What the player is after, as data: the main goal of this moment and the side goals beside it. What they are is here, by mission.objective; the words are T.hud.goals.
 // A goal is {text, n, of (n of so many), share (0..1), clock (s left for it), look ('alarm' | 'dawn')}; whatever does not apply is left out.
-import { DEFENCE } from '../../config/index.js';
+import { DEFENCE, ENEMIES } from '../../config/index.js';
 import { dist } from '../../core/math.js';
-import { burning, dawnAt, isLull, nestsLeft, standOf, wallOf } from '../../sim/director.js';
+import { burning, dawnAt, isLull, lastBoss, nestsLeft, standOf, wallOf } from '../../sim/director.js';
 import { T } from '../../text/index.js';
 import { gathering } from './gates.js';
 import { activeExtract } from './extraction.js';
@@ -58,7 +58,7 @@ const GOALS = {
 
 /** What to do right now. */
 export function mainGoal(w) {
-  if (w.dawn) return { text: T.hud.goals.dawn, n: w.dawn.left, look: 'dawn' };
+  if (w.dawn) return { text: lastBoss(w) ? T.hud.goals.dawnBoss(ENEMIES[lastBoss(w).type].name) : T.hud.goals.dawn, n: w.dawn.left, look: 'dawn' };
   const { now, goal } = GOALS[w.mission.objective], night = holdOut(w);
   return now?.(w) || lastStand(w) || (w.metAt === null && goal?.(w, night)) || night;
 }

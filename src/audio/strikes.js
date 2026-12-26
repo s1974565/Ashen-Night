@@ -57,8 +57,8 @@ export function createStrikes({ E, S, blast, incoming }) {
       rail(ev) {
         const v = at(ev.x, ev.y, 'sky', 9, 3.2, { lag: true, er: 1.2, wet: 1.4 });
         if (!v) return;
-        E.sample(v, 'railCrack', v.t, { gain: K.rail });
-        E.sample(v, 'blastSub', v.t, { gain: K.rail * 0.8, rate: 0.8 });
+        const { gain, deeper, layers } = K.rail, rate = 1 - (ev.n ?? 0) * deeper; // each shot lands heavier than the one before
+        for (const [name, level, pitch] of layers) E.sample(v, name, v.t, { gain: gain * level, rate: pitch * rate });
         E.duck(S.duck.rail, 0.3, 1);
         if (v.dist < K.railMuffle) E.muffle(1 - v.dist / K.railMuffle);
       },

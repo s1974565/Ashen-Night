@@ -59,7 +59,7 @@ if (!sound.includes('running')) errors.push('no running AudioContext');
 await page.evaluate(() => { const w = window.__ashen.loop.world; w.time = w.mission.duration - 0.5; });
 await page.waitForFunction(() => window.__ashen.loop.world.dawn);
 await shot('8-dawn');
-await page.evaluate(() => { const d = window.__ashen.loop.world.dawn; d.t = d.limit; }); // the light takes the last of them
+await page.evaluate(() => { for (const e of window.__ashen.loop.world.enemies) e.hp = 0.001; window.__ashen.loop.world.dawn.quiet = 1e3; }); // the last of them wither
 await page.getByText('계속').waitFor();
 await shot('9-results');
 await page.getByText('계속').click();

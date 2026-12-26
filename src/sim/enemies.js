@@ -5,7 +5,6 @@ import { explode, smoulder } from './combat.js';
 import { BEHAVIOUR } from './enemies/behaviours.js';
 import { restState, setState } from './enemies/body.js';
 import { countArtillery } from './enemies/gunners.js';
-import { walkOff } from './enemies/heavies.js';
 import { face, integrate, settle } from './enemies/movement.js';
 import { march, pickTarget, seen, sense, steer } from './enemies/senses.js';
 import { cancelHazards } from './hazards.js';
@@ -61,7 +60,6 @@ function think(world, e, def, dt) {
   let moved = false;
   if (e.emerge > 0) emerging(e, def, dt);
   else if (stunned(world, e, def, dt) || dark(world, e, def)) steer.speed = 0;
-  else if (world.dawn && def.leave) walkOff(world, e, def);
   else if (!march(world, e, def)) moved = BEHAVIOUR[e.type](world, e, def, dt);
   e.slow = Math.min(1, e.slow + AI.slowRecover * dt);
   if (moved) return;

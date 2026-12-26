@@ -225,13 +225,19 @@ const START = {
   fire: startField,
   lance: startField,
   resonance: startField,
+  /** One shot after another, each at the machine it follows; with none left the rest goes where the last one stood. */
   rail(world, b, def) {
-    const { x, y } = b.prey ?? b;
-    world.events.emit('rail', { id: b.id, x, y });
+    const n = b.fired ?? 0;
+    if (b.prey) b.spot = { x: b.prey.x, y: b.prey.y, h: ENEMIES[b.prey.type].height, r: ENEMIES[b.prey.type].radius };
+    if (b.timer + n * def.gap > 0) return WAIT;
+    const { x, y, h = 0, r = 0 } = b.spot ?? b;
+    b.fired = n + 1;
+    world.events.emit('rail', { id: b.id, x, y, n, h, r });
     forEnemiesIn(world, x, y, def.radius, (e) => {
       if (ENEMIES[e.type].radius >= def.bigRadius) blowShell(world, e, def.ap, def.damage * (def.bossMult - 1));
     });
     explode(world, x, y, def.radius, def.damage, { ap: def.ap, friendly: true, knock: STRIKE_RULES.railKnock, source: b.id });
+    return b.fired < def.shots ? WAIT : undefined;
   },
   emp(world, b, def) {
     startField(world, b, def);
@@ -293,9 +299,9 @@ export function updateStrikes(world, dt) {
   world.strikes = keep;
 }
 
-/** Hold it. A boss only for a moment, and the giant not at all once it goes home. */
+/** Hold it. A boss only for a moment. */
 const stun = (world, e, def, dt, f) => {
-  if (!ENEMIES[e.type].boss || (f.t < def.bossHold && e.state !== 'leave')) e.stun = Math.max(e.stun, STRIKE_RULES.stunRefresh);
+  if (!ENEMIES[e.type].boss || f.t < def.bossHold) e.stun = Math.max(e.stun, STRIKE_RULES.stunRefresh);
 };
 const slowDown = (world, e, def) => { e.slow = Math.min(e.slow, ENEMIES[e.type].boss ? def.bossSlow : def.slow); };
 const burn = (world, e, def, dt) => blowShell(world, e, def.ap, def.dps * dt);

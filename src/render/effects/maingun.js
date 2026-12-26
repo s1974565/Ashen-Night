@@ -1,5 +1,5 @@
 // The mech's main guns (WEAPONS): what each fires looks like in flight, throws out at the muzzle and does where it hits. The gatling's
-// rounds are the plain tracers of weapons.js, the autocannon's bursts are explosions (combat.js).
+// rounds are the plain tracers of weapons.js, the autocannon's bursts are explosions (combat.js) with a ring and rays of their own.
 import * as THREE from 'three';
 import { FX, WEAPONS } from '../../config/index.js';
 import { TAU, lerp } from '../../core/math.js';
@@ -12,10 +12,10 @@ const LINE = G.piercing.round;
 export function createMainGuns(fx) {
   const { fireball, droplet, spark, sparkBurst, flash, streaks, lights, transient, ground, C: { white, trailSmoke } } = fx;
   const colors = Object.fromEntries(Object.keys(WEAPONS).map((id) => [id, rgb(WEAPONS[id].color)]));
-  const cores = { incendiary: rgb(G.incendiary.round.coreColor), autocannon: rgb(G.autocannon.round.coreColor) };
-  const smokes = { incendiary: rgb(G.incendiary.round.smoke.color), autocannon: rgb(G.autocannon.round.smoke.color) };
+  const cores = { incendiary: rgb(G.incendiary.round.coreColor) };
+  const smokes = { incendiary: rgb(G.incendiary.round.smoke.color) };
 
-  /** A glowing shell or glob at (b.x, y, b.y) with its tail, leaving wisps along its way. */
+  /** A glowing glob at (b.x, y, b.y) with its tail, leaving wisps along its way. */
   function glob(b, ux, s, uz, y, speed, room, k) {
     const R = G[b.gun].round, c = colors[b.gun], len = Math.min(room, speed * R.len), way = speed * fx.dt;
     streaks.add(b.x - ux * len, y - s * len, b.y - uz * len, b.x, y, b.y, R.width, c, R.gain * k, R.tail);
@@ -44,7 +44,11 @@ export function createMainGuns(fx) {
   /** How a round of each gun flies: (b, ux, s, uz, y, speed, room behind it to the muzzle, k its brightness ×). */
   const rounds = {
     incendiary: glob,
-    autocannon: glob,
+    autocannon(b, ux, s, uz, y, speed, room, k) {
+      const R = G.autocannon.round, len = Math.min(room, speed * R.len);
+      streaks.add(b.x - ux * len, y - s * len, b.y - uz * len, b.x, y, b.y, R.width, colors.autocannon, R.gain * k, R.tail);
+      streaks.add(b.x - ux * len * 0.6, y - s * len * 0.6, b.y - uz * len * 0.6, b.x, y, b.y, R.width * R.core, white, R.gain * k, R.tail);
+    },
     scatter(b, ux, s, uz, y, speed, room, k) {
       const R = G.scatter.round, len = Math.min(room, speed * R.len);
       streaks.add(b.x - ux * len, y - s * len, b.y - uz * len, b.x, y, b.y, R.width, colors.scatter, R.gain * k, R.tail);
@@ -135,6 +139,16 @@ export function createMainGuns(fx) {
     lights.pulse(x, y + 20, z, WEAPONS.incendiary.color, I.light, r * I.reach, I.glowLife, colors); // one light for all of them
   }
 
+  /** A shell of the autocannon cracking: a hard ring and a star of splinters over the sparks of its blast. */
+  function crack({ x, y: z, radius: r }) {
+    const B = G.autocannon.burst, y = ground(x, z) + 6, c = colors.autocannon, turn = Math.random() * TAU;
+    transient('shock', x, z, y, r * B.ring, B.life, c, B.gain);
+    for (let i = 0; i < B.rays; i++) {
+      const a = turn + ((i + rand(-0.3, 0.3)) / B.rays) * TAU, d = r * pick(B.ray), up = rand(0.15, 0.8);
+      transient('line', x + Math.cos(a) * d, z + Math.sin(a) * d, y + d * up, y, B.life * rand(0.6, 1.2), c, x, z);
+    }
+  }
+
   /** A piercing round going through a body: a sharp point of light and a thin jet of sparks out of the far side. */
   function puncture({ x, y: z, z: h }, p) {
     const P = G.piercing.puncture, y = h ?? ground(x, z) + FX.hit.height, d = Math.hypot(x - p.x, z - p.y) || 1;
@@ -143,7 +157,7 @@ export function createMainGuns(fx) {
   }
 
   return {
-    rounds, muzzle, vent, ignite,
+    rounds, muzzle, vent, ignite, crack,
     /** A round met something. Only the player's piercing gun answers here; the common hit is combat.js's. */
     hit(ev) {
       const w = fx.world, p = w?.player;

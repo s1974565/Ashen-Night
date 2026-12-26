@@ -38,6 +38,14 @@ function bulletHit(world, b, e, x, y, z, foot) {
   return !bounce;
 }
 
+/** The player's rocket at the height `frac` of a giant: into its weak point it bursts inside, on top of what the blast does. Returns whether it did. */
+function breach(world, b, e, frac) {
+  const { rockets } = ENEMIES[e.type], [nx, ny] = norm(b.vx, b.vy);
+  const { crit, share, mult } = hitFactor(e, b.ap, nx, ny, frac, b.owner === 'player');
+  if (crit) damageEnemy(world, e, b.blast * rockets * share * (1 + (mult - 1) * world.critMult), nx, ny, 0, b.owner, true, b.from);
+  return crit;
+}
+
 /** A round off the shell does no harm, but a base hears it. */
 function glance(world, e) {
   if (e.post) e.post.alarm = true;
@@ -66,10 +74,10 @@ function meetBody(e) {
   }
   if (b.rocket) {
     stopAt(b, at);
-    if (!canHurt(b.ap, e, true)) {
-      glance(world, e);
-      world.events.emit('hit', { x: b.x, y: b.y, z: aimed ? z : undefined, owner: b.owner, enemy: e.type, bounce: true, rocket: b.rocket });
-    }
+    const bounce = !canHurt(b.ap, e, true);
+    if (bounce) glance(world, e);
+    const crit = !bounce && aimed && !!def.rockets && breach(world, b, e, (z - foot) / def.height);
+    if (bounce || def.boss) world.events.emit('hit', { x: b.x, y: b.y, z: aimed ? z : undefined, owner: b.owner, enemy: e.type, crit, bounce, rocket: true });
     return;
   }
   const wounded = bulletHit(world, b, e, x0 + dx * at, y0 + dy * at, aimed ? z : undefined, foot);
@@ -102,7 +110,7 @@ function meetBodies(world, b, dt) {
 }
 
 const burst = (world, b) => explode(world, b.x, b.y, b.splash, b.blast, {
-  ap: b.ap, knock: b.knock, source: b.source, friendly: false, owner: b.owner, from: b.from,
+  ap: b.ap, knock: b.knock, source: b.source, friendly: false, owner: b.owner, from: b.from, rocket: b.rocket,
 });
 
 /** The height of the middle of a machine's body: what a rocket sent at it flies for. */

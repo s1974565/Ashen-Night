@@ -1,5 +1,5 @@
-// The end of a night. The last horde comes so long before dawn. At dawn nothing new comes any more: what is left hunts
-// the player, the dug-in machines go dark, a giant walks off, and when the field is clear (or the light has withered the last of them) the night is won.
+// The end of a night. The last horde comes so long before dawn. At dawn nothing new comes any more: the dug-in machines go dark, what is
+// left hunts the player, a giant fights on, and the night is won when the last of them has fallen.
 import { DAWN, ENEMIES, HORDE } from '../../config/index.js';
 import { fellEnemy } from '../combat.js';
 import { wakeBase } from './bases.js';
@@ -9,8 +9,10 @@ export function updateLastHorde(world) {
   if (!world.horde && world.time >= dawnAt(world) - HORDE.lead) callHorde(world, world.mission.horde);
 }
 
-/** Machines the player still has to deal with: whatever can walk, except the giant, who has had enough. */
-export const isLeft = (e) => !e.dead && !ENEMIES[e.type].static && !ENEMIES[e.type].boss;
+/** Machines that have to fall before the night is won: whatever can walk. */
+export const isLeft = (e) => !e.dead && !ENEMIES[e.type].static;
+/** The big one among them, or undefined. */
+export const lastBoss = (world) => world.enemies.find((e) => isLeft(e) && ENEMIES[e.type].boss);
 const countLeft = (world) => world.enemies.reduce((n, e) => n + (isLeft(e) ? 1 : 0), 0);
 
 export function breakDawn(world) {
@@ -18,8 +20,8 @@ export function breakDawn(world) {
   world.musters.length = world.burrows.length = 0;
   if (world.defence) Object.assign(world.defence, { phase: 'hold', t: 0, total: 0 }); // nobody has to fall back any more
   for (const base of world.bases) wakeBase(world, base);
-  for (const e of world.enemies) if (isLeft(e)) { e.march = true; e.target = null; e.tk = 'player'; }
-  world.dawn = { t: 0, left: countLeft(world), limit: DAWN.limit };
+  for (const e of world.enemies) if (isLeft(e) && !ENEMIES[e.type].boss) { e.march = true; e.target = null; e.tk = 'player'; }
+  world.dawn = { t: 0, left: countLeft(world), quiet: 0 };
   world.events.emit('dawn', { left: world.dawn.left });
 }
 
@@ -32,10 +34,11 @@ function wither(world) {
 }
 
 export function updateDawn(world, dt) {
-  const d = world.dawn;
+  const d = world.dawn, left = countLeft(world);
   d.t += dt;
-  d.left = countLeft(world);
-  if (d.t >= d.limit || (d.left <= DAWN.few.count && d.t >= DAWN.few.after)) {
+  d.quiet = left < d.left ? 0 : d.quiet + dt;
+  d.left = left;
+  if (left && d.quiet >= DAWN.stuck && !lastBoss(world)) {
     wither(world);
     d.left = 0;
   }

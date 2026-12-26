@@ -68,7 +68,8 @@ export const STRIKES = worded({
   },
   railgun: {
     job: 'hunt', color: '#cff6ff', code: ['R', 'U', 'D', 'D', 'R'],
-    cooldown: 60, delay: 1.4, kind: 'rail', radius: 60, seek: 320, damage: 2600, ap: 8, bossMult: 2, bigRadius: 40, unlocked: false, cost: 70,
+    cooldown: 60, delay: 1.4, kind: 'rail', shots: 3, gap: 0.5, radius: 70, seek: 450, damage: 1300, ap: 8, bossMult: 2, bigRadius: 40, // damage: of each shot
+    unlocked: false, cost: 70,
   },
   rocketSentry: {
     job: 'hunt', color: '#9db0ff', code: ['D', 'U', 'R', 'L'],

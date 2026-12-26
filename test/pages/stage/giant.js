@@ -103,7 +103,7 @@ export const GIANT = {
   dawn: {
     seconds: 1,
     run(S) {
-      const dawn = (S.world.dawn = { t: number('t', 10), left: 3, limit: 45 });
+      const dawn = (S.world.dawn = { t: number('t', 10), left: 3, quiet: 0 });
       if (query.has('pass')) S.each((time) => { dawn.t = time; });
       if (query.has('ship')) { faceShip(S); return; }
       const e = giant(S, number('far', 1700), { facing: NORTH + 0.8 });

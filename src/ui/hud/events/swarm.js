@@ -54,7 +54,6 @@ export function swarmEvents({ world, banner, notice, radio, title, approaches })
       banner(T.hud.events.giantHurt(ENEMIES[ev.enemy].name, ev.slabs, ev.slabs + ev.left), 'win');
       radio.once('giantHurt');
     },
-    titanLeave: () => banner(T.hud.events.titanLeaves, 'ally'),
 
     baseAlert: (ev) => notice(`${ev.name} · ${T.hud.baseGuide[ev.size]}`, 'base'),
     baseDown: (ev) => {

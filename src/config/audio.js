@@ -313,7 +313,7 @@ export const SOUND = {
     thorn: { charge: 0.8, shot: 0.5 }, mineFuse: { gain: 0.45, pairs: 6, rate: [0.9, 1.5] }, // pairs of clacks, their pitch from first to last
     bellow: 0.9, stampede: 0.55, assaultRumble: { loud: 1.3, rate: 0.6 }, hordeRumble: { loud: 2, rate: 0.48 }, assaultBreak: 1, beam: 0.35,
     /**
-     * The giants. Scores [[sample, after s, gain, rate (1), dur (whole)], ...]: step (every `stride` units walked), arrive, summon, death, leave, warn (it shows on the horizon), hurt (a slab of its hull is gone);
+     * The giants. Scores [[sample, after s, gain, rate (1), dur (whole)], ...]: step (every `stride` units walked), arrive, summon, death, warn (it shows on the horizon), hurt (a slab of its hull is gone);
      * slam [sample, gain, rate] fills the windup; hum: Hz under the beam; lobRate: pitch of its mortars; quakeNear: a step ducks the mix
      * this near; creak: gap s and rate at random.
      */
@@ -338,7 +338,6 @@ export const SOUND = {
           ['blastTail', 0, 0.9, 1.1], ['creak', 0.4, 0.9, 0.25], ['massifHorn', 0.7, 1.2, 0.68], ['massifStep', 2, 1.1, 0.9],
           ['creak', 3.4, 1, 0.22], ['blastTail', 4.4, 0.8, 0.9],
           ['massifStep', 6.4, 1.5, 0.72], ['blastTail', 6.5, 1.3, 0.7], ['debrisRain', 6.7, 1.3, 0.5], ['debrisRain', 9, 0.8, 0.42]],
-        leave: [['massifHorn', 0, 0.8, 0.8]],
         warn: [['massifHorn', 0, 1.3, 0.74], ['massifHorn', 5.5, 1, 0.68]], warnLen: 12,
         hurt: [['blastTail', 0, 1.1, 0.95], ['massifHorn', 0.25, 0.8, 1.25, 2.6], ['creak', 0.5, 0.9, 0.26], ['debrisRain', 0.8, 1.2, 0.55], ['massifStep', 1.3, 1, 0.85]],
       },
@@ -378,7 +377,10 @@ export const SOUND = {
     carpetRoll: 0.8, railCharge: 0.35, empHum: 0.18, lanceCharge: 0.25,
     podFall: 0.5, podClang: 0.4, flybySteps: 24, jet: 0.8, jetHeight: 260, dopplerMin: 0.7, dopplerMax: 1.45, gatling: 0.75,
     planes: { strafe: { gain: 1, rate: 1.1 }, airstrike: { gain: 1.35, rate: 0.62 } }, // × the jets' level and pitch, per strike: a bomber drones deep, a fighter whistles past
-    strafeHit: 0.45, rail: 0.9, railMuffle: 500, emp: 0.6, shield: 0.4, shieldHit: 0.35,
+    strafeHit: 0.45, railMuffle: 500,
+    // a shot of the rail gun: [sample, level, pitch], and how much lower each of the three is than the one before
+    rail: { gain: 0.95, deeper: 0.08, layers: [['railCrack', 1.1, 0.9], ['blastCrack', 0.9, 0.6], ['blastBody', 0.8, 0.6], ['blastSub', 1.1, 0.7], ['subThump', 0.9, 0.6]] },
+    emp: 0.6, shield: 0.4, shieldHit: 0.35,
     napalm: 0.7, stasis: 0.25, lullaby: [523, 659, 784, 659], lullabyGain: 0.12,
     // persistent loop per active field kind: [sample, level, range class, rate]
     fieldLoops: {

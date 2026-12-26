@@ -24,7 +24,7 @@ const WORK = {
   },
   lasting: ({ dps, damage, radius, life }) => ({ area: circle(radius), hit: dps ? dps * Math.min(WINDOW, life) : damage, stay: life }),
   sentry: ({ damage, rate, ammo, range }) => ({ area: circle(range), hit: damage * rate * WINDOW, stay: ammo / rate }),
-  rail: ({ damage, radius }) => ({ area: circle(radius), hit: damage, stay: 0 }),
+  rail: ({ damage, shots, radius }) => ({ area: circle(radius), hit: damage * shots, stay: 0 }),
   wing: ({ damage, rate, craft, range, life }) => ({ area: circle(range), hit: damage * rate * craft * WINDOW, stay: life }),
   squad: () => ({ stay: Infinity }), // until they are broken
 };

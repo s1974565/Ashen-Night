@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
 import { spawnAlly } from '../src/sim/allies.js';
-import { damageStructure, hurtPlayer } from '../src/sim/combat.js';
+import { damageEnemy, damageStructure, hurtPlayer } from '../src/sim/combat.js';
 import { missionResult } from '../src/sim/director.js';
 import { spawnEnemy } from '../src/sim/enemies.js';
 import { addHazard } from '../src/sim/hazards.js';
@@ -216,6 +216,18 @@ test('the core gone is the night lost; dawn is the night won, also in the middle
   const { linesHeld, score, kills, time } = missionResult(v);
   assert.equal(linesHeld, 1);
   assert.ok(Math.abs(score - (D.score.dawn + D.score.line + kills + time)) <= 1);
+});
+
+test('dawn does not end the defence while the giant stands', () => {
+  const w = quiet(), e = spawnEnemy(w, 'massif', w.player.x, w.player.y - 2500);
+  w.boss = e;
+  w.mission.duration = w.time + 1;
+  watch(w, 90);
+  assert.ok(w.dawn && w.status === 'running');
+  assert.equal(w.dawn.left, 1);
+  damageEnemy(w, e, 1e9, 0, 0);
+  watch(w, 1);
+  assert.equal(w.status, 'won');
 });
 
 test('the swarm comes from the heads alone, and the same seed plays the same night', () => {

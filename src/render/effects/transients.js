@@ -30,6 +30,20 @@ const createDraws = ({ streaks, tracers, marks, domes }) => ({
     tracers.add(o.dx, o.r, o.dz, o.x, o.y, o.z, R.width * (S.widen + k), o.c, R.intensity * left * left, S.tail);
     tracers.add(o.dx, o.r, o.dz, o.x, o.y, o.z, R.core * left, WHITE, R.intensity * S.coreGain * left, S.coreTail);
   },
+  /** The air it tore through, glowing out along the same way. */
+  railWake(o, k, left) {
+    const S = T.railWake, w = FX.strike.rail.width * (S.from + (S.to - S.from) * Math.sqrt(k));
+    tracers.add(o.dx, o.r, o.dz, o.x, o.y, o.z, w, o.c, S.gain * left * left * left, S.tail);
+  },
+  /** A ring growing to r around a way that leans by (dx, dz) per unit up, square to it. */
+  railRing(o, k, left) {
+    const S = T.railRing, r = o.r * (S.from + (1 - S.from) * Math.sqrt(k)), n = S.segments;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2;
+      const ax = Math.cos(a) * r, az = Math.sin(a) * r, bx = Math.cos(b) * r, bz = Math.sin(b) * r;
+      tracers.add(o.x + ax, o.y - ax * o.dx - az * o.dz, o.z + az, o.x + bx, o.y - bx * o.dx - bz * o.dz, o.z + bz, S.width * left, o.c, S.gain * left, 1);
+    }
+  },
   /** Tracer from (dx, r, dz). */
   line(o, k, left) {
     const S = T.line;

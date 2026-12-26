@@ -89,7 +89,6 @@ export function createGiants({ E, S, at }) {
       },
       /** A slab of its hull breaks away. */
       giantHurt: (ev) => deed(ev.x, ev.y, 'sky', 7, 6, soundsOf(ev.enemy).hurt),
-      titanLeave: (ev) => deed(ev.x, ev.y, 'sky', 6, 7, C.giants.massif.leave),
     },
   };
 }

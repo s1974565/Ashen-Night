@@ -94,7 +94,7 @@ sentries [{id, x, y, radius, aim, ammo, maxAmmo, hp, maxHp (Infinity: never runs
 pickups [{kind 'resupply'|'mech', x, y, life, maxLife, def}]
 wings    [{id, def, life, maxLife, up, gone, kills, yaw, x, y, craft: [{id, phase 'arrive'|'hover'|'leave', t, x, y, z (absolute), vx, vy, vz, aim, target, owed, passed, firing}]}]     flying escorts; core/ship.js escortAt draws their way
 bigEnemies [enemies too large for one grid cell]     stats.killsBy {player, ally, wing, sentry, strike, env}
-dawn     {t, left, limit} | null     set once nothing new comes: the rest is mopped up, no defeat any more, then 'won'
+dawn     {t, left, quiet} | null     set once nothing new comes: the rest has to fall, no defeat any more, then 'won'; quiet: s since one fell
 bases    [{id, size 'small'|'medium'|'large', def (row of BASES.sizes), name, x, y, r, core (enemy 'nest'), furnaces [enemy 'furnace'], lit (how many burn),
           state 'active'|'quiet'|'done', raidT}]     bonus targets that send packs of their own; core.screened: nothing gets through while a furnace burns
 barriers [{kind 'gate', hostile true, name, line, x, y, half, radius, hp, maxHp (its furnaces' together), flash, sealed (its line's turn has not come), dead (open), furnaces, lit}]
@@ -172,7 +172,7 @@ so a payload must never have a field called `type` (hence `enemy`, `allyType`, `
   `fuse{x,y,r,t}` `charge{x,y,enemy,phase}` `summon` `bossArrive` `flank{x,y,n,side}` `burrow{x,y,r,t,phase 'warn'|'emerge',n}`
 - Swarm: `pack{a,x,y,n}` (n set off together, a: seen from the player) `baseAlert{id,name,size,x,y}` (first time the player comes near)
   `raid{id,name,size,x,y,a,n}` (a pack leaves a base) `coreBared{id,name,size,x,y}` (its last furnace is out, the core can be hurt) `baseDown{id,name,size,x,y,r,salvage,score}`
-  `furnaceDown{name (of the gate or base it fed),x,y,left,of}` `titanWarn{x,y,a,t}` (the giant shows on the horizon, t s before it crosses the border; then `bossArrive{x,y,enemy}`) `titanLeave{x,y}`
+  `furnaceDown{name (of the gate or base it fed),x,y,left,of}` `titanWarn{x,y,a,t}` (the giant shows on the horizon, t s before it crosses the border; then `bossArrive{x,y,enemy}`)
   `giantHurt{x,y,enemy,slabs,left}` (a slab of its hull broke away) `volley{x,y,kind,tx,ty,t}` (it opens a burst of its strikes; every round has its `telegraph`, whose source is the kind)
 - Allies: `allySpawn{x,y,allyType,id,name}` `allyShot{x,y,z,ally,allyType,aim}` `allyReload{x,y,ally,allyType}` `allyHit` `allyDown{x,y,id,allyType,name}`
   `allyCallout{id,kind,x,y,name,allyType}` (kind 'contact', 'moving', 'reloading', 'man down', 'thanks', 'big one')

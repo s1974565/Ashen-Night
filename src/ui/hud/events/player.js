@@ -25,7 +25,7 @@ export function playerEvents({ world, banner, notice, radio, arcs, reticle, pick
       if (ev.wall || ev.ground || !mine(ev)) return;
       reticle.hit(ev, world.time);
       if (ev.bounce && hitScreen(ev)) return screenHint();
-      if (ev.bounce) radio.once(ev.rocket ? 'rocketBounce' : 'bounce');
+      if (ev.bounce) radio.once(ENEMIES[ev.enemy]?.rockets ? 'massifBounce' : ev.rocket ? 'rocketBounce' : 'bounce');
     },
     barrierTouch: screenHint,
     kill: (ev) => {

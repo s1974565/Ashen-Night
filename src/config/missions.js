@@ -275,7 +275,7 @@ export const STORY_EFFECTS = {
   frontGate: { held: 3, spawnMult: 0.9 }, // with all three lines standing after the gates' night, fewer come round by the river
   escortLeft: 0.5, // share of the machines taken to the breakthrough that stand again on the last night; story.ink says half
   clinicHeld: { pilotMult: 1.5, regenMult: 1.4 },
-  mechanics: { saved: 3, cooldownMult: 0.85 }, // from so many saved trucks on they repair the relay
+  mechanics: { saved: 3, cooldownMult: 0.92 }, // from so many saved trucks on they repair the relay
   lullaby: { bossHpMult: 0.85 },
   refuse: { spawnMult: 0.9 },
   salvagedPerTruck: 2, // stopped guard machines the people of one saved truck get running again; story.ink names the same number

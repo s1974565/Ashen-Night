@@ -1,7 +1,10 @@
 // The mech's main guns: a magazine poured out and loaded again, and its rockets (sim/player/guns.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAG_REST, PLAYER, WEAPONS } from '../src/config/index.js';
+import { ENEMIES, MAG_REST, PLAYER, WEAPONS } from '../src/config/index.js';
+import { spawnBullet, updateBullets } from '../src/sim/combat.js';
+import { spawnEnemy } from '../src/sim/enemies.js';
+import { heightAt } from '../src/sim/terrain.js';
 import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
 
 const DT = 1 / 60, BURSTS = Object.values(WEAPONS).filter((gun) => gun.mag);
@@ -61,4 +64,19 @@ test('rockets leave the way the crosshair looks, up and down too', () => {
     else assert.ok(slope < 0, `${pitch}: ${slope}`);
     p.rocketQueue = 0;
   }
+});
+
+test('the glow in the middle of the giant takes what its hide turns away', () => {
+  const lost = (shot, frac) => {
+    const world = createWorld(1, { seed: 9, loadout: [], giant: false }), { x, y } = world.player;
+    world.enemies.length = 0;
+    const e = spawnEnemy(world, 'massif', x, y - 600), foot = heightAt(world.map, e.x, e.y);
+    spawnBullet(world, { x, y: e.y + 300, z: foot + frac * ENEMIES.massif.height, vx: 0, vy: -1000, life: 1, ...shot });
+    for (let i = 0; i < 30; i++) updateBullets(world, DT);
+    return e.maxHp - e.hp;
+  };
+  const { damage, ap } = WEAPONS.gatling, R = PLAYER.mech.rockets, rocket = { damage: R.damage, ap: R.ap, splash: R.splash, rocket: true };
+  assert.equal(lost({ damage, ap }, 0.2), 0);
+  assert.ok(lost({ damage, ap }, 0.52) > 0);
+  assert.ok(lost(rocket, 0.2) > 0 && lost(rocket, 0.52) > lost(rocket, 0.2) * 3);
 });

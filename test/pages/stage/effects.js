@@ -1,6 +1,7 @@
 // Scenarios for effects (render/effects): strikes and hits on flat ground, and a breaking, burning, wet world on the sample map.
-import { STRIKES, OBSTACLE_SHAPES, SURFACE_ID } from '../../../src/config/index.js';
+import { ENEMIES, STRIKES, OBSTACLE_SHAPES, SURFACE_ID } from '../../../src/config/index.js';
 import { killEnemy } from '../../../src/sim/combat.js';
+import { number } from '../../lib/scene.js';
 import { SOUTH, NORTH } from './director.js';
 
 const T0 = 0.4; // when staged events start: ?t= picks the moment after it
@@ -64,6 +65,20 @@ const ON_FLAT = {
     for (let i = 0; i < 5; i++) S.sendAt(duration - 0.3 + i * 0.05, 'strafe', ...S.ahead(600, -50 + i * 30), { id: 'strafe' });
     S.sendAt(duration - 0.3, 'emp', ...S.ahead(450, -350), { id: 'emp', r: 200 });
     S.at(duration - 0.05, () => S.boom(...S.ahead(450, 100), 140));
+  },
+  /** The rail gun on a giant ?far= ahead: its three shots, ?wait= s before the first. */
+  rail(S) {
+    const far = number('far', 900), e = S.enemy('massif', S.ahead(far), { vx: 0, vy: 0 }), def = STRIKES.railgun, wait = number('wait', 0.7);
+    const { height: h, radius: r } = ENEMIES.massif, b = { id: 'railgun', x: e.x, y: e.y, landed: true, timer: wait, t: 2, dirX: 0, dirY: -1, prey: e, fired: 0 };
+    S.look([S.p.x, 44, S.p.y], [S.p.x, number('at', 420), S.p.y - far]);
+    S.world.beacons.push(b);
+    S.each((time) => {
+      b.timer = wait - time;
+      if (b.fired >= def.shots || b.timer + b.fired * def.gap > 0) return;
+      S.send('rail', e.x, e.y, { id: 'railgun', n: b.fired++, h, r });
+      S.send('explosion', e.x, e.y, { radius: def.radius, source: 'railgun' });
+      if (b.fired === def.shots) S.world.beacons.length = 0;
+    });
   },
   /** Three pods of a squad: one landed, one landing, one in the air. */
   squaddrop(S) {

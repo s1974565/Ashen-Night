@@ -133,7 +133,7 @@ export default {
       wave: 'enemy pack', assault: 'assault', bossArrive: 'boss arrives', summon: 'summoning', extractArrive: 'dropship lands', embark: 'boarding', eject: 'ejection',
       truckLost: 'truck explodes', structureDown: 'building destroyed', lineFall: 'line falls', lineBreak: 'wall breaks', furnaceDown: 'furnace explodes', coreBared: 'base screen gone',
       lightning: 'lightning', picksOffer: 'upgrade choice', pack: 'enemy pack', raid: 'raid', baseAlert: 'base found', baseDown: 'base destroyed', dawn: 'dawn',
-      titanWarn: 'Massif announced', titanLeave: 'Massif leaves', volley: 'Massif strike', giantHurt: 'Massif hull plate destroyed',
+      titanWarn: 'Massif announced', volley: 'Massif strike', giantHurt: 'Massif hull plate destroyed',
     },
   },
 };

@@ -44,7 +44,7 @@ export function createFields({ E, S, at }) {
           E.sample(v, 'fireball', v.t, { gain: K.napalm });
           E.sample(v, 'subThump', v.t, { gain: K.napalm * 0.6, rate: 0.8 });
         } else if (def.kind === 'lance') {
-          E.sample(v, 'railCrack', v.t, { gain: K.rail * 0.6, rate: 0.7 });
+          E.sample(v, 'railCrack', v.t, { gain: K.rail.gain * 0.6, rate: 0.7 });
           E.duck(S.duck.rail, 0.5, 1.5);
         } else if (def.kind === 'resonance') {
           K.lullaby.forEach((f, i) => E.tone(v, v.t + i * 0.35, 0.9, { freq: f, peak: K.lullabyGain, attack: 0.05 }));

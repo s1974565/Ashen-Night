@@ -24,8 +24,8 @@ export const WEAPONS = worded({
     color: '#a8e4ff', cost: 60,
   },
   autocannon: {
-    rate: 8, mag: 8, reload: 1.5, damage: 110, ap: 5, speed: 950, spread: 0.014, range: 920, radius: 6, knock: 200, pierce: 0,
-    splash: 84, blast: 110, source: 'autocannon', color: '#ffb066', cost: 70,
+    rate: 8, mag: 8, reload: 1.5, damage: 110, ap: 5, speed: 1500, spread: 0.014, range: 920, radius: 6, knock: 200, pierce: 0,
+    splash: 84, blast: 110, source: 'autocannon', color: '#c8ff6a', cost: 70,
   },
 }, () => T.weapons);
 

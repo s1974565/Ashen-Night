@@ -79,7 +79,7 @@ function createWorldHud(world) {
     els: [
       frame.el, ...health.els, ringLayer, markerLayer, arcLayer, reticle.el, hold.el, mission.el,
       h('div', { class: 'hud-top' }, compassCanvas, titan.el, extract.el, boss.el),
-      radarPanel, radio.el, bannerLine.el, title.el, tutorial.el, picks.el, calls.el, status.el, health.call,
+      radarPanel, bannerLine.el, title.el, h('div', { class: 'hud-low' }, radio.el, tutorial.el, picks.el), calls.el, status.el, health.call,
       h('div', { class: 'hud-pause' }, h('kbd', {}, 'Esc'), ` ${T.hud.pause}`), mapPanel],
     resize(width, height) {
       W = width;

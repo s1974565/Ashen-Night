@@ -170,6 +170,7 @@ export function createWeapons(fx) {
   let twin = 1; // which of a walker's guns fires next
   const handlers = {
     ignite: guns.ignite,
+    explosion: (ev) => ev.source === 'autocannon' && guns.crack(ev),
     hit: guns.hit,
     reload: guns.vent,
     /** The player's own flash belongs to the view model; what else leaves the gun and the brass fly past the cockpit. */

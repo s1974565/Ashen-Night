@@ -10,7 +10,7 @@ export const SALVAGE_SOURCES = ['night', 'kills', 'caches', 'sides', 'bases', 'g
 export const UPGRADES = worded({
   armor: { costs: [35, 70, 110, 160], per: 0.15 },
   cannon: { costs: [35, 70, 110, 160], per: 0.15 },
-  uplink: { costs: [45, 90, 140], per: 0.1 },
+  uplink: { costs: [35, 70, 110], per: 0.06 },
   pilot: { costs: [25, 50], per: 0.25, recall: 0.15 },
   walls: { costs: [25, 50, 75], per: 0.25 },
 }, () => T.upgrades);

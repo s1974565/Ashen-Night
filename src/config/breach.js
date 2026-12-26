@@ -53,7 +53,7 @@ export const BREACH = worded({
     station: { radius: 190, life: 30 }, // smaller and shorter than one that is called
   },
   lull: 14, // s without new machines after a line has fallen, then the counter-assault
-  reward: { reinforce: 1, cooldownCut: 0.5, salvage: 8 }, // for each line
+  reward: { reinforce: 1, cooldownCut: 0.25, salvage: 8 }, // for each line
   touch: 0.5, // s between two sparks of a screen the player leans on
   score: { line: 1500, base: 5000, dawn: 2000, par: 600, perSecond: 6 }, // perSecond: for each one the base fell before `par`
 }, () => T.breach);

@@ -1,7 +1,7 @@
 // The big ones: the charger, the hives that breed, the colossus and the giant.
 import { ENEMY_AI as AI } from '../../config/index.js';
 import { TAU } from '../../core/math.js';
-import { addHazard, cancelHazards } from '../hazards.js';
+import { addHazard } from '../hazards.js';
 import { lob, ram } from './attacks.js';
 import { handful, restState, roll, roomLeft, setState, spawnEnemy } from './body.js';
 import { chase } from './fodder.js';
@@ -131,20 +131,4 @@ export function boss(world, e, def, dt, walk = chase) {
     setState(e, id, attack.go(world, e, a, def));
     return;
   }
-}
-
-/** Dawn sends the giant home: it lets go of the player and walks off over the nearest border. */
-export function walkOff(world, e, def) {
-  const { w, h } = world.arena;
-  if (e.state !== 'leave') {
-    cancelHazards(world, e);
-    setState(e, 'leave');
-    e.abroad = true; // the border does not stop it
-    world.events.emit('titanLeave', { x: e.x, y: e.y });
-  }
-  const sides = [[e.x, -1, 0], [w - e.x, 1, 0], [e.y, 0, -1], [h - e.y, 0, 1]];
-  const [, x, y] = sides.reduce((a, b) => (b[0] < a[0] ? b : a));
-  steer.x = x;
-  steer.y = y;
-  steer.speed = def.leave;
 }
