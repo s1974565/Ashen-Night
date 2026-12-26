@@ -40,8 +40,22 @@ function frontPoint(world, tries, { front, line: { dist: [near, far], spread, st
   return [p.x + Math.cos(a) * r, p.y + Math.sin(a) * r];
 }
 
+const nearestHead = ({ heads, player: p }) => heads.reduce((a, b) => (Math.abs(b[0] - p.x) < Math.abs(a[0] - p.x) ? b : a));
+
+/** The one of world.heads the next machines come from: the nearest to the player for a share `lean` of the mission's, or `other()`. */
+export function headFor(world, other) {
+  const { lean } = world.mission;
+  return lean && world.rng.chance(lean) ? nearestHead(world) : other();
+}
+
+/** The share of an assault that climbs out at each of world.heads. */
+export function headShares(world) {
+  const { heads, mission: { lean = 0 } } = world, nearest = nearestHead(world);
+  return heads.map((head) => (1 - lean) / heads.length + (head === nearest ? lean : 0));
+}
+
 /** Somewhere in the crowd around one of world.heads, the only places the swarm comes from where they are set. */
-const headSpot = (world, r) => crowdSpot(world, ...world.rng.pick(world.heads), r);
+const headSpot = (world, r) => crowdSpot(world, ...headFor(world, () => world.rng.pick(world.heads)), r);
 
 const PLACES = { view: viewPoint, bossSpawn: borderPoint, front: frontPoint };
 

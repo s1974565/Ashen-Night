@@ -3,19 +3,20 @@ import { HUD } from '../config/index.js';
 import { RECORDS, SKIRMISH_UI } from '../config/ui.js';
 import { SKIRMISH_OPTIONS } from '../config/worldgen.js';
 import { skirmishArena } from '../sim/worldgen/index.js';
+import { T } from '../text/index.js';
 import { createRecords } from './records.js';
 
 /** Option keys in setup order (each has a SKIRMISH_OPTIONS entry; most start with 'random'). */
 export const OPTION_KEYS = ['biome', 'settlement', 'size', 'weather', 'time'];
 
 /** [[value, label], ...] for one option key, in SKIRMISH_OPTIONS order. */
-export const optionChoices = (key) => (SKIRMISH_OPTIONS[key] || []).map((c) => [c.value, c.label]);
+export const optionChoices = (key) => SKIRMISH_OPTIONS[key].map((value) => [value, value === 'random' ? T.skirmish.random : (key === 'biome' ? T.biomes : T.skirmish[key])[value]]);
 
 /** The same as buttons of the setup screen say it: sizes with the length of a side. */
 export const menuChoices = (key) => (key !== 'size' ? optionChoices(key)
   : optionChoices(key).map(([value, label]) => [value, `${label} · ${Math.round(skirmishArena(value)[0] / HUD.unitsPerMetre)}m`]));
 
-/** Korean label for an option value (falls back to the value itself). */
+/** Label of an option value (falls back to the value itself). */
 export const optionLabel = (key, value) => optionChoices(key).find(([v]) => v === value)?.[1] ?? value;
 
 /** A fresh shareable seed (1..seedMax). */

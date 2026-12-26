@@ -19,7 +19,7 @@ const H = FX.hit;
 /** The toolkit's palette with the colours of combat. */
 const createPalette = (shared) => ({
   ...shared,
-  glob: rgb(TG.globColor),
+  glob: rgb(TG.glob.color),
   beam: rgb(TG.beamColor),
   allyHull: rgb(FX.debris.allyHull),
   hit: rgb(H.sparks.color, H.sparks.gain),

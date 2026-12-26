@@ -1,5 +1,5 @@
 // Where the guns of the settlements stand (EMPLACEMENTS): around the edge, looking out over open OFF_ROAD, behind sandbags. They come
-// last and draw from their own random numbers, so everything else on a map stays where its seed put it. Leaves map.emplacements.
+// after all of that and draw from their own random numbers, so everything else on a map stays where its seed put it. Leaves map.emplacements.
 import { EMPLACEMENTS as E } from '../../config/emplacements.js';
 import { ENEMIES } from '../../config/enemies.js';
 import { TAU } from '../../core/math.js';

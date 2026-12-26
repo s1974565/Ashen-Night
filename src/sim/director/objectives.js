@@ -1,24 +1,31 @@
 // The night's objective: what it puts on the map and when it is met. One entry per mission.objective; the HUD words them (ui/hud/goals.js).
-import { GARRISON, STRUCTURES } from '../../config/index.js';
+import { GARRISON, STRONGPOINT, STRUCTURES } from '../../config/index.js';
 import { spawnEnemy } from '../enemies.js';
+import { addSentry } from '../sentries.js';
 import { addSite } from '../sites.js';
+import { takeCare, tend } from './care.js';
 import { convoyDone, setupConvoy } from './convoy.js';
 import { breachDone, setupBreach } from './breach.js';
-import { setupDefence } from './defence.js';
+import { setupDefence, updateDefence } from './defence.js';
 import { setupEndless } from './endless.js';
 import { digIn } from './garrison.js';
 
 /** How many of the night's nests still stand. */
 export const nestsLeft = (world) => world.enemies.reduce((n, e) => n + (e.objective && !e.dead ? 1 : 0), 0);
 
-/** {setup(world, mods)?, met(world)?: the work is done that a night without a set length waits for} */
+/** {setup(world, mods)?, update(world, dt)? until dawn, met(world)?: the work is done that a night without a set length waits for} */
 const OBJECTIVES = {
   survive: {},
   defend: {
-    setup(world, { defendTarget: kind = 'clinic' }) {
-      const { name, radius, hp } = STRUCTURES[kind], { anchors } = world.map, { w, h } = world.arena;
+    setup(world) {
+      const kind = world.mission.defendTarget, { name, radius, hp } = STRUCTURES[kind], { anchors } = world.map, { w, h } = world.arena;
       const [x, y] = anchors.structures?.[kind] || anchors.structure || [w / 2, h / 2 - 140];
-      addSite(world, { kind, name, x, y, radius, hp });
+      takeCare(addSite(world, { kind, name, x, y, radius, hp }), STRONGPOINT.care);
+      for (const { aim, ...at } of world.map.strongpoint ?? []) addSentry(world, STRONGPOINT.gun, at.x, at.y, { aim, town: true, place: name });
+    },
+    update(world, dt) {
+      const [site] = world.structures;
+      if (site.hp > 0) tend(world, site, dt);
     },
   },
   nests: {
@@ -32,7 +39,7 @@ const OBJECTIVES = {
     },
     met: (world) => nestsLeft(world) === 0,
   },
-  lines: { setup: setupDefence },
+  lines: { setup: setupDefence, update: updateDefence },
   breach: { setup: setupBreach, met: breachDone },
   convoy: { setup: setupConvoy, met: convoyDone },
   boss: { met: (world) => !!world.boss?.dead },
@@ -42,4 +49,5 @@ const OBJECTIVES = {
 const objectiveOf = (world) => OBJECTIVES[world.mission.objective];
 
 export const setupObjective = (world, mods) => objectiveOf(world).setup?.(world, mods);
+export const updateObjective = (world, dt) => objectiveOf(world).update?.(world, dt);
 export const objectiveMet = (world) => !!objectiveOf(world).met?.(world);

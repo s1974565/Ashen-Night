@@ -71,7 +71,7 @@ export const sceneReport = async (which, mute) => {
       if (at(t, 1)) a.play({ type: 'bossArrive', x: boss.x, y: boss.y }, l);
       if (at(t, 3)) a.play({ type: 'beacon', id: 'barrage', x: w.player.x + 350, y: w.player.y }, l);
       if (t > 5.4 && t < 7.6 && (t - 5.4) % 0.22 < FRAME) a.play({ type: 'explosion', x: w.player.x + 300 + Math.random() * 200, y: w.player.y - 100 + Math.random() * 200, radius: 85 }, l);
-      if (at(t, 8)) a.play({ type: 'jet', id: 'airstrike', x0: w.player.x - 1500, y0: w.player.y - 200, x1: w.player.x + 2260, y1: w.player.y - 200, dur: 3.1 }, l);
+      if (at(t, 8)) a.play({ type: 'jet', id: 'airstrike', x0: w.player.x - 1100, y0: w.player.y - 200, x1: w.player.x + 1997, y1: w.player.y - 200, dur: 3.5 }, l);
       held(t, t > 4 && t % 2 < 1.2, () => a.play({ type: 'shot', mode: 'mech', side: 1 }, l));
       if (Math.random() < 0.25) a.play({ type: 'hit', x: w.player.x + 200, y: w.player.y, owner: 'player' }, l);
       if (Math.random() < 0.15) a.play({ type: 'kill', x: w.player.x + 200, y: w.player.y + 50, enemy: 'mite', radius: 13 }, l);

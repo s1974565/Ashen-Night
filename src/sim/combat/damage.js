@@ -12,14 +12,15 @@ export function blowShell(world, e, ap, amount, kx, ky, knock, owner, from) {
 
 /**
  * Apply damage that is past the armour to an enemy; handles stripped shells, knockback and death (`crit`: a weak-point hit, for the kill
- * event; `from`: the turret behind it).
+ * event; `from`: the turret behind it). def.takes: share of it by who deals it (`owner`), whole where it says nothing.
  */
 export function damageEnemy(world, e, amount, kx = 0, ky = 0, knock = 0, owner = 'strike', crit = false, from = undefined) {
   if (e.dead) return;
+  const def = ENEMIES[e.type];
+  if (def.takes) amount *= def.takes[owner] ?? 1;
   e.hp -= e.bare > 0 ? amount * STRIKE_RULES.bare.mult : amount;
   e.flash = 0.08;
   if (e.post) e.post.alarm = true; // the whole base wakes
-  const def = ENEMIES[e.type];
   if (knock && !def.static && !def.boss) {
     const k = knock / def.mass;
     e.kx += kx * k;
@@ -44,7 +45,8 @@ export function killEnemy(world, e, owner = 'strike', crit = false, from = undef
 /** A machine falls where it stands; on its own this counts for nobody (dawn withers what is left). */
 export function fellEnemy(world, e, owner, crit = false, from = undefined) {
   e.dead = true;
-  world.events.emit('kill', { x: e.x, y: e.y, id: e.id, enemy: e.type, radius: ENEMIES[e.type].radius, owner, crit, source: from?.id });
+  world.events.emit('kill', { x: e.x, y: e.y, id: e.id, enemy: e.type, radius: ENEMIES[e.type].radius, owner, crit, source: from?.id,
+    kx: e.kx, ky: e.ky, burning: e.burn > 0 });
 }
 
 /** Damage the player, applying the per-hit cap and immunity frames. Returns damage dealt. */
@@ -93,6 +95,7 @@ function ejectPilot(world) {
   const p = world.player;
   world.wreck = { x: p.x, y: p.y, t: 0 };
   p.mode = 'pilot';
+  p.reload = 0;
   p.maxHp = world.pilotMaxHp;
   p.hp = p.maxHp;
   p.radius = PLAYER.pilot.radius;
@@ -121,10 +124,10 @@ export function damageAlly(world, a, amount, opts = {}) {
   }
 }
 
-/** A building, a gate or a truck is hit; a truck reports its own loss (truckLost, sim/director/convoy.js). */
-export function damageStructure(world, s, amount) {
+/** A building, a gate or a truck is hit; a truck reports its own loss (truckLost, sim/director/convoy.js). whole: past the guard of a held site. */
+export function damageStructure(world, s, amount, whole = false) {
   if (s.hp <= 0 || s.sealed || world.dawn || world.metAt !== null) return; // what stands when the night's work is done stands
-  if (s.guard !== undefined) { // no more than it may lose for now (sim/director/defence.js)
+  if (s.guard !== undefined && !whole) { // no more than it may lose for now (sim/director/care.js)
     amount = Math.min(amount, s.guard);
     s.guard -= amount;
   }

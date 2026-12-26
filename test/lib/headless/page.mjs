@@ -64,6 +64,7 @@ export function openPage(html, { query = '', storage = {}, checks = true, report
 
   const { setTimeout: later, setInterval: every } = globalThis;
   const page = {
+    matchMedia: () => ({ matches: false }),
     ...VIEW, window, location: { search: query && `?${query}`, href: 'file:///game' }, AudioContext: AudioStandIn, Worker: WorkerStandIn, Blob,
     navigator: { userAgent: 'stand-in', hardwareConcurrency: 4, clipboard: { async writeText(text) { copied = text; } }, keyboard: { async lock() {}, unlock() {} } },
     requestAnimationFrame(f) { waiting.push({ id: ++handles, f }); return handles; },

@@ -36,6 +36,21 @@ const cannon = (rate = WEAPONS.gatling.rate, overcharge = 0) => (from, to) => {
   };
 };
 
+/** One of the guns with a magazine, held: it pours it out and loads (sim/player/guns.js). */
+const magazine = ({ id, mag, rate, reload }) => (from, to) => {
+  let side = 1, left = mag, next = from;
+  return (t, w, play, dt) => {
+    const p = w.player;
+    p.reload = Math.max(0, (p.reload ?? 0) - dt);
+    if (p.reload > 0 || t < next || t > to) return;
+    next = t + 1 / rate;
+    play({ type: 'shot', mode: 'mech', gun: id, side: (side = -side), x: 0, y: 0 });
+    if (--left) return;
+    left = mag;
+    p.reload = reload;
+  };
+};
+
 /** A gatling turret at (x, y): spins up, fires, spins down. */
 const turret = (id, x, y, rate = STRIKES.sentry.rate) => (from, to) => {
   const held = trigger(rate), s = { id, kind: 'gun', def: STRIKES.sentry, aim: 0, life: 40, maxLife: 45, spin: 0, firing: false };
@@ -99,6 +114,7 @@ const shells = STRIKES.barrage.delay + STRIKES.barrage.count * STRIKES.barrage.i
 /** name: [seconds, from, to (of the held triggers), parts] */
 const FIGHTS = {
   'cannon 5 s': [7, 0.5, 5.5, [cannon()]],
+  ...Object.fromEntries(Object.values(WEAPONS).filter((gun) => gun.mag).map((gun) => [`magazine ${gun.id}`, [7, 0.5, 5.5, [magazine(gun)]]])),
   'cannon 42 per s': [5, 0.5, 4, [cannon(42)]],
   'cannon overcharged': [5, 0.5, 4, [cannon(undefined, 5)]],
   'turret @150': [6, 0.5, 4, [turret(1, 150, 0)]],

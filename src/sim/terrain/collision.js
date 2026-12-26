@@ -2,10 +2,10 @@
 import { clamp, lerp, TAU } from '../../core/math.js';
 import { G, bucket, candidates, geoDist, nearList, Q, segHits } from './obstacles.js';
 
-/** Push a circle (obj.x, obj.y, radius r) out of every obstacle higher than `clear`. Mutates obj; returns true if it moved. */
+/** Push a circle (obj.x, obj.y, radius r) out of every obstacle higher than `clear`. Mutates obj; returns the last one that moved it, or null. */
 export function resolveObstacles(map, obj, r, clear = -1) {
   const g = map.index.geo;
-  let moved = false;
+  let last = -1;
   candidates(map, obj.x, obj.y, r);
   for (let j = Q.lo; j < Q.hi; j++) {
     const i = Q.list[j] * G;
@@ -17,7 +17,7 @@ export function resolveObstacles(map, obj, r, clear = -1) {
       const d = Math.sqrt(d2);
       if (d < 1e-6) obj.x += lim;
       else { obj.x += (dx / d) * (lim - d); obj.y += (dy / d) * (lim - d); }
-      moved = true;
+      last = Q.list[j];
       continue;
     }
     const c = g[i + 2], s = g[i + 3], hw = g[i + 4], hh = g[i + 5];
@@ -35,9 +35,9 @@ export function resolveObstacles(map, obj, r, clear = -1) {
     }
     obj.x += ex * c - ey * s;
     obj.y += ex * s + ey * c;
-    moved = true;
+    last = Q.list[j];
   }
-  return moved;
+  return last < 0 ? null : map.index.objs[last];
 }
 
 /** The highest obstacle no higher than `top` under a circle (x, y, r), or null. */

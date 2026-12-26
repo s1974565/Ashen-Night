@@ -3,6 +3,7 @@
 import { CONTROLS, SETTINGS, SOUND } from '../config/index.js';
 import { clamp } from '../core/math.js';
 import { load, store } from '../core/storage.js';
+import { throwPoint } from '../sim/calls.js';
 import { emptyInput } from '../sim/world.js';
 
 const has = (keys, list) => list.some((k) => keys.has(k));
@@ -115,8 +116,7 @@ export function createInput(canvas) {
     inp.pitch = state.pitch;
     inp.ax = player.x + c * CONTROLS.aimDist;
     inp.ay = player.y + s * CONTROLS.aimDist;
-    inp.tx = aimPoint ? aimPoint.x : player.x + c * CONTROLS.throwFallback;
-    inp.ty = aimPoint ? aimPoint.y : player.y + s * CONTROLS.throwFallback;
+    ({ x: inp.tx, y: inp.ty } = throwPoint(player, state.yaw, aimPoint));
     inp.fire = btn.left;
     inp.alt = btn.right;
     inp.dash = dashEdge;

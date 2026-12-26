@@ -2,7 +2,7 @@
 // still turn up alone (PACKS.stray).
 import { PACKS } from '../../config/index.js';
 import { crowding, muster, spawnCrowd } from '../crowd.js';
-import { crowdSpot, roomToward, spawnPoint } from '../spawn.js';
+import { crowdSpot, headFor, roomToward, spawnPoint } from '../spawn.js';
 import { turnFront } from './assault.js';
 
 /**
@@ -23,10 +23,10 @@ function setOff(world, n, mix, x, y) {
   world.events.emit('pack', { a: Math.atan2(y - p.y, x - p.x), x, y, n });
 }
 
-/** The next pack sets off: from each of world.heads in turn, or a few in a row from world.front. */
+/** The next pack sets off: from world.heads (headFor, the rest in turn), or a few in a row from world.front. */
 function release(world, s, n, mix) {
   const { rng, player: p, heads } = world;
-  if (heads) return setOff(world, n, mix, ...heads[s.turn++ % heads.length]);
+  if (heads) return setOff(world, n, mix, ...headFor(world, () => heads[s.turn++ % heads.length]));
   if (s.left-- <= 0) {
     turnFront(world);
     s.left = rng.int(...PACKS.perSide) - 1;

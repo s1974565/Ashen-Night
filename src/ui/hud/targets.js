@@ -3,11 +3,13 @@
 import { ENEMIES, HUD, HUD_COLORS, STRIKES } from '../../config/index.js';
 import { BASE_UI, DAWN_UI, FURNACE_UI, GARRISON_UI, MAPVIEW, OBJECTIVE_UI, SUPPORT_UI, TARGETS, WORLD_HUD } from '../../config/ui.js';
 import { angleDiff, angleTo, dist, dist2 } from '../../core/math.js';
-import { burning, isLeft } from '../../sim/director.js';
+import { clock } from '../../core/text.js';
+import { burning, giantDueIn, isLeft } from '../../sim/director.js';
+import { T } from '../../text/index.js';
 import { ammoText, hurtText } from './support.js';
 import { gathering, retreating, standOf, troubleOf, underAttack, wallOf } from './gates.js';
-import { activeExtract, extractProgress } from './extraction.js';
-import { assaultSpots, bossName, enemyTop, healthLeft, isBuried, liveBoss } from './util.js';
+import { activeExtract } from './extraction.js';
+import { assaultCounts, assaultSpots, bossName, enemyTop, healthLeft, isBuried, liveBoss, percentLeft } from './util.js';
 
 const LOOKS = Object.fromEntries(Object.entries(TARGETS).map(([kind, look]) => [kind, { ...look, kind, color: HUD_COLORS[look.color] }]));
 /** What a target has unless its source says otherwise. */
@@ -16,7 +18,7 @@ const PLAIN = {
   shape: 'diamond',
 };
 
-const seconds = (t) => `${Math.max(0, Math.ceil(t))}초`;
+const seconds = (t) => T.hud.seconds(Math.max(0, Math.ceil(t)));
 
 /** A machine that is about to hurt the player: its label turns into a warning, with an arrow while it is out of view. */
 function warnOf(t, text) {
@@ -71,21 +73,21 @@ const SOURCES = [
       if (!s.place) continue;
       const t = add('post', s.x, s.y, SUPPORT_UI.turretHeight);
       t.marker = dist(p.x, p.y, s.x, s.y) < SUPPORT_UI.postNear;
-      t.label = `마을 ${s.def.name}${hurtText(s)}`;
-      if (s.place !== place) t.name = '마을 방어포';
+      t.label = T.hud.marks.townGun(s.def.name) + hurtText(s);
+      if (s.place !== place) t.name = T.hud.marks.townGuns;
       ({ place } = s);
     }
   },
   function pickups(w, add) {
     for (const k of w.pickups) {
-      if (k.kind === 'mech') add('mech', k.x, k.y, SUPPORT_UI.mechHeight).label = '기갑 탑승';
+      if (k.kind === 'mech') add('mech', k.x, k.y, SUPPORT_UI.mechHeight).label = T.hud.marks.mech;
       if (k.kind !== 'resupply') continue;
       const t = add('station', k.x, k.y, SUPPORT_UI.stationHeight);
       t.label = seconds(k.life);
       t.icon = k.def;
       t.r = k.def.radius;
     }
-    if (w.respawn) add('respawn', w.respawn.x, w.respawn.y, SUPPORT_UI.respawnHeight).label = '증원 낙하 지점';
+    if (w.respawn) add('respawn', w.respawn.x, w.respawn.y, SUPPORT_UI.respawnHeight).label = T.hud.marks.respawn;
   },
   function bases(w, add) {
     const p = w.player;
@@ -99,7 +101,7 @@ const SOURCES = [
         t.r = b.r;
         t.edge = isGoal(w, b);
         t.marker = t.edge || dist(p.x, p.y, b.x, b.y) < BASE_UI.near;
-        t.label = core?.screened ? `${b.name} · 남은 화로 ${burning(b)}` : core ? `${b.name} ${healthLeft(core)}%` : b.name;
+        t.label = core?.screened ? T.hud.marks.furnacesLeft(b.name, burning(b)) : core ? `${b.name} ${healthLeft(core)}%` : b.name;
         if (core?.screened && dist(p.x, p.y, b.x, b.y) < BASE_UI.near) markFurnaces(p, b, add);
       }
     }
@@ -117,14 +119,14 @@ const SOURCES = [
         if (!buried) {
           t.marker = d < GARRISON_UI.thornNear;
           t.label = name;
-          if (t.marker && e.state !== 'idle' && e.tk === 'player') warnOf(t, `${name} 사격`);
+          if (t.marker && e.state !== 'idle' && e.tk === 'player') warnOf(t, T.hud.marks.firing(name));
           continue;
         }
         t.marker = false;
         if (d > GARRISON_UI.mineRadar) t.blip = 0;
         if (e.state === 'fuse') {
           t.marker = true;
-          warnOf(t, `${name} 폭발`);
+          warnOf(t, T.hud.marks.blowing(name));
           continue;
         }
         const reach = nameable(p, e);
@@ -140,8 +142,10 @@ const SOURCES = [
       if (s.state !== 'active') continue;
       const t = add('side', s.x, s.y, OBJECTIVE_UI.sideHeight);
       t.r = s.r || 0;
-      t.name = s.name || '보조 목표';
-      t.label = `${t.name} ${Math.round((s.progress || 0) * 100)}%${s.t > 0 ? ` · ${seconds(s.t)}` : ''}`;
+      t.name = s.name || T.hud.marks.side;
+      if (s.holding) continue; // the gauge over the crosshair says it (hold.js)
+      t.label = s.progress > 0 ? `${t.name} ${percentLeft(s.progress)}%` : t.name;
+      if (s.t > 0) t.label += ` · ${clock(Math.ceil(s.t))}`;
     }
   },
   /** The last machines after dawn, so that nobody has to search for them; only the nearest has a label and an arrow. */
@@ -156,7 +160,7 @@ const SOURCES = [
     }
     if (!nearest) return;
     nearest.edge = true;
-    nearest.label = '남은 적';
+    nearest.label = T.hud.marks.straggler;
   },
   /** The gates of the line that is held: bars on radar and map; an arrow leads only to one that needs help. */
   function gates(w, add) {
@@ -186,7 +190,7 @@ const SOURCES = [
       }
       const d = dist(p.x, p.y, g.x, g.y);
       t.name = g.name;
-      t.label = `${g.name} · 남은 화로 ${burning(g)}`;
+      t.label = T.hud.marks.furnacesLeft(g.name, burning(g));
       if (d < best) { best = d; nearest = t; }
       markFurnaces(p, g, add);
     }
@@ -197,11 +201,11 @@ const SOURCES = [
     if (retreating(w)) {
       const { name } = standOf(w), t = add('rally', ...w.rally, WORLD_HUD.rally.h);
       t.name = name;
-      t.label = `${name}으로 · ${seconds(w.defence.total - w.defence.t)}`;
+      t.label = `${T.hud.marks.fallBack(name)} · ${seconds(w.defence.total - w.defence.t)}`;
     } else if (w.breach && w.rally) {
       const lull = gathering(w), t = add(lull ? 'rally' : 'camp', ...w.rally, WORLD_HUD.rally.h);
-      t.name = '집결지';
-      if (lull) t.label = `집결지 · ${seconds(w.breach.lull)}`;
+      t.name = T.hud.marks.rally;
+      if (lull) t.label = `${t.name} · ${seconds(w.breach.lull)}`;
     }
   },
   function objectives(w, add) {
@@ -209,16 +213,16 @@ const SOURCES = [
       if (s.hp <= 0 || s.sealed || s.half) continue;
       add('site', s.x, s.y, s.radius * HUD.marker.headroom).label = `${s.name} ${healthLeft(s)}%`;
     }
-    for (const t of w.trucks) if (t.state === 'driving') add('truck', t.x, t.y, t.radius * 2).label = `피난 차량 ${healthLeft(t)}%`;
-    for (const e of w.enemies) if (e.objective && !e.dead) add('prey', e.x, e.y, enemyTop(e)).label = ENEMIES[e.type]?.name || '목표';
+    for (const t of w.trucks) if (t.state === 'driving') add('truck', t.x, t.y, t.radius * 2).label = `${T.hud.marks.truck} ${healthLeft(t)}%`;
+    for (const e of w.enemies) if (e.objective && !e.dead) add('prey', e.x, e.y, enemyTop(e)).label = ENEMIES[e.type]?.name || T.hud.marks.prey;
   },
   function extraction(w, add) {
     const e = activeExtract(w);
     if (!e) return;
     const t = add('extract', e.x, e.y, OBJECTIVE_UI.lzHeight);
     t.r = e.r || OBJECTIVE_UI.extractRadius;
-    t.name = '착륙 지점';
-    t.label = e.state === 'inbound' ? `착륙 지점 · ${seconds(e.t)}` : `탑승 ${Math.round(extractProgress(e) * 100)}%`;
+    t.name = T.hud.marks.landing;
+    if (!e.holding) t.label = e.state === 'inbound' ? `${t.name} · ${seconds(e.t)}` : T.hud.marks.boarding(percentLeft(e.board));
   },
   function boss(w, add) {
     const b = liveBoss(w), p = w.player;
@@ -228,13 +232,21 @@ const SOURCES = [
     t.name = t.label = bossName(w);
     t.r = ENEMIES[b.type]?.radius ?? 0;
   },
+  function giant(w, add) {
+    const due = giantDueIn(w);
+    if (due === null) return;
+    const e = w.giant.enemy, t = add('titan', e.x, e.y, enemyTop(e));
+    t.name = ENEMIES[e.type].name;
+    t.label = `${t.name} ${seconds(due)}`;
+  },
   function assault(w, add) {
     const s = w.assault;
     if (!s || retreating(w)) return;
-    const spots = assaultSpots(w), label = `${w.horde ? '대군' : '큰 무리'} ${Math.round(s.n / spots.length)}${s.phase === 'warn' ? ` · ${seconds(s.t)}` : ''}`;
+    const spots = assaultSpots(w), counts = assaultCounts(w);
+    const name = w.horde ? T.hud.marks.horde : T.hud.marks.pack, time = s.phase === 'warn' ? ` · ${seconds(s.t)}` : '';
     for (const [i, [x, y]] of spots.entries()) {
       const t = add('assault', x, y, WORLD_HUD.danger.assaultH);
-      t.label = label;
+      t.label = `${name} ${counts[i]}${time}`;
       t.edge = i === spots.length >> 1; // they lie on one side: one arrow is enough
     }
   },
@@ -243,7 +255,7 @@ const SOURCES = [
 /** The targets of one world: {list, update(), warn(mark), clearWarning(id, x, y, r), setLanding(spot)}. */
 export function createTargets(world) {
   const list = [], pool = []; // pool: the same objects frame after frame
-  const warnings = []; // threats put up by events: {id, kind, x, y, hgt, label, count, until}
+  const warnings = []; // threats put up by events: {id, x, y, hgt, label, count, until}
   let landing = null;
 
   function add(kind, x, y, hgt = 0) {
@@ -267,8 +279,8 @@ export function createTargets(world) {
     const p = world.player, { range, life } = WORLD_HUD.danger;
     for (const w of warnings) {
       if (w.until <= world.time) continue;
-      const t = add(w.kind, w.x, w.y, w.hgt);
-      t.marker = t.far || dist(p.x, p.y, w.x, w.y) < range;
+      const t = add('danger', w.x, w.y, w.hgt);
+      t.marker = dist(p.x, p.y, w.x, w.y) < range;
       t.label = w.count ? `${w.label} ${seconds(w.until - world.time - life)}` : w.label;
     }
   }
@@ -291,10 +303,10 @@ export function createTargets(world) {
       addWarnings();
     },
     /** Mark a threat for t seconds, with a countdown unless `count` is false. A known `id` replaces its earlier mark. */
-    warn({ id, kind = 'danger', x, y, t, label, hgt = 0, count = true }) {
+    warn({ id, x, y, t, label, hgt = 0, count = true }) {
       const now = world.time;
       for (let i = warnings.length - 1; i >= 0; i--) if (warnings[i].until <= now || (id !== undefined && warnings[i].id === id)) warnings.splice(i, 1);
-      warnings.push({ id, kind, x, y, hgt, label, count, until: now + t + WORLD_HUD.danger.life });
+      warnings.push({ id, x, y, hgt, label, count, until: now + t + WORLD_HUD.danger.life });
     },
     /** Drop the mark of `id`, or the one nearest (x, y) within r. */
     clearWarning(id, x, y, r) {

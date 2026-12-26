@@ -1,20 +1,22 @@
-// Units: the swarm, their wrecks, allies, sentries, pods, the player's shadow-only mech body and the first-person view
-// model. One instanced draw per type and layer (wrecks share their type's batch); legs, wings, heads, jaws, sacs, death
+// Units: the swarm, their wrecks, allies, sentries, pods, the player's own mech below the cockpit and the first-person
+// view model. One instanced draw per body and layer (wrecks share their unit's batch); legs, wings, heads, jaws, sacs, death
 // folds, hit flash, stun and char are animated in the shader from per-vertex joints (models/kit.js) and per-instance vec4s.
 // buildUnits makes every model, material and batch before the battle; combat only fills instance buffers and moves parts.
 import { ENEMIES, VISUALS } from '../config/index.js';
 import { dist2 } from '../core/math.js';
 import { part } from '../core/tasks.js';
 import { createSight } from './sight.js';
-import { poseAlly, poseMechShadow } from './units/allies.js';
+import { poseAlly } from './units/allies.js';
 import { createBases } from './units/bases.js';
 import { buildBatches } from './units/batches.js';
-import { createCorpses } from './units/corpses.js';
+import { createCorpses, throwOf } from './units/corpses.js';
 import { poseEnemy } from './units/enemies.js';
 import { createFootfalls } from './units/footfalls.js';
 import { createUnitMaterials } from './units/materials.js';
+import { createMech } from './units/mech.js';
 import { resetPose } from './units/pose.js';
 import { createSupport } from './units/support.js';
+import { createEscorts } from './units/escorts.js';
 import { createTrack } from './units/track.js';
 import { buildViewModel } from './units/viewmodel.js';
 
@@ -52,46 +54,44 @@ export function* buildUnits(ctx) {
   const batches = yield* part(buildBatches(scene, mats, Q), 0, 0.9);
   const view = yield* buildViewModel(camera, scene, mats.view, Q.tess);
   const syncRim = createWeatherRim([mats.enemy, mats.giant, mats.ally]);
-  const enemyTrack = createTrack(), allyTrack = createTrack(), mechTrack = createTrack();
+  const enemyTrack = createTrack(), allyTrack = createTrack();
+  const mech = createMech(batches, camera, heightAt);
   const footfalls = createFootfalls(), corpses = createCorpses(Q.corpses, Q.corpseLife, footfalls.fell);
   const sight = createSight();
   const bases = createBases(batches.baseParts, corpses, heightAt, sight);
-  const support = createSupport(batches, heightAt);
+  const support = createSupport(batches, heightAt), escorts = createEscorts(batches.wing);
   const site = { map: null, heightAt };
 
   /** The batch of a [far, near] pair for a unit at (x, y): the smooth model near the camera, the cheap one beyond `near`. */
   const lod = (pair, x, y, near = Q.lodNear) => pair[dist2(x, y, camera.position.x, camera.position.z) < near ** 2 ? 1 : 0];
 
-  function syncUnits(units, track, pairs, pose, dt, time) {
+  /** The pair of the body a machine of the swarm has: its id picks one, so a crowd is mixed and each keeps its own. */
+  const bodyOf = (e) => { const bodies = batches.enemies[e.type]; return bodies[e.id % bodies.length]; };
+  const allyPair = (a) => batches.allies[a.type];
+
+  function syncUnits(units, track, pairOf, pose, dt, time) {
     for (const u of units) {
       if (u.dead) continue;
       const t = track.get(u.id, u.state);
       t.key = u.type;
-      t.batch = lod(pairs[u.type], u.x, u.y, VISUALS.enemies[u.type]?.near);
+      t.batch = lod(pairOf(u), u.x, u.y, VISUALS.enemies[u.type]?.near);
       pose(resetPose(t.pose), u, t, site, dt, time);
       if (sight.sees(t.pose.x, t.pose.y, t.pose.z, t.batch.height + VISUALS.viewMargin)) t.batch.push(t.pose);
       if (VISUALS.giants[u.type]) footfalls.watch(u, t);
     }
   }
 
-  function syncMechShadow(p, dt, viewState) {
-    if (!batches.selfShadow || p.mode !== 'mech') return;
-    const t = mechTrack.get(0, 'mech');
-    t.batch = batches.selfShadow;
-    poseMechShadow(resetPose(t.pose), p, t, site, dt, viewState?.yaw ?? p.aim ?? 0);
-    t.batch.push(t.pose);
-  }
-
-  /** Leaves a wreck where a tracked unit was last drawn. look: VISUALS corpse entry. */
-  function leaveWreck(t, look) {
-    corpses.add({ key: t.key, batch: t.batch, pose: t.pose, mh: t.batch.height, ground: heightAt(t.pose.x, t.pose.z), ...look });
+  /** Leaves a wreck where a tracked unit was last drawn, or where the knock (kx, ky) throws it. look: VISUALS corpse entry. */
+  function leaveWreck(t, look, kx = 0, ky = 0) {
+    const { x, z } = t.pose, thrown = throwOf(kx, ky), landing = heightAt(x + thrown.dx, z + thrown.dz);
+    corpses.add({ key: t.key, batch: t.batch, pose: t.pose, mh: t.batch.height, ground: heightAt(x, z), thrown, landing, ...look });
   }
 
   // an event without the id of a unit drawn last frame: the wreck takes the nearest one
   function onKill(ev) {
     const r = ev.radius || ENEMIES[ev.enemy].radius;
     const t = enemyTrack.peek(ev.id) || enemyTrack.nearest(ev.x, ev.y, (r * CORPSE.match.radiusMul + CORPSE.match.pad) ** 2, ev.enemy);
-    if (t) leaveWreck(t, VISUALS.enemies[ev.enemy].corpse);
+    if (t) leaveWreck(t, VISUALS.enemies[ev.enemy].corpse, ev.kx, ev.ky);
   }
 
   function onAllyDown(ev) {
@@ -110,15 +110,16 @@ export function* buildUnits(ctx) {
       for (const b of batches.all) b.begin();
       sight.aim(camera);
       footfalls.begin();
-      syncUnits(world.enemies, enemyTrack, batches.enemies, poseEnemy, dt, time);
-      syncUnits(world.allies, allyTrack, batches.allies, poseAlly, dt, time);
-      syncMechShadow(world.player, dt, viewState);
+      syncUnits(world.enemies, enemyTrack, bodyOf, poseEnemy, dt, time);
+      syncUnits(world.allies, allyTrack, allyPair, poseAlly, dt, time);
+      mech.sync(world, dt, viewState?.yaw ?? world.player.aim ?? 0);
       bases.sync(world.bases, dt, time);
       corpses.sync(dt, time);
       support.syncSentries(world, dt, time);
       support.syncPods(world, dt, time);
+      escorts.sync(world, time);
       for (const b of batches.all) b.end();
-      enemyTrack.tick(); allyTrack.tick(); mechTrack.tick();
+      enemyTrack.tick(); allyTrack.tick();
       view.sync(world, dt, viewState);
     },
     handleEvent(ev) {
@@ -130,7 +131,7 @@ export function* buildUnits(ctx) {
     dispose() {
       for (const b of batches.all) b.dispose();
       view.dispose();
-      for (const set of [mats.enemy, mats.giant, mats.ally, mats.view]) { set.body.dispose(); set.glow.dispose(); set.depth?.dispose(); }
+      for (const set of [mats.enemy, mats.giant, mats.ally, mats.view, mats.own]) { set.body.dispose(); set.glow.dispose(); set.depth?.dispose(); }
       mats.shadow.body.dispose();
     },
   };

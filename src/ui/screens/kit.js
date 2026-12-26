@@ -1,4 +1,4 @@
-// What every screen is made of: panels, headlines, figures, buttons that click, menus that resolve with a pick, toasts.
+// What every screen is made of: panels, headlines, buttons that click, menus that resolve with a pick, toasts.
 import { SCREENS } from '../../config/ui.js';
 import { h } from '../dom.js';
 
@@ -10,10 +10,8 @@ export function panel({ width, share = 94, cls = '' }, ...children) {
 /** Heading of a panel with something at the right end of its line. */
 export const headline = (text, ...right) => h('div', { class: 'headline' }, h('h2', {}, text), h('div', {}, ...right));
 
-const stat = ([label, value], cls = '') => h('div', { class: `stat ${cls}` }, h('div', { class: 'k' }, label), h('div', { class: 'v' }, String(value)));
-
-/** Grid of [label, value] figures under a big first one. */
-export const stats = (hero, lines, heroCls = '') => h('div', { class: 'stats' }, stat(hero, `hero ${heroCls}`), lines.map((line) => stat(line)));
+/** Heading of a section of a panel. aside: what stands quietly behind it, text or a node: how many are picked, the name of a place. */
+export const sectionHead = (title, aside = null) => h('h3', { class: 'sec' }, title, aside !== null && h('span', { class: 'aside' }, aside));
 
 export function createKit(root, audio) {
   const click = () => audio.play({ type: 'ui' });

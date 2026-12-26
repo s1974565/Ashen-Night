@@ -1,12 +1,13 @@
 // The three-line defence (config/defence.js): gates that hold the swarm up, the turrets and machines that hold each line, and the
 // way back from one line to the next. A stand is what has to be held at one time: the gates of a line, or at the very end the core.
 // world.defence: {stands, index (the one held now), phase 'hold' | 'fallback', t (s since it began), total (s a fallback takes)}.
-// Events: gateWarn {name, share, x, y}, lineFall {line, name, next, x, y, t}, lineReady {line, name}; the last one lost ends the night.
+// Events: gateWarn (care.js), lineFall {line, name, next, x, y, t}, lineReady {line, name}; the last one lost ends the night.
 import { DEFENCE } from '../../config/index.js';
 import { launchStrike, quicken } from '../calls.js';
 import { gainReinforcement } from '../perks.js';
 import { endSentry } from '../sentries.js';
 import { addSite } from '../sites.js';
+import { takeCare, tend } from './care.js';
 import { manPosts, mountGuns } from './posts.js';
 
 const D = DEFENCE;
@@ -20,15 +21,8 @@ export const linesHeld = (world) => Math.max(0, D.lines.length - world.defence.i
 /** Score for each line that never fell, and for the dawn. */
 export const defenceBonus = (world) => (world.dawn ? D.score.dawn + D.score.line * linesHeld(world) : 0);
 
-/** What a site may lose within one second. */
-const lossLimit = (s) => s.maxHp * D.guard;
-
-/** A site that has to be held: `guard` is what it may lose right now (damageStructure). */
-function heldSite(world, spec) {
-  const s = addSite(world, { ...spec, walled: true });
-  s.guard = lossLimit(s);
-  return s;
-}
+/** A site that has to be held. */
+const heldSite = (world, spec) => takeCare(addSite(world, { ...spec, walled: true }), D);
 
 function lineStand(world, { name, y, hp, gates, turrets, crew }, i) {
   const sites = gates.map((g) => heldSite(world, { kind: 'gate', name: g.name, x: g.x, y, hp, half: D.gate.half, radius: D.gate.thick, sealed: i > 0 }));
@@ -90,17 +84,6 @@ function makeStand(world) {
   world.events.emit('lineReady', { line: d.index + 1, name: stand.name });
 }
 
-/** What a gate may lose is dealt out over time; left alone it mends itself; the player hears of one that is going. */
-function tendGate(world, s, dt) {
-  const most = lossLimit(s);
-  s.guard = Math.min(most, s.guard + most * dt);
-  s.calm += dt;
-  if (s.calm > D.repair.after) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * D.repair.rate * dt);
-  const share = s.hp / s.maxHp, warned = D.warnAt.filter((w) => share <= w).length;
-  if (warned > s.warned) world.events.emit('gateWarn', { name: s.name, share, x: s.x, y: s.y });
-  s.warned = warned;
-}
-
 export function updateDefence(world, dt) {
   const d = world.defence, stand = standOf(world);
   d.t += dt;
@@ -108,7 +91,7 @@ export function updateDefence(world, dt) {
     if (d.t >= d.total) makeStand(world);
     return;
   }
-  if (stand.sites.every(alive)) for (const s of stand.sites) tendGate(world, s, dt);
+  if (stand.sites.every(alive)) for (const s of stand.sites) tend(world, s, dt);
   else if (d.index < d.stands.length - 1) fallBack(world, stand);
   else world.status = 'lost';
 }

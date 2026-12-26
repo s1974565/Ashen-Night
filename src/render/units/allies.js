@@ -1,16 +1,16 @@
-// Poses of the player's side: allied machines, and the player's own mech seen only by its shadow.
+// Poses of the allied machines.
 import { ALLIES, VISUALS } from '../../config/index.js';
 import { TAU, angleDiff, approach, clamp } from '../../core/math.js';
 import { advancePhase, gaitStep, groundVelocity, wadeBase } from './motion.js';
 import { hitFlash } from './pose.js';
 
-const { allies: LOOK, allyAnim: ANIM, mechShadow: MECH } = VISUALS;
+const { allies: LOOK, allyAnim: ANIM } = VISUALS;
 
 /**
  * Walks the leg joints with the measured ground speed. gait: {legAmp, maxGait, walkSpeed, overstride}; scale: sim units per
- * model unit; dir: −1 walks backwards. Returns the speed.
+ * model unit; dir(speed): −1 walks backwards. Returns the speed.
  */
-function walkLegs(o, t, x, y, gait, scale, dt, dir = () => 1) {
+function walkLegs(o, t, x, y, gait, scale, dt, dir) {
   const speed = groundVelocity(t, x, y, dt);
   o.amp = gait.legAmp * clamp(speed / gait.walkSpeed, 0, gait.overstride) * t.stride;
   advancePhase(t, dir(speed) * gaitStep(speed, o.amp * scale, gait.maxGait, dt));
@@ -46,11 +46,4 @@ export function poseAlly(o, a, t, site, dt, time) {
   o.atk = Math.exp(-sinceShot * ANIM.recoil);
   o.flash = hitFlash(a, t, dt, a.radius);
   o.glow = vis.glow * (sinceShot < ANIM.muzzleTime ? ANIM.muzzleGlow : 1);
-}
-
-/** The player's mech as a walker under the camera, so its shadow walks (and jumps) along (scale cue). */
-export function poseMechShadow(o, p, t, site, dt, yaw) {
-  walkLegs(o, t, p.x, p.y, MECH, MECH.height / t.batch.height, dt);
-  o.y = site.heightAt(p.x, p.y) + p.z;
-  o.yaw = -yaw;
 }

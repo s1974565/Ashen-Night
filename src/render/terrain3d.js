@@ -32,7 +32,7 @@ export function* buildTerrain(ctx, map, arena, look, env) {
   const splat = yield* part(bakeSplat(THREE, map, fields, pal, look, ctx.quality), 0.15, 0.55);
   const texSet = ctx.textures?.ground?.() || null;
   group.add(yield* part(buildGround(ctx, grid, hAt, armGround(ctx, texSet, splat, pal, env)), 0.55, 0.75));
-  const farH = farHeightFn(grid, hAt, look);
+  const farH = farHeightFn(grid, hAt, look, map.passes);
   group.add(yield* part(buildFarTerrain(ctx, grid, hAt, farH, pal, look, texSet), 0.75, 0.82));
   group.add(yield* buildTracks(ctx, map, arena, sAt));
   yield;
@@ -47,6 +47,8 @@ export function* buildTerrain(ctx, map, arena, look, env) {
   const { x0, y0, x1, y1 } = gridBounds(grid);
   return {
     group,
+    /** Height of the ground anywhere, out to the horizon. */
+    heightAt: farH,
     /** The land beyond the battlefield, for the sky's distant settlement: centre, half diagonal, far terrain height. */
     horizon: { centre: [x0 + (x1 - x0) / 2, y0 + (y1 - y0) / 2], radius: Math.hypot(x1 - x0, y1 - y0) / 2, heightAt: farH },
     /** Animate water and recycle clutter around the camera position (three.js space). */

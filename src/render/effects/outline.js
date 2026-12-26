@@ -4,7 +4,7 @@ import { TAU, clamp } from '../../core/math.js';
 
 const O = FX.outline;
 
-/** Returns {ring(...), band(...)}: dashed outlines that follow the terrain under them. */
+/** Returns {ring(...), lane(...)}: dashed outlines that follow the terrain under them. */
 export function createOutline(streaks, ground) {
   const dash = (ax, az, bx, bz, width, c, k) => streaks.add(ax, ground(ax, az) + O.lift, az, bx, ground(bx, bz) + O.lift, bz, width, c, k, 1);
 
@@ -34,11 +34,29 @@ export function createOutline(streaks, ground) {
     }
   }
 
-  /** Band that runs `length` from (x, z) along the unit vector (ux, uz), `half` wide to either side; its dashes move the same way (slide 0..1). */
-  function band(x, z, ux, uz, length, half, c, k, slide) {
-    for (let side = -1; side <= 1; side += 2) line(x - uz * half * side, z + ux * half * side, ux, uz, length, c, k, slide);
-    for (let end = 0; end <= length; end += length) line(x + ux * end + uz * half, z + uz * end - ux * half, -uz, ux, half * 2, c, k, 0);
+  /** An arrowhead across a lane, `half` wide to either side and `back` deep, with its tip at (x, z). */
+  function chevron(x, z, ux, uz, half, back, c, k) {
+    for (let side = -1; side <= 1; side += 2) dash(x - ux * back - uz * half * side, z - uz * back + ux * half * side, x, z, O.width, c, k);
   }
 
-  return { ring, band };
+  /**
+   * Lane that runs `length` from (x, z) along the unit vector (ux, uz), `half` wide to either side, to a point. Its edges and its
+   * arrowheads move the same way, `moved` units by now: a file of arrowheads down the middle, or with `files` one along each of n, `gap` apart.
+   */
+  function lane(x, z, ux, uz, length, half, c, k, moved, files) {
+    for (let side = -1; side <= 1; side += 2) line(x - uz * half * side, z + ux * half * side, ux, uz, length, c, k, (moved / O.stride) % 1);
+    line(x + uz * half, z - ux * half, -uz, ux, half * 2, c, k, 0);
+    const { arrows: A } = O, n = files?.n ?? 1, wide = (files ? files.gap / 2 : half) * A.half, back = files ? wide * 2 : half * A.depth;
+    const tip = length + half * O.point, end = files ? length : tip;
+    chevron(x + ux * tip, z + uz * tip, ux, uz, half, half * O.point, c, k);
+    for (let s = back + (moved % A.every); s < end; s += A.every) {
+      const fade = Math.min(1, (s - back) / A.every, (end - s) / A.every); // neither end pops
+      for (let i = 0; i < n; i++) {
+        const side = files ? (i - (n - 1) / 2) * files.gap : 0;
+        chevron(x + ux * s - uz * side, z + uz * s + ux * side, ux, uz, wide, back, c, k * A.gain * fade);
+      }
+    }
+  }
+
+  return { ring, lane };
 }

@@ -1,6 +1,7 @@
 // The goals of ui/hud/goals.js on the page: the main one on its plate, a compact row for each side goal.
 import { OBJECTIVE_UI } from '../../config/ui.js';
 import { clock } from '../../core/text.js';
+import { T } from '../../text/index.js';
 import { h, createDiff } from '../dom.js';
 import { percentLeft } from './util.js';
 
@@ -31,7 +32,7 @@ export function createMainGoal(more) {
   const set = createDiff(), bar = createBar();
   const line = h('div', { class: 'line' }), left = h('div', { class: 'clk' }), count = h('span', { class: 'n' });
   const progress = h('div', { class: 'pr' }, bar.el, count);
-  const el = h('div', { class: 'goal' }, h('div', { class: 'lbl' }, '주 목표'), line, left, progress, more);
+  const el = h('div', { class: 'goal' }, h('div', { class: 'lbl' }, T.hud.panel.main), line, left, progress, more);
   return { el, update({ text, n, of, share = of ? n / of : null, clock: t, look = '' }) {
     set('text', text, (v) => line.replaceChildren(h('div', { class: 'tx' }, v))); // a new element: its flash starts over
     set('look', look, (v) => { el.dataset.look = v; });
@@ -46,7 +47,7 @@ export function createMainGoal(more) {
 
 /** The rows of the side goals. One that is over is ticked or struck, stays a moment and does not come back; one that is no longer listed goes at once. */
 export function createSideGoals() {
-  const set = createDiff(), list = h('div'), el = h('div', { class: 'tasks hidden' }, h('div', { class: 'lbl' }, '보조 목표'), list);
+  const set = createDiff(), list = h('div'), el = h('div', { class: 'tasks hidden' }, h('div', { class: 'lbl' }, T.hud.panel.sides), list);
   const rows = new Map(), { maxSides, doneLife, fade } = OBJECTIVE_UI;
 
   function open({ id, text, clock: t }) {
@@ -62,8 +63,8 @@ export function createSideGoals() {
     if (!active) row.endAt = Math.min(row.endAt, now + doneLife);
     row.set('state', state, (v) => { row.el.dataset.state = v; });
     row.set('contested', !!contested && active, (v) => row.el.classList.toggle('contested', v));
-    const progress = of ? `${n}/${of}` : contested ? '적 점거' : `${pct}%`;
-    row.show(active ? [progress, time(t)].filter(Boolean).join(' · ') : state === 'done' ? '완료' : '실패', pct);
+    const progress = of ? `${n}/${of}` : contested ? T.hud.panel.contested : `${pct}%`;
+    row.show(active ? [progress, time(t)].filter(Boolean).join(' · ') : state === 'done' ? T.hud.panel.done : T.hud.panel.failed, pct);
   }
   return { el, update(goals, now) {
     for (const goal of goals) {

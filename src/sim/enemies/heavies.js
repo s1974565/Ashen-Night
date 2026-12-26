@@ -21,7 +21,7 @@ export function charger(world, e, def) {
       e.vx = e.dirX * def.dashSpeed;
       e.vy = e.dirY * def.dashSpeed;
       e.hits.length = 0;
-      e.blocked = false;
+      e.blocked = null;
       world.events.emit('charge', { x: e.x, y: e.y, enemy: e.type, phase: 'dash' });
     }
   } else if (e.state === 'dash') {
@@ -80,10 +80,10 @@ function slamSpot(e, { at: [ahead, left] = [0, 0] }) {
 /** The attacks of a boss, in the order it prefers them. Each: may it (world, e, attack) and what it does -> {state, t}. */
 const BOSS_ATTACKS = {
   slam: {
-    may: (world, e, a) => seen.d < a.range,
+    may: (world, e, a) => !!e.siege || seen.d < a.range,
     go(world, e, a) {
       const [x, y] = slamSpot(e, a);
-      return addHazard(world, { kind: 'circle', x, y, r: a.radius, t: a.windup, damage: a.damage, owner: e, source: 'slam', big: true }).total;
+      return addHazard(world, { kind: 'circle', x, y, r: a.radius, t: a.windup, damage: a.damage, batter: a.batter, owner: e, source: 'slam', big: true }).total;
     },
   },
   beam: {
@@ -113,20 +113,20 @@ const BOSS_ATTACKS = {
   },
 };
 
-/** The colossus and the giant: walk at the player and use whichever attack is ready and fits. */
-export function boss(world, e, def, dt) {
+/** The colossus and the giant: `walk` them where they want to go (at the player) and use whichever attack is ready and fits. */
+export function boss(world, e, def, dt, walk = chase) {
   const mult = e.hp < e.maxHp * def.enrage.below ? def.enrage.cooldownMult : 1;
-  for (const k in e.cds) e.cds[k] -= dt;
+  for (const k in e.cds) e.cds[k] -= dt * e.slow;
   if (e.state !== 'move') {
     steer.speed = 0;
     if (e.st <= 0) setState(e, 'move');
     return;
   }
-  chase(world, e, def);
+  walk(world, e, def);
   if (!seen.ok) return;
   for (const id in BOSS_ATTACKS) {
     const attack = BOSS_ATTACKS[id], a = def[id];
-    if (e.cds[id] > 0 || !attack.may(world, e, a)) continue;
+    if (!a || e.cds[id] > 0 || !attack.may(world, e, a)) continue;
     e.cds[id] = a.cooldown * mult;
     setState(e, id, attack.go(world, e, a, def));
     return;
@@ -139,6 +139,7 @@ export function walkOff(world, e, def) {
   if (e.state !== 'leave') {
     cancelHazards(world, e);
     setState(e, 'leave');
+    e.abroad = true; // the border does not stop it
     world.events.emit('titanLeave', { x: e.x, y: e.y });
   }
   const sides = [[e.x, -1, 0], [w - e.x, 1, 0], [e.y, 0, -1], [h - e.y, 0, 1]];

@@ -18,11 +18,12 @@ function obstacleTuning(o) {
   return t;
 }
 
-/** Set hp, maxHp and explosive from OBSTACLE_TUNING, the one place that says how much a kind takes. */
+/** Set hp, maxHp, explosive and gnawed from OBSTACLE_TUNING, the one place that says how much a kind takes. */
 export function applyTuning(o) {
   const t = obstacleTuning(o);
   o.hp = o.maxHp = t.hp * (1 + (t.perFloor ?? 0) * Math.max(0, (o.floors ?? 1) - 1));
   o.explosive = !!t.explode;
+  o.gnawed = !!t.gnawed;
   o.rot ??= 0;
 }
 

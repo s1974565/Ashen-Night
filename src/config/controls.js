@@ -36,7 +36,6 @@ export const SETTINGS = {
   fov: { min: 60, max: 100, step: 1 },
   swarm: { min: 0.3, max: 1.5, step: 0.1 }, // machines that come, × the usual; below 1 also how many stand at once
   volume: { min: 0, max: 1, step: 0.05 },
-  qualities: { low: '낮음', medium: '보통', high: '높음' },
 };
 
 /** In-mission HUD layout and timings. */
@@ -59,5 +58,5 @@ export const HUD = {
   compass: { width: 460, height: 38, fov: 2.2, step: 15 }, // fov: radians of heading shown across the strip; step: tick degrees
   // held-map size: fraction of the smaller screen side, sim margin, cap (CSS px); ms per frame spent on redrawing it after a resize
   tacMap: { fill: 0.82, margin: 260, maxPx: 820, rebuildMs: 1 },
-  threat: { range: 900, refRadius: 14, levels: [[0, '고요'], [10, '경계'], [32, '위험'], [80, '극심']] }, // weighted nearby enemies → label
+  threat: { range: 900, refRadius: 14, levels: [0, 10, 32, 80] }, // weighted nearby enemies from which on each of T.hud.threat is said
 };

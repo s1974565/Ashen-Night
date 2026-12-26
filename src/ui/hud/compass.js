@@ -2,10 +2,9 @@
 import { HUD, HUD_COLORS as COL } from '../../config/index.js';
 import { COMPASS_PIP as PIP } from '../../config/ui.js';
 import { angleDiff, angleTo, clamp } from '../../core/math.js';
+import { T } from '../../text/index.js';
 import { dprCanvas } from '../dom.js';
 import { paintBlip, paintPointer } from '../blips.js';
-
-const CARDINAL = ['북', '동', '남', '서'];
 
 export function createCompass(canvas) {
   const { width: Wc, height: Hc, fov, step } = HUD.compass;
@@ -52,7 +51,7 @@ export function createCompass(canvas) {
       if (major || mid) {
         ctx.fillStyle = major ? `rgba(236,226,206,${a})` : `rgba(219,228,231,${0.7 * a})`;
         ctx.font = major ? '600 13px Pretendard, "Noto Sans KR", sans-serif' : '500 10px ui-monospace, Consolas, monospace';
-        ctx.fillText(major ? CARDINAL[deg / 90] : String(deg), x, Hc - 13);
+        ctx.fillText(major ? T.hud.cardinal[deg / 90] : String(deg), x, Hc - 13);
       }
     }
     for (const t of targets) if (t.far || (t.edge && t.marker)) pip(t, angleDiff(heading, angleTo(px, py, t.x, t.y) + Math.PI / 2));

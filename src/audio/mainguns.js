@@ -1,7 +1,8 @@
 // The mech's slower main guns, each known by its shape alone: the incendiary's hollow fwoomp and hiss, the scatter gun's wide boom and
 // pump, the piercing round's crack and whistle, the autocannon's thunk-boom and falling case. Every shot is a score of samples
-// (SOUND.weapons.guns) dropped into one lasting voice. The gatling, too fast for that, is cannon.js.
+// (SOUND.weapons.guns) dropped into one lasting voice, and so is the reload of those with a magazine. The gatling, too fast for that, is cannon.js.
 import { addBurst, addGrains, addThump, addModes, pinkGen, brownGen, Biquad, ad, press } from './dsp.js';
+import { WEAPONS } from '../config/index.js';
 import { TAU } from '../core/math.js';
 import { LOW, mono } from './synth.js';
 
@@ -21,7 +22,7 @@ export const MAIN_GUN_SAMPLES = {
     addBurst(d, sr, 0, { type: 'bp', f: rnd.range(4200, 5200), f2: 2300, q: 0.6, attack: 0.05, decay: 0.12, gain: 0.8, gen: rnd });
     addGrains(d, sr, rnd, 14, 0.04, 0.45, 1.3, (u) => ({ type: 'hp', f: 3000, attack: 0.0003, decay: 0.003, gain: (1 - u) * 0.5 }));
   }),
-  // sixteen barrels' worth at once: a torn slap left and right of the head and a chest-deep boom rolling out of it
+  // a volley's worth at once: a torn slap left and right of the head and a chest-deep boom rolling out of it
   scatterBoom: { seconds: 1.3, variants: 4, channels: 2, make(chs, sr, rnd) {
     const low = rnd.range(44, 50);
     chs.forEach((d) => {
@@ -75,6 +76,35 @@ export const MAIN_GUN_SAMPLES = {
     for (let i = Math.floor(boom * sr); i < d.length; i++) d[i] += lp.run(brown()) * ad(i / sr - boom, 0.01, 0.16) * 0.45;
     press(d, 2);
   }, LOW),
+  // a hot breech thrown open: the latch, the block running back onto its stop, gas let go
+  breechOpen: mono(0.5, 3, (d, sr, rnd) => {
+    const k = rnd.range(0.95, 1.05), stop = rnd.range(0.055, 0.065);
+    addBurst(d, sr, 0, { type: 'bp', f: 2300 * k, q: 1, attack: 0.0003, decay: 0.005, gain: 0.8, gen: rnd, drive: 2 });
+    addModes(d, sr, 0, [[720 * k, 0.014, 0.3], [1580 * k, 0.009, 0.2]]);
+    addModes(d, sr, stop, [[232 * k, 0.04, 0.6], [505 * k, 0.03, 0.45], [1210 * k, 0.016, 0.25]]);
+    addThump(d, sr, stop, { f: 190, f2: 92, glide: 0.012, decay: 0.03, gain: 0.7 });
+    addBurst(d, sr, stop, { type: 'hp', f: 3400, attack: 0.02, decay: 0.09, gain: 0.26, gen: rnd });
+  }),
+  // the block slamming home on the next round: one heavy knock that says ready
+  breechHome: mono(0.5, 3, (d, sr, rnd) => {
+    const k = rnd.range(0.96, 1.04);
+    addBurst(d, sr, 0, { type: 'bp', f: 1500 * k, q: 0.8, attack: 0.0003, decay: 0.009, gain: 1.3, gen: rnd, drive: 2.5 });
+    addModes(d, sr, 0, [[174 * k, 0.06, 0.7], [388 * k, 0.04, 0.5], [905 * k, 0.022, 0.32], [2080 * k, 0.012, 0.16]]);
+    addThump(d, sr, 0, { f: 170, f2: 64, glide: 0.016, decay: 0.05, gain: 0.95, drive: 1.5 });
+    press(d, 1.6);
+  }),
+  // the rails filling up: a hum climbing to a point
+  railCharge: mono(0.75, 2, (d, sr, rnd) => {
+    const air = new Biquad(sr), top = rnd.range(1180, 1240), long = 0.62;
+    let ph = 0;
+    for (let i = 0; i < d.length; i++) {
+      const t = i / sr, u = Math.min(1, t / long), f = 260 * (top / 260) ** u;
+      if ((i & 31) === 0) air.set('bp', f * 3, 5);
+      ph += TAU * f / sr;
+      const swell = u < 1 ? u * u : Math.exp(-(t - long) * 60);
+      d[i] = (Math.sin(ph) * 0.35 + Math.sin(ph * 1.503) * 0.2 + air.run(rnd()) * 0.7) * swell;
+    }
+  }),
 };
 
 /**
@@ -83,6 +113,7 @@ export const MAIN_GUN_SAMPLES = {
 export function createMainGuns({ E, S }) {
   const W = S.weapons, { hot: HOT, rest, fade } = W.cannon;
   let row = null, gun = null, lastAt = -10, hot = false; // row: of the gun in hand; gun: its voice
+  let loading = null, heard = null; // seconds its reload takes, share of the current one that has sounded (null: none)
 
   const cutoff = () => (hot ? HOT.cut : row.cut);
 
@@ -101,10 +132,23 @@ export function createMainGuns({ E, S }) {
     gun = null;
   }
 
+  /** The reload sounds as it goes on, so that it stops with the mech and waits while the game is held. */
+  function load(p) {
+    const on = p.reload > 0;
+    if (p.mode !== 'mech' || !row?.reload || !E.alive(gun)) heard = null;
+    else if (on || heard !== null) {
+      const share = on ? 1 - p.reload / loading : 1, from = heard ?? -1, t = E.ac.currentTime + S.voices.leadIn;
+      for (const [name, at, gain, rate] of row.reload) if (at > from && at <= share) E.sample(gun.v, name, t, { gain, rate });
+      heard = on ? share : null;
+      lastAt = E.ac.currentTime; // a held game doesn't close the voice
+    }
+  }
+
   return {
     /** One shot of gun `id` (a key of SOUND.weapons.guns) from the right (side 1) or left (-1) barrel. */
     shot(id, side = 1) {
       lastAt = E.ac.currentTime;
+      loading = WEAPONS[id].reload;
       if (!ready(W.guns[id])) return;
       const t = lastAt + S.voices.leadIn, pan = side * W.cannon.pan;
       for (const [name, after, gain, rate] of row.score) E.sample(gun.v, name, t + after, { gain, rate, pan });
@@ -117,6 +161,7 @@ export function createMainGuns({ E, S }) {
         hot = charged;
         if (E.alive(gun)) gun.v.lp.frequency.setTargetAtTime(cutoff(), E.ac.currentTime, 0.05);
       }
+      load(p);
       if (gun && E.ac.currentTime - lastAt > rest) clear();
     },
     clear,

@@ -1,0 +1,2 @@
+# The built game: out of diffs and language statistics
+play/*.html -text -diff linguist-generated

@@ -1,6 +1,6 @@
-// What drops from orbit or stands on its own: turrets, drop pods, the supply station and the strike jet. Metres, +X forward,
-// ground at y = 0; the jet in sim units.
-import { FX, VISUALS } from '../../config/index.js';
+// What drops from orbit or stands on its own: turrets, drop pods, the supply station and the strike planes. Metres, +X forward,
+// ground at y = 0; the planes in sim units.
+import { FX, STRIKES, VISUALS } from '../../config/index.js';
 import { around, ball, box, collect, cone, cyl, dome, ring } from './kit.js';
 import { TOWN, friendly, hazardStripe } from './paint.js';
 import { rocketBox } from './robots.js';
@@ -185,5 +185,27 @@ export function* buildJetModel() {
     k.mirror((s) => k.body(box(6, 7, 0.6), { at: [-12, 3.5, 3 * s], rot: [0.2 * s, 0, 0.5] }));
     k.glow(cyl(1.6, 2.2, 1.5, 8), { at: [-15.5, 0, 0], rot: [0, 0, -PI / 2], color: '#ffd090' });
     k.mirror((s) => k.glow(box(1, 0.5, 0.5), { at: [-6, 0.5, 19.5 * s], color: s > 0 ? '#5fff8a' : '#ff5050' }));
+  }).build();
+}
+
+/**
+ * Heavy bomber (+X forward, ≈ 60 sim units long and wide at scale 1): a broad hull with an open, glowing bay, thick straight wings, two
+ * engines and twin fins.
+ */
+export function* buildBomberModel() {
+  return yield* collect({ hull: '#2f3440', plate: '#454d5c', glow: FX.strike.jet.color }, 0, (k) => {
+    k.body(box(40, 7, 11), { at: [-2, 0, 0] });
+    k.body(cyl(3, 6.4, 13, 4), { at: [24, 0, 0], rot: [PI / 4, 0, -PI / 2], scale: [1, 1, 0.8] }); // nose
+    k.body(box(9, 2.4, 6), { at: [16, 4, 0], m: 'plate' }); // canopy
+    k.mirror((s) => {
+      k.body(box(15, 2.2, 24), { at: [-3, 1.2, 17 * s], rot: [0, 0.16 * s, 0], m: 'plate' });
+      k.body(cyl(3.2, 3.6, 22, 8), { at: [-9, -1.4, 13 * s], rot: [0, 0, -PI / 2] }); // engine
+      k.glow(cyl(2.4, 2.8, 1.5, 8), { at: [-21, -1.4, 13 * s], rot: [0, 0, -PI / 2], color: '#ffd090' });
+      k.body(box(9, 11, 1), { at: [-20, 7, 5 * s], rot: [0.25 * s, 0, 0.3], m: 'plate' });
+      k.body(box(22, 2.4, 0.8), { at: [-1, -4.4, 4 * s], rot: [-0.5 * s, 0, 0], m: 'plate' }); // bay doors
+      k.glow(box(1.4, 0.8, 0.8), { at: [-10, 1.4, 29 * s], color: s > 0 ? '#5fff8a' : '#ff5050' });
+    });
+    k.body(box(9, 1.2, 18), { at: [-22, 3, 0], m: 'plate' }); // tailplane
+    k.glow(box(20, 0.6, 5), { at: [-1, -3.6, 0], color: STRIKES.airstrike.color }); // the open bay
   }).build();
 }

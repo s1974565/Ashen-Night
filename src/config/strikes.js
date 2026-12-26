@@ -1,105 +1,123 @@
 // Called-in support (strike codes) and the rules shared by every strike.
 // Codes use U/D/L/R; no code is a prefix of another.
+// Two families share the list. What helps steadily hits softer at once but stays for a good part of its own cooldown or is back in no time:
+// strafe, napalm, both turrets, the shield, all of control and support. What bursts (cluster, barrage, airstrike, railgun, sunlance) pours
+// everything out within seconds and is a long time coming back. In the time that a burst takes to return, a steady one should have done as much.
 // Each strike has one job (JOBS) and something it is plainly bad at, so that every slot of a loadout is a different answer:
 // role: its job in a word or two, desc: what it does, weak: what it is no good for, only where that decides the pick (cards draw the rest as pips).
 // color: a strike's own, in the air (shells, bombs, tracers, trails, beams), in its flashes and sparks, on the ground and in the HUD. Told apart
 // at a glance and never the swarm's red or orange-red; saturated, because the film-like tone mapping pales whatever glows.
-// Salvo kinds (barrage, carpet, strafe, airstrike) drop `count` impacts, one every `interval` s: `spread` scatters them in a circle,
-// otherwise they run `length` along the throw direction, each straying from its place in the row by up to half of `stray` steps.
+// Salvo kinds (barrage, carpet, strafe, airstrike; planned in sim/salvo.js) drop `count` impacts, one every `interval` s. Two sorts:
+// - All that falls from the ship covers the circle `spread` around the beacon.
+// - What aircraft fly in to deliver (`jet`) runs from the beacon ahead along the throw, `length` far. jet: { lead: how far before the beacon they
+//   are lined up, craft: which plane (FX.strike.jet.craft) }. rows: { n, gap, lag }: so many planes side by side, `gap` units apart, each dropping
+//   `count` in a row of its own; every rank out from the middle comes `lag` s later (all ranks within one `interval`). width: how far a plane
+//   scatters to the sides.
+// stray: how far an impact strays from its place along the lane (steps); in a circle without it they fall anywhere, with it from the middle outward.
 // passes: { n, gap }: how often they go over it, and the seconds between two passes.
+import { T, worded } from '../text/index.js';
 
 /** What a strike is for. The colour is that of its heading and its pill. */
-export const JOBS = {
-  sweep: { name: '쓸어버리기', color: '#ffd05a' },
-  hold: { name: '길목 막기', color: '#ff9a3c' },
-  hunt: { name: '큰 적 잡기', color: '#c8a4ff' },
-  control: { name: '발 묶기', color: '#5cb4ff' },
-  support: { name: '돕기', color: '#8cf59a' },
-};
+export const JOBS = worded({
+  sweep: { color: '#ffd05a' },
+  hold: { color: '#ff9a3c' },
+  hunt: { color: '#c8a4ff' },
+  control: { color: '#5cb4ff' },
+  support: { color: '#8cf59a' },
+}, () => T.jobs);
 
-export const STRIKES = {
+export const STRIKES = worded({
   // ---- sweep: many small machines at once; the wider, the longer the wait
   strafe: {
-    job: 'sweep', color: '#ffe81a', name: '기총 소사', role: '빠른 청소', desc: '던진 방향으로 세 번 훑고 지나가요', weak: '두꺼운 껍데기', code: ['R', 'R', 'D'],
-    cooldown: 16, delay: 0.6, kind: 'strafe', count: 24, passes: { n: 3, gap: 0.55 }, length: 1100, width: 230, interval: 0.041, stray: 0.8,
-    damage: 50, ap: 2, splash: 65, friendlyFrac: 0.06, jet: { lead: 1300 }, unlocked: true,
+    job: 'sweep', color: '#ffe81a', code: ['R', 'R', 'D'],
+    cooldown: 30, delay: 0.6, kind: 'strafe', count: 24, passes: { n: 3, gap: 0.55 }, length: 1100, width: 280, interval: 0.041, stray: 0.8,
+    // ap: light shells only (levels 0 and 1), which a run clears on any difficulty; off all others it bounces
+    damage: 110, ap: 2, splash: 100, friendlyFrac: 0.05, jet: { lead: 1300, craft: 'fighter' }, unlocked: true,
   },
   cluster: {
-    job: 'sweep', color: '#5cff1f', name: '집속탄', role: '무리 지우기', desc: '긴 띠를 네 번 거듭 뒤덮어요', weak: '두꺼운 껍데기', code: ['D', 'R', 'R', 'U'],
-    cooldown: 55, delay: 1.8, kind: 'carpet', count: 26, passes: { n: 4, gap: 0.6 }, length: 1500, width: 440, interval: 0.055, stray: 0.8,
-    damage: 100, ap: 3, splash: 125, friendlyFrac: 0.07, unlocked: false, cost: 45,
+    job: 'sweep', color: '#5cff1f', code: ['D', 'R', 'R', 'U'],
+    cooldown: 48, delay: 1.8, kind: 'carpet', count: 26, passes: { n: 4, gap: 0.6 }, spread: 470, interval: 0.055, stray: 0.8,
+    damage: 100, ap: 3, splash: 125, friendlyFrac: 0.03, unlocked: false, cost: 45,
   },
   barrage: {
-    job: 'sweep', color: '#ff9d00', name: '포화', role: '지역 포격', desc: '넓은 땅에 포탄을 쏟아부어요', code: ['D', 'U', 'R', 'D'],
-    cooldown: 120, delay: 2.5, kind: 'barrage', count: 138, spread: 600, interval: 0.13,
+    job: 'sweep', color: '#ff9d00', code: ['D', 'U', 'R', 'D'],
+    cooldown: 105, delay: 2.5, kind: 'barrage', count: 138, spread: 600, interval: 0.13,
     damage: 240, ap: 5, splash: 125, friendlyFrac: 0.06, unlocked: true,
   },
   // ---- hold: a place that stays shut for a long time
   napalm: {
-    job: 'hold', color: '#ff7d66', name: '네이팜', role: '불바다', desc: '들어서는 무리를 태워요', weak: '돌격기', code: ['D', 'L', 'U', 'D'],
-    cooldown: 110, delay: 2.0, kind: 'fire', radius: 270, life: 45, dps: 60, ap: 4, wreck: 0.2, // burns trees, hay and fences down
+    job: 'hold', color: '#ff7d66', code: ['D', 'L', 'U', 'D'],
+    cooldown: 95, delay: 2.0, kind: 'fire', radius: 270, life: 45, dps: 60, ap: 4, wreck: 0.2, // burns trees, hay and fences down
     unlocked: false, cost: 65,
   },
   sentry: {
-    job: 'hold', color: '#8ff5c0', name: '개틀링 포탑', role: '작은 적 포탑', desc: '자리를 지키며 쉬지 않고 쏴요', weak: '두꺼운 껍데기', code: ['D', 'U', 'R', 'R'],
-    cooldown: 80, delay: 2.0, kind: 'sentry', gun: 'gun', ammo: 2000, hp: 1600, rate: 45, damage: 9, pierce: 0, ap: 3, range: 660,
+    job: 'hold', color: '#8ff5c0', code: ['D', 'U', 'R', 'R'],
+    cooldown: 70, delay: 2.0, kind: 'sentry', gun: 'gun', ammo: 2700, hp: 6000, rate: 36, damage: 13, pierce: 0, ap: 3, range: 660,
     dropDamage: 250, dropRadius: 90, unlocked: true,
   },
   shield: {
-    job: 'hold', color: '#66ccff', name: '방어막', role: '포격 막기', desc: '날아오는 탄과 포격을 막아요', weak: '걸어 들어오는 적', code: ['D', 'U', 'U', 'D'],
-    cooldown: 70, delay: 0.8, kind: 'shield', radius: 200, life: 30, unlocked: false, cost: 40,
+    job: 'hold', color: '#66ccff', code: ['D', 'U', 'U', 'D'],
+    cooldown: 80, delay: 0.8, kind: 'shield', radius: 240, life: 60, guard: 0.5, // share of any hit that still reaches a machine inside
+    unlocked: false, cost: 40,
   },
   // ---- hunt: few targets, thick armour
   airstrike: {
-    job: 'hunt', color: '#a640ff', name: '폭격기', role: '장갑 깨기', desc: '세 대가 대형 폭탄을 줄지어 떨궈요', weak: '흩어진 무리', code: ['U', 'R', 'D', 'D'],
-    cooldown: 75, delay: 1.2, kind: 'airstrike', count: 3, passes: { n: 3, gap: 1.1 }, length: 640, width: 0, interval: 0.224, stray: 0.4,
-    damage: 780, ap: 7, splash: 180, friendlyFrac: 0.08, jet: { lead: 1500 }, unlocked: false, cost: 60,
+    job: 'hunt', color: '#a640ff', code: ['U', 'R', 'D', 'D'],
+    cooldown: 65, delay: 1.2, kind: 'airstrike', count: 7, rows: { n: 2, gap: 150, lag: 0.06 }, length: 900, interval: 0.17, stray: 0.2,
+    damage: 1400, ap: 7, splash: 190, friendlyFrac: 0.08, jet: { lead: 1100, craft: 'bomber' }, unlocked: false, cost: 60,
   },
   railgun: {
-    job: 'hunt', color: '#cff6ff', name: '레일포', role: '거물 저격', desc: '근처의 가장 큰 적을 찾아 꿰뚫어요', weak: '무리', code: ['R', 'U', 'D', 'D', 'R'],
-    cooldown: 70, delay: 1.4, kind: 'rail', radius: 60, seek: 320, damage: 2600, ap: 8, bossMult: 2, bigRadius: 40, unlocked: false, cost: 70,
+    job: 'hunt', color: '#cff6ff', code: ['R', 'U', 'D', 'D', 'R'],
+    cooldown: 60, delay: 1.4, kind: 'rail', radius: 60, seek: 320, damage: 2600, ap: 8, bossMult: 2, bigRadius: 40, unlocked: false, cost: 70,
   },
   rocketSentry: {
-    job: 'hunt', color: '#9db0ff', name: '로켓 포탑', role: '장갑 포탑', desc: '두꺼운 적부터 골라 로켓을 쏴요', weak: '작은 무리', code: ['D', 'U', 'R', 'L'],
-    cooldown: 100, delay: 2.2, kind: 'sentry', gun: 'rocket', ammo: 70, hp: 1200, rate: 1.1, damage: 280, splash: 80, ap: 5, prefers: 3,
+    job: 'hunt', color: '#9db0ff', code: ['D', 'U', 'R', 'L'],
+    cooldown: 85, delay: 2.2, kind: 'sentry', gun: 'rocket', ammo: 100, hp: 4500, rate: 1.4, damage: 280, splash: 80, ap: 5, prefers: 3,
     rocketSpeed: 800, range: 1050, dropDamage: 250, dropRadius: 90, unlocked: false, cost: 55,
   },
   sunlance: {
-    job: 'hunt', color: '#ffe9a8', name: '태양창', role: '궤도 광선', desc: '조준점을 따라가며 거상도 녹여요', weak: '흩어진 무리', code: ['D', 'D', 'U', 'L', 'R'],
-    cooldown: 130, delay: 2.6, kind: 'lance', life: 14, radius: 90, dps: 650, ap: 7, follow: 220, wreck: 1, // carves through buildings
+    job: 'hunt', color: '#ffe9a8', code: ['D', 'D', 'U', 'L', 'R'],
+    cooldown: 115, delay: 2.6, kind: 'lance', life: 14, radius: 90, dps: 650, ap: 7, follow: 220, wreck: 1, // carves through buildings
     unlocked: false, story: true,
   },
-  // ---- control: hardly a scratch, but the swarm stops, slows or opens up
+  // ---- control: hardly a scratch, but the swarm stops, slows or opens up, long enough to be worth more than a bombardment on the same ground.
+  // A boss is held for `bossHold` s and slowed to `bossSlow` × its speed only, so that nothing pins it down for good
   emp: {
-    job: 'control', color: '#2673ff', name: '전자기탄', role: '순간 정지', desc: '적도 가시탑도 멈추고 날벌레는 떨어져요', weak: '거상', code: ['U', 'R', 'L', 'D'],
-    cooldown: 40, delay: 0.6, kind: 'emp', radius: 400, life: 5, damage: 60, ap: 6,
+    job: 'control', color: '#2673ff', code: ['U', 'R', 'L', 'D'],
+    cooldown: 40, delay: 0.6, kind: 'emp', radius: 540, life: 15, bossHold: 4, damage: 60, ap: 6,
     bonus: { flyer: 4, reaver: 2.5 }, unlocked: false, cost: 40,
   },
   stasis: {
-    job: 'control', color: '#00e0c6', name: '정지장', role: '오래 늦추기', desc: '안에 든 적이 기어가듯 느려져요', code: ['L', 'R', 'U', 'D'],
-    cooldown: 75, delay: 1.0, kind: 'field', radius: 360, life: 30, slow: 0.22, unlocked: false, cost: 45,
+    job: 'control', color: '#00e0c6', code: ['L', 'R', 'U', 'D'],
+    cooldown: 75, delay: 1.0, kind: 'field', radius: 520, life: 60, slow: 0.15, bossSlow: 0.55, unlocked: false, cost: 45,
   },
   resonance: {
-    job: 'control', color: '#ff66e0', name: '공명', role: '껍데기 열기', desc: '장갑이 얇아져 피해를 더 받아요', code: ['U', 'U', 'D', 'U'],
-    cooldown: 90, delay: 0.8, kind: 'resonance', radius: 520, life: 10, slow: 0.45, unlocked: false, story: true,
+    job: 'control', color: '#ff66e0', code: ['U', 'U', 'D', 'U'],
+    cooldown: 90, delay: 0.8, kind: 'resonance', radius: 520, life: 35, slow: 0.45, bossSlow: 0.65, unlocked: false, story: true,
   },
   // ---- support
   resupply: {
-    job: 'support', color: '#a6ffb8', name: '보급 기지', role: '수리와 충전', desc: '원 안에서 고치고 빨리 충전해요', code: ['D', 'D', 'U', 'R'],
-    cooldown: 90, delay: 1.8, kind: 'resupply', radius: 190, life: 30,
+    job: 'support', color: '#a6ffb8', code: ['D', 'D', 'U', 'R'],
+    cooldown: 90, delay: 1.8, kind: 'resupply', radius: 210, life: 50,
     dropDamage: 250, dropRadius: 90, unlocked: true,
   },
   squad: {
-    job: 'support', color: '#7ab8ff', name: '기계 분대', role: '아군 합류', desc: '경기갑과 포격 기갑이 함께 싸워요', weak: '큰 적', code: ['U', 'L', 'D', 'R'],
-    cooldown: 140, delay: 2.2, kind: 'squad', force: { trooper: 6, launcher: 2 },
-    pods: 2, podGap: 0.35, podSpread: 110, ring: 40, friendlyFrac: 0.1, // pods land podGap s apart, podSpread around the beacon; machines step out onto a ring
+    job: 'support', color: '#7ab8ff', code: ['U', 'L', 'D', 'R'],
+    cooldown: 120, delay: 2.2, kind: 'squad', force: { trooper: 16, launcher: 4, walker: 2 }, fresh: { hp: 3, damage: 2 },
+    // fresh from orbit: hull and rounds × those of the old machines on the ground; pods land podGap s apart, podSpread around the beacon;
+    // machines step out onto a ring
+    pods: 4, podGap: 0.3, podSpread: 130, ring: 40, friendlyFrac: 0.1,
     dropDamage: 250, dropRadius: 90, unlocked: true,
   },
+  wing: {
+    job: 'support', color: '#46e6ff', code: ['U', 'R', 'U', 'L'],
+    cooldown: 60, delay: 0.6, kind: 'wing', craft: 6, life: 20, range: 560, rate: 14, damage: 20, ap: 2, pierce: 1, unlocked: false, cost: 45,
+  },
   mechdrop: {
-    job: 'support', color: '#ffe066', name: '기갑 낙하', role: '새 기체', desc: '사출된 뒤 게이지가 차면 불러요', code: ['D', 'U', 'L', 'D', 'U'],
+    job: 'support', color: '#ffe066', code: ['D', 'U', 'L', 'D', 'U'],
     cooldown: 0, delay: 2.6, kind: 'mechdrop', dropDamage: 600, dropRadius: 110, unlocked: true, special: true,
   },
-};
+}, () => T.strikes);
 
 /** What a level of an upgrade costs (parts), and how many levels the modes beside the story hand out for free. */
 export const STRIKE_LEVELS = { costs: [15, 25, 40], free: 4 };
@@ -107,29 +125,31 @@ export const STRIKE_LEVELS = { costs: [15, 25, 40], free: 4 };
 const percent = (per) => `${per > 0 ? '+' : ''}${Math.round(per * 100)}%`;
 /** Each level adds the share `per` of the starting value; at(def, k) gives the fields that change at k times that value. */
 const growth = (trait, per, at) => ({ trait, step: percent(per), at: (def, level) => at(def, 1 + per * level) });
-const lasts = (per) => growth('지속', per, ({ life }, k) => ({ life: life * k }));
-const hits = (per) => growth('화력', per, ({ damage }, k) => ({ damage: damage * k }));
+const widens = (per) => growth('radius', per, ({ radius }, k) => ({ radius: radius * k }));
+const lasts = (per) => growth('life', per, ({ life }, k) => ({ life: life * k }));
+const hits = (per) => growth('power', per, ({ damage }, k) => ({ damage: damage * k }));
 
 /**
  * What upgrades do to each strike: one trait, the one it is picked for. Its job, its penetration and what it is bad at stay, so that
- * none becomes the answer to everything. {trait, step (what the card says a level adds), at(def, level): the fields that change}.
+ * none becomes the answer to everything. {trait (its words: T.growth), step (what the card says a level adds, as its words take it), at(def, level): the fields that change}.
  */
 export const STRIKE_GROWTH = {
-  strafe: growth('대기', -0.12, ({ cooldown }, k) => ({ cooldown: Math.round(cooldown * k) })),
-  cluster: growth('폭', 0.2, ({ width, count, interval }, k) => ({ width: width * k, count: Math.round(count * k), interval: interval / k })), // as dense, as long
-  barrage: growth('지속', 0.2, ({ count }, k) => ({ count: Math.round(count * k) })),
+  strafe: growth('wait', -0.15, ({ cooldown }, k) => ({ cooldown: Math.round(cooldown * k) })),
+  cluster: growth('area', 0.2, ({ spread, count, interval }, k) => ({ spread: spread * Math.sqrt(k), count: Math.round(count * k), interval: interval / k })), // of the area: as dense, as long
+  barrage: growth('life', 0.2, ({ count }, k) => ({ count: Math.round(count * k) })),
   napalm: lasts(0.2),
-  sentry: growth('탄약', 0.25, ({ ammo }, k) => ({ ammo: Math.round(ammo * k) })),
-  shield: lasts(0.25),
-  airstrike: hits(0.2),
+  sentry: growth('power', 0.25, ({ rate, ammo }, k) => ({ rate: rate * k, ammo: Math.round(ammo * k) })), // of the rate: it shoots faster for as long
+  shield: widens(0.2),
+  airstrike: { trait: 'rows', step: '+1', at: ({ rows }, level) => ({ rows: { ...rows, n: rows.n + level } }) },
   railgun: hits(0.25),
   rocketSentry: hits(0.2),
   sunlance: lasts(0.2),
-  emp: growth('반경', 0.12, ({ radius }, k) => ({ radius: radius * k })),
-  stasis: lasts(0.25),
-  resonance: lasts(0.3),
-  resupply: lasts(0.25),
-  squad: { trait: '경기갑', step: '+2대', at: ({ force }, level) => ({ force: { ...force, trooper: force.trooper + 2 * level } }) },
+  emp: widens(0.15),
+  stasis: widens(0.15),
+  resonance: widens(0.15),
+  resupply: widens(0.2),
+  squad: { trait: 'squad', step: '+6', at: ({ force: { trooper, launcher, walker } }, level) => ({ force: { trooper: trooper + 4 * level, launcher: launcher + level, walker: walker + level } }) },
+  wing: { trait: 'craft', step: ['+2', '+4'], at: ({ craft, life }, level) => ({ craft: craft + 2 * level, life: life + 4 * level }) }, // more of them soon run short of targets, so they also stay longer
 };
 
 /** What the first night takes along; whatever else is unlocked waits for the next one. */
@@ -151,7 +171,7 @@ export const STRIKE_RULES = {
   mechPickupRadius: 70,
   allyTick: 0.25, // s between damage ticks on allies standing in friendly fire or the lance
   allyFieldFrac: 0.35, // share of a field's dps that allies take
-  stunRefresh: 0.25, // stun kept on enemies while inside an EMP
+  stunRefresh: 0.25, // stun kept on enemies while inside an EMP (a boss only for the strike's bossHold)
   bare: { levels: 3, mult: 1.5, time: 0.4 }, // inside a resonance area: armour levels lost, damage taken ×; lasts `time` s after leaving
   scorchEvery: 0.1, // s between scorch decals under the lance
   // Turrets: barrels take spinUp / spinDown s, fire once past fireAt of full speed and reach the full rate with it. They swing at
@@ -164,6 +184,21 @@ export const STRIKE_RULES = {
     gun: { ahead: 36, height: 25, bulletSpeed: 1500, spread: 0.05, knock: 30, radius: 4 },
     rocket: { ahead: 11, height: 24, spread: 0.05, knock: 200, radius: 6 },
     light: { ahead: 25, height: 22, bulletSpeed: 1400, spread: 0.07, knock: 20, radius: 4 }, // the town's
+  },
+  // Flying escorts. They come `gap` s apart, take `arrive` s from the ship and `leave` s back. Around the player each keeps its slot:
+  // [angle off the view, distance, height above the eyes], out of the middle of the view; the ring turns after the view at `swing` (1/s)
+  // and comes nearer in `tries` steps where a tower is in its place, `clear` over it at last. spring, damp: how tightly they hold it, at
+  // most `fastest`; drift: share of the player's own speed they take over, eased by `ease` (1/s). radius: room around one, `room`: around
+  // the player's eyes. Targets: the nearest to the player, one in the air counting `airborne` × as far, one that another escort is on
+  // `taken` ×, one within `steep` of right below, whose back is plated, `plated` ×; one that the rounds in the air will see to is left alone
+  // for `passed` s.
+  wing: {
+    gap: 0.35, arrive: 2.8, leave: 4.5, swing: 1.6, clear: 14, tries: 4, radius: 16, room: 55,
+    spring: 9, damp: 5.5, fastest: 1100, drift: 0.8, ease: 5,
+    // one slot for each that upgrades can bring
+    slots: [[0.75, 125, 42], [-0.75, 125, 42], [2.7, 95, 62], [-2.7, 95, 62], [1.6, 120, 78], [-1.6, 120, 78], [1.1, 185, 100], [-1.1, 185, 100], [2.2, 180, 105], [-2.2, 180, 105], [1.65, 215, 130], [-1.65, 215, 130]],
+    airborne: 0.35, taken: 1.7, passed: 0.5, steep: 45, plated: 4, look: 0.12, retarget: 0.4, turnRate: 6, aimTol: 0.16, over: 24,
+    gun: { ahead: 14, below: 11, bulletSpeed: 1500, spread: 0.045, knock: 25, radius: 4 },
   },
   // What a supply station does each second to those inside. repair: share of full armour; rockets, strikes, recall: how many times
   // faster they recharge (its own cooldown does not); boost: cannon damage ×, for `afterglow` s after leaving too

@@ -1,15 +1,15 @@
 // What a landed beacon has called, heard before it is there: guns and whistles of a salvo, engines leaving the ship, the pod's roar,
 // the capacitors and the beam charging.
-import { PLAYER, SHIP, STRIKES } from '../../config/index.js';
+import { PLAYER, SHIP, STRIKE_RULES } from '../../config/index.js';
 import { flightTime } from '../../core/ship.js';
-import { passStarts, salvoSpan } from '../../sim/calls.js';
+import { passStarts, salvoSpan } from '../../sim/salvo.js';
 import { motifOf } from '../motifs.js';
 
 /**
- * @param {{E: object, S: object, at: Function, ship: object, incoming: Function}} ctx engine, SOUND, the voices of the strikes,
- *   the ship's sounds, the whistle of a shell
+ * @param {{E: object, S: object, at: Function, ship: object, incoming: Function, defOf: Function}} ctx engine, SOUND, the voices of the strikes,
+ *   the ship's sounds, the whistle of a shell, a strike's definition by its id
  */
-export function createArrivals({ E, S, at, ship, incoming }) {
+export function createArrivals({ E, S, at, ship, incoming, defOf }) {
   const K = S.strikes;
   // sounds still to come, {at, play(s too late)}: started one by one, so that a long barrage holds no voices for later
   const due = [];
@@ -64,6 +64,7 @@ export function createArrivals({ E, S, at, ship, incoming }) {
       E.tone(v, v.t, 0.05, { freq: 40, type: 'sawtooth', peak: K.empHum, attack: T, slide: 10 });
       E.sample(v, 'arcBuzz', v.t + T * 0.4, { gain: K.empHum, dur: T * 0.6, fadeIn: T * 0.5 });
     },
+    wing: (ev, def, T) => later(E.ac.currentTime + T, () => ship.takeOff(STRIKE_RULES.wing.arrive * 0.5)),
     fire: (ev, def, T) => incoming(...ship.falling(ev.x, ev.y), T, { f0: 1500, f1: 400, gain: S.creatures.whistle * 0.9 }),
     lance(ev, def, T) {
       const v = at(ev.x, ev.y, 'huge', 4, T + 0.5);
@@ -76,7 +77,7 @@ export function createArrivals({ E, S, at, ship, incoming }) {
 
   /** A beacon bites into the ground, says what it is for, and what it summons is heard before it lands. */
   function announce(ev) {
-    const def = STRIKES[ev.id], v = at(ev.x, ev.y, K.beacon.range, 5, 1.3, { occlusion: false });
+    const def = defOf(ev.id), v = at(ev.x, ev.y, K.beacon.range, 5, 1.3, { occlusion: false });
     if (v) {
       E.sample(v, 'beaconLand', v.t, { gain: K.beacon.land });
       E.sample(v, motifOf(ev.id), v.t + K.beacon.after, { gain: K.beacon.motif, vary: 0 });

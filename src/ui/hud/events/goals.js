@@ -1,23 +1,23 @@
 // What the night asks for: buildings and lines to hold, side goals, the way out, the dawn.
 import { DEFENCE } from '../../../config/index.js';
 import { RADIO_RATE } from '../../../config/ui.js';
-import { RADIO_SIDE } from '../../../story/radio.js';
+import { T } from '../../../text/index.js';
 import { dirTo } from '../util.js';
 import { rewardText } from './reward.js';
 
-export function goalEvents({ world, banner, notice, radio, titan, targets }) {
+export function goalEvents({ world, banner, notice, radio }) {
   /** Side objective started / done / failed: the panel shows it (goalpanel.js); here what it gave, and a radio line when the radio is free. */
   function side(ev) {
-    const s = world.sides?.find((o) => o.id === ev.id), name = ev.name || s?.name || '보조 목표', reward = rewardText(ev.reward ?? s?.reward);
+    const s = world.sides?.find((o) => o.id === ev.id), name = ev.name || s?.name || T.hud.marks.side, reward = rewardText(ev.reward ?? s?.reward);
     if (ev.type === 'sideDone' && reward) notice(reward, 'side');
-    radio.react(ev.type, ev, { lines: RADIO_SIDE[ev.type], rate: RADIO_RATE.side, vars: { name } });
+    radio.react(ev.type, ev, { lines: T.radio.side[ev.type], rate: RADIO_RATE.side, vars: { name } });
   }
 
   return {
     sideStart: side, sideDone: side, sideFail: side,
 
     structureDown: (ev) => {
-      const text = `${ev.name || '건물'} 붕괴`;
+      const text = T.hud.events.collapsed(ev.name || T.hud.events.building);
       if (world.defence && ev.kind === 'gate') return notice(text, 'danger'); // the banner is for the whole line (lineFall)
       banner(text, 'danger');
       if (world.defence) radio.once('coreDown');
@@ -27,27 +27,25 @@ export function goalEvents({ world, banner, notice, radio, titan, targets }) {
       banner(`${ev.name} ${share}% · ${dir}`, ev.share > DEFENCE.warnAt.at(-1) ? 'warn' : 'danger');
     },
     lineFall: (ev) => {
-      banner(`${ev.next}으로 후퇴`, 'danger');
+      banner(T.hud.events.lineFall(ev.next), 'danger');
       radio.react('lineFall', ev);
     },
     lineReady: (ev) => {
-      banner('무리가 다시 와요', 'warn');
+      banner(T.hud.events.lineReady, 'warn');
       radio.react('lineReady', ev);
     },
-    truckSafe: () => notice('차량 통과', 'ally'),
-    truckLost: () => notice('차량 파괴', 'danger'),
+    truckSafe: () => notice(T.hud.events.truckSafe, 'ally'),
+    truckLost: () => notice(T.hud.events.truckLost, 'danger'),
 
-    extractCall: () => banner('철수선 요청', 'ally'),
-    extractArrive: () => banner('철수선 도착', 'ally'),
-    extracted: () => banner('철수 완료', 'win'),
-    extractFail: () => banner('철수 실패', 'danger'),
+    extractCall: () => banner(T.hud.events.extractCall, 'ally'),
+    extractArrive: () => banner(T.hud.events.extractArrive, 'ally'),
+    extracted: () => banner(T.hud.events.extracted, 'win'),
+    extractFail: () => banner(T.hud.events.extractFail, 'danger'),
 
-    objectiveMet: () => banner('목표 달성', 'win'),
+    objectiveMet: () => banner(T.hud.events.objectiveMet, 'win'),
     dawn: () => {
-      banner('동이 튼다', 'dawn');
-      titan.cancel(); // nothing new comes any more
-      targets.clearWarning('titan');
+      banner(T.hud.events.dawnNear, 'dawn');
     },
-    missionWon: (ev) => { if (!ev.extracted) banner('동이 텄다', 'win'); }, // an extraction has its own banner
+    missionWon: (ev) => { if (!ev.extracted) banner(T.hud.events.dawn, 'win'); }, // an extraction has its own banner
   };
 }

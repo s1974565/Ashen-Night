@@ -13,6 +13,10 @@ npm test            # rules, maps, old saves, module layers
 npm run headless    # builds, then plays the whole game without a browser
 ```
 
+`play/ashen-night.html` is the build people download. To refresh it: `node build.mjs --min && cp dist/index.html play/ashen-night.html`. Do that once per version, since every copy stays in the history.
+
+Work happens on the `next` branch. `main` gets one commit per version, with the version raised in `package.json` and `src/config/game.js` and the download refreshed.
+
 ## Jump straight in
 
 Add these to the address of the page. They work even for modes that are still locked.
@@ -31,17 +35,20 @@ Every number of the game is in `src/config/`. Change it and build again.
 | What | File | Name |
 |---|---|---|
 | Enemy health, armour, speed, attacks | `enemies.js` | `ENEMIES.<enemy>` |
-| Most enemies alive at once | `enemies.js` | `ENEMY_AI.maxAlive` (from about 2,500 on, raise `capacity.mite` in `visuals.js` too) |
+| Most enemies alive at once | `enemies.js` | `ENEMY_AI.maxAlive` (from about 3,500 on, raise `capacity.mite` in `visuals.js` too) |
 | How many come each night | `missions.js` | `MISSIONS[1]` to `[7]`: `phases`, `pack`, `events` |
 | The last assault | `missions.js`, `swarm.js` | `horde.count`, `HORDE` |
 | Free play | `endless.js` | `ENDLESS` |
 | The two gate modes | `defence.js`, `breach.js`, `missions.js` | `DEFENCE`, `BREACH`, `MISSIONS.defence`, `MISSIONS.breach` |
+| The giant: when it comes, how far off it shows, its strikes | `giant.js` | `GIANT`; its health is `ENEMIES.massif` |
 | Difficulty levels | `game.js` | `DIFFICULTY` |
 | Enemy bases | `swarm.js` | `BASES.sizes` |
 | The player | `game.js` | `PLAYER`; the most one hit may take is in `FAIRNESS` |
 | Main guns | `weapons.js` | `WEAPONS` |
 | Strikes and turrets | `strikes.js` | `STRIKES`, upgrades in `STRIKE_GROWTH` and `STRIKE_LEVELS` |
+| Most allies alive at once | `allies.js` | `ALLY_AI.maxAlive` |
 | Allies, town guns | `allies.js`, `emplacements.js` | `ALLIES`, `MISSION_ALLIES`, `GUN`, `EMPLACEMENTS` |
+| The building of night 2: its health, barricades and guns | `game.js`, `emplacements.js`, `maps.js` | `STRUCTURES`, `STRONGPOINT`, `OBSTACLE_TUNING.wall.styles.barricade` |
 | Prices and rewards | `economy.js`, `missions.js`, `enemies.js`, `sides.js` | `UPGRADES`, `cost`, `reward`, `salvage` |
 | Colours, light, effects, sound | `visuals.js`, `render.js`, `fx.js`, `audio.js` | |
 
@@ -49,7 +56,20 @@ Good to know:
 
 - Armour is a level. A weapon whose `ap` is above the target's `armor` does full damage, an equal one does 65 %, a lower one bounces off.
 - The smallest machine (`mite`) should die to one round of the starting gun on every difficulty. The size of the crowds depends on it.
-- Numbers inside descriptions do not follow the config. Fix the `desc` next to the value as well.
+- Numbers inside descriptions do not follow the config. Fix the text in `src/text/` as well.
+
+## Changing or adding text
+
+Everything the player reads is in `src/text/ko/` and `src/text/en/`: `world.js` (names of things), `hud.js`, `screens.js`, `radio.js` and `story.ink`.
+
+1. Add the same key to both languages. A text with a value in it is a function in both: `wave: (n) => ...`.
+2. Read it where it is shown, as `T.hud.events.wave(3)`, with `T` from `src/text/index.js`. Not at the top of a file: the language can change later.
+3. A new enemy, strike or weapon gets its name and `desc` in `world.js` under its id. The config finds them there, so `STRIKES.napalm.name` works.
+4. In `story.ink`, lines, choices, knots and tags stay in the same order in both languages, or saves would not fit.
+
+The build stops and names the text when one language lacks something. Keep texts short: they have to fit the HUD in both languages. Never save a text or use one as a key.
+
+Try a language without a browser: `GAME_LANGUAGE=en node test/dev-headless.mjs night1`.
 
 ## Saves
 

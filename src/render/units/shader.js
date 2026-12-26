@@ -70,6 +70,7 @@ vec3 unitAnim(vec3 p) {
   else if (aLeg.z > 6.5) p = aPivot + petalTurn(d, atk);
 #else
   if (aLeg.z > 6.5) p = aPivot + petalTurn(d, gate * aLeg.w);
+  else if (aLeg.z > 5.5) p.z += sin(ph) * aAnim.y * w; // tail, segment of a long body: sways as it walks
 #endif
   float h = fract(sin(dot(aPivot, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
   p.xz += aPivot.xz * aPose.z * (0.35 + 0.65 * h);
@@ -171,6 +172,16 @@ const FRAG_EMISSIVE = `
   totalEmissiveRadiance += (uBurning * max(vFx.w, 0.0) * (0.25 + lick) + uBare * max(-vFx.w, 0.0) * (0.4 + 0.6 * (1.0 - facing))) * (1.0 - vFx.z);
 }`;
 
+// How far away the fog takes it to be: from uFar.x on only uFar.y of the way counts, so that what is huge stands out on the horizon.
+const VERT_FOG = `
+#ifdef USE_FOG
+{
+  float fogD = max(length(vFogRay), 1.0), fogK = min(fogD, uFar.x + max(fogD - uFar.x, 0.0) * uFar.y) / fogD;
+  vFogDepth *= fogK;
+  vFogRay *= fogK;
+}
+#endif`;
+
 /** The vertex varyings of lit unit surfaces; animated: with the per-instance attributes. */
 function litVaryings(animated) {
   const scale = '\n#ifdef USE_INSTANCING\nfloat objScale = length(instanceMatrix[0].xyz);\n#else\nfloat objScale = length(modelMatrix[0].xyz);\n#endif';
@@ -202,9 +213,13 @@ export function patchUnit(mat, kind, anim, shared) {
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + FRAG_EMISSIVE);
     }
     let vs = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + body);
+    if (mat.fog) {
+      head += '\nuniform vec2 uFar;\n';
+      vs = vs.replace('#include <fog_vertex>', '#include <fog_vertex>' + VERT_FOG);
+    }
     if (anim === 'ally') vs = vs.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = unitNormal(objectNormal);');
     sh.vertexShader = head + vs;
   };
-  mat.customProgramCacheKey = () => `unit-${kind}-${anim || 'none'}`;
+  mat.customProgramCacheKey = () => `unit-${kind}-${anim || 'none'}-${mat.fog ? 'fog' : 'clear'}`;
   return mat;
 }

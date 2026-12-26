@@ -2,6 +2,7 @@
 import { ENEMIES } from '../../../config/index.js';
 import { WORLD_HUD } from '../../../config/ui.js';
 import { dist } from '../../../core/math.js';
+import { T } from '../../../text/index.js';
 import { CACHE_GAIN } from './reward.js';
 
 const mine = (ev) => !ev.owner || ev.owner === 'player';
@@ -12,7 +13,7 @@ export function playerEvents({ world, banner, notice, radio, arcs, reticle, pick
   function screenHint() {
     if (world.time < nextHint) return;
     nextHint = world.time + WORLD_HUD.screen.repeat;
-    notice('화로를 쏴서 끄세요', 'base');
+    notice(T.hud.events.furnacesFirst, 'base');
   }
 
   /** A shot thrown back by the screen over a large base's core, not by a shell. */
@@ -30,7 +31,7 @@ export function playerEvents({ world, banner, notice, radio, arcs, reticle, pick
     kill: (ev) => {
       if (mine(ev)) reticle.kill(ev, world.time);
       if (!ENEMIES[ev.enemy]?.boss) return;
-      banner(`${ENEMIES[ev.enemy].name} 격파`, 'win');
+      banner(T.hud.events.destroyed(ENEMIES[ev.enemy].name), 'win');
       radio.once(`${ev.enemy}Down`);
     },
     hurt: (ev) => {
@@ -38,18 +39,18 @@ export function playerEvents({ world, banner, notice, radio, arcs, reticle, pick
       if (ev.fromX !== undefined) arcs.add(ev.fromX, ev.fromY, world.time, ev.friendly);
     },
 
-    eject: () => banner('조종사 사출', 'danger'),
-    reinforce: () => banner('증원 기갑 투하', 'ally'),
-    reinforceGain: () => notice('증원 +1', 'ally'),
-    embark: () => banner('기갑 탑승', 'ally'),
+    eject: () => banner(T.hud.events.eject, 'danger'),
+    reinforce: () => banner(T.hud.events.reinforce, 'ally'),
+    reinforceGain: () => notice(T.hud.events.reinforceGain, 'ally'),
+    embark: () => banner(T.hud.events.embark, 'ally'),
 
     picked: (ev) => {
       const name = picks.picked(ev, world.time);
-      if (name) notice(`강화 · ${name}`, 'side');
+      if (name) notice(`${T.hud.picks.picked} · ${name}`, 'side');
     },
     cache: (ev) => {
-      const gain = ev.amount ? CACHE_GAIN[ev.kind](ev.amount, world) : WORLD_HUD.emptyCache[ev.kind];
-      notice(gain ? `보급품 · ${gain}` : '보급품 발견', 'cache');
+      const gain = ev.amount ? CACHE_GAIN[ev.kind](ev.amount, world) : T.hud.events[ev.kind];
+      notice(gain ? T.hud.events.cacheWith(gain) : T.hud.events.cache, 'cache');
       radio.react('cache', ev);
     },
   };

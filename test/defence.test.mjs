@@ -167,14 +167,14 @@ test('one gate down gives up its line: everybody falls back, nothing new comes, 
   assert.deepEqual([w.respawn.x, w.respawn.y], next.rally, 'it lands behind the next line');
   assert.equal(w.beacons.filter((b) => b.id === D.fallBack.cover.strike).length, 3);
   for (const ev of w.events.drain()) seen[ev.type] = ev;
-  assert.deepEqual([seen.lineFall.line, seen.lineFall.next, seen.lineFall.t], [1, next.name, 22]);
+  assert.deepEqual([seen.lineFall.line, seen.lineFall.next, seen.lineFall.t], [1, next.name, D.fallBack.time[0]]);
   const fell = w.time;
   watch(w, 30, (ev) => {
     assert.notEqual(ev.type, 'spawn');
     if (ev.type !== 'lineReady') assert.ok(next.sites.every((s) => s.sealed) || w.defence.phase === 'hold');
     return ev.type === 'lineReady';
   });
-  assert.ok(Math.abs(w.time - fell - 22) < 0.1 && alive >= w.enemies.length);
+  assert.ok(Math.abs(w.time - fell - D.fallBack.time[0]) < 0.1 && alive >= w.enemies.length);
   assert.ok(before.sentries.every((s) => !w.sentries.includes(s)) && next.sentries.every((s) => w.sentries.includes(s)));
   assert.ok(next.sites.every((s) => !s.sealed));
   assert.equal(w.heads, next.heads);

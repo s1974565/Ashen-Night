@@ -1,13 +1,15 @@
 // Friendly strike visuals, each in the colour of its strike: beacons (beacons.js), strike areas, what falls and shines from the ship
 // (fromship.js), bombs, rail, lance, fields (stasis, napalm, resonance, shield, EMP), gun runs and the strike jets.
 import { STRIKES, FX, SHIP } from '../../config/index.js';
-import { clamp, TAU } from '../../core/math.js';
-import { landsAt, passSpeed } from '../../sim/calls.js';
+import { clamp, norm, TAU } from '../../core/math.js';
+import { beaconSpot, throwPoint } from '../../sim/calls.js';
+import { laneHalf, landsAt, passSpeed } from '../../sim/salvo.js';
 import { rgb, rand, count, NO_FLOOR } from './util.js';
 import { createBeacons } from './beacons.js';
 import { MARK } from './marks.js';
 import { DOME } from './domes.js';
 import { colorOf } from './combat.js';
+import { createEscorts } from './escorts.js';
 import { buildJets } from './jets.js';
 import { createFromShip } from './fromship.js';
 import { eachPod } from '../units.js';
@@ -26,17 +28,22 @@ export function* buildStrikes(fx) {
   const ground = fx.ground;
   const em = fx.em;
   const C = { ...fx.C, fireTint: rgb(S.fire.color, X.fire.gain), fireGlow: rgb(S.fire.glowColor) };
-  let shieldFlash = 0;
+  let shieldFlash = 0, barrel = 1, arsenal = STRIKES; // the player's own from the first frame on
   const fromShip = createFromShip(fx);
   const beacons = createBeacons(fx);
-  const jets = yield* buildJets(fx, fromShip);
+  const jets = yield* buildJets(fx, fromShip), escorts = createEscorts(fx, fromShip);
 
-  /** Outline of where a strike lands, by its kind; the ground a scattered salvo can reach gets a bright beating edge to keep out of. */
+  /**
+   * Outline of where a strike lands: a lane with arrows, a file of them for each row of bombs, for what planes fly in to drop, a circle for
+   * the rest; the ground a scattered salvo can reach gets a bright beating edge to keep out of.
+   */
   function strikeArea(def, x, z, dirX, dirY, c, k) {
-    if (def.length) {
-      outline.band(x, z, dirX, dirY, def.length, (def.width || 60) / 2 + (def.splash || 0) * 0.5, c, k, (fx.now * A.slide) % 1);
+    if (def.jet) {
+      const back = def.splash; // the first impact reaches behind the beacon
+      outline.lane(x - dirX * back, z - dirY * back, dirX, dirY, def.length + back, laneHalf(def), c, k, fx.now * A.slide, def.rows);
       return;
     }
+    if (!reachOf(def)) return; // comes to the player, not to the beacon
     const beat = def.spread ? A.gain[0] + A.gain[1] * Math.sin(fx.now * A.pulse * TAU) : 1;
     outline.ring(x, z, reachOf(def), c, k * beat, 1, fx.now * A.turn, def.spread ? A.posts : 0);
   }
@@ -76,6 +83,15 @@ export function* buildStrikes(fx) {
       streaks.glow(px, y, pz, B.glow, c, B.gain);
       streaks.glow(px, y, pz, B.core, C.white, B.gain);
     }
+  }
+
+  /** The ground a ready strike would cover if its beacon were thrown now. */
+  function drawAim(w) {
+    const id = w.call.ready, p = w.player;
+    if (!id) return;
+    const at = throwPoint(p, p.aim, fx.env.aimPoint());
+    const spot = beaconSpot(w, at.x, at.y), [dirX, dirY] = norm(at.x - p.x, at.y - p.y);
+    strikeArea(w.arsenal[id], spot.x, spot.y, dirX, dirY, colorOf(id), A.aim);
   }
 
   function drawBeacons(w) {
@@ -206,7 +222,7 @@ export function* buildStrikes(fx) {
   function empBlast(ev) {
     const E = S.emp, c = colorOf(ev.id);
     const y = ground(ev.x, ev.y);
-    const r = ev.r || E.radius;
+    const r = ev.r;
     transient('shock', ev.x, ev.y, y, r, E.life, c);
     transient('dome', ev.x, ev.y, y, r, E.life * 0.8, c);
     flash(ev.x, y + 30, ev.y, r * E.flash, c, 1.6, 0.2);
@@ -214,12 +230,16 @@ export function* buildStrikes(fx) {
     lights.pulse(ev.x, y + 50, ev.y, STRIKES[ev.id].color, E.light, r * 2.5, 0.6);
   }
 
-  /** One round of a gun run: a tracer line from the plane, sparks and a puff of dust where it lands. */
+  /** One round of a gun run: a tracer line from a gun of the plane, sparks and a puff of dust where it lands. */
   function strafeHit(ev) {
     const G = S.strafe, c = colorOf(ev.id);
     const y = ground(ev.x, ev.y);
-    const j = jets.nearest(ev.x, ev.y);
-    const sx = j ? j.x : ev.x - G.fallback, sy = j ? j.y : y + S.jet.altitude, sz = j ? j.z : ev.y;
+    const j = jets.nearest(ev.x, ev.y, STRIKES[ev.id].jet.craft);
+    let sx = ev.x - G.fallback, sy = y + S.jet.altitude, sz = ev.y;
+    if (j) {
+      const { x0, y0, x1, y1 } = j.run, [dx, dz] = norm(x1 - x0, y1 - y0), side = (barrel = -barrel) * G.guns * S.jet.scale; // its guns take turns
+      sx = j.x - dz * side; sy = j.y; sz = j.z + dx * side;
+    }
     transient('line', ev.x, ev.y, y + 2, sy, G.life, c, sx, sz);
     sparkBurst(ev.x, y + 2, ev.y, count(G.sparks * em, 2), G.sparkSpeed, c, 0.4, 0.9, 700, 0.04, y + 0.5);
     if (j) flash(sx, sy - 4, sz, G.muzzle, c, 2, 0.05);
@@ -238,14 +258,14 @@ export function* buildStrikes(fx) {
     explosion: shellTrail,
     rail: railHit,
     emp: empBlast,
-    shieldUp: (ev) => transient('shock', ev.x, ev.y, ground(ev.x, ev.y), ev.r || STRIKES.shield.radius, 0.6, colorOf(ev.id)),
+    shieldUp: (ev) => transient('shock', ev.x, ev.y, ground(ev.x, ev.y), ev.r, 0.6, colorOf(ev.id)),
     shieldHit: () => { shieldFlash = S.shield.hitFlash; },
     beacon: (ev) => {
-      const def = STRIKES[ev.id];
+      const def = arsenal[ev.id];
       beacons.land(ev, def, colorOf(ev.id));
       if (def.jet) jets.launch(ev, def);
     },
-    jet: (ev) => jets.begin(ev),
+    jet: (ev) => jets.begin(ev, arsenal[ev.id]),
     strafe: strafeHit,
     pod: podLanding,
   };
@@ -255,10 +275,13 @@ export function* buildStrikes(fx) {
     /** Draws beacons, salvos and fields; flies the jets. */
     draw(w, dt) {
       shieldFlash = Math.max(0, shieldFlash - dt);
+      ({ arsenal } = w);
       fromShip.begin(w, dt);
+      drawAim(w);
       drawBeacons(w);
       drawFields(w, dt);
       jets.update(dt, fx.now);
+      escorts.draw(w);
     },
     dispose() { jets.dispose(); },
   };

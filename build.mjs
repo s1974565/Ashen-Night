@@ -1,7 +1,9 @@
-// Build: compile the ink story, bundle src/app/main.js with esbuild, inline into one HTML file. usage: node build.mjs [--min]
+// Build: compile the ink story of every language, bundle src/app/main.js with esbuild, inline into one HTML file. usage: node build.mjs [--min]
 import fs from 'node:fs';
 import { Compiler } from 'inkjs/compiler/Compiler';
 import { bundle, inline } from './bundle.mjs';
+import { TABLES } from './src/text/index.js';
+import { sameInAll, storyShape, tableShape } from './languages.mjs';
 
 /** esbuild plugin: `import … from '<name>'` gives what make() returns ({ contents, loader }) instead of a file. */
 const generated = (name, make) => ({
@@ -12,20 +14,30 @@ const generated = (name, make) => ({
   },
 });
 
-function compileStory() {
-  const compiler = new Compiler(fs.readFileSync('src/story/story.ink', 'utf8'));
+const LANGUAGES = Object.keys(TABLES);
+
+function compileInk(file) {
+  const compiler = new Compiler(fs.readFileSync(file, 'utf8'));
   const story = compiler.Compile();
-  if (compiler.errors.length) throw new Error('ink errors:\n' + compiler.errors.join('\n'));
-  if (compiler.warnings.length) console.warn('ink warnings:\n' + compiler.warnings.join('\n'));
-  return { contents: `export default ${JSON.stringify(story.ToJson())};`, loader: 'js' };
+  if (compiler.errors.length) throw new Error(`ink errors in ${file}:\n${compiler.errors.join('\n')}`);
+  if (compiler.warnings.length) console.warn(`ink warnings in ${file}:\n${compiler.warnings.join('\n')}`);
+  return JSON.parse(story.ToJson());
+}
+
+/** {language: compiled story}. A save is good in every language, so all stories have to be built alike. */
+function compileStories() {
+  const stories = Object.fromEntries(LANGUAGES.map((id) => [id, compileInk(`src/text/${id}/story.ink`)]));
+  sameInAll(stories, storyShape, 'story.ink');
+  return { contents: `export default ${JSON.stringify(stories)};`, loader: 'js' };
 }
 
 /** src/audio/worker.js bundled on its own, as text the page can open a Worker from. */
 const bundleWorker = async () => ({ contents: await bundle('src/audio/worker.js', { minify: true }), loader: 'text' });
 
+sameInAll(TABLES, tableShape, 'words');
 const js = await bundle('src/app/main.js', {
   minify: process.argv.includes('--min'),
-  plugins: [generated('story-json', compileStory), generated('sound-worker', bundleWorker)],
+  plugins: [generated('story-json', compileStories), generated('sound-worker', bundleWorker)],
 });
 const html = inline(fs.readFileSync('src/ui/page.html', 'utf8'), js);
 fs.mkdirSync('dist', { recursive: true });

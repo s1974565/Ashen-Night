@@ -3,12 +3,6 @@
 /** 2D canvases are drawn at the screen's pixel density up to this. */
 export const MAX_DPR = 2;
 
-/** Korean labels for zone kinds (catalog ZONE_KINDS), shown on maps and in the zone popup. */
-export const ZONE_LABELS = {
-  outpost: '전초기지', village: '마을', town: '읍내', city: '도시', industrial: '공업 지대', farmstead: '농가', mining: '광산촌',
-  ruins: '폐허', forest: '숲', lake: '호수', river: '강', field: '들판', canyon: '협곡', hill: '언덕', wasteland: '황무지',
-};
-
 /** Static map drawing (preview and radar layer). Colours are [r, g, b] per SURFACE id name. */
 export const MAPVIEW = {
   surface: {
@@ -71,13 +65,6 @@ export const MAPVIEW = {
   frontier: { color: 'rgba(255,138,74,0.55)', dash: [4, 6], width: 1 }, // how far north the player's side gets
 };
 
-/** How a base of each size is taken, in a few words: maps, their legends and the notice of a base that was found. */
-export const BASE_GUIDE = {
-  small: '핵을 바로 쏘세요',
-  medium: '뒤로 돌아가 치세요',
-  large: '화로 셋부터 끄세요',
-};
-
 /** Radar static layer. */
 export const RADAR_MAP = {
   pxPerUnit: 0.16, // offscreen layer resolution: what the radar shows (size / 2 / range) on a 2x screen
@@ -112,13 +99,6 @@ export const RECORDS = {
 /** Setup screen of the walled battles (the three-line defence and the breakthrough). */
 export const WALLED_SETUP = { difficulty: 'normal', previewPx: 372 };
 
-/** What the title screen says of the modes beside the story (MISSIONS ids, in this order). */
-export const MODE_LINES = {
-  defence: '관문에서 새벽까지 버티기',
-  breach: '적 방어벽 셋 돌파하기',
-  skirmish: '고른 땅에서 끝없는 밤',
-};
-
 /** HUD reactions to world events. */
 export const WORLD_HUD = {
   zone: { life: 3.4, repeat: 45 }, // popup seconds (page.html @keyframes zonein); the same zone does not pop again within `repeat` s
@@ -126,8 +106,7 @@ export const WORLD_HUD = {
   rally: { h: 60 }, // height of the mark to fall back to
   screen: { h: 175, repeat: 14 }, // height of the label over a gate of the swarm's; s between two hints that its furnaces have to go out
   // warnings within range; extra s after t; default t; label height; how near an event ends a warning
-  danger: { range: 900, life: 0.4, tankT: 2, lightningT: 1.5, tankH: 40, flankT: 3.5, burrowT: 2, assaultH: 60, titanH: 160, clearRange: 40 },
-  emptyCache: { medkit: '수리 키트', intel: '정보' }, // what the notice names when a cache had nothing to mend or to shorten
+  danger: { range: 900, life: 0.4, tankT: 2, lightningT: 1.5, tankH: 40, flankT: 3.5, burrowT: 2, assaultH: 60, clearRange: 40 },
   tall: { from: 40, climb: 0.3 }, // the boss's marker stands at most this high, plus this much per unit of distance (then its head is in view)
 };
 
@@ -161,7 +140,7 @@ export const TARGETS = {
   thorn: { color: 'garrison', blip: 3, shape: 'triangle' },
   mine: { color: 'garrison', blip: 1.6, shape: 'dot' },
   danger: { color: 'danger', blip: 5, shape: 'triangle', edge: true, urgent: true },
-  titan: { color: 'big', blip: 7.5, edge: true, far: true, urgent: true }, // where the giant will walk in
+  titan: { color: 'big', blip: 7.5, edge: true, far: true, urgent: true }, // the giant while it is still beyond the border
 };
 
 /**
@@ -176,7 +155,7 @@ export const APPROACH_UI = {
 /** Target pips on the compass strip: height and half size (px); band: height of an approach there per px of its rim width. */
 export const COMPASS_PIP = { y: 5.5, r: 4, band: 0.66 };
 /** Targets on the held map: size against the radar's, name labels, and the ring a pack's side is drawn on around the player (px). */
-export const TAC_LABEL = { blip: 1.2, gap: 14, font: '600 11px Pretendard, "Noto Sans KR", sans-serif', packRing: 26 };
+export const TAC_LABEL = { blip: 1.2, gap: 14, font: '600 11px Pretendard, "Noto Sans KR", sans-serif', packRing: 26, edge: 10 };
 
 /** Swarm bases: how near the player sees a base's label in the world, its height while the core is unknown. */
 export const BASE_UI = { near: 1100, height: 120 };
@@ -193,24 +172,12 @@ export const DAWN_UI = { markLast: 12 };
 export const TITAN_UI = { title: 6 };
 
 /**
- * The warnings of a hurt player, one entry per stage of HEALTH_STAGES (ui/hud/health.js): the word beside the bar by mode, and beat: s of
- * one slow swell of the red edge (none: it stands still; never under 0.65). In the last stage the word also stands large over the
- * strikes, with the advice that fits. How far the red reaches is painted in page.html .hud-edge.
+ * The warnings of a hurt player, one entry per stage of HEALTH_STAGES (ui/hud/health.js; the words: T.hud.health). beat: s of one slow
+ * swell of the red edge (none: it stands still; never under 0.65). In the last stage the word beside the bar also stands large over
+ * the strikes, with the advice that fits. How far the red reaches is painted in page.html .hud-edge.
  */
 export const HEALTH_ALERT = {
-  stages: [
-    { mech: '장갑 손상', pilot: '부상' },
-    { mech: '장갑 부족', pilot: '중상', beat: 1.9 },
-    { mech: '장갑 위험', pilot: '치명상', beat: 1 },
-  ],
-  advice: {
-    served: '원 안에 머무르세요',
-    station: '보급 기지로 가세요',
-    call: '보급 기지를 부르세요',
-    recall: '기갑을 부르세요',
-    board: '기갑에 타세요',
-    hide: '물러나서 숨으세요',
-  },
+  stages: [{}, { beat: 1.9 }, { beat: 1 }],
 };
 
 /** Seconds the hint about a newly learned ability stays (story/radio.js ABILITY_HINTS). */
@@ -256,12 +223,13 @@ export const RETICLE = {
   // kills less than `window` s apart count up; shown from `min`, at most every `step` s a new number, fades after `life`
   streak: { window: 1.6, min: 3, life: 1.3, step: 0.2 },
   arc: { r: 31, span: 96 }, // gauge radius (px) and arc length (degrees) beside the crosshair
+  cellGap: 4, // between two rounds of the magazine's, % of its length
 };
 
 /** Turrets, the supply station and the machine squad: rows of the panel over the armour bar, heights of the world marks, line of a loss. */
 export const SUPPORT_UI = {
   maxTurrets: 4,
-  ending: { ammo: 0.15, hp: 0.35 }, // shares of its rounds and of its armour from which a turret's row warns
+  ending: { ammo: 0.15, hp: 0.35, escort: 3 }, // shares of its rounds and of its armour from which a turret's row warns; s left of the escorts'
   postNear: 900, // a settlement's gun has a label in the world from here
   turretHeight: 62,
   stationHeight: 70,
@@ -282,6 +250,16 @@ export const OBJECTIVE_UI = {
   extractRadius: 160, // fallback landing-zone radius when world.extract.r is missing
 };
 
+/**
+ * The gauge over the crosshair while the player stands in a place that fills (ui/hud/hold.js). life: s it stays once the place is finished or
+ * lost, and after the player has left it (from minShare on); settle: s a pause has to last, or to be over, before the gauge turns.
+ */
+export const HOLD_UI = {
+  life: { over: 1.8, left: 3 },
+  minShare: 0.05,
+  settle: 0.25,
+};
+
 /** Perk pick cards during free-play breathers. */
 export const PICKS_UI = {
   pickedLife: 1.3, // s the chosen card lingers before the row closes
@@ -298,42 +276,21 @@ export const SCREENS = {
   speaker: '#ffb347', // name colour of a speaker without one of their own
 };
 
+/** Results sheet: its width (CSS px), and ms its figures take to build up (page.html @keyframes fill). */
+export const RESULTS_UI = { width: 860, build: 900 };
+
 /** Performance log (core/perf.js) and its display (ui/perf.js). */
 export const PERF = {
   sections: ['sim', 'render', 'ui', 'audio'], // CPU parts of a frame
-  sectionLabels: { sim: '계산', render: '그리기 준비', ui: '화면 표시', audio: '소리' },
   window: 10, // s of play that the averages cover
   frames: 2560, // ring size: the window at 240 Hz and a little more
   // a hitch: a frame longer than `min` ms and `ratio` × the recent usual one (moves `follow` of the way per frame); `keep` latest are listed
   hitch: { min: 34, ratio: 1.8, follow: 0.05, keep: 12 },
   refresh: 500, // ms between updates of the display
-  // what a frame with a hitch is called in the report: the last of these events in it (world.events types)
-  notes: { explosion: '폭발', beacon: '신호기', jet: '전투기', rail: '궤도 포격', emp: '전자기 폭발', field: '장판', collapse: '건물 붕괴',
-    wave: '적 무리', assault: '적 대공세', bossArrive: '거대 개체 등장', summon: '적 소환', extractArrive: '철수선 도착', embark: '기갑 탑승', eject: '사출',
-    truckLost: '차량 폭발', structureDown: '건물 파괴', lineFall: '방어선 후퇴', lineBreak: '방어벽 붕괴', furnaceDown: '화로 폭발', coreBared: '기지 막 걷힘',
-    lightning: '번개', picksOffer: '강화 선택',
-    pack: '적 무리', raid: '기지 습격', baseAlert: '기지 발견', baseDown: '기지 파괴', dawn: '동틀 녘', titanWarn: '산괴 예고', titanLeave: '산괴 떠남' },
 };
 
-/** Loading screen: seconds per tip and the tips themselves. */
+/** Loading screen: the tips of T.screens.loading go round. */
 export const LOADING_SCREEN = {
   ash: 14, // drifting flakes behind the text (page.html .load-ash)
-  tipEvery: 6,
-  tips: [
-    '붉은 표시가 다 차기 전에 벗어나세요.',
-    '호박색 조준 표시는 약한 곳을 맞혔다는 뜻이에요.',
-    '탄이 튕기면 뒤쪽이나 빛나는 곳을 노리세요.',
-    '껍데기가 두꺼운 적은 로켓으로 깨세요.',
-    '돌진하는 동안은 잠깐 무적이에요.',
-    '폭격 코드는 걷고 쏘면서도 입력돼요.',
-    '신호기는 무리가 닿기 전에 멀리 던지세요.',
-    '연료 탱크를 쏘면 크게 터져요.',
-    '기갑을 잃어도 버티면 다시 부를 수 있어요.',
-    '보급 기지 원 안에 서면 장갑이 고쳐져요.',
-    '마을 방어포 곁에서 싸우면 수월해요.',
-    '마을 안쪽에 보급 상자가 숨어 있어요.',
-    '주황색 막 너머 화로를 쏘면 막이 꺼져요.',
-    '레이더 가장자리 표시가 다음 무리의 방향이에요.',
-    '기지와 보조 목표가 부품을 많이 줘요.',
-  ],
+  tipEvery: 6, // s
 };

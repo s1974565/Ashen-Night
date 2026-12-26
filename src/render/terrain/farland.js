@@ -22,17 +22,32 @@ function farProfile(style, x, y) {
   return Math.pow(ridged(x * s * 0.8, y * s * 0.8, 39, 3), 1.6) * 0.6 + fbm(x * s, y * s, 41, 3) * 0.4;
 }
 
+/** The valleys beyond the map's passes, each with the height of its floor (that of the grid's edge where it leaves it): (x, y, height) -> the height with them cut in. */
+function valleyCutter(passes, hAt, { x0, y0, x1, y1 }) {
+  const V = F.valley, valleys = passes.map(({ x, y, dx, dy }) => {
+    const out = Math.min(...[[x0, x1, x, dx], [y0, y1, y, dy]].map(([from, to, at, d]) => (d ? ((d > 0 ? to : from) - at) / d : Infinity)));
+    return { x, y, dx, dy, floor: hAt(x + dx * out, y + dy * out) };
+  });
+  return (x, y, height) => {
+    for (const v of valleys) {
+      const ex = x - v.x, ey = y - v.y;
+      if (ex * v.dx + ey * v.dy > 0) height = lerp(Math.min(v.floor, height), height, smoothstep(V.half, V.side, Math.abs(ex * v.dy - ey * v.dx)));
+    }
+    return height;
+  };
+}
+
 /**
  * Height of the land at (x, y): the height grid inside it, and beyond it the grid's edge height rising into the biome's far
- * relief over F.edgeBlend, then climbing into a last ridge that meets the sky's mountain rings.
+ * relief over F.edgeBlend, then climbing into a last ridge that meets the sky's mountain rings. passes: map.passes, open to the horizon.
  */
-export function farHeightFn(grid, hAt, look) {
-  const { amp, style } = look.B.relief, { x0, y0, x1, y1 } = gridBounds(grid);
+export function farHeightFn(grid, hAt, look, passes = []) {
+  const { amp, style } = look.B.relief, bounds = gridBounds(grid), { x0, y0, x1, y1 } = bounds, cut = valleyCutter(passes, hAt, bounds);
   return (x, y) => {
     const bx = clamp(x, x0, x1), by = clamp(y, y0, y1), d = Math.hypot(x - bx, y - by), edge = hAt(bx, by);
     if (d <= 0) return edge;
     const relief = amp * farProfile(style, x, y) * (1 + smoothstep(F.reach * 0.5, F.reach, d) * F.rise) + smoothstep(F.reach * 0.6, F.reach, d) * amp * 0.25;
-    return lerp(edge, Math.max(edge * 0.6, relief), smoothstep(0, F.edgeBlend, d));
+    return cut(x, y, lerp(edge, Math.max(edge * 0.6, relief), smoothstep(0, F.edgeBlend, d)));
   };
 }
 

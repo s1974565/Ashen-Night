@@ -60,7 +60,7 @@ const ON_FLAT = {
     for (let i = 0; i < 8; i++) S.at(duration * (0.4 + i * 0.08), () => S.boom(...S.ahead(600 + i * 20, -100 + i * 50), 85));
     S.sendAt(duration - 0.25, 'rail', ...S.ahead(550, 250), { id: 'railgun' });
     const [x0, y0] = S.ahead(700, -600), [x1, y1] = S.ahead(600, 700);
-    S.sendAt(duration - 0.8, 'jet', x0, y0, { x0, y0, x1, y1, dur: 1.6 });
+    S.sendAt(duration - 0.8, 'jet', x0, y0, { id: 'strafe', pass: 0, x0, y0, x1, y1, dur: 1.6, lead: 0 });
     for (let i = 0; i < 5; i++) S.sendAt(duration - 0.3 + i * 0.05, 'strafe', ...S.ahead(600, -50 + i * 30), { id: 'strafe' });
     S.sendAt(duration - 0.3, 'emp', ...S.ahead(450, -350), { id: 'emp', r: 200 });
     S.at(duration - 0.05, () => S.boom(...S.ahead(450, 100), 140));
@@ -142,7 +142,7 @@ const ON_FLAT = {
     const { world } = S, [ex, ey] = S.ahead(450, -100), [bx, by] = S.ahead(250, 170);
     world.extract = { x: ex, y: ey, r: 120, t: 10, total: 30, state: 'boarding' };
     world.sides = [{ id: 1, kind: 'beacon', name: 'x', x: bx, y: by, r: 90, state: 'active', progress: 0.6 }];
-    for (let k = 0; k < 6; k++) S.sendAt(T0 + 0.2 + k * 0.05, 'kill', ...S.ahead(200, 70 + k * 8), { enemy: 'mite', radius: 13, crit: true });
+    for (let k = 0; k < 6; k++) S.sendAt(T0 + 0.2 + k * 0.05, 'kill', ...S.ahead(200, 70 + k * 8), { enemy: 'mite', radius: 13, crit: true, kx: 0, ky: 0 });
   },
 };
 

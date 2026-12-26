@@ -2,7 +2,9 @@
 // the ground is (x, z). Shared by what draws and what sounds; the simulation does not know the ship.
 import { SHIP } from '../config/ship.js';
 import { OPENING } from '../config/opening.js';
-import { angleDiff, lerp } from './math.js';
+import { STRIKE_RULES } from '../config/strikes.js';
+import { hermite } from './curve.js';
+import { angleDiff, clamp, lerp } from './math.js';
 
 const ships = new WeakMap();
 
@@ -54,4 +56,32 @@ export function onWay(kind, from, x, y, z, u, out) {
   out.dy = lerp(my - from.y, y - my, u);
   out.dz = lerp(mz - from.z, z - mz, u);
   return out;
+}
+
+const { arrive: ARRIVE, leave: LEAVE } = STRIKE_RULES.wing, E = SHIP.escorts;
+const way = {}; // scratch: the curve of an escort
+
+/**
+ * Where a flying escort (sim/wing.js) is, `ago` s back, written to out with its velocity (dx, dy, dz): on its way from the hangar to its slot, there, or on
+ * its way home. False while it is aboard.
+ */
+export function escortAt(ship, c, out, ago = 0) {
+  const t = c.t - ago, coming = c.phase === 'arrive';
+  if (coming && t < 0) return false;
+  if (!coming && (c.phase === 'hover' || t < 0)) {
+    out.x = c.x - c.vx * ago; out.y = c.z - c.vz * ago; out.z = c.y - c.vy * ago;
+    out.dx = c.vx; out.dy = c.vz; out.dz = c.vy;
+    return true;
+  }
+  const [door] = ship.ports.hangar, ox = Math.sin(ship.yaw), oz = Math.cos(ship.yaw); // out of the hangar, over the ship's near flank
+  if (coming) {
+    way.x0 = door.x; way.y0 = door.y; way.z0 = door.z; way.vx0 = ox * E.kick; way.vy0 = -E.kick * E.dive; way.vz0 = oz * E.kick;
+    way.x1 = c.x; way.y1 = c.z; way.z1 = c.y; way.vx1 = c.vx; way.vy1 = c.vz; way.vz1 = c.vy;
+  } else {
+    way.x0 = c.x; way.y0 = c.z; way.z0 = c.y; way.vx0 = c.vx; way.vy0 = c.vz; way.vz0 = c.vy;
+    way.x1 = door.x; way.y1 = door.y; way.z1 = door.z; way.vx1 = -ox * E.homeSpeed; way.vy1 = 0; way.vz1 = -oz * E.homeSpeed;
+  }
+  way.T = coming ? ARRIVE : LEAVE;
+  hermite(way, clamp(t / way.T, 0, 1), out);
+  return true;
 }

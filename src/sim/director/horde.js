@@ -6,6 +6,12 @@ import { quicken } from '../calls.js';
 import { startAssault } from './assault.js';
 
 /**
+ * When dawn breaks: at a set time, or so long after the night's objective is met (world.metAt) that its last horde has come; later by
+ * what held that up (world.held).
+ */
+export const dawnAt = (world) => world.held + (world.mission.duration || (world.metAt ?? Infinity) + HORDE.rest + HORDE.lead);
+
+/**
  * Announce it: the ship makes every strike ready, for this is what they are for.
  * world.horde: {wave (1 is the mass), of, t (s to the next wave), count, mix} while it is on.
  */

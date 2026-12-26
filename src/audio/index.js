@@ -1,5 +1,5 @@
 // Audio entry: builds the engine, the sound bank and every domain module on the first user gesture, routes events,
-// and runs the per-frame world listener (space, swarm, mech, squad, turrets, supply station, gates, extraction,
+// and runs the per-frame world listener (space, swarm, mech, squad, turrets, supply station, escorts, gates, extraction,
 // fields, convoy, ambience, adaptive score).
 import { SOUND } from '../config/audio.js';
 import { clamp } from '../core/math.js';
@@ -16,6 +16,7 @@ import { createMech } from './mech.js';
 import { createSquad } from './squad.js';
 import { createTurrets } from './turret.js';
 import { createStation } from './station.js';
+import { createEscorts } from './escorts.js';
 import { createGates } from './gates.js';
 import { createBases } from './bases.js';
 import { createMission } from './mission.js';
@@ -26,7 +27,7 @@ import { createUi } from './ui.js';
 
 /** The modules with loops or sounds still to come, in the order they are cleared. */
 const LASTING = [
-  'ambience', 'strikes', 'world', 'mech', 'opening', 'squad', 'turrets', 'station', 'gates', 'mission', 'creatures', 'weapons',
+  'ambience', 'strikes', 'world', 'mech', 'opening', 'squad', 'turrets', 'station', 'escorts', 'gates', 'mission', 'creatures', 'weapons',
 ];
 
 /** Opens a render worker from its bundled source; null where the browser has none or refuses it. */
@@ -83,6 +84,7 @@ export function createAudio(opts = {}) {
       squad,
       turrets: createTurrets({ E, S: SOUND }),
       station: createStation({ E, S: SOUND }),
+      escorts: createEscorts({ E, S: SOUND }),
       gates: createGates({ E, S: SOUND }),
       bases: createBases({ E, S: SOUND }),
       mission: createMission({ E, S: SOUND, music, radio: squad.radio }),
@@ -178,6 +180,7 @@ export function createAudio(opts = {}) {
     mods.squad.update(w, dt);
     mods.turrets.update(w);
     mods.station.update(w);
+    mods.escorts.update(w);
     mods.gates.update(w);
     mods.mission.update(w, dt);
     mods.strikes.update(w);

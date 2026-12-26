@@ -1,6 +1,4 @@
-// Called-in support: the beacon whistling through the air and biting into the ground, 등대 firing and dropping it high above,
-// what is coming (shell whistles, pod re-entry roar, railgun capacitor whine), doppler jet flybys with their gun runs and bomb
-// whistles, the railgun crack, EMP, napalm, stasis, shields, the lance, and the persistent sound of every active field.
+import { STRIKES } from '../config/index.js';
 import { createArrivals } from './strikes/arrivals.js';
 import { createBeacons } from './strikes/beacons.js';
 import { createFields } from './strikes/fields.js';
@@ -15,13 +13,16 @@ export { STRIKE_SAMPLES } from './strikes/samples.js';
  */
 export function createStrikes({ E, S, blast, incoming }) {
   const K = S.strikes;
+  let arsenal = STRIKES; // the player's own, upgrades and all, from the first update on
+  const defOf = (id) => arsenal[id];
   const at = placedVoices(E, S, { er: 0.4 });
   const ship = createShipSounds({ E, S, at });
-  const arrivals = createArrivals({ E, S, at, ship, incoming });
+  const arrivals = createArrivals({ E, S, at, ship, incoming, defOf });
   const beacons = createBeacons({ E, S, at }), fields = createFields({ E, S, at });
 
   return {
     update(world) {
+      ({ arsenal } = world);
       ship.follow(world);
       arrivals.tend();
       beacons.follow(world.beacons);
@@ -37,7 +38,7 @@ export function createStrikes({ E, S, blast, incoming }) {
     on: {
       ...arrivals.on,
       ...fields.on,
-      jet: createFlyby({ E, S, at, incoming }),
+      jet: createFlyby({ E, S, at, incoming, defOf }),
       throw() {
         const v = E.voice({ prio: 4, len: 0.4 });
         if (!v) return;

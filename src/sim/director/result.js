@@ -14,7 +14,7 @@ export function extractMult(world) {
 
 /** Seconds survived plus kills plus side objectives and bases: the free-play score (× the extraction bonus once extracted). */
 export function endlessScore(world) {
-  const base = world.stats.kills + Math.floor(world.time) + world.stats.sideScore
+  const base = Math.round(world.stats.kills * (world.mission.worth ?? 1)) + Math.floor(world.time) + world.stats.sideScore
     + (world.defence ? defenceBonus(world) : 0) + (world.breach ? breachBonus(world) : 0);
   return extracted(world) ? Math.round(base * extractMult(world)) : base;
 }

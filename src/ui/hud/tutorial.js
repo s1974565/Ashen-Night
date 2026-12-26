@@ -1,29 +1,32 @@
-// Hints over the strike tray, one at a time: on the first night each until the player has done what it asks (story/radio.js TUTORIAL),
-// on later ones how to use what the mech has just learned (ABILITY_HINTS), once ever.
+// Hints over the strike tray, one at a time: on the first night each until the player has done what it asks (story/radio.js TUTORIAL_DONE),
+// on later ones how to use what the mech has just learned (T.radio.abilityHints), once ever.
 import { GAME, STRIKES } from '../../config/index.js';
 import { ABILITY_HINT_LIFE, RECORDS, TUTORIAL_LOOK } from '../../config/ui.js';
 import { angleDiff } from '../../core/math.js';
 import { load, store } from '../../core/storage.js';
-import { ABILITY_HINTS, TUTORIAL, TUTORIAL_STRIKE } from '../../story/radio.js';
+import { TUTORIAL_DONE, TUTORIAL_STRIKE } from '../../story/radio.js';
+import { T } from '../../text/index.js';
 import { codeText, h, createDiff } from '../dom.js';
 import { isStoryNight } from './util.js';
 
 const EVENT_DONE = { shot: 'shot', jump: 'jumped', codeOk: 'codeOk', throw: 'thrown' };
 const TAUGHT = GAME.saveKey + RECORDS.taughtKey;
 
+// A hint: { html, done(state), shown() }.
+
 /** The first night's lessons, with a strike that is along tonight. */
 function lessons({ call: { loadout } }) {
-  const { name, code } = STRIKES[loadout.includes(TUTORIAL_STRIKE) ? TUTORIAL_STRIKE : loadout[0] ?? TUTORIAL_STRIKE];
-  const fill = { strike: name, code: codeText(code).split(' ').map((arrow) => `<kbd>${arrow}</kbd>`).join('') };
-  return TUTORIAL.map(({ text, done }) => ({ html: text.replace(/\{(\w+)\}/g, (_, key) => fill[key]), done }));
+  const strike = STRIKES[loadout.includes(TUTORIAL_STRIKE) ? TUTORIAL_STRIKE : loadout[0] ?? TUTORIAL_STRIKE];
+  const code = codeText(strike.code).split(' ').map((arrow) => `<kbd>${arrow}</kbd>`).join('');
+  return TUTORIAL_DONE.map((done, i) => ({ html: T.radio.tutorial[i].replace('{strike}', strike.name).replace('{code}', code), done }));
 }
 
 /** Abilities whose hint nobody has seen yet, on a night of the story. */
 function newAbilities(world) {
   if (!isStoryNight(world)) return [];
   const taught = load(TAUGHT) ?? [];
-  return Object.keys(ABILITY_HINTS).filter((id) => world.abilities.has(id) && !taught.includes(id)).map((id) => ({
-    html: ABILITY_HINTS[id],
+  return Object.keys(T.radio.abilityHints).filter((id) => world.abilities.has(id) && !taught.includes(id)).map((id) => ({
+    html: T.radio.abilityHints[id],
     done: (s) => s.time > s.shownAt + ABILITY_HINT_LIFE,
     shown: () => { taught.push(id); store(TAUGHT, taught); },
   }));
@@ -43,8 +46,8 @@ export function createTutorial(world) {
   function show(hint) {
     el.classList.toggle('hidden', !hint);
     if (!hint) return;
-    s.shownAt = world.time;
     el.innerHTML = hint.html;
+    s.shownAt = world.time;
     hint.shown?.();
   }
   return {

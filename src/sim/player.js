@@ -3,13 +3,13 @@ import { PLAYER, FAIRNESS, SURFACE, DESTRUCTION, ENEMIES, OPENING } from '../con
 import { clamp, norm, approach, dist2 } from '../core/math.js';
 import { OPENING_TIME, dropCue } from '../core/opening.js';
 import { blowShell, explode, wreckObstacle } from './combat.js';
-import { fire, launchSalvo, queueSalvo } from './player/guns.js';
+import { feedMagazine, fillMagazine, fire, launchSalvo, loaded, queueSalvo } from './player/guns.js';
 import { isLow, moveFeet, reach, setDown, takeOff } from './player/jump.js';
 import { heldAtFrontier } from './sites.js';
 import { resolveObstacles, terrainSpeed, surfaceAt, stepMaterial, crushObstacles } from './terrain.js';
 
 export function createPlayer(x, y, world) {
-  return {
+  const p = {
     mode: 'mech', x, y, vx: 0, vy: 0, aim: 0,
     // feet above the ground, the obstacle they stand on, s a pressed jump still counts (player/jump.js)
     z: 0, vz: 0, air: false, perch: null, jumpT: 0, boosted: false, slamCd: 0,
@@ -17,10 +17,13 @@ export function createPlayer(x, y, world) {
     hp: world.mechMaxHp, maxHp: world.mechMaxHp,
     iframes: 0, regenTimer: 0,
     dashT: 0, dashCd: 0, dashX: 0, dashY: 0,
-    fireCd: 0, side: 1, rocketCd: 0, rocketQueue: 0, rocketTimer: 0, rocketTx: 0, rocketTy: 0, rocketPrey: [],
+    fireCd: 0, side: 1, rounds: 0, reload: 0, // the main gun's magazine (player/guns.js): shots left (a share of one while it fills), s of the reload left
+    rocketCd: 0, rocketQueue: 0, rocketTimer: 0, rocketTx: 0, rocketTy: 0, rocketPrey: [],
     overcharge: 0, atStation: false, // supply stations (supply.js): s of overcharge left, standing in one
     recall: 0, walk: 0, fireT: 9, stepAt: 0, shoved: [],
   };
+  fillMagazine(world, p);
+  return p;
 }
 
 /** Has the player learned it? What a pilot does on foot needs no learning. */
@@ -37,7 +40,7 @@ export function updatePlayer(world, input, dt) {
   p.aim = Math.atan2(input.ay - p.y, input.ax - p.x);
   walk(world, p, k, input, dt);
   if (!world.call.ready) { // not while holding a beacon
-    if (input.fire && p.fireCd <= 0) fire(world, p, k, input);
+    if (input.fire && p.fireCd <= 0 && loaded(p)) fire(world, p, k, input);
     if (input.alt && p.mode === 'mech' && world.abilities.has('rockets') && p.rocketCd <= 0) queueSalvo(world, p, k, input);
   }
   if (p.rocketQueue > 0) launchSalvo(world, p, dt);
@@ -51,6 +54,7 @@ function recover(world, p, k, dt) {
   p.rocketCd = Math.max(0, p.rocketCd - dt);
   p.slamCd = Math.max(0, p.slamCd - dt);
   p.fireT += dt;
+  if (p.mode === 'mech') feedMagazine(world, p, dt);
   p.regenTimer += dt;
   if (p.regenTimer > k.regenDelay) p.hp = Math.min(p.maxHp, p.hp + k.regenRate * world.regenMult * dt);
   if (p.mode === 'pilot') p.recall = Math.min(1, p.recall + dt / world.recallTime);
@@ -97,7 +101,7 @@ function startDash(world, p, k, mx, my) {
 }
 
 function step(world, p) {
-  p.stepAt = p.walk;
+  p.stepAt = p.walk - (p.walk % PLAYER.stride[p.mode]); // on whole strides, as the drawn legs count them
   world.events.emit('footstep', { x: p.x, y: p.y, mode: p.mode, height: p.z, surface: SURFACE[surfaceAt(world.map, p.x, p.y)],
     material: stepMaterial(world.map, p.x, p.y) });
 }
@@ -173,6 +177,7 @@ export function embark(world, x, y) {
   p.hp = p.maxHp;
   p.iframes = FAIRNESS.dropIFrames;
   p.recall = 0;
+  fillMagazine(world, p);
   world.wreck = null;
   world.events.emit('embark', { x, y });
 }

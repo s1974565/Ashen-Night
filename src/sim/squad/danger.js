@@ -1,6 +1,7 @@
 // Danger zones allies step out of: red telegraphs, friendly strike areas and burning fields, gathered once per step.
 import { ALLY_AI } from '../../config/index.js';
 import { clamp } from '../../core/math.js';
+import { laneHalf } from '../salvo.js';
 
 // segments (a point when x0 === x1) with a clearance radius, pooled across steps
 const zones = [];
@@ -13,10 +14,10 @@ function addZone(x0, y0, x1, y1, r) {
   zoneCount++;
 }
 
-/** Where a friendly strike will hurt: a salvo line, a scatter circle or a single blast. */
+/** Where a friendly strike will hurt: the lane of its planes, the circle it scatters in or a single blast. */
 function addStrikeZone(def, x, y, dx, dy) {
-  if (def.spread) addZone(x, y, x, y, def.spread + def.splash);
-  else if (def.length) addZone(x, y, x + dx * def.length, y + dy * def.length, def.width / 2 + def.splash);
+  if (def.jet) addZone(x, y, x + dx * def.length, y + dy * def.length, laneHalf(def));
+  else if (def.spread) addZone(x, y, x, y, def.spread + def.splash);
   else addZone(x, y, x, y, (def.dps || def.kind === 'rail') ? def.radius : def.dropRadius || 0);
 }
 

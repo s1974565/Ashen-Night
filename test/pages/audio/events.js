@@ -48,7 +48,7 @@ const EVENTS = [
   { type: 'telegraph', x: 400, y: 0, source: 'slam', t: 1.5 }, { type: 'telegraph', x: 400, y: 0, source: 'beam', t: 1.3 },
   { type: 'sentryShot', x: 150, y: 0, id: 1, kind: 'rocket' },
   { type: 'beacon', id: 'barrage', x: 400, y: 0 }, { type: 'beacon', id: 'railgun', x: 400, y: 0 }, { type: 'beacon', id: 'squad', x: 300, y: 0 },
-  { type: 'jet', id: 'strafe', x0: -1300, y0: 200, x1: 1940, y1: 200, dur: 2.4 }, { type: 'jet', id: 'airstrike', x0: -1500, y0: -300, x1: 2260, y1: -300, dur: 3.1 },
+  { type: 'jet', id: 'strafe', x0: -1300, y0: 200, x1: 1940, y1: 200, dur: 2.4 }, { type: 'jet', id: 'airstrike', x0: -1100, y0: -300, x1: 1997, y1: -300, dur: 3.5 },
   { type: 'strafe', x: 300, y: 0 }, { type: 'rail', x: 400, y: 0 }, { type: 'emp', x: 300, y: 0 }, { type: 'shieldUp', x: 200, y: 0 },
   { type: 'shieldHit', x: 150, y: 0 }, { type: 'field', id: 'napalm', x: 300, y: 0 },
   { type: 'field', id: 'resonance', x: 300, y: 0 }, { type: 'pod', x: 300, y: 0, big: true }, { type: 'reinforce', x: 0, y: 0 },

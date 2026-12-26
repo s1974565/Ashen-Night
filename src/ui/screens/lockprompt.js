@@ -1,4 +1,5 @@
 // "Click to take the seat" over a mission while the pointer is free.
+import { T } from '../../text/index.js';
 import { h } from '../dom.js';
 
 export function createLockPrompt(root) {
@@ -8,8 +9,8 @@ export function createLockPrompt(root) {
     showLockPrompt(onClick) {
       if (prompt && root.contains(prompt)) return;
       prompt = h('div', { class: 'lock-prompt', onclick: onClick }, h('div', { class: 'lp' },
-        h('div', { class: 'big' }, '클릭해서 조종석에 앉기'),
-        h('div', { class: 'small' }, h('kbd', {}, 'Esc'), ' 일시 정지')));
+        h('div', { class: 'big' }, T.screens.lock),
+        h('div', { class: 'small' }, h('kbd', {}, 'Esc'), ` ${T.hud.pause}`)));
       root.append(prompt);
     },
     hideLockPrompt() {

@@ -11,13 +11,13 @@ import { createPerfCopy, createSettings } from './screens/settings.js';
 import { createStoryScreens } from './screens/story.js';
 import { createWalledSetup } from './screens/walled.js';
 
-/** perfText() -> the performance record that the copy buttons offer (no buttons without it). */
-export function createScreens(root, audio, { perfText = null } = {}) {
+/** perfText() -> the performance record that the copy buttons offer (no buttons without it); calm(): the player wants less motion. */
+export function createScreens(root, audio, { perfText = null, calm = () => false } = {}) {
   const kit = createKit(root, audio), perfCopy = createPerfCopy(kit, perfText);
   return {
     ...createMenus(kit, perfCopy),
     ...createStoryScreens(kit),
-    ...createResults(kit),
+    ...createResults(kit, calm),
     ...createLockPrompt(root),
     settings: createSettings(kit, perfCopy),
     prep: createPrep(kit),

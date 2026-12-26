@@ -59,7 +59,7 @@ function avoidance(world, a, speed, out) {
         py += (p.vx / pv) * side * w;
       }
     }
-    if (p.fireT < L.hold) { // never stand in front of the guns
+    if (p.fireT < L.hold || p.reload > 0) { // never stand in front of the guns, nor in the pause of a reload
       const cx = Math.cos(p.aim), cy = Math.sin(p.aim), along = dx * cx + dy * cy, lat = dy * cx - dx * cy;
       const inside = along * LANE_SLOPE + a.radius + L.margin - Math.abs(lat);
       if (along > 0 && along < L.range && inside > 0) {

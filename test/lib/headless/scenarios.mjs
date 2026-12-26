@@ -1,10 +1,14 @@
 // What dev-headless.mjs plays: each scenario is one visit to the page, on its own. `page`: what openPage() gets; run(player, note) plays
 // it with the hands of player.mjs and throws where the game does not go on; note(text) goes into the report.
 import fs from 'node:fs';
-import { HORDE } from '../../../src/config/index.js';
+import { BASES, HORDE, MISSIONS } from '../../../src/config/index.js';
+import { T, setLanguage } from '../../../src/text/index.js';
 import { codeInputs } from './player.mjs';
 
-const SAVE = 'ashen-night-save-v2', FINISHED = `${SAVE}:finished`, SETTINGS = 'ashen-night-settings-v2';
+setLanguage(process.env.GAME_LANGUAGE ?? 'ko');
+
+export const SETTINGS = 'ashen-night-settings-v2';
+const SAVE = 'ashen-night-save-v2', FINISHED = `${SAVE}:finished`;
 const ALL_MODES = { storage: { [FINISHED]: true } }; // the modes beside the story are open
 const fixture = (name) => JSON.parse(fs.readFileSync(new URL(`../../fixtures/${name}.json`, import.meta.url), 'utf8'));
 const COARSE = 1 / 12; // s a frame stands for where the time only has to pass
@@ -19,6 +23,8 @@ const CROWD = { settle: 4, seconds: 8, topUp: 60, count: +(process.env.CROWD || 
 const check = (ok, what) => { if (!ok) throw new Error(`expected ${what}`); };
 const heading = (g, words) => g.all('h2').some((el) => el.textContent.includes(words));
 const showing = (g, words) => g.until(`the heading "${words}"`, () => heading(g, words));
+/** While figures build up a press only finishes that. */
+const figuresStand = (g) => g.until('the figures of the results', () => !g.all('.results.building').length);
 function inMission(g) {
   const { missionId, time, enemies, stats } = g.world();
   return `${missionId}: ${time.toFixed(0)} s, ${enemies.length} enemies, ${stats.kills} kills`;
@@ -47,15 +53,16 @@ async function lapse(g, ready = () => false) {
   check(played < LAPSE, `an end of the night within ${LAPSE} s`);
 }
 
-/** From a running night to its results under `title`; a night that ends by the clock is moved close to its dawn first. */
-async function toDawn(g, note, title = '동이 텄다') {
+/** From a running night to its results, with the figures standing; a night that ends by the clock is moved close to its dawn first. */
+async function toDawn(g, note) {
   const world = g.world(), { duration } = world.mission;
   if (duration) world.time = Math.max(world.time, duration - BEFORE_DAWN);
   let most = 0;
   await lapse(g, (w) => { most = Math.max(most, w.enemies.length); return w.dawn; });
   note(`dawn of ${inMission(g)}, at most ${most} at once`);
   await lapse(g);
-  await showing(g, title);
+  await showing(g, T.screens.results.title);
+  await figuresStand(g);
 }
 
 /** Blow up the furnaces of a gate of the swarm's or of a base, one after the other, with the player unhurt. */
@@ -71,30 +78,30 @@ async function putOut(g, { furnaces }) {
 /** Pause with the key, look into both sub-screens, go on. */
 async function pauseAndBack(g) {
   g.key('KeyP');
-  await showing(g, '일시 정지');
-  await g.press('조작법');
-  await g.press('닫기');
-  await g.press('설정');
-  await g.press('확인');
-  await g.press('성능 기록 복사');
+  await showing(g, T.screens.pause.title);
+  await g.press(T.screens.controls);
+  await g.press(T.screens.close);
+  await g.press(T.screens.settings);
+  await g.press(T.screens.done);
+  await g.press(T.screens.perf.copy);
   await g.until('the copied record', () => g.page.copied);
   const { time } = g.world();
   await g.play(0.5);
   check(g.world().time === time, 'a paused world to stand still');
-  await g.press('계속하기');
+  await g.press(T.screens.pause.resume);
   await g.until('the seat after the pause', () => g.app().input.state.locked);
 }
 
 function buyEverything(g) {
   let n = 0;
-  for (let buy; n < 20 && (buy = g.button('부품 ')); n++) g.click(buy);
+  for (let buy; n < 20 && (buy = g.button(T.screens.prep.price(''))); n++) g.click(buy);
   return n;
 }
 
 /** Every control of the settings screen, there and back. */
 async function turnEverything(g) {
-  await g.press('설정');
-  await showing(g, '설정');
+  await g.press(T.screens.settings);
+  await showing(g, T.screens.settings);
   for (const input of g.all('.set-row input')) {
     if (input.getAttribute('type') === 'checkbox') {
       for (const checked of [!input.checked, input.checked]) { input.checked = checked; g.page.dispatch(input, 'change'); }
@@ -106,11 +113,11 @@ async function turnEverything(g) {
 }
 
 async function continueSave(g, note, upgrades) {
-  await g.press('이어하기');
-  await g.readTo('출격');
+  await g.press(T.screens.title.resume);
+  await g.readTo(T.screens.drop);
   const same = Object.entries(upgrades).every(([id, level]) => g.app().campaign.upgrades[id] === level);
   check(same, `the upgrades ${JSON.stringify(upgrades)}, not ${JSON.stringify(g.app().campaign.upgrades)}`);
-  await g.press('출격');
+  await g.press(T.screens.drop);
   await g.drop();
   check(g.world().cannonMult > 1, 'the better cannon in the battle');
   await g.play(3, { inputs: HANDS });
@@ -118,26 +125,26 @@ async function continueSave(g, note, upgrades) {
   await toDawn(g, note);
   const { upgrades: kept } = JSON.parse(localStorage.getItem(SAVE));
   check(Object.entries(upgrades).every(([id, level]) => kept[id] === level), 'the upgrades in the save after the night');
-  await g.press('계속');
+  await g.press(T.screens.next);
 }
 
 /** Night `n` from its own address to the next one's preparation, or to the ending. */
 const night = (n) => ({
   page: { query: `night=${n}` },
   async run(g, note) {
-    await g.until('the shop', () => g.button('출격'));
+    await g.until('the shop', () => g.button(T.screens.drop));
     note(`bought ${buyEverything(g)}`);
-    await g.press('출격');
+    await g.press(T.screens.drop);
     await g.drop();
     await g.play(4, { inputs: HANDS });
     await toDawn(g, note);
-    await g.press('계속');
-    if (n < LAST_NIGHT) return g.readTo('출격', n % 3);
-    await g.readTo('처음 화면으로');
-    await g.press('처음 화면으로');
-    await g.until('the title', () => g.button('이야기 시작'));
-    check(g.button('뚫기'), 'the other modes to be open after the ending');
-    return check(!g.button('이어하기'), 'no save to go on with after the ending');
+    await g.press(T.screens.next);
+    if (n < LAST_NIGHT) return g.readTo(T.screens.drop, n % 3);
+    await g.readTo(T.screens.toTitle);
+    await g.press(T.screens.toTitle);
+    await g.until('the title', () => g.button(T.screens.title.start));
+    check(g.button(MISSIONS.breach.title), 'the other modes to be open after the ending');
+    return check(!g.button(T.screens.title.resume), 'no save to go on with after the ending');
   },
 });
 
@@ -146,49 +153,49 @@ const oldSave = (save) => ({ page: { storage: { [SAVE]: save } }, run: (g, note)
 export const SCENARIOS = {
   menus: {
     async run(g, note) {
-      await g.until('the story on the title', () => g.button('이야기 시작'));
+      await g.until('the story on the title', () => g.button(T.screens.title.start));
       check(g.all('.modes .btn').length === 3 && g.all('.modes .btn').every((b) => b.disabled), 'the other modes to be locked');
-      await g.press('조작법');
-      await g.press('닫기');
+      await g.press(T.screens.controls);
+      await g.press(T.screens.close);
       await turnEverything(g);
-      const all = g.all('.set-row').find((row) => row.textContent.includes('모든 모드 열기')).querySelectorAll('input')[0];
+      const all = g.all('.set-row').find((row) => row.textContent.includes(T.screens.options.allModes)).querySelectorAll('input')[0];
       all.checked = true;
       g.page.dispatch(all, 'change');
-      await g.press('확인');
-      await g.press('자유 전투');
+      await g.press(T.screens.done);
+      await g.press(T.screens.freePlay);
       for (const pick of await g.until('the options', () => (g.all('.seg .btn').length ? g.all('.seg .btn') : null))) g.click(pick);
-      await g.press('다시 굴리기');
-      await g.press('폭격 고르기');
+      await g.press(T.screens.free.reroll);
+      await g.press(T.screens.pickLoadout);
       const chosen = g.all('.card.sel').length;
       g.all('.card.sel')[0].focus();
       g.key('Space');
       check(g.all('.card.sel').length === chosen - 1, 'a strike put down by keyboard');
       g.key('Space');
-      await g.press('뒤로');
-      await g.press('뒤로');
-      for (const battle of ['세 겹 방어선', '뚫기']) {
+      await g.press(T.screens.back);
+      await g.press(T.screens.back);
+      for (const battle of [MISSIONS.defence.title, MISSIONS.breach.title]) {
         await g.press(battle);
-        await g.press('폭격 고르기');
-        await g.press('뒤로');
-        await g.press('뒤로');
+        await g.press(T.screens.pickLoadout);
+        await g.press(T.screens.back);
+        await g.press(T.screens.back);
       }
-      await g.press('이야기 시작');
-      await g.press('뒤로');
-      await g.press('이야기 시작');
-      await g.press('이야기');
-      note(`${await g.readTo('출격', 1)} presses to the first night`);
-      await g.press('조작법');
-      await g.press('닫기');
-      await g.until('the shop', () => g.button('출격'));
+      await g.press(T.screens.title.start);
+      await g.press(T.screens.back);
+      await g.press(T.screens.title.start);
+      await g.press(T.screens.difficulties.story);
+      note(`${await g.readTo(T.screens.drop, 1)} presses to the first night`);
+      await g.press(T.screens.controls);
+      await g.press(T.screens.close);
+      await g.until('the shop', () => g.button(T.screens.drop));
     },
   },
 
   night1: {
     async run(g, note) {
-      await g.press('이야기 시작');
-      await g.press('처음 하는 분께');
-      await g.readTo('출격');
-      await g.press('출격');
+      await g.press(T.screens.title.start);
+      await g.press(T.screens.difficulties.normal);
+      await g.readTo(T.screens.drop);
+      await g.press(T.screens.drop);
       await g.drop();
       const { x, y } = g.world().player;
       await g.play(20, { inputs: HANDS });
@@ -199,10 +206,10 @@ export const SCENARIOS = {
       await pauseAndBack(g);
       await g.play(4, { inputs: HANDS });
       await toDawn(g, note);
-      await g.press('계속');
-      await g.readTo('출격');
+      await g.press(T.screens.next);
+      await g.readTo(T.screens.drop);
       note(`bought ${buyEverything(g)}`);
-      await g.press('출격');
+      await g.press(T.screens.drop);
       await g.drop();
       await g.play(4, { inputs: HANDS });
       note(inMission(g));
@@ -215,27 +222,27 @@ export const SCENARIOS = {
   lost: {
     page: { storage: { [SAVE]: fixture('saves-v6')[2] } },
     async run(g, note) {
-      await g.press('이어하기');
-      await g.press('출격');
+      await g.press(T.screens.title.resume);
+      await g.press(T.screens.drop);
       await g.drop();
       await g.play(120, { dt: COARSE, each: (world) => {
         world.reinforce = 0;
         g.app().explode(world.player.x, world.player.y, SHOT.radius, SHOT.damage);
       } });
-      await g.press('한 단계 쉽게 다시 시도');
-      await g.press('출격');
+      await g.press(T.screens.fail.ease);
+      await g.press(T.screens.drop);
       await g.drop();
       check(g.app().campaign.difficulty === 'story', 'the easier difficulty');
       await g.play(2, { inputs: HANDS });
       note(inMission(g));
       g.key('KeyP');
-      await g.press('이 밤 다시 시작');
-      await g.press('출격');
+      await g.press(T.screens.pause.restart);
+      await g.press(T.screens.drop);
       await g.drop();
       g.key('KeyP');
-      await g.press('처음 화면으로');
-      await g.press('이어하기');
-      await g.until('the shop', () => g.button('출격'));
+      await g.press(T.screens.toTitle);
+      await g.press(T.screens.title.resume);
+      await g.until('the shop', () => g.button(T.screens.drop));
       note(`gone on with as ${g.app().campaign.difficulty}`);
     },
   },
@@ -255,9 +262,10 @@ export const SCENARIOS = {
         return false;
       });
       note(`wave ${wave}, ${picks} perks picked`);
-      await g.until('the results', () => g.all('.survived').length);
+      await showing(g, T.screens.results.title);
+      await figuresStand(g);
       check(picks > 0, 'a perk to pick');
-      await g.press('같은 곳에서 다시');
+      await g.press(T.screens.results.samePlace);
       await g.drop();
       await g.play(4, { inputs: HANDS });
       note(inMission(g));
@@ -269,25 +277,25 @@ export const SCENARIOS = {
     page: ALL_MODES,
     async run(g, note) {
       for (let i = 0; i < 2; i++) {
-        await g.press('자유 전투');
-        await g.press('폭격 고르기');
-        await g.press('출격');
+        await g.press(T.screens.freePlay);
+        await g.press(T.screens.pickLoadout);
+        await g.press(T.screens.drop);
         await g.drop();
         await g.play(4, { inputs: HANDS });
         note(inMission(g));
         g.key('KeyP');
-        await g.press('처음 화면으로');
+        await g.press(T.screens.toTitle);
       }
-      await g.until('the title', () => g.button('이야기 시작'));
+      await g.until('the title', () => g.button(T.screens.title.start));
     },
   },
 
   defence: {
     page: ALL_MODES,
     async run(g, note) {
-      await g.press('세 겹 방어선');
-      await g.press('폭격 고르기');
-      await g.press('출격');
+      await g.press(MISSIONS.defence.title);
+      await g.press(T.screens.pickLoadout);
+      await g.press(T.screens.drop);
       await g.drop();
       await g.until('three gates on the HUD', () => g.all('.gate').length === 3);
       await g.play(12, { inputs: HANDS });
@@ -304,8 +312,8 @@ export const SCENARIOS = {
         check(defence.index === line, `the line ${line + 1} to be held`);
       }
       await toDawn(g, note);
-      check(g.text('.survived').includes('1/3'), 'one line held on the results');
-      await g.press('다시 도전하기');
+      check(g.text('.figure.main').includes('1 / 3'), 'one line held on the results');
+      await g.press(T.screens.results.again);
       await g.drop();
       await g.play(3, { inputs: HANDS });
       note(inMission(g));
@@ -316,28 +324,28 @@ export const SCENARIOS = {
   breach: {
     page: ALL_MODES,
     async run(g, note) {
-      await g.press('뚫기');
-      await g.until('the bases explained', () => g.text('.base-guide').includes('대규모 기지'));
-      await g.press('폭격 고르기');
-      await g.press('출격');
+      await g.press(MISSIONS.breach.title);
+      await g.until('the bases explained', () => g.text('.base-guide').includes(BASES.sizes.large.label));
+      await g.press(T.screens.pickLoadout);
+      await g.press(T.screens.drop);
       await g.drop();
       await g.until('three gates on the HUD', () => g.all('.gate.hostile').length === 3);
       await g.play(12, { inputs: HANDS });
       const { breach } = g.world(), { lines, base } = breach;
       await putOut(g, lines[0].gates[1]);
       check(breach.index === 1, 'the first wall to fall');
-      await g.until('the lull on the HUD', () => g.text('.goal').includes('집결지로 모이세요'));
+      await g.until('the lull on the HUD', () => g.text('.goal').includes(T.hud.goals.regroup));
       await g.play(3, { inputs: [{ at: 0.5, press: 'Tab', for: 2 }] });
       check(g.all('.gate.hostile').length === 2, 'two gates of the second wall');
       for (const { gates } of lines.slice(1)) await putOut(g, gates[0]);
-      await lapse(g, () => g.text('.goal').includes('기지의 화로를 끄세요'));
+      await lapse(g, () => g.text('.goal').includes(T.hud.goals.baseFurnaces));
       await putOut(g, base);
       check(!base.core.screened, 'the core laid bare');
       note(`through three walls: ${inMission(g)}`);
       await g.play(2);
-      await toDawn(g, note, '길을 뚫었다');
-      check(g.text('.survived').includes('3/3'), 'three walls on the results');
-      await g.press('다시 도전하기');
+      await toDawn(g, note);
+      check(g.text('.figure.main').includes('3 / 3'), 'three walls on the results');
+      await g.press(T.screens.results.again);
       await g.drop();
       await g.play(3, { inputs: HANDS });
       note(inMission(g));
@@ -351,15 +359,15 @@ export const SCENARIOS = {
   quality: {
     page: { query: 'night=1', storage: { [SETTINGS]: { quality: 'high' } } },
     async run(g, note) {
-      await g.press('출격');
+      await g.press(T.screens.drop);
       await g.drop();
       await g.play(3, { inputs: HANDS });
-      for (const name of ['낮음', '보통']) {
+      for (const name of [T.screens.options.qualities.low, T.screens.options.qualities.medium]) {
         g.key('KeyP');
-        await g.press('설정');
+        await g.press(T.screens.settings);
         await g.press(name);
-        await g.press('확인');
-        await g.press('계속하기');
+        await g.press(T.screens.done);
+        await g.press(T.screens.pause.resume);
         await g.until('the seat', () => g.world() && g.app().input.state.locked);
         await g.play(2, { inputs: HANDS });
         note(`${name}: ${g.app().renderer.stats().calls} draws`);
@@ -368,9 +376,9 @@ export const SCENARIOS = {
       lose.loseContext();
       await g.play(0.3);
       lose.restoreContext();
-      await g.press('계속하기'); // draws the scene anew and asks again, because the seat needs a click
-      await showing(g, '일시 정지');
-      await g.press('계속하기');
+      await g.press(T.screens.pause.resume); // draws the scene anew and asks again, because the seat needs a click
+      await showing(g, T.screens.pause.title);
+      await g.press(T.screens.pause.resume);
       await g.until('the seat', () => g.world() && g.app().input.state.locked);
       await g.play(2, { inputs: HANDS });
       note(`after the lost context: ${inMission(g)}`);
@@ -381,7 +389,7 @@ export const SCENARIOS = {
   crowd: {
     page: { query: 'night=1', checks: false },
     async run(g, note) {
-      await g.press('출격');
+      await g.press(T.screens.drop);
       await g.drop();
       const world = g.world(), { page } = g;
       const keep = () => {

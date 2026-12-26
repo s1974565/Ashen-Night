@@ -8,6 +8,15 @@ function alongLong(b, k, fn) {
   b.sub(0, 0, 0, long ? 0 : HALF_PI, () => fn(long ? k.W : k.D, long ? k.D : k.W));
 }
 
+/** Thrown up in a hurry: concrete blocks set close, a course of sandbags along their top, planks and stakes leaning out. */
+function barricade(b, L, T, H) {
+  const top = H * 0.66;
+  for (const x of [-L / 2, L / 2]) b.add('concrete', b.U.taper, x, top / 2, 0, L - 1, top, T * 2, { tint: pick(b, [0xb8b4ac, 0xa8a49c]) });
+  for (let x = -L + 6; x < L; x += 12) b.box('sandbag', x, top, range(b, -1, 1), 12.5, H - top, T * 1.3, { ry: range(b, -0.08, 0.08) });
+  if (chance(b, 0.5)) b.box('hazard', pick(b, [-L / 2, L / 2]), top * 0.45, T * 0.86, L * 0.7, 3, 0.6, { cast: false });
+  for (const side of [-1, 1]) b.beam('metalDark', side * L * 0.7, 1, 0, side * L * 0.7 + range(b, -4, 4), H + 5, side * (T + 5), 1.3);
+}
+
 /** Wall: cast concrete with pilasters, stone with a capping, brick with piers, or a run of jersey barriers. */
 export function wall(b, k) {
   alongLong(b, k, (L, T) => {
@@ -19,6 +28,7 @@ export function wall(b, k) {
       }
       return;
     }
+    if (st === 'barricade') return barricade(b, L, T, H);
     const surf = st === 'stone' ? 'stone' : st === 'brick' ? 'brick' : 'panel';
     b.box(surf, 0, -6, 0, L * 2, H + 6, T * 2, { tint: st === 'concrete' ? 0xd8d4cc : undefined });
     b.box(st === 'brick' ? 'stone' : 'concreteDark', 0, H, 0, L * 2 + 1.5, 2.4, T * 2 + 2, { tint: 0xb8b4ac });

@@ -5,6 +5,7 @@ export * from './weapons.js';
 export * from './abilities.js';
 export * from './enemies.js';
 export * from './swarm.js';
+export * from './giant.js';
 export * from './missions.js';
 export * from './endless.js';
 export * from './defence.js';

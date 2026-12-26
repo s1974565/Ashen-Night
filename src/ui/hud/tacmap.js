@@ -1,6 +1,7 @@
 // Full tactical map while the map key is held: the whole arena, units, objectives and warnings, north up.
 import { ENEMY_AI, HUD, HUD_COLORS as COL } from '../../config/index.js';
 import { TAC_LABEL } from '../../config/ui.js';
+import { clamp } from '../../core/math.js';
 import { dprCanvas } from '../dom.js';
 import { buildMapLayers, drawBaseFronts, drawFrontier, drawLines, drawZoneLabels, haloText } from '../mapview.js';
 import { paintBlip, paintReach } from '../blips.js';
@@ -61,10 +62,12 @@ export function createTacMap(canvas) {
     ctx.globalAlpha = 1;
   }
 
+  /** What lies beyond the map stands on its edge. */
   function drawTargets(list) {
+    const { edge } = TAC_LABEL;
     for (const t of list) {
       if (!t.blip) continue;
-      const X = fit.sx(t.x), Y = fit.sy(t.y);
+      const X = clamp(fit.sx(t.x), edge, size - edge), Y = clamp(fit.sy(t.y), edge, size - edge);
       if (t.r) paintReach(ctx, t, X, Y, t.r * fit.k);
       paintBlip(ctx, t, X, Y, t.blip * TAC_LABEL.blip);
       if (t.name) haloText(ctx, t.name, X, Y + t.blip + TAC_LABEL.gap, TAC_LABEL.font, t.done ? COL.done : t.color);

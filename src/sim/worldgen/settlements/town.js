@@ -98,7 +98,7 @@ function plaza(site, ctx, b, anchor) {
     const [gx, gy] = anchorPt(ctx, anchor), R = MAP_RULES.structureClear + 26;
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2 + 0.3;
-      if (k % 2) addDecor(ctx, 'barrel', gx + Math.cos(a) * 120, gy + Math.sin(a) * 120, a);
+      if (k % 2) addDecor(ctx, 'barrel', gx + Math.cos(a) * 205, gy + Math.sin(a) * 205, a);
       else addDecor(ctx, 'cable', gx + Math.cos(a) * 140, gy + Math.sin(a) * 140, a, { len: 160, scale: 1 });
       if (k % 4 === 0) {
         place(ctx, 'sandbag', {
@@ -108,8 +108,8 @@ function plaza(site, ctx, b, anchor) {
     }
   } else if (anchor === 'clinic') {
     const [gx, gy] = anchorPt(ctx, anchor);
-    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; addDecor(ctx, k % 2 ? 'cone' : 'bench', gx + Math.cos(a) * 150, gy + Math.sin(a) * 150, a); }
-    addDecor(ctx, 'sign', gx, gy - 170, 0);
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; addDecor(ctx, k % 2 ? 'cone' : 'bench', gx + Math.cos(a) * 205, gy + Math.sin(a) * 205, a); }
+    addDecor(ctx, 'sign', gx, gy - 215, 0);
   }
 }
 

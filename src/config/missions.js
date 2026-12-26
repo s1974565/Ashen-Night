@@ -1,6 +1,7 @@
 // Night definitions: objective, duration, spawn phases and scripted events.
 // phases: from time t (s) `rate` enemies per second, picked by the weights in `mix`, are saved up and come as packs of `pack`
-// ([least, most]) bodies (PACKS). Pacing per night: gentle start, a push, a breather, a bigger push, a last spike.
+// ([least, most]) bodies (PACKS). Pacing per night: gentle start, pushes with breathers in between, a last
+// spike. The nights held against the swarm (1, 2, 4, 5, `defence`) have no breathers: the packs grow, and assaults follow on one another.
 // New machine types arrive one or two at a time, first as a small scripted group so the player meets them in the open.
 // events: {t, assault, mix?}: a one-sided assault (ASSAULT) of that many machines, or {t, spawn, count, at?} with at:
 // 'front' (the side the swarm leans on, default), 'near' (ENEMY_AI.nearSpawn ring, ambush),
@@ -9,69 +10,72 @@
 // horde: {count, mix}: what covers a whole side before dawn (HORDE): so long before the end of a night with a `duration`, or once
 // the objective of one without is met.
 // sides: optional side objectives {t, kind (SIDES)} offered during the night.
+// worth: × the parts every machine of a crowd pays, where so many come that a night would pay too much (1 without it).
 // trucks, truckFirst, truckGap: how many cross on the convoy's night, s until the first leaves, s between two of them.
 // recipe: what the map is built from, where it is not the night's own (NIGHT_RECIPES).
 import { BREACH, BREACH_RECIPE } from './breach.js';
 import { DEFENCE, DEFENCE_RECIPE } from './defence.js';
+import { T, worded } from '../text/index.js';
 
 /** Two nights of the story are the two walled battles of free play in short (their maps and rules: DEFENCE, BREACH). */
-const LINES = { arena: DEFENCE.arena, recipe: DEFENCE_RECIPE, objective: 'lines', siteBias: DEFENCE.siteBias };
+const LINES = { arena: DEFENCE.arena, recipe: DEFENCE_RECIPE, objective: 'lines', siteBias: DEFENCE.siteBias, lean: DEFENCE.lean };
 const BREAKTHROUGH = { arena: BREACH.arena, recipe: BREACH_RECIPE, duration: 0, objective: 'breach' };
 
-export const MISSIONS = {
+export const MISSIONS = worded({
   1: {
-    title: '첫째 밤 · 착륙지', arena: [4000, 4000], duration: 225, objective: 'survive',
-    brief: '날이 밝을 때까지 착륙지를 지키세요.', tutorial: true, pack: [90, 120],
+    arena: [4000, 4000], duration: 225, objective: 'survive', worth: 0.5,
+    tutorial: true, pack: [110, 150],
     phases: [ // nothing with a thick shell: the mech has no rockets yet
-      { t: 0, rate: 5, mix: { mite: 1 } },
-      { t: 15, rate: 10, mix: { mite: 1 } },
-      { t: 45, rate: 14, mix: { mite: 0.98, leaper: 0.02 } }, // first push
-      { t: 75, rate: 4, mix: { mite: 1 } }, // breather
-      { t: 88, rate: 16, mix: { mite: 0.98, leaper: 0.02 } },
-      { t: 115, rate: 20, mix: { mite: 0.9, leaper: 0.02, flyer: 0.08 } }, // fliers arrive late
+      { t: 0, rate: 8, mix: { mite: 1 } },
+      { t: 15, rate: 20, mix: { mite: 1 } },
+      { t: 40, rate: 30, mix: { mite: 0.99, leaper: 0.01 } }, // first push
+      { t: 88, rate: 34, mix: { mite: 0.99, leaper: 0.01 } },
+      { t: 115, rate: 40, mix: { mite: 0.94, leaper: 0.01, flyer: 0.05 } }, // fliers arrive late
     ],
     events: [
       { t: 40, spawn: 'leaper', count: 3 },
-      { t: 50, assault: 340 }, // first assault: a wall of bodies from one side
+      { t: 35, assault: 400 }, // first assault: a wall of bodies from one side
+      { t: 70, assault: 600 },
       { t: 113, spawn: 'flyer', count: 14 },
-      { t: 106, assault: 640, mix: { mite: 40, leaper: 1 } },
+      { t: 106, assault: 850, mix: { mite: 60, leaper: 1 } },
       { t: 134, spawn: 'leaper', count: 5 },
     ],
-    horde: { count: 1700, mix: { mite: 50, leaper: 1 } },
+    horde: { count: 2300, mix: { mite: 70, leaper: 1 } },
     reward: 60,
   },
   2: {
-    title: '둘째 밤 · 지킬 것', arena: [4400, 4400], duration: 255, objective: 'defend',
-    brief: '동이 틀 때까지 건물을 지키세요.', pack: [100, 135],
+    arena: [4400, 4400], duration: 255, objective: 'defend', worth: 0.5,
+    defendTarget: 'clinic', // unless the story says another (mods.defendTarget): one of the map's anchors.structures
+    pack: [120, 160],
     phases: [
-      { t: 0, rate: 6, mix: { mite: 0.96, flyer: 0.04 } },
-      { t: 25, rate: 11, mix: { mite: 0.88, beetle: 0.04, flyer: 0.05, spitter: 0.015 } },
-      { t: 55, rate: 15, mix: { mite: 0.84, beetle: 0.04, flyer: 0.05, spitter: 0.015, bomber: 0.04 } },
-      { t: 85, rate: 5, mix: { mite: 0.92, flyer: 0.08 } }, // breather
-      { t: 100, rate: 17, mix: { mite: 0.83, beetle: 0.04, flyer: 0.05, spitter: 0.015, bomber: 0.04, charger: 0.01 } },
-      { t: 140, rate: 9, mix: { mite: 0.94, beetle: 0.03, spitter: 0.015 } }, // short breather
-      { t: 150, rate: 20, mix: { mite: 0.83, beetle: 0.04, flyer: 0.05, spitter: 0.015, bomber: 0.04, charger: 0.01 } },
+      { t: 0, rate: 14, mix: { mite: 0.97, flyer: 0.03 } },
+      { t: 25, rate: 28, mix: { mite: 0.94, beetle: 0.02, flyer: 0.03, spitter: 0.006 } },
+      { t: 55, rate: 35, mix: { mite: 0.92, beetle: 0.02, flyer: 0.03, spitter: 0.006, bomber: 0.025 } },
+      { t: 100, rate: 40, mix: { mite: 0.915, beetle: 0.02, flyer: 0.03, spitter: 0.006, bomber: 0.025, charger: 0.004 } },
+      { t: 150, rate: 46, mix: { mite: 0.915, beetle: 0.02, flyer: 0.03, spitter: 0.006, bomber: 0.025, charger: 0.004 } },
     ],
     events: [
       { t: 9, spawn: 'beetle', count: 4 }, // the first shells, for the first rockets
       { t: 34, spawn: 'spitter', count: 3 },
-      { t: 62, assault: 420 },
+      { t: 42, assault: 500 },
+      { t: 80, assault: 750, mix: { mite: 40, bomber: 1 } },
       { t: 52, spawn: 'bomber', count: 12 },
       { t: 92, spawn: 'brood', count: 1 },
       { t: 102, spawn: 'charger', count: 2 },
       { t: 150, spawn: 'brood', count: 1 },
-      { t: 132, assault: 760, mix: { mite: 18, bomber: 1 } },
+      { t: 118, assault: 950, mix: { mite: 36, bomber: 1 } },
+      { t: 150, assault: 1100, mix: { mite: 36, bomber: 1 } },
       { t: 118, spawn: 'mite', count: 30, at: 'flank' },
       { t: 160, spawn: 'flyer', count: 24 },
       { t: 166, spawn: 'charger', count: 2 },
     ],
     sides: [{ t: 60, kind: 'survivors' }],
-    horde: { count: 1800, mix: { mite: 24, beetle: 1, flyer: 1 } },
+    horde: { count: 2600, mix: { mite: 36, beetle: 1, flyer: 1 } },
     reward: 65,
   },
   3: {
-    title: '셋째 밤 · 둥지', arena: [5000, 5000], duration: 0, objective: 'nests',
-    brief: '둥지 셋을 부수세요.', nests: 3, pack: [90, 125],
+    arena: [5000, 5000], duration: 0, objective: 'nests',
+    nests: 3, pack: [90, 125],
     phases: [
       { t: 0, rate: 5, mix: { mite: 0.94, beetle: 0.04, spitter: 0.015 } },
       { t: 30, rate: 7, mix: { mite: 0.84, beetle: 0.04, spitter: 0.015, leaper: 0.025, flyer: 0.05 } },
@@ -97,55 +101,57 @@ export const MISSIONS = {
     reward: 70,
   },
   4: {
-    ...LINES, title: '넷째 밤 · 세 관문', duration: 335,
-    brief: '동이 틀 때까지 유도탑을 지키세요. 관문이 뚫리면 다음 줄로 물러나요.', pack: [90, 125],
+    ...LINES, duration: 335, worth: 0.4,
+    pack: [130, 180],
     phases: [
-      { t: 0, rate: 8, mix: { mite: 0.96, beetle: 0.04 } },
-      { t: 35, rate: 12, mix: { mite: 0.92, beetle: 0.04, spitter: 0.015 } },
-      { t: 90, rate: 6, mix: { mite: 0.94, flyer: 0.06 } }, // breather
-      { t: 105, rate: 15, mix: { mite: 0.87, beetle: 0.05, spitter: 0.015, bomber: 0.04 } },
-      { t: 180, rate: 18, mix: { mite: 0.85, beetle: 0.05, spitter: 0.015, bomber: 0.04, leaper: 0.03, charger: 0.01 } },
+      { t: 0, rate: 30, mix: { mite: 0.985, beetle: 0.015 } },
+      { t: 35, rate: 45, mix: { mite: 0.975, beetle: 0.015, spitter: 0.005 } },
+      { t: 105, rate: 55, mix: { mite: 0.955, beetle: 0.017, spitter: 0.005, bomber: 0.015 } },
+      { t: 180, rate: 65, mix: { mite: 0.945, beetle: 0.017, spitter: 0.005, bomber: 0.015, leaper: 0.01, charger: 0.003 } },
     ],
     events: [
-      { t: 45, assault: 300 },
+      { t: 30, assault: 500 },
+      { t: 70, assault: 700 },
       { t: 80, spawn: 'charger', count: 2 },
-      { t: 118, assault: 460, mix: { mite: 14, bomber: 1 } },
+      { t: 110, assault: 900, mix: { mite: 40, bomber: 1 } },
       { t: 150, spawn: 'brood', count: 2 },
-      { t: 190, assault: 620, mix: { mite: 14, bomber: 1, leaper: 1 } },
+      { t: 150, assault: 1100, mix: { mite: 40, bomber: 1, leaper: 1 } },
+      { t: 190, assault: 1300, mix: { mite: 40, bomber: 1, leaper: 1 } },
+      { t: 228, assault: 1300, mix: { mite: 40, bomber: 1, leaper: 1 } },
       { t: 225, spawn: 'charger', count: 3 },
     ],
-    horde: { count: 1500, mix: { mite: 22, beetle: 1, leaper: 1 } },
+    horde: { count: 3000, mix: { mite: 44, beetle: 1, leaper: 1 } },
     reward: 50,
   },
   5: {
-    title: '다섯째 밤 · 다리', arena: [4600, 4600], duration: 0, objective: 'convoy',
-    brief: '피난 차량이 다리를 건널 때까지 지키세요.', trucks: 4, truckFirst: 4, truckGap: 30, bridgeX: 0.5, pack: [120, 160],
+    arena: [4600, 4600], duration: 0, objective: 'convoy', worth: 0.75,
+    trucks: 4, truckFirst: 4, truckGap: 30, bridgeX: 0.5, pack: [130, 180],
     phases: [
-      { t: 0, rate: 10, mix: { mite: 0.89, beetle: 0.04, spitter: 0.015, flyer: 0.04 } },
-      { t: 30, rate: 15, mix: { mite: 0.83, beetle: 0.04, spitter: 0.015, bomber: 0.04, leaper: 0.03, flyer: 0.03 } },
-      { t: 70, rate: 7, mix: { mite: 0.92, flyer: 0.08 } }, // breather
-      { t: 85, rate: 19, mix: { mite: 0.82, beetle: 0.04, spitter: 0.015, bomber: 0.04, leaper: 0.03, charger: 0.01, reaver: 0.005, flyer: 0.03 } },
-      { t: 130, rate: 23, mix: { mite: 0.82, beetle: 0.04, spitter: 0.015, bomber: 0.04, leaper: 0.03, charger: 0.01, reaver: 0.005, flyer: 0.03 } },
+      { t: 0, rate: 18, mix: { mite: 0.95, beetle: 0.02, spitter: 0.007, flyer: 0.02 } },
+      { t: 30, rate: 30, mix: { mite: 0.91, beetle: 0.02, spitter: 0.007, bomber: 0.02, leaper: 0.015, flyer: 0.02 } },
+      { t: 85, rate: 36, mix: { mite: 0.905, beetle: 0.02, spitter: 0.007, bomber: 0.02, leaper: 0.015, charger: 0.005, reaver: 0.0025, flyer: 0.02 } },
+      { t: 130, rate: 42, mix: { mite: 0.905, beetle: 0.02, spitter: 0.007, bomber: 0.02, leaper: 0.015, charger: 0.005, reaver: 0.0025, flyer: 0.02 } },
     ],
     events: [
       { t: 35, spawn: 'reaver', count: 1 }, // first walker: meet it alone
-      { t: 48, assault: 540, mix: { mite: 14, leaper: 1 } },
+      { t: 45, assault: 650, mix: { mite: 24, leaper: 1 } },
+      { t: 82, assault: 850, mix: { mite: 30, bomber: 1 } },
       { t: 75, spawn: 'brood', count: 1 },
       { t: 88, spawn: 'reaver', count: 2 },
       { t: 115, spawn: 'mortar', count: 2 },
       { t: 100, spawn: 'mite', count: 30, at: 'flank' },
-      { t: 122, assault: 860, mix: { mite: 18, bomber: 1 } },
+      { t: 122, assault: 1100, mix: { mite: 30, bomber: 1 } },
       { t: 150, spawn: 'reaver', count: 3 },
       { t: 160, spawn: 'leaper', count: 5, at: 'burrow' },
       { t: 175, spawn: 'flyer', count: 30 },
     ],
     sides: [{ t: 50, kind: 'cache' }],
-    horde: { count: 2200, mix: { mite: 20, beetle: 1, flyer: 2, leaper: 1 } },
+    horde: { count: 2800, mix: { mite: 28, beetle: 1, flyer: 2, leaper: 1 } },
     reward: 75,
   },
   6: {
-    ...BREAKTHROUGH, title: '여섯째 밤 · 뚫고 가기',
-    brief: '방어벽 셋을 뚫고 대규모 기지를 부수세요.', pack: [90, 120],
+    ...BREAKTHROUGH,
+    pack: [90, 120],
     phases: [
       { t: 0, rate: 5, mix: { mite: 0.95, beetle: 0.03, spitter: 0.015 } },
       { t: 40, rate: 9, mix: { mite: 0.88, beetle: 0.04, spitter: 0.015, flyer: 0.05 } },
@@ -163,8 +169,8 @@ export const MISSIONS = {
     reward: 20, // the base itself pays (BASES)
   },
   7: {
-    title: '마지막 밤 · 잿빛 새벽', arena: [5000, 5000], duration: 0, objective: 'boss',
-    brief: '거상을 쓰러뜨리세요.', pack: [130, 170],
+    arena: [5000, 5000], duration: 0, objective: 'boss',
+    pack: [130, 170],
     phases: [
       { t: 0, rate: 10, mix: { mite: 0.86, beetle: 0.04, spitter: 0.015, bomber: 0.03, flyer: 0.04 } },
       { t: 25, rate: 14, mix: { mite: 0.83, beetle: 0.04, spitter: 0.015, bomber: 0.03, leaper: 0.02, charger: 0.01, flyer: 0.025 } },
@@ -194,44 +200,49 @@ export const MISSIONS = {
   },
   // free play: a generated map from the skirmish options, waves without end (ENDLESS drives the pacing)
   skirmish: {
-    title: '자유 전투 · 끝없는 밤', arena: [4800, 4800], duration: 0, objective: 'endless',
-    brief: '증원이 바닥날 때까지 버티세요.',
+    arena: [4800, 4800], duration: 0, objective: 'endless',
     phases: [], events: [], reward: 0,
   },
   // the three-line defence: every pack and assault comes down the ways to the gates that are held (DEFENCE, director/defence.js)
   defence: {
-    ...LINES, title: '세 겹 방어선', duration: 635,
-    brief: '동이 틀 때까지 유도탑을 지키세요. 관문이 뚫리면 다음 줄로 물러나요.', pack: [100, 140],
+    ...LINES, duration: 635, worth: 0.47,
+    pack: [140, 200],
     phases: [
-      { t: 0, rate: 9, mix: { mite: 0.96, beetle: 0.04 } },
-      { t: 45, rate: 14, mix: { mite: 0.92, beetle: 0.05, spitter: 0.015 } },
-      { t: 110, rate: 17, mix: { mite: 0.87, beetle: 0.05, spitter: 0.015, bomber: 0.05 } },
-      { t: 200, rate: 19, mix: { mite: 0.85, beetle: 0.05, spitter: 0.015, bomber: 0.04, leaper: 0.03 } },
-      { t: 300, rate: 21, mix: { mite: 0.84, beetle: 0.05, spitter: 0.015, bomber: 0.04, leaper: 0.03, charger: 0.01 } },
-      { t: 420, rate: 23, mix: { mite: 0.83, beetle: 0.05, spitter: 0.015, bomber: 0.04, leaper: 0.035, charger: 0.015 } },
+      { t: 0, rate: 35, mix: { mite: 0.985, beetle: 0.015 } },
+      { t: 45, rate: 50, mix: { mite: 0.975, beetle: 0.015, spitter: 0.005 } },
+      { t: 110, rate: 58, mix: { mite: 0.955, beetle: 0.017, spitter: 0.005, bomber: 0.017 } },
+      { t: 200, rate: 64, mix: { mite: 0.95, beetle: 0.017, spitter: 0.005, bomber: 0.014, leaper: 0.01 } },
+      { t: 300, rate: 70, mix: { mite: 0.945, beetle: 0.017, spitter: 0.005, bomber: 0.014, leaper: 0.01, charger: 0.0035 } },
+      { t: 420, rate: 76, mix: { mite: 0.94, beetle: 0.017, spitter: 0.005, bomber: 0.014, leaper: 0.012, charger: 0.005 } },
     ],
     events: [
-      { t: 60, assault: 320 },
+      { t: 35, assault: 500 },
+      { t: 75, assault: 700 },
       { t: 100, spawn: 'charger', count: 3 },
-      { t: 135, assault: 520, mix: { mite: 14, bomber: 1 } },
+      { t: 115, assault: 900, mix: { mite: 40, bomber: 1 } },
+      { t: 155, assault: 1000, mix: { mite: 40, bomber: 1 } },
       { t: 180, spawn: 'brood', count: 2 },
-      { t: 215, assault: 640, mix: { mite: 14, bomber: 1, leaper: 1 } },
+      { t: 195, assault: 1100, mix: { mite: 40, bomber: 1, leaper: 1 } },
+      { t: 235, assault: 1200, mix: { mite: 40, bomber: 1, leaper: 1 } },
       { t: 260, spawn: 'reaver', count: 3 },
-      { t: 295, assault: 720, mix: { mite: 14, bomber: 1, leaper: 1 } },
+      { t: 275, assault: 1300, mix: { mite: 40, bomber: 1, leaper: 1 } },
+      { t: 315, assault: 1300, mix: { mite: 40, bomber: 1, leaper: 1 } },
       { t: 340, spawn: 'charger', count: 6 },
-      { t: 375, assault: 800, mix: { mite: 12, bomber: 1, leaper: 1 } },
+      { t: 355, assault: 1400, mix: { mite: 36, bomber: 1, leaper: 1 } },
+      { t: 395, assault: 1400, mix: { mite: 36, bomber: 1, leaper: 1 } },
       { t: 420, spawn: 'colossus', count: 1, at: 'bossSpawn' },
-      { t: 455, assault: 880, mix: { mite: 12, bomber: 1, leaper: 1 } },
+      { t: 435, assault: 1400, mix: { mite: 36, bomber: 1, leaper: 1 } },
+      { t: 475, assault: 1500, mix: { mite: 36, bomber: 1, leaper: 1 } },
       { t: 500, spawn: 'brood', count: 3 },
-      { t: 525, assault: 900, mix: { mite: 14, bomber: 1, leaper: 1 } },
+      { t: 515, assault: 1500, mix: { mite: 40, bomber: 1, leaper: 1 } },
     ],
-    horde: { count: 2200, mix: { mite: 20, beetle: 1, leaper: 1 } },
+    horde: { count: 3600, mix: { mite: 44, beetle: 1, leaper: 1 } },
     reward: 0,
   },
   // the same turned round: the swarm holds the lines, and what stands at the end of them is its large base (BREACH, director/breach.js)
   breach: {
-    ...BREAKTHROUGH, title: '뚫기',
-    brief: '관문 뒤 화로 둘을 부숴 방어벽을 뚫으세요. 셋을 뚫으면 기지가 나와요.', pack: [100, 135],
+    ...BREAKTHROUGH,
+    pack: [100, 135],
     phases: [
       { t: 0, rate: 7, mix: { mite: 0.95, beetle: 0.03, spitter: 0.015 } },
       { t: 40, rate: 11, mix: { mite: 0.88, beetle: 0.04, spitter: 0.015, flyer: 0.05 } },
@@ -253,7 +264,7 @@ export const MISSIONS = {
     horde: { count: 1800, mix: { mite: 20, beetle: 1, leaper: 1 } },
     reward: 0,
   },
-};
+}, () => T.missions);
 
 /**
  * What the story's choices and results change on the nights after them (story/consequences.js): multipliers and counts of

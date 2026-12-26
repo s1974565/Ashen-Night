@@ -39,12 +39,12 @@ export const VISUALS = {
   },
 
   /**
-   * Instances a unit batch has room for (living units and wrecks of one type and level of detail); mites come in
-   * thousands, allies in dozens, turrets by the dozen, pods in twos and threes. A batch that fills up doubles its buffers, which is a hitch
-   * where it happens. furnace: the breakthrough has two at each of its six gates and three in its base; basePart: the most of one part is
+   * Instances a unit batch has room for (living units and wrecks of one body and level of detail); mites come in
+   * thousands, shared by three bodies, allies in dozens, turrets by the dozen, pods in twos and threes. A batch that fills up
+   * doubles its buffers, which is a hitch where it happens. furnace: the breakthrough has two at each of its six gates and three in its base; basePart: the most of one part is
    * the cables of a large base (`bases.sizes`: 26), for as many bases as FX.base.max.
    */
-  capacity: { mite: 2560, unit: 640, ally: 96, few: 16, sentry: 72, massif: 16, furnace: 32, basePart: 112 },
+  capacity: { mite: 1280, unit: 640, ally: 96, few: 16, sentry: 72, massif: 16, furnace: 32, basePart: 112 },
 
   /** Shared unit material look. */
   material: {
@@ -91,12 +91,14 @@ export const VISUALS = {
     detail: {
       enemy: { texture: 'chitin', stretch: 2.5, scale: 0.05, color: 0.14, rough: 0.25, bump: 0.15 },
       giant: { texture: 'rock', stretch: 2.6, scale: 0.02, color: 0.4, rough: 0.2, bump: 1.4 },
-      view: { texture: 'paintedMetal', stretch: 1, scale: 0.06, color: 0.22, rough: 0.3, bump: 0.05 },
+      ally: { texture: 'paintedMetal', stretch: 1, scale: 0.06, color: 0.22, rough: 0.3, bump: 0.05 },
+      own: { texture: 'paintedMetal', stretch: 0.3, scale: 0.2, color: 0.06, rough: 0.05, bump: 0 }, // the player's own mech: seen from close by, so clean and flat
     },
     clearcoatRoughness: 0.3, // wet film on the swarm
     weak: { color: '#5a2a20', mix: 0.45, glow: '#ff5a24', gain: 0.06, pulse: 2.4 }, // dark, wet soft tissue with a faint pulse (ENEMIES[type].weak)
     giantGrimeScale: 24, // panels per model unit of a giant (10 m)
     giantWeak: { color: '#4a2a18', mix: 0.4, glow: '#ff5a1e', gain: 0.02, pulse: 1.1 }, // plate stained by the heat of the furnaces behind it
+    giantFar: [1000, 0.15], // haze on a giant: from this far on the fog counts only this share of the way, so that it stands out on the horizon
     char: 0.72, // how dark a burnt-out wreck gets
     ember: '#ff5a18', emberGain: 1.1, // glowing embers on smouldering wrecks
     glowFog: false, // eyes stay visible through the ash fog: readable hordes at range
@@ -125,31 +127,44 @@ export const VISUALS = {
    * enemyAnim.fullSweep of the type's speed; slower units take shorter steps at the same cadence). A planted foot moves
    * back linearly for half the cycle, so one cycle covers 4 × sweep and feet do not slide; maxGait caps leg cycles per
    * second; bob (fraction of radius) and sway (radians) follow the gait; lean is body roll per rad/s of turning; glow is the base glow (>1 blooms).
-   * gait: crawl (tripod scuttle), gallop (pitching run), stomp (heavy drops), hover (wings), static (none).
+   * gait: crawl (scuttle), hop (off both legs at once, pitching by `hop` radians), gallop (pitching run), stomp (heavy drops),
+   * hover (wings), static (none).
    * uniform: scale height with the radius instead of ENEMIES.height (fliers, whose model is centred on its altitude).
    * corpse: drop (fraction of model height the body settles), breaks (wreck splits apart), tilt (max random roll).
-   * states: its own body language in place of enemyAnim.states; blink: its glow dims by `dim` and back, `rate` rad/s.
+   * states: its own body language in place of enemyAnim.states; settle: how fast it sinks and bows into one (1/s; none: at once); blink: its glow dims by `dim` and back, `rate` rad/s.
    */
   enemies: {
-    mite: { scale: 1.1, legAmp: 0.42, maxGait: 7, bob: 0.06, sway: 0.05, lean: 0.07, glow: 1.5, gait: 'crawl', corpse: { drop: 0.34, tilt: 0.45 } },
-    leaper: { scale: 1.05, legAmp: 0.32, maxGait: 5, bob: 0.05, sway: 0.03, lean: 0.08, glow: 1.45, gait: 'crawl', corpse: { drop: 0.42, tilt: 0.5 } },
-    beetle: { scale: 1, legAmp: 0.28, maxGait: 4, bob: 0.03, sway: 0.04, lean: 0.05, glow: 1.3, gait: 'crawl', corpse: { drop: 0.3, tilt: 0.2 } },
-    spitter: { scale: 1, legAmp: 0.34, maxGait: 4.5, bob: 0.04, sway: 0.05, lean: 0.06, glow: 1.5, gait: 'crawl', corpse: { drop: 0.45, tilt: 0.4 } },
-    bomber: { scale: 1, legAmp: 0.32, maxGait: 7, bob: 0.08, sway: 0.08, lean: 0.06, glow: 1.5, gait: 'crawl', corpse: { drop: 0.3, tilt: 0.3, breaks: 0.8 } },
+    mite: { scale: 1.1, legAmp: 0.38, maxGait: 7, bob: 0.06, sway: 0.05, lean: 0.07, glow: 1.5, gait: 'crawl', corpse: { drop: 0.3, tilt: 0.45 } },
+    leaper: {
+      scale: 1.05, legAmp: 0.34, maxGait: 4, bob: 0.34, sway: 0.02, lean: 0.1, glow: 1.45, gait: 'hop', hop: 0.14,
+      palette: { hull: '#4c2a20', plate: '#5f3626', armor: '#744634' }, corpse: { drop: 0.42, tilt: 0.5 },
+    },
+    beetle: {
+      scale: 1, legAmp: 0.28, maxGait: 4, bob: 0.03, sway: 0.04, lean: 0.05, glow: 1.3, gait: 'crawl',
+      palette: { hull: '#3d382f', plate: '#4d463a', armor: '#5f5645' }, corpse: { drop: 0.26, tilt: 0.2 },
+    },
+    spitter: {
+      scale: 1, legAmp: 0.36, maxGait: 4, bob: 0.05, sway: 0.05, lean: 0.06, glow: 1.5, gait: 'crawl',
+      palette: { hull: '#3c2e3c', plate: '#4c3a4a', armor: '#604a58', joint: '#2a2029' }, corpse: { drop: 0.34, tilt: 0.5 },
+    },
+    bomber: {
+      scale: 1, legAmp: 0.26, maxGait: 7, bob: 0.06, sway: 0.2, lean: 0.06, glow: 1.5, gait: 'crawl',
+      palette: { hull: '#4b3a20', plate: '#604a28', armor: '#775c34' }, corpse: { drop: 0.15, tilt: 0.3, breaks: 0.8 },
+    },
     charger: {
-      scale: 1, legAmp: 0.34, maxGait: 3.5, bob: 0.06, sway: 0.02, lean: 0.07, glow: 1.4, gait: 'gallop', gallop: 0.08,
-      corpse: { drop: 0.36, tilt: 0.3 },
+      scale: 1, legAmp: 0.36, maxGait: 3.5, bob: 0.06, sway: 0.02, lean: 0.07, glow: 1.4, gait: 'gallop', gallop: 0.08,
+      palette: { hull: '#38322e', plate: '#473e38', armor: '#5f4c40', joint: '#2b2624' }, corpse: { drop: 0.34, tilt: 0.3 },
     },
     // origin at the body centre: rests above it
     flyer: {
       scale: 1.15, legAmp: 0.4, maxGait: 6, bob: 0.25, sway: 0.1, lean: 0.12, glow: 1.5, gait: 'hover', uniform: true, hover: 46,
-      flapRate: 70, corpse: { drop: -1.2, tilt: 0.6 },
+      flapRate: 70, palette: { hull: '#2e2826', plate: '#3e3530', membrane: '#7c3f1e' }, corpse: { drop: -1.2, tilt: 0.6 },
     },
     reaver: {
       scale: 1, legAmp: 0.65, maxGait: 1.6, bob: 0.03, sway: 0.03, lean: 0.03, glow: 1.4, gait: 'stomp',
       corpse: { drop: 0.55, tilt: 0.25, breaks: 0.6 },
     },
-    mortar: { scale: 1, legAmp: 0, maxGait: 1, bob: 0, sway: 0, lean: 0, glow: 1.3, gait: 'static', corpse: { drop: 0.15, tilt: 0.1, breaks: 0.5 } },
+    mortar: { scale: 1, legAmp: 0, maxGait: 1, bob: 0, sway: 0, lean: 0, glow: 1.3, gait: 'static', corpse: { drop: 0.1, tilt: 0.1, breaks: 0.5 } },
     thorn: {
       scale: 1, legAmp: 0, maxGait: 1, bob: 0, sway: 0, lean: 0, glow: 1.35, gait: 'static', atkRate: 5, palette: GROWN,
       // the bulb swells, leaning in, then spends itself
@@ -176,9 +191,11 @@ export const VISUALS = {
     // 1 model unit = 10 m. poise: share of the state poses' pitch, crouch and tremble it takes; acts: what it does with its body in a state
     // (units/pose.js ACT) instead of the common attack pose; near: the smooth model up to here; walksIn: it does not climb out of the ground
     massif: {
-      scale: 100 / 220, legAmp: 0.95, maxGait: 0.4, bob: 0.1, sway: 0.006, lean: 0.01, glow: 1.45, gait: 'stomp', poise: 0.16, atkRate: 2.2,
+      scale: 100 / 220, legAmp: 0.95, maxGait: 0.4, bob: 0.1, sway: 0.006, lean: 0.01, glow: 1.45, gait: 'stomp', poise: 0.16, settle: 2.6, atkRate: 2.2,
       near: 2200, walksIn: true,
       acts: { slam: 'rear', summon: 'gates' },
+      states: { stagger: { pitch: -0.55, crouch: 0.45, glow: 0.4, shake: 3, amp: 0 } },
+      scorched: [0.12, 0.26, 0.42], // how black its hull is with one, two, three slabs gone
       palette: {
         rock: '#564e46', rust: '#5a3a27', girder: '#4a4744', steel: '#6d6a66', armor: '#4f4a45', plate: '#433e3a', hull: '#393430',
         joint: '#2b2826', fire: '#ff6a1c', lamp: '#ffc98a', beacon: '#ff3a1e',
@@ -314,6 +331,11 @@ export const VISUALS = {
     droop: -0.6, // head/jaw pose of a dead machine (negative atk: heads sag, sacs deflate)
     fall: { gravity: 900, spin: 2, fold: 0.5 }, // fliers fall out of the sky tumbling, legs half folded
     allyLife: 0.6, // allied wrecks last this fraction of the corpse life
+    /**
+     * What is hit hard is thrown: from this knock (units/s) on, at most at `max`, slowing down at `slow` (1/s), in an arc of `hop` units per unit/s;
+     * roll: how much further over it ends up at `max` (× its tilt).
+     */
+    thrown: { from: 90, max: 520, slow: 5, hop: 0.07, roll: 2 },
     match: { radiusMul: 3, pad: 20, ally: 60 }, // events carry no id: the wreck takes the nearest unit within this
   },
 
@@ -350,8 +372,8 @@ export const VISUALS = {
     muzzleGlow: 1.35,
   },
 
-  /** The player's own mech as a shadow-only body on the ground (scale cue): height, gait, hidden in pilot mode. */
-  mechShadow: { height: 58, legAmp: 0.42, maxGait: 1.3, walkSpeed: 140, overstride: 1 },
+  /** The player's own mech as a shadow-only body on the ground (scale cue), hidden in pilot mode; it walks as the legs do (viewModel.hull.legs). */
+  mechShadow: { height: 58 },
 
   /**
    * Turrets: scale is sim units per model metre. barrel: the gun's six barrels in metres (from: start ahead of the head's axis, spread:
@@ -365,6 +387,11 @@ export const VISUALS = {
     spin: 34, ease: 6, heat: { up: 0.45, down: 0.3, glow: 3.2 }, jolt: 0.22, glow: 1.5, lowAmmo: 0.1, blinkRate: 4, blinkGlow: 0.15,
     town: { scale: 10.5, axis: 2.1, tip: 2.35, kick: 0.5 },
   },
+  /**
+   * Flying escorts: scale (units per metre), rotor (radians/s), lean (radians at `full` units/s, at most most), bob [units, times per second] in the
+   * air, share of the way in from which they turn from their course to their aim, jolt of a firing one (units), glow of their lamps.
+   */
+  escorts: { scale: 11, rotor: 23, lean: 0.32, full: 320, most: 0.6, bob: [1.6, 0.7], turnIn: 0.55, jolt: 0.35, glow: 1.4 },
   pickups: { mechHeight: 58, pulseRate: 0.6, pulse: [0.75, 0.25], glow: 1.5 }, // pulse: glow = [mean, swing]
   /**
    * Drop pods (their way down: SHIP.falls.pod): scale (units per metre), height at which they right themselves, and what is left of the
@@ -378,9 +405,8 @@ export const VISUALS = {
   /**
    * First-person view model, in camera space (sim units; camera looks down −Z). The eye sits PLAYER.eye.mech above the
    * ground and the sim fires from PLAYER.muzzle (34 up, 12 aside, 32 ahead): the barrel tips sit near that point.
-   * shoulder: the pauldron at each lower screen corner (scale cue), cowl: the hull in a yaw-only frame (its lip is seen
-   * at the bottom of the view; looking down shows the deck, the glacis dropping to the ground and the mech's shadow):
-   * lip [y, z], deck reaching `back` behind the eye, glacis foot [y, z], width, deck slope (radians), bob follow.
+   * shoulder: the pauldron at each lower screen corner (scale cue), hull: what looking down shows of the mech, the chest in a
+   * yaw-only frame around the eye (bob: share of the arms' it follows) and the legs standing on the ground.
    */
   viewModel: {
     mech: { arm: [13.5, -11.2, -19.5], scale: 0.6, swayGain: 0.012, lagGain: 0.025, bobAmp: 0.6, bobStride: 70, barrelAt: [0, -0.2, -9.2],
@@ -388,39 +414,61 @@ export const VISUALS = {
     pilot: { gun: [6.5, -7, -11.5], scale: 0.55, // held at the edge of the pilot floodlight's cone (it would blow out)
       swayGain: 0.004, lagGain: 0.012, bobAmp: 0.18, bobStride: 24, kickPitch: 2,
       flash: { at: [0, 0.5, -6.5], scale: 0.6, light: [0, 0.3, -2.5] } }, // flash in model units (size × muzzle.size), light from the gun
-    cowl: { lip: [-23, -12], back: 4, glacis: [-40, -4], width: 10, slope: 0.18, bob: 0.5 }, // lip below ~60° down so aiming at the feet stays clear
+    hull: {
+      bob: 0.5,
+      // the chest's outline at falling heights: [y, [[side, ahead], ...]], right half, nose first. The nose stays more than 72° down, so aiming at the feet stays clear
+      chest: [
+        [-12.5, [[1, 0.2], [3.4, -0.7], [6.4, -3.4], [6.8, -12]]],
+        [-16, [[1.1, 3.2], [3.2, 1.6], [5.6, -2.4], [6.4, -13]]],
+        [-19.5, [[1.1, 4.2], [2.9, 2.4], [4.8, -1.4], [5.8, -13]]],
+        [-25, [[0.8, 2], [2, 0.8], [3.4, -2], [4.4, -10]]],
+      ],
+      // metres: joints [ahead, up] and how far out (z); scale: sim units per metre. sweep: how far a foot swings each way at walkSpeed (metres);
+      // Each footstep of the simulation is one step of theirs, which its stride outruns by a little: what counts is that sight and sound fall together.
+      // still: slower than this stands; hipTurn: how far the legs turn toward where it walks (radians), backpedal: beyond this they step backward;
+      // in the air or a dash the legs swing less (looseSweep) and draw up (tuck); squat: least and most of their height as the eye dips;
+      // gearRate: how fast they change between walking ahead and backing away (1/s); inside: they show while the camera is this near their middle
+      legs: {
+        hip: [-0.05, 1.36], knee: [-0.28, 0.92], ankle: [0.1, 0.38], foot: [0.3, 0.06], z: [0.46, 0.64, 0.7], scale: 16,
+        sweep: 0.62, walkSpeed: 160, still: 4, hipTurn: 0.7, backpedal: 1.75, turnRate: 8, gearRate: 12, inside: 30, looseSweep: 0.3, tuck: 0.14, tuckRate: 9, squat: [0.7, 1.06],
+      },
+    },
     ease: 9, bobSpeed: 120, bobRoll: 0.01,
     raise: { drop: 16, pitch: 0.7, rate: 6 }, // the arms come up after a drop: units and radians they start lower, 1/s
     recoil: { kick: 3.4, pitch: 0.08, spring: 95, damp: 15 }, // units and radians a spring at 1 pushes back; spring, damp: of the sidearm and the pod
     rocketKick: 2.6,
     /**
      * The mech's main guns (WEAPONS). kick: how hard a shot hits the arm's spring (spring, damp: stiff ones snap back); slide: how far the
-     * barrel runs back into its sleeve on top (model units at spring 1); jolt: × the camera's kick per shot (RENDER.camera.recoil); flash:
-     * size ×, colour and seconds of its muzzle fire; spin: barrel spin (rad/s added per shot, cap, slow-down rate); glow: its vents and
-     * lights, from `rest` up: level added per shot, share lost per second, cap, colours at rest and at full.
+     * barrel runs back into its sleeve on top (model units at spring 1); jolt: × the camera's kick per shot (RENDER.camera.recoil); thump?:
+     * trauma a shot shakes the camera with; flash: size ×, colour and seconds of its muzzle fire, light: × what it lights up; spin: barrel spin (rad/s added per shot, cap, slow-down rate); glow: its vents and
+     * lights, from `rest` up: level added per shot, share lost per second, cap, colours at rest and at full; charge: dark after the last round
+     * of a magazine, they fill as it loads; back: how far the barrel stays run back while it loads (model units).
      */
     guns: {
       gatling: { // at its rate the arms sit back a little and buzz with every round
-        kick: 1, spring: 95, damp: 15, slide: 0, jolt: 1, flash: { size: 1, time: 0.045, color: '#ffd890' }, spin: { perShot: 3, max: 38, decay: 2.2 },
+        kick: 1, spring: 95, damp: 15, slide: 0, jolt: 1, flash: { size: 1, time: 0.045, color: '#ffd890', light: 1 }, spin: { perShot: 3, max: 38, decay: 2.2 },
         glow: { rest: 0, perShot: 0.017, decay: 0.6, max: 0.7, color: '#ff6a1a', hot: '#ffd890' },
       },
-      incendiary: { // a soft shove; its pilot flame never goes out
-        kick: 2.2, spring: 60, damp: 14, slide: 1, jolt: 2, flash: { size: 1.25, time: 0.07, color: '#ff9a4a' },
+      incendiary: { // a soft shove and a gust of flame; its pilot flame never goes out
+        kick: 4, spring: 60, damp: 14, slide: 1.3, jolt: 3.5, flash: { size: 1.7, time: 0.09, color: '#ff9a4a', light: 1.5 },
         glow: { rest: 0.45, perShot: 0.12, decay: 1.2, max: 0.7, color: '#ff5a14', hot: '#ffc060' },
       },
       scatter: {
-        kick: 14, spring: 60, damp: 12, slide: 1.6, jolt: 13, flash: { size: 1.9, time: 0.07, color: '#ffe0a0' },
+        kick: 26, spring: 110, damp: 16, slide: 1.8, back: 2.2, jolt: 18, thump: 0.4, flash: { size: 2.7, time: 0.09, color: '#ffe0a0', light: 2.4 },
         glow: { rest: 0, perShot: 0.3, decay: 0.7, max: 0.6, color: '#ff6a1a', hot: '#ffd890' },
       },
       piercing: { // the blue line flares with the shot
-        kick: 20, spring: 320, damp: 26, slide: 1.5, jolt: 7, flash: { size: 0.9, time: 0.05, color: '#a8e4ff' },
-        glow: { rest: 0.4, perShot: 0.8, decay: 5, max: 0.9, color: '#2f8fe0', hot: '#d8f2ff' },
+        kick: 26, spring: 320, damp: 26, slide: 1.6, back: 3, jolt: 8, thump: 0.16, flash: { size: 1.5, time: 0.05, color: '#a8e4ff', light: 1.8 },
+        glow: { rest: 0.4, perShot: 0.8, decay: 5, max: 0.9, charge: true, color: '#2f8fe0', hot: '#d8f2ff' },
       },
       autocannon: {
-        kick: 13, spring: 75, damp: 13, slide: 3, jolt: 10, flash: { size: 1.6, time: 0.065, color: '#ffc078' },
+        kick: 24, spring: 170, damp: 18, slide: 3.4, back: 3.6, jolt: 12, thump: 0.26, flash: { size: 2.2, time: 0.06, color: '#ffc078', light: 2 },
         glow: { rest: 0, perShot: 0.2, decay: 0.7, max: 0.7, color: '#ff5a14', hot: '#ffc878' },
       },
     },
+    // the arms while the gun loads: units they sink, radians they tip up and turn outward, share of the reload they take to get there and
+    // back; open, home: shares at which the barrel is run back and slams forward again, over `run` of it (heard at the same: SOUND.weapons.guns)
+    reload: { drop: 5, pitch: 0.24, roll: 0.55, down: 0.16, up: 0.14, open: 0.14, home: 0.84, run: 0.07 },
     ventGain: 3.2,
     slam: 0.55, // trauma of the mech's own stomp on the camera
     // time and color: of the sidearm's flash; vary: size per shot; gain: brightness; hot: colour of flash and light while the cannon is

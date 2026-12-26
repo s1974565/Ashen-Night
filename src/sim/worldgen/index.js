@@ -2,7 +2,8 @@
 // (core/tasks.js), buildMap for the same in one go, plus the skirmish recipe builder. Pipeline: plan sites, roads, rivers, bases, lakes and
 // the country between them -> heights (relief, mountains, passes, water carve, pads,
 // road profiles, bridges, slope clamp) -> surfaces -> special pieces, settlements, set pieces, fields, nature, furniture ->
-// building pads and bases -> caches, named zones and the settlements' guns -> terrain finalizeMapSteps -> caches settled on the nav grid.
+// building pads and bases -> caches, named zones, the settlements' guns, the building of the night dug in -> terrain finalizeMapSteps -> caches settled on the nav grid.
+import { T } from '../../text/index.js';
 import {
   NIGHT_RECIPES, BIOME_DEFS, WEATHER_DEFS, SKIRMISH_SIZES, SKIRMISH_BASES, SKIRMISH_SETPIECES, SKIRMISH_SITE_R, SKIRMISH_SITE_OFFSET, PLAN,
   FIELDS, WORLDGEN,
@@ -25,6 +26,7 @@ import { planBases, dressBases } from './bases.js';
 import { planCountry } from './country.js';
 import { hideCaches, settleCaches } from './caches.js';
 import { placeEmplacements } from './emplacements.js';
+import { placeStrongpoint } from './strongpoint.js';
 import { buildZones, placeName } from './names.js';
 import { objDist } from '../../core/geom.js';
 import { occNear } from './occupancy.js';
@@ -92,7 +94,7 @@ function* assemble(ctx) {
   }
   const decor = yield* keptDecor(ctx);
   const main = ctx.sites.find((s) => s.main) || ctx.sites[0];
-  const name = ctx.recipe.name || (main ? `${main.name} ${BIOME_DEFS[ctx.biomeId].label}` : placeName(ctx, 'wasteland'));
+  const name = ctx.recipe.name || (main ? T.places.map(main.name, T.biomes[ctx.biomeId]) : placeName(ctx, 'wasteland'));
   return {
     map: {
       seed: ctx.seed, biome: ctx.biomeId, name, arena: { w: ctx.w, h: ctx.h }, weather: ctx.weather, time: ctx.time,
@@ -101,8 +103,9 @@ function* assemble(ctx) {
       bridges: ctx.bridges.map((b) => ({
         x: round1(b.x), y: round1(b.y), rot: roundTurn(b.rot), len: round1(b.len), half: round1(b.half), top: round1(b.top),
       })),
+      passes: ctx.passes.map((p) => ({ x: round1(p.x), y: round1(p.y), dx: p.dx, dy: p.dy })), // where the mountains around it open, and which way
       zones: ctx.zones, obstacles, decor, rubble: [], caches: ctx.caches,
-      emplacements: ctx.emplacements.map((e) => ({ ...e, x: round1(e.x), y: round1(e.y) })), anchors: ctx.anchors, rev: 0,
+      emplacements: ctx.emplacements.map((e) => ({ ...e, x: round1(e.x), y: round1(e.y) })), strongpoint: ctx.strongpoint, anchors: ctx.anchors, rev: 0,
     },
     fixedIds: new Set([...ctx.fixed].map((o) => ids.get(o))),
   };
@@ -132,7 +135,7 @@ const PIPELINE = [
   planRelief, baseHeights, planCarve, applyCarve, routeRoads, flattenSites, smoothRoads, applyCarve, buildBridges, clampSlopes,
   paintBase, paintRoads, placeSpecials, (ctx) => settlements(ctx, gridFirst(ctx.sites), 'build'), placeSetpieces, openFields,
   growNature, roadFurniture, dressBases, flattenPads, clampSlopes, setBases, hideCaches,
-  function* (ctx) { ctx.zones = yield* buildZones(ctx); }, placeEmplacements,
+  function* (ctx) { ctx.zones = yield* buildZones(ctx); }, placeEmplacements, placeStrongpoint,
 ];
 
 /**

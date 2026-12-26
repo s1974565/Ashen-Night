@@ -1,9 +1,8 @@
 // Core game constants: player, fairness rules, difficulty, free-play perks.
+import { T, worded } from '../text/index.js';
 
 export const GAME = {
-  title: '잿빛 밤',
-  subtitle: 'ASHEN NIGHT',
-  version: '0.13.0',
+  version: '0.14.0',
   saveKey: 'ashen-night-save-v2',
   fixedDt: 1 / 60, // simulation step (s)
   maxStepsPerFrame: 5,
@@ -11,11 +10,11 @@ export const GAME = {
   endDelay: 2.2, // s the scene goes on after the last moment of a mission
 };
 
-export const DIFFICULTY = {
-  story: { label: '이야기', enemyHp: 0.7, enemyDmg: 0.5, count: 0.75, cooldown: 0.8, reinforce: 4 },
-  normal: { label: '보통', enemyHp: 1, enemyDmg: 1, count: 1, cooldown: 1, reinforce: 2 },
-  hard: { label: '고난', enemyHp: 1.25, enemyDmg: 1.35, count: 1.25, cooldown: 1.1, reinforce: 1 },
-};
+export const DIFFICULTY = worded({
+  story: { enemyHp: 0.7, enemyDmg: 0.5, count: 0.75, cooldown: 0.8, reinforce: 4 },
+  normal: { enemyHp: 1, enemyDmg: 1, count: 1, cooldown: 1, reinforce: 2 },
+  hard: { enemyHp: 1.25, enemyDmg: 1.35, count: 1.25, cooldown: 1.1, reinforce: 1 },
+}, () => T.difficulty);
 
 /** Fair-death rules: no single hit takes more than a share of max HP. */
 export const FAIRNESS = {
@@ -104,28 +103,28 @@ export const EXPLOSION = {
  * Free-play perks (world.perks), one picked from PICKS.count offers at each breather (sim/perks.js applyPerk).
  * Levels stack multiplicatively; `max` caps how often a perk can be offered.
  */
-export const PERKS = {
-  cannon: { name: '과급 포신', desc: '주무기 피해 +15%', max: 3, per: 0.15 },
-  feeder: { name: '고속 급탄기', desc: '주무기 연사 +12%', max: 3, per: 0.12 },
-  rockets: { name: '로켓 포드 증설', desc: '로켓 +2발', max: 3, per: 2 },
-  uplink: { name: '궤도 우선권', desc: '폭격 대기 -12%', max: 3, per: 0.12 },
-  plating: { name: '추가 장갑판', desc: '최대 장갑 +15%, 즉시 수리', max: 3, per: 0.15 },
-  squad: { name: '경기갑 증편', desc: '경기갑 4대 합류, 기계 분대 +3대', max: 3, ally: 'trooper', join: 4, per: 3, ring: 60 },
-  servo: { name: '서보 강화', desc: '이동 속도 +8%, 돌진 대기 -20%', max: 2, speed: 0.08, dash: 0.2 },
-  scope: { name: '정밀 조준기', desc: '약점 피해 +35%', max: 2, per: 0.35 },
-  reserve: { name: '예비 기갑', desc: '증원 +1', max: 2, per: 1 },
-};
+export const PERKS = worded({
+  cannon: { max: 3, per: 0.15 },
+  feeder: { max: 3, per: 0.12 },
+  rockets: { max: 3, per: 2 },
+  uplink: { max: 3, per: 0.12 },
+  plating: { max: 3, per: 0.15 },
+  squad: { max: 3, ally: 'trooper', join: 6, per: 5, ring: 60 },
+  servo: { max: 2, speed: 0.08, dash: 0.2 },
+  scope: { max: 2, per: 0.35 },
+  reserve: { max: 2, per: 1 },
+}, () => T.perks);
 export const PICKS = { count: 3 };
 
 export const LOADOUT_SLOTS = 4; // chosen strikes, plus mech drop which is always available
 
-export const STRUCTURES = {
-  generator: { name: '발전소', radius: 70, hp: 4500 },
-  clinic: { name: '진료소', radius: 64, hp: 4500 },
-  relay: { name: '중계탑', radius: 40, hp: 2000 },
-  truck: { name: '피난 차량', radius: 30, hp: 800, speed: 46, swarm: { reach: 80, count: 4, slow: 0.5 } }, // slowed by more than count enemies within reach
-  core: { name: '군체 핵', radius: 90, hp: 6000 },
-};
+export const STRUCTURES = worded({
+  generator: { radius: 70, hp: 12000 },
+  clinic: { radius: 64, hp: 12000 },
+  relay: { radius: 40, hp: 2000 },
+  truck: { radius: 30, hp: 2200, speed: 46, swarm: { reach: 80, count: 4, slow: 0.5 } }, // slowed by more than count enemies within reach
+  core: { radius: 90, hp: 6000 },
+}, () => T.structures);
 
 /** Work between two yields of the simulation's step generators (core/tasks.js), about a millisecond each. */
 export const SLICE = { rows: 4, nodes: 400, segments: 16, obstacles: 64, navCells: 1024 };

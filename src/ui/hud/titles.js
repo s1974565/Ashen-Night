@@ -1,6 +1,7 @@
 // Big lines over the view: the banner of an event and the name of a place the player walks into.
 import { HUD } from '../../config/index.js';
-import { TITAN_UI, WORLD_HUD, ZONE_LABELS } from '../../config/ui.js';
+import { TITAN_UI, WORLD_HUD } from '../../config/ui.js';
+import { T } from '../../text/index.js';
 import { h, createDiff } from '../dom.js';
 
 export function createBanner() {
@@ -36,7 +37,7 @@ export function createTitle() {
     zone(ev, now) {
       if (!ev.name || now < heldUntil || now - (shownAt[ev.name] ?? -Infinity) < WORLD_HUD.zone.repeat) return false;
       shownAt[ev.name] = now;
-      put('', WORLD_HUD.zone.life, now, ['kd', ZONE_LABELS[ev.kind] || ''], ['nm', ev.name]);
+      put('', WORLD_HUD.zone.life, now, ['kd', T.zones[ev.kind] || ''], ['nm', ev.name]);
       return true;
     },
     /** The giant is on its way: over, name and under are lines of text. */

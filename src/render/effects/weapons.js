@@ -171,6 +171,7 @@ export function createWeapons(fx) {
   const handlers = {
     ignite: guns.ignite,
     hit: guns.hit,
+    reload: guns.vent,
     /** The player's own flash belongs to the view model; what else leaves the gun and the brass fly past the cockpit. */
     shot: (ev) => {
       if (ev.mode !== 'mech' || !fx.world) return;
@@ -195,7 +196,13 @@ export function createWeapons(fx) {
       if (rocket) backblast(ev.x, y + up, ev.y, a);
       else if (near(ev.x, ev.y, B.range)) casing(ev.x, y + up, ev.y, a, -1);
     },
+    wingShot: (ev) => {
+      const { x, y: z, z: y, aim: a } = ev;
+      muzzle(x, z, y - ground(x, z), a, M.wing, C.ally);
+      if (near(x, z, B.range)) casing(x, y, z, a, 1);
+    },
     enemyShot: (ev) => {
+      if (VISUALS.giants[ev.enemy]) return; // from its mortars: giants.js
       const y = ground(ev.x, ev.y) + (ev.z ?? FX.bolt.height);
       flash(ev.x, y, ev.y, FX.bolt.flash, boltColor(ev.enemy), 1.6, M.life[1] * 1.5);
     },

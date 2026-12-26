@@ -38,7 +38,7 @@ function clearShot(map, x, y, z0, tx, ty, z1) {
 
 // scan scratch (one scan at a time, no closure per call)
 const Q = {
-  world: null, claims: null, def: null, rng: null, x: 0, y: 0, ux: 0, uy: 0, range2: 0, threat: null, threatD2: 0, close: 0, awayX: 0, awayY: 0,
+  world: null, claims: null, def: null, damage: 0, rng: null, x: 0, y: 0, ux: 0, uy: 0, range2: 0, threat: null, threatD2: 0, close: 0, awayX: 0, awayY: 0,
   target: null, score: 0, bigSeen: null, seen: 0, cx: 0, cy: 0, value: 0,
 };
 const PICKS = new Array(BL.samples).fill(null); // enemies a rocket unit considers
@@ -62,7 +62,7 @@ function scanOne(e) {
   const d = Math.sqrt(d2) + 1e-6, off = 1 - (dx * q.ux + dy * q.uy) / d;
   const claims = q.claims.get(e.id);
   let score = d * (1 + TG.sector * off);
-  if (claims) score *= 1 + TG.claim * claims * Math.min(1, (TG.salvo * q.def.damage) / e.hp);
+  if (claims) score *= 1 + TG.claim * claims * Math.min(1, (TG.salvo * q.damage) / e.hp);
   if (score < q.score && canHit(e)) { q.score = score; q.target = e; }
 }
 
@@ -76,7 +76,7 @@ function sample(e, d2) {
 
 function addValue(e) {
   if (!e.dead && dist2(e.x, e.y, Q.cx, Q.cy) < Q.def.splash * Q.def.splash) {
-    Q.value += Math.min(e.hp, Q.def.damage * penetration(Q.def.ap, ENEMIES[e.type].armor));
+    Q.value += Math.min(e.hp, Q.damage * penetration(Q.def.ap, ENEMIES[e.type].armor));
   }
 }
 
@@ -102,7 +102,7 @@ export function perceive(world, a, def, g) {
   const fresh = world.time - ai.seenAt > ALLY_AI.reacquire;
   setTarget(sq, ai, null); // its own claim must not put it off the enemy it is shooting at
   const look = fresh ? Math.atan2(a.y - g.cy, a.x - g.cx) : a.aim; // a fight starts in its own sector
-  q.world = world; q.claims = sq.claims; q.def = def; q.rng = ai.rng; q.x = a.x; q.y = a.y; q.ux = Math.cos(look); q.uy = Math.sin(look);
+  q.world = world; q.claims = sq.claims; q.def = def; q.damage = a.damage; q.rng = ai.rng; q.x = a.x; q.y = a.y; q.ux = Math.cos(look); q.uy = Math.sin(look);
   q.range2 = def.range * def.range; q.threat = null; q.threatD2 = aware * aware; q.close = 0; q.awayX = q.awayY = 0;
   q.target = null; q.score = Infinity; q.bigSeen = null; q.seen = 0;
   world.forEnemiesNear(a.x, a.y, aware, scanOne);

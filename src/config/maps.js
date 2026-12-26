@@ -4,7 +4,7 @@
 /** Keep-out radii around anchors, the mech passage gap, pocket repair and the obstacle index. */
 export const MAP_RULES = {
   startClear: 260, // nothing within this radius of the player start
-  structureClear: 210,
+  structureClear: 236, // room for the barricades around it (STRONGPOINT) and minGap outside them
   nestClear: 180,
   bossClear: 280,
   allyClear: 50,
@@ -42,7 +42,7 @@ const INDESTRUCTIBLE = { hp: Infinity, bullet: 0, blast: 0, crush: 0, rubble: 1 
 /**
  * Destruction per obstacle kind (every key of catalog.js OBSTACLE_SHAPES). Damage taken = amount x factor:
  * `bullet` for cannon/gun rounds, `blast` for explosions (falloff applies). hp Infinity = indestructible.
- * `crush`: 0 never, 1 chargers and up walk through it, 2 only the colossus. `rubble`: rubble height / obstacle height.
+ * `gnawed`: machines it keeps from a building or a turret bite their way through it. `crush`: 0 never, 1 chargers and up walk through it, 2 only the colossus. `rubble`: rubble height / obstacle height.
  * `perFloor`: extra hp share per floor above the first. `topple`: falls over in one piece (collapse.topple {dir, len}).
  * `explode {radius, damage, delay}`: chain blast after the fuse (>= FAIRNESS.minTelegraph, telegraphed by 'tankWarn').
  * `styles`: per-style overrides merged over the kind row (null explode = not explosive).
@@ -94,7 +94,7 @@ export const OBSTACLE_TUNING = {
   truck: { hp: 200, bullet: 0.3, blast: 1.3, crush: 2, rubble: 0.6, explode: { radius: 140, damage: 170, delay: 0.9 },
     styles: { tanker: { explode: { radius: 320, damage: 560, delay: 1.3 } }, military: { hp: 400, explode: { radius: 200, damage: 300, delay: 1.1 } } } },
   // walls and cover
-  wall: { hp: 360, bullet: 0.12, blast: 1, crush: 2, rubble: 0.35, styles: { barrier: { hp: 500 } } },
+  wall: { hp: 360, bullet: 0.12, blast: 1, crush: 2, rubble: 0.35, styles: { barrier: { hp: 500 }, barricade: { hp: 1600, blast: 0.15, gnawed: true } } },
   fence: { hp: 60, bullet: 1.5, blast: 2, crush: 1, rubble: 0.25 },
   sandbag: { hp: 220, bullet: 0.15, blast: 0.9, crush: 1, rubble: 0.6 },
   bunker: INDESTRUCTIBLE,

@@ -1,4 +1,4 @@
-// Loading: phases of a drop with their Korean labels and weights (share of the bar), slicing budget and fence polling.
+// Loading: phases of a drop with their weights (share of the bar), slicing budget and fence polling.
 
 export const LOADING = {
   budget: 8, // ms of work between two turns of the browser while a loading screen is up
@@ -11,13 +11,13 @@ export const LOADING = {
   progress: { post: 0.1, units: 0.6, programs: 0.7, shadows: 0.85 },
   // weight: roughly the time the phase takes on a mid-range PC, so the bar moves evenly
   phases: [
-    { id: 'map', label: '전장 지형을 짜는 중', weight: 8 },
-    { id: 'textures', label: '재질을 그리는 중', weight: 30 },
-    { id: 'terrain', label: '땅과 물을 까는 중', weight: 8 },
-    { id: 'sky', label: '하늘과 날씨를 맞추는 중', weight: 4 },
-    { id: 'props', label: '건물과 숲을 세우는 중', weight: 12 },
-    { id: 'units', label: '병력과 적을 배치하는 중', weight: 6 },
-    { id: 'shaders', label: '빛과 폭발을 미리 켜 보는 중', weight: 32 },
-    { id: 'sounds', label: '소리를 고르는 중', weight: 2 },
+    { id: 'map', weight: 8 },
+    { id: 'textures', weight: 30 },
+    { id: 'terrain', weight: 8 },
+    { id: 'sky', weight: 4 },
+    { id: 'props', weight: 12 },
+    { id: 'units', weight: 6 },
+    { id: 'shaders', weight: 32 },
+    { id: 'sounds', weight: 2 },
   ],
 };

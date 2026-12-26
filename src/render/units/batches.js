@@ -1,9 +1,9 @@
-// Instanced draws of units: one batch per type and level of detail, filled from poses every frame.
+// Instanced draws of units: one batch per body and level of detail, filled from poses every frame.
 import * as THREE from 'three';
 import { ALLIES, ENEMIES, VISUALS } from '../../config/index.js';
 import {
-  BASE_PARTS, buildAllyModel, buildBaseModel, buildEnemyModel, buildPodModel, buildSentryBarrels, buildSentryBase, buildSentryHead,
-  buildStationModel, buildTownGunBase, buildTownGunHead,
+  BASE_PARTS, bodiesOf, buildAllyModel, buildBaseModel, buildEnemyModel, buildMechLegsModel, buildPodModel, buildSentryBarrels,
+  buildSentryBase, buildSentryHead, buildStationModel, buildTownGunBase, buildTownGunHead, buildWingModel,
 } from '../models.js';
 import { prefixUploader } from '../geometry.js';
 
@@ -84,13 +84,14 @@ function createBatch(scene, model, mats, cap, { castShadow = false, ally = false
 
 /**
  * Step generator: every instanced batch a battle can need. Units have a [far, near] pair: the cheap model and, where the
- * quality has one, the smooth model used near the camera (otherwise the same batch twice).
+ * quality has one, the smooth model used near the camera (otherwise the same batch twice). enemies: by type a list of pairs, one per body.
  */
 export function* buildBatches(scene, mats, Q) {
   const C = VISUALS.capacity;
   const lods = Q.tess ? [0, Q.tess] : [0];
   const all = [], enemies = {}, allies = {}, sentryHeads = {}, baseParts = {};
-  const total = (Object.keys(ENEMIES).length + Object.keys(ALLIES).length) * lods.length + BASE_PARTS.length + (Q.selfShadow ? 9 : 8);
+  const bodies = Object.keys(ENEMIES).reduce((n, type) => n + bodiesOf(type), 0);
+  const total = (bodies + Object.keys(ALLIES).length) * lods.length + BASE_PARTS.length + (Q.selfShadow ? 10 : 9);
 
   function* batch(model, set, cap, o) {
     const b = createBatch(scene, yield* model, set, cap, { castShadow: Q.shadows, ally: set !== mats.enemy && set !== mats.giant, ...o });
@@ -98,13 +99,17 @@ export function* buildBatches(scene, mats, Q) {
     yield all.length / total;
     return b;
   }
-  function* pair(build, type, set, cap) {
+  function* pair(build, type, set, cap, body) {
     const [far, near] = lods;
-    const cheap = yield* batch(build(type, far), set, cap);
-    return [cheap, near ? yield* batch(build(type, near), set, cap) : cheap];
+    const cheap = yield* batch(build(type, far, body), set, cap);
+    return [cheap, near ? yield* batch(build(type, near, body), set, cap) : cheap];
   }
 
-  for (const type in ENEMIES) enemies[type] = yield* pair(buildEnemyModel, type, VISUALS.giants[type] ? mats.giant : mats.enemy, C[type] ?? C.unit);
+  for (const type in ENEMIES) {
+    const set = VISUALS.giants[type] ? mats.giant : mats.enemy;
+    enemies[type] = [];
+    for (let i = 0; i < bodiesOf(type); i++) enemies[type].push(yield* pair(buildEnemyModel, type, set, C[type] ?? C.unit, i));
+  }
   for (const type in ALLIES) allies[type] = yield* pair(buildAllyModel, type, mats.ally, C.ally);
   for (const part of BASE_PARTS) baseParts[part] = yield* batch(buildBaseModel(part, Q.tess), mats.giant, C.basePart);
   const sentryBase = yield* batch(buildSentryBase(), mats.ally, C.sentry);
@@ -113,6 +118,8 @@ export function* buildBatches(scene, mats, Q) {
   const townGun = { base: yield* batch(buildTownGunBase(), mats.ally, C.sentry), head: yield* batch(buildTownGunHead(), mats.ally, C.sentry) };
   const pod = yield* batch(buildPodModel(), mats.ally, C.few);
   const station = yield* batch(buildStationModel(), mats.ally, C.few);
+  const wing = yield* batch(buildWingModel(), mats.ally, C.few);
+  const mechLegs = yield* batch(buildMechLegsModel(Q.tess), mats.own, 1, { castShadow: false });
   const selfShadow = Q.selfShadow ? yield* batch(buildAllyModel('walker'), mats.shadow, 1, { castShadow: true }) : null;
-  return { all, enemies, allies, baseParts, sentryBase, sentryHeads, sentryBarrels, townGun, pod, station, selfShadow };
+  return { all, enemies, allies, baseParts, sentryBase, sentryHeads, sentryBarrels, townGun, pod, station, wing, mechLegs, selfShadow };
 }

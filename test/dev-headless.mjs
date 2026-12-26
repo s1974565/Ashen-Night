@@ -2,6 +2,7 @@
 // what throws, what is logged as an error, numbers that are none in what is drawn, and screens that do not go on; it draws nothing.
 // usage: node test/dev-headless.mjs [scenario...] (all of lib/headless/scenarios.mjs when none is named; `list` names them)
 // env: PAGE= a built index.html or the folder of a source tree (this one); JOBS= scenarios at once; CROWD= machines in `crowd`;
+//      GAME_LANGUAGE= ko (this one) or en;
 //      KEYS='0.5 Space, 1 KeyW 3, 2 left 1' more inputs (s, key code or mouse button, s held) wherever a scenario plays with its hands
 import { fork } from 'node:child_process';
 import fs from 'node:fs';

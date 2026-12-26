@@ -1,6 +1,8 @@
 // Helpers shared by the parts of the HUD: distances, bearings and enemy sizes.
 import { ENEMIES, HUD } from '../../config/index.js';
 import { angleDiff, angleTo, clamp } from '../../core/math.js';
+import { headShares } from '../../sim/spawn.js';
+import { T } from '../../text/index.js';
 
 export const RAD2DEG = 180 / Math.PI;
 /** Metres as shown: far ones in steps, so that the number stays readable while walking. */
@@ -20,19 +22,19 @@ export const isStoryNight = (w) => Number.isInteger(w.missionId);
 /** Angle of (x, y) seen from (px, py), relative to yaw: 0 ahead, + to the right. */
 export const relAngle = (yaw, px, py, x, y) => angleDiff(yaw, angleTo(px, py, x, y));
 
-/** Korean direction for a relAngle. */
+/** The word for a relAngle. */
 function dirWord(a) {
-  const d = Math.abs(a) * RAD2DEG, side = a > 0 ? '오른쪽' : '왼쪽';
-  return d < 40 ? '정면' : d < 110 ? side : d < 155 ? `${side} 뒤편` : '뒤쪽';
+  const d = Math.abs(a) * RAD2DEG, { dir } = T.hud;
+  if (d < 40) return dir.ahead;
+  if (d < 110) return a > 0 ? dir.right : dir.left;
+  return d >= 155 ? dir.behind : a > 0 ? dir.behindRight : dir.behindLeft;
 }
 
-/** Korean direction of (x, y) for a player looking along p.aim. */
+/** The word for the direction of (x, y) for a player looking along p.aim. */
 export const dirTo = (p, x, y) => dirWord(relAngle(p.aim, p.x, p.y, x, y));
 
-const POINTS = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
-
-/** Korean compass point of a sim angle (-90°, toward -y, is north). */
-export const compassWord = (a) => POINTS[((Math.round((a + Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8];
+/** The compass point of a sim angle (-90°, toward -y, is north). */
+export const compassWord = (a) => T.hud.points[((Math.round((a + Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8];
 
 export const enemyRadius = (e) => ENEMIES[e.type]?.radius ?? 12;
 /** Height of the marker over an enemy: just above its body. */
@@ -41,9 +43,10 @@ export const enemyTop = (e) => (ENEMIES[e.type]?.height ?? enemyRadius(e) * 2) *
 /** Lies flat in the ground: no dot among the machines and no threat until somebody comes near (targets.js shows the nearest). */
 export const isBuried = (e) => !!ENEMIES[e.type].flat;
 
-/** Where the assault under way climbs out: at every one of world.heads, or at the middle of its line. */
+/** Where the assault under way climbs out: at every one of world.heads, or at the middle of its line; and how many at each. */
 export const assaultSpots = (w) => w.heads ?? [[w.assault.x, w.assault.y]];
+export const assaultCounts = (w) => (w.heads ? headShares(w) : [1]).map((share) => Math.round(share * w.assault.n));
 
 /** The boss while it stands, or null. */
 export const liveBoss = (w) => (w.boss && !w.boss.dead ? w.boss : null);
-export const bossName = (w) => ENEMIES[w.boss?.type]?.name || '거상';
+export const bossName = (w) => ENEMIES[w.boss?.type ?? 'colossus'].name;

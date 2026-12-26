@@ -389,6 +389,7 @@ export const RENDER = {
       tuck: { in: 40, down: 8 }, // the first ring sits this far inside the grid edge and below it
       snowline: { rise: 200, wobble: 300, amount: 0.85 },
       texture: { scale: 6, amount: 0.75 }, // library textures on the far land: tile size × scale, contrast
+      valley: { half: 420, side: 1300 }, // every mountain pass (map.passes) goes on as a valley to the horizon: half the width of its floor, and to where its sides have risen
     },
     tracks: { count: 7, width: 9, gap: 26, segment: 40, length: [500, 1400], turn: 0.25, opacity: 0.3, lift: 0.6 }, // tread marks
     clutter: { // instanced small things that follow the camera; fade out at the ring edge. Counts per cell at clutter quality 1.

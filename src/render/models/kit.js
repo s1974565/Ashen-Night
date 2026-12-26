@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { VISUALS } from '../../config/index.js';
 import { smoothstep } from '../../core/math.js';
 
-/** Vertex animation modes (must match the unit shader in units/shader.js). */
-const MODE = { body: 0, leg: 1, wing: 2, head: 3, jaw: 4, pulse: 5, torso: 6, petal: 7 };
+/** Vertex animation modes (must match the unit shader in units/shader.js); 6 is the torso of the player's side and the sway of the swarm. */
+const MODE = { body: 0, leg: 1, wing: 2, head: 3, jaw: 4, pulse: 5, torso: 6, sway: 6, petal: 7 };
 const PI = Math.PI;
 const ORIGIN = [0, 0, 0], UNIT = [1, 1, 1];
 const X_AXIS = new THREE.Vector3(1, 0, 0), UP = new THREE.Vector3(0, 1, 0);
@@ -18,6 +18,8 @@ const WEAK_EDGE = 0.06; // fraction of height over which the weak band fades in 
  * levels add segments so organic parts shade smoothly. Set only by `collect`, while a builder lists its parts.
  */
 let TESS = 0;
+/** The level itself, for shapes made outside this file while a builder lists its parts. */
+export const level = () => TESS;
 
 /** The kit holding every part that `list(kit)` adds at tessellation level `tess`. */
 export function collect(palette, tess, list) {
@@ -48,22 +50,54 @@ export const wedge = (len, h, w) => () => {
   return g;
 };
 
+/** A flat outline [[x, y], ...] made `thick` deep along Z, centred, with a chamfer around both faces: armour plates whose edges catch the light. */
+export const plate = (points, thick, chamfer = thick * 0.3) => () => {
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), {
+    depth: thick - 2 * chamfer, bevelEnabled: true, bevelThickness: chamfer, bevelSize: chamfer, bevelOffset: -chamfer, bevelSegments: 1,
+  });
+  return g.translate(0, 0, chamfer - thick / 2);
+};
+/** A box with chamfered faces, `d` deep along Z. */
+export const slab = (w, h, d, chamfer) => plate([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], d, chamfer);
+/**
+ * A faceted shell through outlines at falling heights, [[y, [[x, z], ...]], ...]: as many points in each, clockwise seen from above;
+ * closed by the first and the last.
+ */
+export const loft = (sections) => () => {
+  const at = [];
+  const quad = (a, b, c, d) => at.push(...a, ...b, ...c, ...a, ...c, ...d);
+  const rings = sections.map(([y, points]) => points.map(([x, z]) => [x, y, z]));
+  const n = rings[0].length;
+  for (let r = 1; r < rings.length; r++) for (let i = 0; i < n; i++) quad(rings[r - 1][i], rings[r - 1][(i + 1) % n], rings[r][(i + 1) % n], rings[r][i]);
+  const close = (ring, up) => {
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(ring.map(([x, , z]) => new THREE.Vector2(x, z)), [])) at.push(...ring[a], ...ring[up ? c : b], ...ring[up ? b : c]);
+  };
+  close(rings[0], true);
+  close(rings.at(-1), false);
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(at.length / 3 * 2), 2));
+  g.computeVertexNormals();
+  return g;
+};
+
 /** Lists n parts in a ring: fn(angle, i), the first at angle `from`. */
 export const around = (n, fn, from = 0) => { for (let i = 0; i < n; i++) fn(from + (i / n) * PI * 2, i); };
 
 /**
  * The joint a part hangs on: aLeg = (phase, weight, mode, k) and the pivot; `seg` and `wing` vary the weight per vertex. k is how far
  * the joint goes: radians for heads, jaws and gates, a share for sacs, for a leg how high it rears (model units, giants only).
+ * A swaying tail or segment moves sideways by its weight × the leg sweep. No pivot: the middle of the part, about which a wreck breaks up.
  */
 function jointOf(o) {
   if (o.leg) return { leg: [o.leg.phase, o.leg.w ?? 1, MODE.leg, o.leg.raise || 0], pivot: o.leg.hip, seg: o.leg.seg };
   if (o.wing) return { leg: [o.wing.phase, 0, MODE.wing, 1], pivot: ORIGIN, wing: o.wing };
   if (o.torso) return { leg: [0, o.torso.recoil || 0, MODE.torso, 0], pivot: o.pivot || o.at || ORIGIN };
+  if (o.sway) return { leg: [o.sway.phase || 0, o.sway.k || 0, MODE.sway, 0], pivot: o.pivot || o.at, seg: o.sway.seg };
   if (o.petal) return { leg: [0, 1, MODE.petal, o.petal.k || 0], pivot: o.petal.pivot };
   for (const kind of ['head', 'jaw', 'pulse']) {
     if (o[kind]) return { leg: [o[kind].phase || 0, 1, MODE[kind], o[kind].k], pivot: o[kind].pivot };
   }
-  return { leg: [0, 0, MODE.body, 0], pivot: o.pivot || o.at || ORIGIN };
+  return { leg: [0, 0, MODE.body, 0], pivot: o.pivot || o.at };
 }
 
 /** A vertex attribute holding the same values at all n vertices. */
@@ -74,7 +108,7 @@ function constantAttribute(n, values) {
 }
 
 const _a = new THREE.Vector3(), _ab = new THREE.Vector3(), _v = new THREE.Vector3();
-/** Leg weight along the segment a → b ([a, b, weight at a, weight at b]). */
+/** Weight of a leg or a tail along the segment a → b ([a, b, weight at a, weight at b]). */
 function weighAlong(leg, pos, [a, b, w0, w1]) {
   _a.fromArray(a);
   _ab.fromArray(b).sub(_a);
@@ -97,6 +131,12 @@ function rigWing(leg, pivot, pos, { root, span }) {
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
+/** The middle of a placed geometry. */
+function middleOf(g) {
+  g.computeBoundingBox();
+  return g.boundingBox.getCenter(_p).toArray();
+}
+
 /** Makes one listed part: its geometry placed in the model, with colour, joint and (body layer) surface attributes. */
 function makePart(layer, make, o, palette) {
   const geo = make();
@@ -110,7 +150,7 @@ function makePart(layer, make, o, palette) {
   _c.set(o.color || (surf ? palette[surf] || palette.hull : palette[cls] || palette.glow));
   if (!surf) _c.multiplyScalar(o.gain ?? palette.gain?.[cls] ?? 1);
   const joint = jointOf(o);
-  const leg = constantAttribute(n, joint.leg), pivot = constantAttribute(n, joint.pivot);
+  const leg = constantAttribute(n, joint.leg), pivot = constantAttribute(n, joint.pivot || middleOf(g));
   if (joint.seg) weighAlong(leg, pos, joint.seg);
   if (joint.wing) rigWing(leg, pivot, pos, joint.wing);
   g.setAttribute('aLeg', leg);

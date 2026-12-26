@@ -82,15 +82,13 @@ export function createGiants({ E, S, at }) {
         playScore(E, v, G.arrive);
         E.duck(S.duck.boss, 2.5, 2);
       },
-      /** It is still beyond the border: its steps come through the ground, nearer each time, and once its horn. */
+      /** It shows on the horizon: its horn, twice; from then on its steps come nearer (walk). */
       titanWarn(ev) {
-        const { every, from, to, rate, horn } = C.omen;
-        const v = E.voice({ x: ev.x, y: ev.y, range: S.ranges.sky, prio: 7, len: ev.t + 2, er: 1, wet: 1.6, occlusion: false });
-        if (!v) return;
-        const steps = C.giants.massif.step.map(([name, after, gain]) => [name, after, gain, rate]);
-        for (let t = 0; t < ev.t; t += every) playScore(E, v, steps, { after: t, gain: from + (to - from) * (t / ev.t) });
-        playScore(E, v, horn, { after: ev.t * 0.35 });
+        const G = C.giants.massif;
+        playScore(E, E.voice({ x: ev.x, y: ev.y, range: S.ranges.sky, prio: 7, len: G.warnLen, er: 1, wet: 1.6, occlusion: false }), G.warn);
       },
+      /** A slab of its hull breaks away. */
+      giantHurt: (ev) => deed(ev.x, ev.y, 'sky', 7, 6, soundsOf(ev.enemy).hurt),
       titanLeave: (ev) => deed(ev.x, ev.y, 'sky', 6, 7, C.giants.massif.leave),
     },
   };

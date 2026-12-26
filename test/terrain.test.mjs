@@ -18,7 +18,7 @@ test('collision pushes circles out and solid obstacles block sight', () => {
   for (const kind of ['tower', 'wreck']) {
     const o = map.obstacles.find((k) => k.kind === kind);
     const obj = { x: o.x + 3, y: o.y + 2 };
-    assert.equal(resolveObstacles(map, obj, 26), true);
+    assert.ok(resolveObstacles(map, obj, 26));
     assert.ok(!overlapsObstacle(map, obj.x, obj.y, 25), `${kind} pushed clear`);
     const reach = (o.r ?? o.hw) + 4;
     assert.equal(lineOfSight(map, o.x - reach, o.y, o.x + reach, o.y), false);

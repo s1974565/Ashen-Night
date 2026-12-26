@@ -3,17 +3,19 @@
 import { LOADING } from '../config/loading.js';
 import { clamp } from '../core/math.js';
 import { LOADING_SCREEN } from '../config/ui.js';
+import { T } from '../text/index.js';
 import { h, createDiff } from './dom.js';
 
 /**
  * Creates the loading screen inside root and shows it. info: {eyebrow, title, brief}.
- * Returns {set(fraction, label), ready(onDrop), fail(text), hide()}.
+ * Returns {set(fraction, phase), ready(onDrop), fail(text), hide()}.
  */
-export function createLoadingScreen(root, audio, { eyebrow = '강하 준비', title = '', brief = '' }) {
+export function createLoadingScreen(root, audio, { eyebrow = T.screens.loading.title, title = '', brief = '' }) {
+  const words = T.screens.loading;
   const fill = h('i');
   const percent = h('span', { class: 'pc' }, '0%');
-  const now = h('span', { class: 'now' }, '강하 준비 중');
-  const steps = LOADING.phases.map((p) => h('li', {}, p.label));
+  const now = h('span', { class: 'now' }, words.preparing);
+  const steps = LOADING.phases.map((p) => h('li', {}, words.phases[p.id]));
   const tip = h('p', { class: 'tip' });
   const foot = h('div', { class: 'load-foot' }, tip);
   const ash = Array.from({ length: LOADING_SCREEN.ash }, (_, i) => h('i', { style: `--n:${i};--x:${(i * 61.8) % 100}` }));
@@ -23,11 +25,11 @@ export function createLoadingScreen(root, audio, { eyebrow = '강하 준비', ti
       h('div', { class: 'load-line' }, now, percent),
       h('div', { class: 'load-bar' }, fill, h('b')),
       h('ul', { class: 'load-steps' }, steps), foot));
-  let tipAt = Math.floor(Math.random() * LOADING_SCREEN.tips.length), onKey = null;
+  let tipAt = Math.floor(Math.random() * words.tips.length), onKey = null;
 
   function nextTip() {
-    tipAt = (tipAt + 1) % LOADING_SCREEN.tips.length;
-    tip.textContent = LOADING_SCREEN.tips[tipAt];
+    tipAt = (tipAt + 1) % words.tips.length;
+    tip.textContent = words.tips[tipAt];
     tip.classList.remove('in');
     requestAnimationFrame(() => tip.classList.add('in')); // restarts the fade
   }
@@ -36,16 +38,16 @@ export function createLoadingScreen(root, audio, { eyebrow = '강하 준비', ti
   root.replaceChildren(el);
 
   const write = createDiff();
-  /** Progress 0..1 and the label of the running phase (one of LOADING.phases ticks the list). Cheap to call after every slice. */
-  function set(fraction, label) {
+  /** Progress 0..1 and the id of the running phase (LOADING.phases), which ticks the list. Cheap to call after every slice. */
+  function set(fraction, phase) {
     write('percent', Math.round(clamp(fraction, 0, 1) * 100), (p) => {
       fill.style.transform = `scaleX(${p / 100})`;
       percent.textContent = `${p}%`;
     });
-    if (label) write('label', label, () => {
-      const at = LOADING.phases.findIndex((p) => p.label === label);
-      now.textContent = label;
-      if (at >= 0) steps.forEach((s, i) => { s.className = i < at ? 'done' : i === at ? 'on' : ''; });
+    if (phase) write('phase', phase, () => {
+      const at = LOADING.phases.findIndex((p) => p.id === phase);
+      now.textContent = words.phases[phase];
+      steps.forEach((s, i) => { s.className = i < at ? 'done' : i === at ? 'on' : ''; });
     });
   }
 
@@ -78,16 +80,16 @@ export function createLoadingScreen(root, audio, { eyebrow = '강하 준비', ti
     ready(onDrop) {
       set(1);
       steps.forEach((s) => { s.className = 'done'; });
-      now.textContent = '준비 완료';
-      return ask('클릭하면 강하해요', { anywhere: true, onPress: onDrop });
+      now.textContent = words.ready;
+      return ask(words.drop, { anywhere: true, onPress: onDrop });
     },
     /** Loading failed: shows why; resolves when the player dismisses it. */
     fail(text) {
       el.classList.add('failed');
-      now.textContent = '강하를 준비하지 못했어요';
+      now.textContent = words.failed;
       tip.textContent = text;
       clearInterval(tipTimer);
-      return ask('돌아가기');
+      return ask(words.back);
     },
     hide() {
       clearInterval(tipTimer);

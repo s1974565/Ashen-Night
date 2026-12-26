@@ -4,6 +4,7 @@ import { LOADING } from '../../config/loading.js';
 import { WALLED_SETUP } from '../../config/ui.js';
 import { runSliced } from '../../core/tasks.js';
 import { buildMissionMap } from '../../sim/world.js';
+import { T } from '../../text/index.js';
 import { h } from '../dom.js';
 import { randomSeed } from '../skirmish.js';
 import { walledBattle } from '../walled.js';
@@ -13,7 +14,7 @@ import { difficultyRow, knownSetup, showLoadoutStep } from './sortie.js';
 
 /** id: 'defence' or 'breach'. The screen resolves {seed, difficulty, weapon, loadout, map (undefined while it was not ready)}, or null (back). */
 export const createWalledSetup = (kit, id) => () => new Promise((resolve) => {
-  const { title, brief, setups, best: bestOf } = walledBattle(id);
+  const { title, brief, setups, best: bestOf, nameOf } = walledBattle(id);
   const { show, button } = kit, seed = randomSeed(), setup = knownSetup(setups.last() ?? {}, WALLED_SETUP.difficulty);
   const preview = createMapPreview(WALLED_SETUP.previewPx), tags = h('div'), best = bestOf();
   let map, drawn = false, left = false;
@@ -30,7 +31,7 @@ export const createWalledSetup = (kit, id) => () => new Promise((resolve) => {
       await drawMap();
     } catch (err) {
       console.error(err);
-      preview.setError('지도를 그리지 못했어요');
+      preview.setError(T.screens.noMap);
     }
   }
 
@@ -53,9 +54,9 @@ export const createWalledSetup = (kit, id) => () => new Promise((resolve) => {
         h('div', {},
           h('p', { class: 'brief' }, brief),
           difficultyRow(kit, setup),
-          best && h('div', { class: 'note small' }, `최고 기록 ${best.score.toLocaleString()}점 · ${best.name}`)),
+          best && h('div', { class: 'note small' }, `${T.screens.results.best} ${T.screens.points(best.score.toLocaleString())} · ${nameOf(best)}`)),
         h('div', { class: 'map-col' }, preview.el, tags)),
-      h('div', { class: 'row actions' }, button('뒤로', () => leave(null)), button('무기와 폭격 고르기', loadoutStep, { primary: true }))));
+      h('div', { class: 'row actions' }, button(T.screens.back, () => leave(null)), button(T.screens.pickLoadout, loadoutStep, { primary: true }))));
     drawMap();
   }
 

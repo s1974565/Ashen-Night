@@ -1,5 +1,5 @@
 // What the player shoots with: the mech's main gun (WEAPONS), its rockets and the pilot's rifle.
-import { ABILITIES, ENEMIES, PLAYER, STRIKE_RULES } from '../../config/index.js';
+import { ABILITIES, ENEMIES, MAG_REST, PLAYER, STRIKE_RULES } from '../../config/index.js';
 import { norm } from '../../core/math.js';
 import { aimRay, muzzlePoint } from '../aim.js';
 import { canHurt, spawnBullet } from '../combat.js';
@@ -7,7 +7,28 @@ import { heightAt } from '../terrain.js';
 
 const SEEKER = ABILITIES.seeker;
 
-/** The next shot of held fire: the mech's barrels take turns. */
+/** A full magazine: the mech arrives with one. */
+export function fillMagazine(world, p) {
+  p.rounds = world.weapon.mag ?? 0;
+  p.reload = 0;
+}
+
+/** One step of the main gun's magazine: a spent one loads for its time, one with rounds left fills up while the trigger rests. */
+export function feedMagazine(world, p, dt) {
+  const { id, mag, reload } = world.weapon, fed = dt * world.cannonRateMult;
+  if (!mag) return;
+  if (p.reload > 0) {
+    p.reload -= fed;
+    if (p.reload > 0) return;
+    fillMagazine(world, p);
+    world.events.emit('reloaded', { x: p.x, y: p.y, gun: id });
+  } else if (p.rounds < mag && p.fireT > MAG_REST) p.rounds = Math.min(mag, p.rounds + (mag / reload) * fed);
+}
+
+/** Is there a round to fire? The gatling and the pilot's rifle always have one. */
+export const loaded = (p) => p.mode !== 'mech' || !(p.reload > 0);
+
+/** The next shot of held fire: the mech's barrels take turns. The last of a magazine sets off the reload. */
 export function fire(world, p, k, input) {
   const mech = p.mode === 'mech', gun = mech ? world.weapon : k.gun;
   p.fireCd += 1 / (gun.rate * (mech ? world.cannonRateMult : 1));
@@ -16,6 +37,10 @@ export function fire(world, p, k, input) {
   fireGun(world, p, gun, input, side);
   p.fireT = 0;
   world.events.emit('shot', { x: p.x, y: p.y, mode: p.mode, side, gun: mech ? gun.id : 'pilot' });
+  if (!mech || !gun.mag || --p.rounds >= 1) return;
+  p.rounds = 0;
+  p.reload = gun.reload;
+  world.events.emit('reload', { x: p.x, y: p.y, gun: gun.id });
 }
 
 /**
@@ -33,7 +58,7 @@ function fireGun(world, p, gun, input, side) {
     const k = gun.speed / (Math.hypot(sx, sy, sz) || 1);
     spawnBullet(world, {
       x: m.x, y: m.y, z: m.z, vx: sx * k, vy: sy * k, vz: sz * k, gun: gun.id, life: (gun.range * 1.15) / gun.speed,
-      damage: gun.damage * boost, ap: gun.ap, radius: gun.radius, knock: gun.knock, pierce: gun.pierce,
+      damage: gun.damage * boost, ap: gun.ap, radius: gun.radius, knock: gun.knock, pierce: gun.pierce, through: gun.through,
       splash: gun.splash, blast: gun.blast && gun.blast * boost, source: gun.source, burn: gun.burn, burnMult: boost,
     });
   }

@@ -1,5 +1,6 @@
 // Scenarios that show a world as it is, or play it.
-import { STRIKES, STRUCTURES } from '../../../src/config/index.js';
+import { STRIKES, STRUCTURES, WEAPONS } from '../../../src/config/index.js';
+import { fillMagazine } from '../../../src/sim/player/guns.js';
 import { query, number } from '../../lib/scene.js';
 import { NORTH } from './director.js';
 
@@ -33,12 +34,14 @@ export function nearest({ enemies, player: p }) {
 export const PLAY = {
   /** Terrain, sky, weather and props from the player's place. */
   look: { map: 'sample', seconds: 0.4 },
-  /** The real fight: ?enemies=, ?strike=, ?dist=, ?pitch=, ?fire=0, ?mode=pilot. */
+  /** The real fight: ?enemies=, ?strike=, ?dist=, ?pitch=, ?fire=0, ?mode=pilot, ?gun= (WEAPONS). */
   sim: {
     map: '1', seconds: 2,
     run(S) {
       Object.assign(S, { live: true, fire: query.get('fire') !== '0' });
       S.view.pitch = number('pitch', -0.08);
+      S.world.weapon = WEAPONS[query.get('gun')] ?? S.world.weapon;
+      fillMagazine(S.world, S.p);
       pack(S, number('enemies', 40), 300, 400);
       if (query.has('strike')) S.at(0.2, () => callStrike(S, query.get('strike')));
     },

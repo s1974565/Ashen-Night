@@ -6,6 +6,7 @@ import { CANNON_SAMPLES } from './cannon.js';
 import { MAIN_GUN_SAMPLES } from './mainguns.js';
 import { TURRET_SAMPLES } from './turret.js';
 import { STATION_SAMPLES } from './station.js';
+import { ESCORT_SAMPLES } from './escorts.js';
 import { GATE_SAMPLES } from './gates.js';
 import { BASE_SAMPLES } from './bases.js';
 import { EXPLOSION_SAMPLES } from './explosions.js';
@@ -30,7 +31,7 @@ const noiseRecipe = (gen) => ({ seconds: 2.5, loop: 0.05, peak: 0.9, make([d], s
 export const SAMPLES = {
   whiteNoise: noiseRecipe((rnd) => rnd), pinkNoise: noiseRecipe(pinkGen), brownNoise: noiseRecipe(brownGen),
   ...SPACE_SAMPLES, ...WEAPON_SAMPLES, ...CANNON_SAMPLES, ...MAIN_GUN_SAMPLES, ...TURRET_SAMPLES,
-  ...STATION_SAMPLES, ...GATE_SAMPLES, ...BASE_SAMPLES, ...EXPLOSION_SAMPLES, ...CREATURE_SAMPLES,
+  ...STATION_SAMPLES, ...ESCORT_SAMPLES, ...GATE_SAMPLES, ...BASE_SAMPLES, ...EXPLOSION_SAMPLES, ...CREATURE_SAMPLES,
   ...STRIKE_SAMPLES, ...WORLD_SAMPLES, ...MECH_SAMPLES, ...SQUAD_SAMPLES, ...GUN_SAMPLES,
   ...MISSION_SAMPLES, ...AMBIENCE_SAMPLES, ...MUSIC_SAMPLES, ...UI_SAMPLES, ...MOTIF_SAMPLES,
 };

@@ -1,6 +1,7 @@
 // Procedural world generation: biomes, relief, water, roads, nature, settlement templates, set pieces, names,
 // night recipes and skirmish options. Every tuning number used by src/sim/worldgen/** lives here.
 // Units are sim units (~10 cm). Fractions (`at`, anchors) are of the arena size. Ranges [a, b] are picked uniformly.
+import { T, worded } from '../text/index.js';
 
 /** Grid and global rules. */
 export const WORLDGEN = {
@@ -66,14 +67,13 @@ export const DECOR_SCALE = {
 // ---------- biomes ----------
 
 /**
- * Per biome: Korean label, relief (inside the arena: amp, scale, warp, terraces; outside: mountain heights, rise, ridge share,
+ * Per biome: relief (inside the arena: amp, scale, warp, terraces; outside: mountain heights, rise, ridge share,
  * foothill start, scale), surfaces (base, noise patches [surface, threshold, scale], banks, steep/high ground, snowline),
  * nature (tree styles, forest coverage and threshold, outside forest density, bushes, rocks), water counts and river width,
  * road kinds, settlements a skirmish can pick, weather and time choices.
  */
 export const BIOME_DEFS = {
   ashplain: {
-    label: '잿빛 평원',
     relief: { amp: 18, scale: 1100, warp: 500, terrace: 0, mountain: [240, 460], rise: 700, ridge: 0.55, start: 40, mscale: 760, craters: 16 },
     surface: {
       base: 'ash', patches: [['gravel', 0.63, 260], ['dirt', 0.66, 520], ['rock', 0.73, 200]], bank: 'mud', steep: 'rock', high: 'rock',
@@ -87,7 +87,6 @@ export const BIOME_DEFS = {
     road: 'dirt', settlements: ['outpost', 'ruins', 'mining'], weather: ['ash', 'fog', 'clear'], time: ['dusk', 'night', 'predawn'],
   },
   township: {
-    label: '소읍',
     relief: { amp: 28, scale: 900, warp: 420, terrace: 0, mountain: [200, 420], rise: 680, ridge: 0.45, start: 60, mscale: 700 },
     surface: { base: 'grass', patches: [['dirt', 0.66, 380], ['gravel', 0.74, 220]], bank: 'mud', steep: 'rock', high: 'rock', snowline: Infinity },
     nature: {
@@ -98,7 +97,6 @@ export const BIOME_DEFS = {
     road: 'street', settlements: ['town', 'village', 'farmstead'], weather: ['rain', 'clear', 'fog', 'storm'], time: ['dusk', 'night', 'predawn'],
   },
   badlands: {
-    label: '황무지 협곡',
     relief: { amp: 26, scale: 700, warp: 360, terrace: 12, mountain: [280, 520], rise: 420, ridge: 0.35, start: 20, mscale: 520, mesa: 70, craters: 3 },
     surface: {
       base: 'sand', patches: [['dirt', 0.6, 300], ['rock', 0.68, 240], ['gravel', 0.72, 180]], bank: 'sand', steep: 'rock', high: 'rock',
@@ -112,7 +110,6 @@ export const BIOME_DEFS = {
     road: 'dirt', settlements: ['mining', 'outpost', 'ruins'], weather: ['clear', 'fog', 'ash'], time: ['dusk', 'night', 'predawn'],
   },
   farmland: {
-    label: '들녘',
     relief: { amp: 34, scale: 1000, warp: 450, terrace: 0, mountain: [200, 420], rise: 720, ridge: 0.4, start: 80, mscale: 760 },
     surface: { base: 'grass', patches: [['dirt', 0.68, 420]], bank: 'mud', steep: 'rock', high: 'rock', snowline: Infinity },
     nature: {
@@ -123,7 +120,6 @@ export const BIOME_DEFS = {
     road: 'dirt', settlements: ['village', 'farmstead', 'ruins'], weather: ['storm', 'rain', 'fog', 'clear'], time: ['dusk', 'night', 'predawn'],
   },
   industrial: {
-    label: '공업 지대',
     relief: { amp: 12, scale: 900, warp: 300, terrace: 0, mountain: [260, 480], rise: 600, ridge: 0.5, start: 40, mscale: 640, heaps: 5, craters: 5 },
     surface: {
       base: 'dirt', patches: [['gravel', 0.58, 260], ['ash', 0.62, 420], ['concrete', 0.78, 300]], bank: 'mud', steep: 'rock', high: 'rock',
@@ -137,7 +133,6 @@ export const BIOME_DEFS = {
     road: 'street', settlements: ['industrial', 'mining', 'outpost'], weather: ['ash', 'fog', 'rain'], time: ['predawn', 'night', 'dusk'],
   },
   metro: {
-    label: '대도시',
     relief: { amp: 8, scale: 1400, warp: 300, terrace: 0, mountain: [160, 320], rise: 800, ridge: 0.4, start: 520, mscale: 900 },
     surface: { base: 'grass', patches: [['dirt', 0.7, 300]], bank: 'concrete', steep: 'rock', high: 'rock', snowline: Infinity },
     nature: {
@@ -148,7 +143,6 @@ export const BIOME_DEFS = {
     road: 'street', settlements: ['city'], weather: ['rain', 'clear', 'fog', 'storm'], time: ['night', 'dusk', 'predawn'],
   },
   frost: {
-    label: '설원',
     relief: { amp: 36, scale: 900, warp: 480, terrace: 0, mountain: [320, 620], rise: 640, ridge: 0.6, start: 40, mscale: 680 },
     surface: { base: 'snow', patches: [['rock', 0.7, 240], ['gravel', 0.76, 200]], bank: 'snow', steep: 'rock', high: 'snow', snowline: 0 },
     nature: {
@@ -382,23 +376,6 @@ export const CACHES = {
 /** Named zones: river label radius, forest and field clustering (radius, min members, separation, max zones), wastes radius. */
 export const ZONES = { river: 300, forest: { r: 380, min: 8, sep: 900, max: 3 }, field: { r: 450, min: 2, sep: 900, max: 2 }, waste: 450 };
 
-// ---------- names ----------
-
-/** Korean place-name parts: roots + suffix per zone kind (one-syllable suffixes join without a space). */
-export const NAMES = {
-  roots: ['갈대', '솔', '버들', '은빛', '돌', '잿', '바람', '달', '노을', '검은', '붉은', '흰', '새', '옛', '물', '모래', '쇠', '구름',
-    '안개', '별', '느티', '참나무', '밤', '숯', '서리', '늪', '여울', '무쇠', '황토', '외', '고요', '까치', '수리', '두루', '한', '살구',
-    '배나무', '방울', '푸른', '잿빛', '등불', '가람', '들메', '너울', '진달래', '억새', '자작', '갯', '먹', '곰'],
-  suffix: {
-    village: ['골', '말', '마을', '목', '실', '뜸', '터'], farmstead: ['농장', '목장', '농원', '과수원'], town: ['읍', '장터', '나루', '읍내'],
-    city: ['시', '도심', '신시가지'], industrial: ['공단', '제련소', '정유소', '공업지구', '화학단지'], outpost: ['기지', '초소', '전초기지', '관측소'],
-    mining: ['광산', '갱도', '채석장'], ruins: ['옛터', '폐허', '빈터'], forest: ['숲', '수풀', '솔숲', '덤불숲'], lake: ['호수', '못', '저수지'],
-    river: ['강', '천', '내'], field: ['들', '벌', '밭'], canyon: ['협곡', '골짜기', '계곡'], hill: ['언덕', '고개', '봉', '등성이'],
-    wasteland: ['벌판', '황무지', '잿벌'],
-  },
-  research: '연구기지', // frost outpost suffix
-};
-
 // ---------- night recipes ----------
 
 /**
@@ -407,9 +384,9 @@ export const NAMES = {
  * fractions} or {kind, through: true}); `setpieces` ({kind, at, rot?}); `clear` extra open circles; `special` drives
  * night-specific pieces; `bases` lists the sizes (BASES.sizes) of the swarm bases to find a place for; anchors.bases [[x, y, size]] sets one down itself.
  */
-export const NIGHT_RECIPES = {
+export const NIGHT_RECIPES = worded({
   1: {
-    name: '착륙지', biome: 'ashplain', weather: { kind: 'ash', intensity: 0.55 }, time: 'dusk', bases: ['small'],
+    biome: 'ashplain', weather: { kind: 'ash', intensity: 0.55 }, time: 'dusk', bases: ['small'],
     anchors: { player: [0.5, 0.52], allies: [[0.464, 0.496], [0.536, 0.496], [0.5, 0.568]] },
     relief: { amp: 12 },
     sites: [{ type: 'outpost', at: [0.65, 0.38], r: 260, main: true, tower: true }, { type: 'ruins', at: [0.32, 0.66], r: 360 }],
@@ -423,7 +400,7 @@ export const NIGHT_RECIPES = {
     water: { lakes: 0, rivers: 0 },
   },
   2: {
-    name: '갈대목 마을', biome: 'township', weather: { kind: 'rain', intensity: 0.7 }, time: 'night', bases: ['medium', 'small'],
+    biome: 'township', weather: { kind: 'rain', intensity: 0.7 }, time: 'night', bases: ['medium', 'small'],
     anchors: {
       player: [0.5, 0.512], structures: { clinic: [0.418, 0.429], generator: [0.588, 0.583] },
       allies: [[0.464, 0.488], [0.536, 0.536], [0.5, 0.464]],
@@ -442,7 +419,7 @@ export const NIGHT_RECIPES = {
     water: { lakes: 1, rivers: 0 },
   },
   3: {
-    name: '붉은 협곡', biome: 'badlands', weather: { kind: 'fog', intensity: 0.5 }, time: 'night', bases: ['medium', 'small'],
+    biome: 'badlands', weather: { kind: 'fog', intensity: 0.5 }, time: 'night', bases: ['medium', 'small'],
     anchors: { player: [0.5, 0.8], nests: [[0.19, 0.22], [0.82, 0.25], [0.5, 0.16]], allies: [[0.47, 0.776], [0.53, 0.776], [0.5, 0.836]] },
     sites: [
       { type: 'mining', at: [0.35, 0.6], r: 300, main: true },
@@ -460,7 +437,7 @@ export const NIGHT_RECIPES = {
     water: { lakes: 0, rivers: 0 },
   },
   5: {
-    name: '흐린 강 다리', biome: 'farmland', weather: { kind: 'storm', intensity: 0.7 }, time: 'night', bases: ['medium', 'small'],
+    biome: 'farmland', weather: { kind: 'storm', intensity: 0.7 }, time: 'night', bases: ['medium', 'small'],
     anchors: { player: [0.415, 0.561], road: { y: 0.5, x0: 0.08, x1: 0.92 }, allies: [[0.439, 0.537], [0.39, 0.543], [0.451, 0.585]] },
     sites: [
       { type: 'village', at: [0.317, 0.348], r: 520, main: true },
@@ -477,7 +454,7 @@ export const NIGHT_RECIPES = {
     water: { lakes: 1, rivers: 1 },
   },
   7: {
-    name: '광산 입구', biome: 'industrial', weather: { kind: 'ash', intensity: 0.85 }, time: 'predawn', bases: ['large', 'medium'],
+    biome: 'industrial', weather: { kind: 'ash', intensity: 0.85 }, time: 'predawn', bases: ['large', 'medium'],
     anchors: { player: [0.5, 0.5], bossSpawn: [0.5, 0.104], allies: [[0.464, 0.476], [0.536, 0.476], [0.5, 0.536]] },
     clear: [{ at: [0.5, 0.3], r: 420 }],
     sites: [{ type: 'industrial', at: [0.308, 0.31], r: 520, main: true, refinery: true }, { type: 'industrial', at: [0.692, 0.322], r: 500 },
@@ -493,7 +470,7 @@ export const NIGHT_RECIPES = {
     },
     water: { lakes: 0, rivers: 0 },
   },
-};
+}, () => T.maps.nights);
 
 /** Walls with gates and what stands around these (sim/worldgen/stronghold.js); where the lines run is DEFENCE's and BREACH's business. */
 export const STRONGHOLD = {
@@ -512,18 +489,13 @@ export const SKIRMISH_SIZES = { small: 3600, medium: 4800, large: 6000 };
 /** Swarm bases (their sizes) per arena size. */
 export const SKIRMISH_BASES = { small: ['medium', 'small'], medium: ['large', 'medium', 'small'], large: ['large', 'medium', 'small', 'small'] };
 
-/** Choices the skirmish menu offers (value + Korean label); 'random' picks per map. */
+/** Choices the skirmish menu offers; 'random' picks per map. */
 export const SKIRMISH_OPTIONS = {
-  biome: [{ value: 'random', label: '무작위' }, { value: 'ashplain', label: '잿빛 평원' }, { value: 'township', label: '소읍' },
-    { value: 'badlands', label: '황무지 협곡' }, { value: 'farmland', label: '들녘' }, { value: 'industrial', label: '공업 지대' },
-    { value: 'metro', label: '대도시' }, { value: 'frost', label: '설원' }],
-  settlement: [{ value: 'random', label: '무작위' }, { value: 'village', label: '마을' }, { value: 'farmstead', label: '농장' },
-    { value: 'town', label: '소읍' }, { value: 'city', label: '도시' }, { value: 'industrial', label: '공단' }, { value: 'outpost', label: '전초기지' },
-    { value: 'mining', label: '광산' }, { value: 'ruins', label: '폐허' }],
-  size: [{ value: 'small', label: '좁게' }, { value: 'medium', label: '보통' }, { value: 'large', label: '넓게' }],
-  weather: [{ value: 'random', label: '무작위' }, { value: 'clear', label: '맑음' }, { value: 'ash', label: '잿비' }, { value: 'rain', label: '비' },
-    { value: 'snow', label: '눈' }, { value: 'fog', label: '안개' }, { value: 'storm', label: '폭풍' }],
-  time: [{ value: 'random', label: '무작위' }, { value: 'dusk', label: '해 질 녘' }, { value: 'night', label: '한밤' }, { value: 'predawn', label: '새벽녘' }],
+  biome: ['random', 'ashplain', 'township', 'badlands', 'farmland', 'industrial', 'metro', 'frost'],
+  settlement: ['random', 'village', 'farmstead', 'town', 'city', 'industrial', 'outpost', 'mining', 'ruins'],
+  size: ['small', 'medium', 'large'],
+  weather: ['random', 'clear', 'ash', 'rain', 'snow', 'fog', 'storm'],
+  time: ['random', 'dusk', 'night', 'predawn'],
 };
 
 /** Set pieces a skirmish picks two or three of, besides the landmarks of its country. */

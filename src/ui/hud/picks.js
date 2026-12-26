@@ -2,6 +2,7 @@
 // is free), a countdown to the automatic pick of the first card, and a short linger on the chosen one.
 // Reads world.picks {options [{id, name, desc, level (after the pick)}], t} and world.perks {id: level} (gameplay).
 import { CONTROLS, PICKS_UI } from '../../config/index.js';
+import { T } from '../../text/index.js';
 import { h, createDiff, keyLabel } from '../dom.js';
 
 const KEYS = CONTROLS.pick.map((keys) => keyLabel(keys[0]));
@@ -12,7 +13,7 @@ export function createPicks() {
   const set = createDiff();
   const cards = h('div', { class: 'cards' });
   const foot = h('div', { class: 'foot' });
-  const el = h('div', { class: 'hud-picks hidden' }, h('div', { class: 'head' }, '강화 선택'), cards, foot);
+  const el = h('div', { class: 'hud-picks hidden' }, h('div', { class: 'head' }, T.hud.picks.title), cards, foot);
   let key = '', options = [], closeAt = 0, chosen = null;
 
   function build(list, perks) {
@@ -46,7 +47,7 @@ export function createPicks() {
     } else key = ''; // the next offer rebuilds even with the same options
     const open = !!pk && !chosen;
     if (open) {
-      set('foot', Math.ceil(pk.t ?? 0), (v) => { foot.textContent = v > 0 ? `${v}초 뒤 자동 선택` : ''; });
+      set('foot', Math.ceil(pk.t ?? 0), (v) => { foot.textContent = v > 0 ? T.hud.picks.auto(v) : ''; });
     }
     set('show', open || now < closeAt, (v) => el.classList.toggle('hidden', !v));
   }

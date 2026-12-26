@@ -83,7 +83,7 @@ const siteAt = (ctx, p) => ctx.sites.find((s) => Math.hypot(s.x - p[0], s.y - p[
 
 /**
  * Resolve recipe.roads into legs: ctx.legs [{kind, pts: [[x,y]...] (waypoints, A* between them), straight?, exits: [edge points]}].
- * Exits register mountain passes. Grid sites on a road get their axis from the road direction.
+ * Exits register mountain passes, and so do recipe.valleys [[side, share of its length]], which no road uses. Grid sites on a road get their axis from the road direction.
  */
 export function planRoads(ctx) {
   const rng = ctx.rng;
@@ -112,6 +112,7 @@ export function planRoads(ctx) {
     if (spec.exit && spec.from) way.push(exitAt(spec.exit, first));
     ctx.legs.push({ kind: spec.kind, way, straight: spec.kind === 'rail', exits, link: !!spec.link, spec });
   }
+  for (const [side, t] of ctx.recipe.valleys ?? []) ctx.passes.push({ ...borderPoint(ctx, side, t), half: RELIEF.passWidth });
   for (const leg of ctx.legs) {
     for (const e of leg.exits) ctx.passes.push({ x: e.x, y: e.y, dx: e.dx, dy: e.dy, half: RELIEF.passWidth });
     leg.way.forEach((p, i) => {

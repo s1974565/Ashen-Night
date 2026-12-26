@@ -7,7 +7,8 @@
 // Per ally, for render/ui/audio: pose ('run'|'walk'|'idle'|'shoot'), speed (actual ground speed), state (tactic:
 // 'idle'|'move'|'fight'|'kite'|'flee'), aim (weapon), facing (body), fireT.
 // Events: allySpawn, allyShot, allyReload, allyCallout {id, kind, x, y, name, allyType}.
-import { ALLIES, ALLY_AI, ALLY_CALLOUTS, ALLY_NAMES, MISSION_ALLIES, STORY_ALLIES } from '../config/index.js';
+import { ALLIES, ALLY_AI, ALLY_CALLOUTS, MISSION_ALLIES, STORY_ALLIES } from '../config/index.js';
+import { T } from '../text/index.js';
 import { TAU, angleDiff, clamp } from '../core/math.js';
 import { terrainSpeed } from './terrain.js';
 import { squadState, addGroup, freeSlot, setTarget, updateFormation, FOLLOW } from './squad/state.js';
@@ -64,9 +65,11 @@ function hasRoom(world) {
   return n < AI.maxAlive;
 }
 
+const AS_MADE = { hp: 1, damage: 1 };
+
 /**
  * Add one allied machine and return it, or null (nothing added) when the field is full. opts: { mode 'hold'|'follow',
- * name, group (squad group id; hold units without one get their own), face (angle it looks at first),
+ * name, group (squad group id; hold units without one get their own), face (angle it looks at first), fresh {hp, damage} (× its kind's),
  * crew: true for a line's crew (sim/director/posts.js), which always finds room }.
  */
 export function spawnAlly(world, type, x, y, opts = {}) {
@@ -75,11 +78,11 @@ export function spawnAlly(world, type, x, y, opts = {}) {
   const sq = squadState(world);
   const mode = opts.mode || 'hold';
   const group = opts.group ?? (mode === 'follow' ? FOLLOW : addGroup(world, x, y));
-  const id = world.nextId++;
+  const id = world.nextId++, { fresh = AS_MADE } = opts, hp = def.hp * fresh.hp;
   const a = {
-    id, type, x, y, vx: 0, vy: 0, facing: 0, aim: 0, radius: def.radius, hp: def.hp, maxHp: def.hp,
+    id, type, x, y, vx: 0, vy: 0, facing: 0, aim: 0, radius: def.radius, hp, maxHp: hp, damage: def.damage * fresh.damage,
     dead: false, crew: !!opts.crew, flash: 0, state: 'idle', pose: 'idle', speed: 0, fireT: Infinity, mode,
-    name: opts.name || (def.hero ? def.name : ALLY_NAMES[id % ALLY_NAMES.length]),
+    name: opts.name || (def.hero ? def.name : T.callSigns[id % T.callSigns.length]),
     ai: newMind(world, def, group),
   };
   a.facing = a.aim = opts.face ?? Math.atan2(sq.form.hy, sq.form.hx);

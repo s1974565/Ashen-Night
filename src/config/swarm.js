@@ -1,5 +1,6 @@
 // How the swarm comes: in packs, in one-sided assaults, from its bases, now and then with a giant, in the horde before dawn, and
 // what is left of it then. Who comes on which night is in missions.js and endless.js, what each machine does in enemies.js.
+import { T, worded } from '../text/index.js';
 
 /**
  * Packs (sim/director/packs.js): the night's steady stream (`rate` of the phases) is saved up and let loose as a crowd that
@@ -24,7 +25,7 @@ export const ASSAULT = {
   warn: 5,
   pour: 6,
   emerge: 0.6, // s each machine needs to climb out
-  max: 1100, // bodies in one assault, after difficulty
+  max: 1900, // bodies in one assault, after difficulty
   mix: { mite: 1 },
   // the line: distance from the player, half-angle; after `strict` blocked tries the angle opens by `fan` × per try
   line: { dist: [780, 1080], spread: 0.36, strict: 5, fan: 0.4 },
@@ -71,33 +72,32 @@ export const HORDE_WAVE = { ...HORDE, warn: 4, pour: 4 };
  * defences: a garrison (GARRISON); guard: who sleeps around it; raid {mix, size, every, perNight}: what it sends;
  * reward {salvage (campaign), cooldownCut, score and reinforce (free play)}.
  */
-export const BASES = {
-  sides: ['북쪽', '남쪽', '동쪽', '서쪽'], // by where it lies on the map (N, S, E, W); its name is that and the label of its size
+export const BASES = worded({
   guardRing: [0.46, 0.94], // × r
   firstRaid: [40, 55], // s into the night
   alert: 440, // the player this close to its rim wakes the guards; so does any hit on the base
   sizes: {
     small: {
-      label: '소규모 기지', r: 190, core: { hp: 0.45, breed: 3, brood: { mite: 26, leaper: 1 } },
+      r: 190, core: { hp: 0.45, breed: 3, brood: { mite: 26, leaper: 1 } },
       defences: { thorn: { n: 1 }, mine: { n: 6, ring: [230, 340] } }, guard: { mite: 55, leaper: 3 },
       raid: { mix: { mite: 22, leaper: 1 }, size: 55, every: [50, 70], perNight: 4 },
       reward: { salvage: 20, cooldownCut: 0.3, score: 300, reinforce: 0 },
     },
     medium: {
-      label: '중규모 기지', r: 260, core: { hp: 0.75, breed: 2.5, brood: null },
+      r: 260, core: { hp: 0.75, breed: 2.5, brood: null },
       defences: { mortar: { n: 2 }, thorn: { n: 4, arc: 3.5 }, mine: { n: 20, arc: 3.7 } }, guard: { mite: 45, beetle: 5, spitter: 4 },
       raid: { mix: { mite: 22, beetle: 1, leaper: 1 }, size: 75, every: [45, 60], perNight: 5 },
       reward: { salvage: 40, cooldownCut: 0.5, score: 600, reinforce: 1 },
     },
     large: {
-      label: '대규모 기지', r: 340, core: { hp: 1.4, breed: 2, brood: null },
+      r: 340, core: { hp: 1.4, breed: 2, brood: null },
       defences: { furnace: { n: 3 }, mortar: { n: 2 }, thorn: { n: 4, ring: [310, 350] }, mine: { n: 22, ring: [390, 540] } },
       guard: { mite: 80, beetle: 8, spitter: 6, charger: 2 },
       raid: { mix: { mite: 20, beetle: 2, leaper: 1, bomber: 1 }, size: 100, every: [45, 60], perNight: 6 },
       reward: { salvage: 80, cooldownCut: 0.8, score: 1500, reinforce: 2 },
     },
   },
-};
+}, () => ({ sizes: T.bases }));
 
 export const GARRISON_FALL = 3; // how many of a garrison go out in one step once what they guard has fallen
 
@@ -112,19 +112,6 @@ export const GARRISON = {
   thorn: { ring: [200, 270] },
   mine: { ring: [270, 430], gap: 60 },
   nest: { thorn: { n: 3 }, mine: { n: 14 } },
-};
-
-/**
- * The giant (sim/director/giant.js), a massif: at most once a campaign, on the night its seed picks (`nights`: chance per night),
- * and now and then in free play: from `first` s on, a chance every `every` s that grows by `step`, then `rest` s of peace.
- */
-export const GIANT = {
-  enemy: 'massif',
-  nights: { 2: 0.26, 3: 0.3, 5: 0.3 },
-  at: [60, 95], // s into the night when the ground starts to shake
-  warn: 12, // s from the first tremor until it walks in from the border
-  minDist: 1500, // it comes in at least this far from the player
-  free: { first: 300, every: 45, chance: 0.2, step: 0.15, rest: 360 },
 };
 
 /** The end of a night (sim/director/dawn.js): nothing new comes, what is left hunts the player, and withers after `limit` s. */

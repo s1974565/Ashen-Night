@@ -10,7 +10,7 @@ export function addStation(world, def, x, y) {
   world.pickups.push({ kind: 'resupply', x, y, life: def.life, maxLife: def.life, def });
 }
 
-/** One step of the player inside a station: repairs, everything that recharges does so faster, and the cannon is overcharged. */
+/** One step of the player inside a station: repairs, rockets, strikes and the recall recharge faster, and the cannon is overcharged. */
 function servePlayer(world, k, dt) {
   const p = world.player, cds = world.call.cooldowns;
   if (p.overcharge < S.afterglow / 2) world.events.emit('resupplied', { x: k.x, y: k.y }); // not again for a step over the rim
@@ -27,7 +27,7 @@ function updateStation(world, k, dt) {
   const p = world.player, inside = (o) => dist2(o.x, o.y, k.x, k.y) < (k.def.radius + o.radius) ** 2;
   k.life -= dt;
   if (k.life <= 0) {
-    world.events.emit('supplyEnd', { x: k.x, y: k.y });
+    world.events.emit('supplyEnd', { x: k.x, y: k.y, r: k.def.radius });
     return false;
   }
   if (p.mode !== 'dropping' && !p.atStation && inside(p)) servePlayer(world, k, dt);

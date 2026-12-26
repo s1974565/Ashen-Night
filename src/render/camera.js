@@ -26,6 +26,9 @@ export function createCameraRig(camera, ctx) {
 
   const noise = (k) => (valueNoise(t * C.shake.freq, k * 17.3) - 0.5) * 2;
 
+  /** How much of a shake gets through: less when the player wants it calm. */
+  const steady = () => (st.calm ? C.shake.reduceScale : 1);
+
   const shock = (a) => { st.trauma = Math.min(1, st.trauma + a * (1 - st.trauma) ** 2); };
 
   /** Where the opening drop is by now, in `fall`, and the ship above it in `berth`; at rest when there is none. */
@@ -75,9 +78,10 @@ export function createCameraRig(camera, ctx) {
       const R = C.recoil;
       switch (ev.type) {
         case 'shot': {
-          const jolt = GUNS[ev.gun]?.jolt ?? 1;
+          const gun = GUNS[ev.gun], jolt = (gun?.jolt ?? 1) * steady();
           st.recoil = Math.min(R.max, st.recoil + R.shot[ev.mode] * jolt);
           st.push += R.push.shot * jolt;
+          if (gun?.thump) shock(gun.thump);
           break;
         }
         case 'rocketSalvo':
@@ -130,16 +134,15 @@ export function createCameraRig(camera, ctx) {
       st.land *= Math.exp(-C.land.recover * dt);
       st.kick *= Math.exp(-C.eject.kickRecover * dt);
       st.trauma = Math.max(0, st.trauma - C.shake.decay * dt);
-      const steady = view.reduceShake ? C.shake.reduceScale : 1;
       const rumble = view.reduceShake ? 0 : fall.speed ** 2 * OPENING.shake.fall + fall.thrust * OPENING.shake.brake;
-      const shake = st.trauma * st.trauma * steady + rumble;
+      const shake = st.trauma * st.trauma * steady() + rumble;
       st.landed += dt;
       const knees = OPENING.touch * st.landed * Math.exp(-st.landed / OPENING.knees); // starts at the speed of the fall
 
       rig.yaw = view.yaw;
       rig.pitch = world.opening ? clamp(view.pitch + fall.tilt, -MAX_PITCH, MAX_PITCH) : view.pitch;
       const cy = Math.cos(rig.yaw), sy = Math.sin(rig.yaw), cp = Math.cos(rig.pitch);
-      base.set(p.x, ground + p.z + st.eye - st.dip - (st.land + knees) * steady, p.y);
+      base.set(p.x, ground + p.z + st.eye - st.dip - (st.land + knees) * steady(), p.y);
       if (world.opening) {
         base.x -= Math.cos(world.opening.yaw) * fall.behind;
         base.y += fall.height;

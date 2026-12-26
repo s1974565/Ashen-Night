@@ -7,7 +7,7 @@ const VM = VISUALS.material;
 
 /**
  * Lit + glow (+ shadow depth) materials for one team. o: {rim, rimDist [near, far, gainFar, gainNear], anim, fog, time,
- * wet (clearcoat), weak and grimeScale (this team's own in place of VISUALS.material's),
+ * wet (clearcoat), far ([distance, share of what lies beyond it] that the fog counts), weak, grime and grimeScale (this team's own in place of VISUALS.material's),
  * detail (VISUALS.material.detail entry or null), texture (library entry or null)}.
  */
 function createTeamMaterials(o) {
@@ -24,8 +24,9 @@ function createTeamMaterials(o) {
     uBurning: { value: new THREE.Color(VM.burning.color).multiplyScalar(VM.burning.gain) }, uFlicker: { value: VM.burning.flicker },
     uBare: { value: new THREE.Color(STRIKES.resonance.color).multiplyScalar(VM.bare.gain) },
     uWeakMix: { value: W.mix }, uWeakPulse: { value: W.pulse },
+    uFar: { value: new THREE.Vector2(...(o.far ?? [1e6, 1])) },
     uRimPow: { value: VM.rimPower }, uStunMix: { value: VM.stunMix },
-    uGrime: { value: VM.grime }, uGrimeScale: { value: o.grimeScale ?? VM.grimeScale }, uChar: { value: VM.char },
+    uGrime: { value: o.grime ?? VM.grime }, uGrimeScale: { value: o.grimeScale ?? VM.grimeScale }, uChar: { value: VM.char },
     uDetail: { value: new THREE.Vector4(o.texture ? 1 / (o.texture.size * D.stretch) : D?.scale ?? 0, D?.color ?? 0, D?.rough ?? 0, D?.bump ?? 0) },
     uDetailMap: { value: o.texture?.aoMap ?? null },
   };
@@ -41,7 +42,7 @@ function createTeamMaterials(o) {
   };
 }
 
-/** Every unit material set: the swarm, its giants of rock and iron, the machines of the player's side, the view model, and the mech's shadow-only body. */
+/** Every unit material set: the swarm, its giants of rock and iron, the machines of the player's side, the player's own mech (view: on the camera, own: its legs), and its shadow-only body. */
 export function createUnitMaterials(ctx, Q) {
   const time = { value: 0 };
   const T = VISUALS.team, D = VM.detail;
@@ -52,13 +53,14 @@ export function createUnitMaterials(ctx, Q) {
   const allyRim = { rim: new THREE.Color(T.allyRim).multiplyScalar(AR.strength), rimDist: [AR.near, AR.to, 1, AR.from] };
   const team = (o, d) => createTeamMaterials({ fog: true, time, detail: detail(d), texture: texture(d), ...o });
   const giantRim = { ...enemyRim, rim: enemyRim.rim.clone().multiplyScalar(ER.giant) };
+  const ownRim = { rim: new THREE.Color(T.allyRim).multiplyScalar(VM.viewRimStrength), rimDist: [0, 1, 1, 1] };
   const sets = {
     time,
     enemy: team({ ...enemyRim, anim: 'swarm', wet: Q.wet }, D.enemy),
-    giant: team({ ...giantRim, anim: 'swarm', wet: Q.wet, weak: VM.giantWeak, grimeScale: VM.giantGrimeScale }, D.giant), // the programs of the swarm's
-    ally: team({ ...allyRim, anim: 'ally' }, D.view),
-    view: createTeamMaterials({ rim: new THREE.Color(T.allyRim).multiplyScalar(VM.viewRimStrength), rimDist: [0, 1, 1, 1],
-      anim: null, fog: false, time, detail: detail(D.view), texture: texture(D.view) }),
+    giant: team({ ...giantRim, anim: 'swarm', wet: Q.wet, weak: VM.giantWeak, far: VM.giantFar, grimeScale: VM.giantGrimeScale }, D.giant), // the programs of the swarm's
+    ally: team({ ...allyRim, anim: 'ally' }, D.ally),
+    view: createTeamMaterials({ ...ownRim, anim: null, fog: false, time, grime: 0, detail: detail(D.own), texture: texture(D.own) }),
+    own: team({ ...ownRim, anim: 'ally', grime: 0 }, D.own), // the programs of the allies'
   };
   sets.shadow = { body: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), glow: null, depth: sets.ally.depth, shared: sets.ally.shared };
   return sets;

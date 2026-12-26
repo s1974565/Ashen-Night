@@ -1,13 +1,13 @@
 // Where the swarm's attacks go: who stands in the way of a hit, what it does to them, and the bolts and telegraphed areas that
 // carry it there.
 import { ALLIES, ENEMIES, ENEMY_AI as AI } from '../../config/index.js';
-import { clamp, dist2, norm, segDist } from '../../core/math.js';
+import { TAU, clamp, dist2, norm, segDist } from '../../core/math.js';
 import { blastObstacles, damageAlly, damageStructure, hitObstacle, hurtPlayer } from '../combat.js';
 import { addHazard } from '../hazards.js';
 import { breakable, damageSentry } from '../sentries.js';
 import { nearestX } from '../sites.js';
 import { shotBlocked } from '../terrain.js';
-import { radiusOf } from './body.js';
+import { handful, radiusOf, roomLeft, spawnEnemy } from './body.js';
 import { seen } from './senses.js';
 
 const SHAPE = { kind: 'circle', x: 0, y: 0, r: 0 }; // scratch hit circle
@@ -62,10 +62,17 @@ function collectVictims(world, shape, firstOnly) {
   return n;
 }
 
+/** Share of a hit that reaches a machine at (x, y): the bubble of a shield over it takes the rest. */
+function unshielded(world, { x, y }) {
+  let share = 1;
+  for (const { def, x: fx, y: fy } of world.fields) if (def.guard < share && dist2(x, y, fx, fy) < def.radius ** 2) share = def.guard;
+  return share;
+}
+
 /** Hurt one player-side target. src: {x, y} knock origin, optional {ox, oy} attacker position for the HUD. */
 export function strike(world, t, kind, amount, src, knock, contact = false) {
-  const dmg = amount * world.diff.enemyDmg;
-  if (kind === 'site') return damageStructure(world, t, dmg);
+  if (kind === 'site') return damageStructure(world, t, amount * world.diff.enemyDmg);
+  const dmg = amount * world.diff.enemyDmg * unshielded(world, t);
   if (kind === 'sentry') return damageSentry(world, t, dmg);
   const [nx, ny] = norm(t.x - src.x, t.y - src.y);
   const opts = { kx: nx * knock, ky: ny * knock, fromX: src.ox ?? src.x, fromY: src.oy ?? src.y, contact };
@@ -108,11 +115,11 @@ export function ram(world, e, def, damage, knock) {
   }
 }
 
-/** A lobbed shot: the landing circle is the telegraph, the hazard deals the damage. */
-export function lob(world, e, x, y, r, flight, damage, source) {
+/** A lobbed shot: the landing circle is the telegraph, the hazard deals the damage. after: what it leaves behind {active, dps, brood} (updateHazards). */
+export function lob(world, e, x, y, r, flight, damage, source, after) {
   const { height, lobFrom = 0 } = ENEMIES[e.type];
-  addHazard(world, { kind: 'circle', x, y, r, t: flight, damage, ox: e.x, oy: e.y, oz: height * lobFrom, source });
-  world.events.emit('enemyShot', { x: e.x, y: e.y, z: height * (lobFrom || 1), enemy: e.type, lob: true, tx: x, ty: y });
+  addHazard(world, { kind: 'circle', x, y, r, t: flight, damage, ox: e.x, oy: e.y, oz: height * lobFrom, source, ...after });
+  world.events.emit('enemyShot', { x: e.x, y: e.y, z: height * (lobFrom || 1), enemy: e.type, lob: true, tx: x, ty: y, source });
 }
 
 /** Height a bolt aims at when it reaches the target: chest height of the mech, pilot, ally or structure. */
@@ -158,7 +165,7 @@ export function updateEnemyShots(world, dt) {
   list.length = w;
 }
 
-/** A firing beam ticks damage along its line; returns true while it is still active. */
+/** A firing beam, or ground that burns, ticks damage over its shape; returns true while it is still active. */
 function fireBeam(world, h, dt) {
   if (!(h.active > 0)) return false;
   h.firing = true;
@@ -171,6 +178,21 @@ function fireBeam(world, h, dt) {
   return h.active > 0;
 }
 
+/** Its shell held machines: they climb out where it burst. */
+function hatch(world, { x, y, r, brood }) {
+  for (let i = Math.min(handful(world, brood.count), roomLeft(world)); i > 0; i--) {
+    const a = world.rng.next() * TAU, d = world.rng.next() * r;
+    spawnEnemy(world, brood.type, x + Math.cos(a) * d, y + Math.sin(a) * d, { emerge: AI.hatch });
+  }
+}
+
+/** A circle comes down. batter: share of its hp that a gate in it loses, whatever its guard says; brood: what climbs out. */
+function land(world, h) {
+  impactAt(world, h, h.damage, AI.areaKnock, h.source);
+  if (h.batter) for (const s of world.structures) if (s.half && touchesSite(h, s)) damageStructure(world, s, s.maxHp * h.batter, true);
+  if (h.brood && !h.shielded && !world.dawn) hatch(world, h);
+}
+
 /** Telegraphed attacks resolve when their timer runs out; an attacker's own telegraph vanishes if it dies. */
 export function updateHazards(world, dt) {
   const list = world.hazards;
@@ -181,8 +203,8 @@ export function updateHazards(world, dt) {
     h.t -= dt;
     if (h.t > 0) { list[w++] = h; continue; }
     if (h.visualOnly) continue;
-    if (h.kind === 'circle') impactAt(world, h, h.damage, AI.areaKnock, h.source);
-    else if (fireBeam(world, h, dt)) list[w++] = h;
+    if (h.kind === 'circle' && !h.firing) land(world, h);
+    if (fireBeam(world, h, dt)) list[w++] = h;
   }
   list.length = w;
 }

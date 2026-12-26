@@ -96,14 +96,14 @@ test('a full batch grows in place: same meshes, no unit lost', () => {
   const world = createWorld(1, { seed: 3 });
   const s = stage(world, 'low');
   world.enemies = [];
-  const n = VISUALS.capacity.mite + 50;
-  for (let i = 0; i < n; i++) spawnEnemy(world, 'mite', 200 + (i % 40) * 20, 200 + Math.floor(i / 40) * 20);
+  const n = VISUALS.capacity.unit + 50;
+  for (let i = 0; i < n; i++) spawnEnemy(world, 'beetle', 200 + (i % 40) * 20, 200 + Math.floor(i / 40) * 20);
   const objects = (scene) => { const all = []; scene.traverse((o) => all.push(o)); return all; };
   const before = objects(s.scene);
   frame(s, world, 0);
   assert.deepEqual(objects(s.scene), before);
   const body = before.find((o) => o.isInstancedMesh && o.count === n);
-  for (const i of [0, VISUALS.capacity.mite - 1, n - 1]) assert.ok(body.instanceMatrix.array[i * 16 + 15] === 1, `instance ${i}`);
+  for (const i of [0, VISUALS.capacity.unit - 1, n - 1]) assert.ok(body.instanceMatrix.array[i * 16 + 15] === 1, `instance ${i}`);
 });
 
 test('the feet of a giant are felt where and when they land, and its wreck once', () => {

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const PARTS = ['src', 'build.mjs', 'bundle.mjs', 'package.json'];
+const PARTS = ['src', 'build.mjs', 'bundle.mjs', 'languages.mjs', 'package.json'];
 const TOOLS = path.resolve(import.meta.dirname, '../../../node_modules');
 
 /** file: a page or the folder of a source tree. */

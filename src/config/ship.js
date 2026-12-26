@@ -36,6 +36,9 @@ export const SHIP = {
    */
   aircraft: { back: 4.5, kick: 2600, dive: 0.15, lineUp: 0.45, bank: 0.9, maxBank: 1.1, homeSpeed: 700 },
 
+  /** The flying escorts between the hangar and the player: speed out of the hangar and into it, and the share of it that goes down. */
+  escorts: { kick: 1500, dive: 0.2, homeSpeed: 600 },
+
   /** Looks (render/sky/ship.js). */
   look: {
     far: 0.85, // drawn no farther than this share of the camera's far plane (nearer and smaller, which looks the same)

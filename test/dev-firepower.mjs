@@ -11,22 +11,22 @@ const load = (f) => import(`${SRC}/${f}`);
 const [{ createWorld, stepWorld, emptyInput }, { finalizeMap }, { startAssault }, { launchStrike }, { spawnAlly }, { spawnEnemy }, config] = await Promise.all([
   'sim/world.js', 'sim/terrain.js', 'sim/director/assault.js', 'sim/calls.js', 'sim/allies.js', 'sim/enemies.js', 'config/index.js'].map(load));
 tune(config);
-const { GAME, MISSION_ALLIES, STRIKES } = config;
+const { FIRST_WEAPON, GAME, MISSION_ALLIES, STRIKES, WEAPONS } = config;
 
 const CROWD = Number(process.argv[2]) || 300, ONLY = process.argv[3]?.split(','), DT = GAME.fixedDt, SIZE = 3000;
 const MIX = { mite: 24, beetle: 2, leaper: 1, spitter: 1 };
 const BIG = 5000; // hp of what is worth aiming at by itself
 const NEAR = 420, OVERRUN = { count: 20, r: 160 }; // a strike is thrown once the first are this near; the player counts as overrun from here on
 
-/** Open ground with nothing on it and nobody but the player. */
-function field() {
+/** Open ground with nothing on it and nobody but the player and their main gun. */
+function field({ weapon = FIRST_WEAPON }) {
   const cell = 50, x0 = -200, cols = SIZE / cell + 9, grid = (Arr) => ({ x0, y0: x0, cell, cols, rows: cols, data: new Arr(cols * cols) });
   const c = SIZE / 2;
   const map = finalizeMap({
     arena: { w: SIZE, h: SIZE }, obstacles: [], height: grid(Float32Array), surface: grid(Uint8Array),
     water: [], roads: [], bridges: [], zones: [], decor: [], caches: [], anchors: { player: [c, c], allies: [[c + 60, c]], bases: [] },
   }, []);
-  const w = createWorld(1, { seed: 9, map, loadout: [] });
+  const w = createWorld(1, { seed: 9, map, loadout: [], weapon });
   w.allies.length = 0;
   w.mission = { ...w.mission, events: [], phases: [{ t: 0, rate: 0, mix: { mite: 1 } }], duration: 999 };
   return w;
@@ -50,13 +50,13 @@ function play(w, seconds, { setup, input, at }) {
 }
 
 function crowdScene(row) {
-  const w = field();
+  const w = field(row);
   startAssault(w, CROWD, MIX);
   return { ...play(w, 50, row), lost: w.stats.allyLosses };
 }
 
 function colossusScene(row) {
-  const w = field();
+  const w = field(row);
   const e = spawnEnemy(w, 'colossus', w.player.x + 600, w.player.y);
   Object.assign(e, { hp: 1e6, maxHp: 1e6, cds: { slam: 99, beam: 99, barrage: 99, summon: 99 } });
   w.front = 0;
@@ -69,14 +69,15 @@ const front = (w, d) => [w.player.x + Math.cos(w.front) * d, w.player.y + Math.s
 /** Thrown where a player would: turrets, stations and squads beside the mech, the rest into the crowd. */
 const REACH = { sentry: 60, resupply: 0, squad: 60, shield: 0, resonance: 100 };
 const aimed = (w, reach) => { const big = w.enemies.find((e) => e.maxHp > BIG); return big && reach === undefined ? [big.x, big.y] : front(w, reach ?? 380); };
+const gun = (weapon) => ({ weapon, input: (w, inp) => { inp.alt = false; return still(inp); } });
 const strike = (id) => ({ at: (w) => launchStrike(w, id, ...aimed(w, REACH[STRIKES[id].kind]), -Math.sin(w.front), Math.cos(w.front)), cd: STRIKES[id].cooldown });
 const squad = (groups) => ({ setup: (w) => {
   for (const g of groups) for (let i = 0; i < g.count; i++) spawnAlly(w, g.type, w.player.x + 60 + (i % 5) * 25, w.player.y - 60 + Math.floor(i / 5) * 25, { mode: 'follow' });
 } });
 const ROWS = {
   nothing: {},
-  cannon: { input: (w, inp) => { inp.alt = false; return still(inp); } },
-  'cannon + rockets': { input: (w, inp) => still(inp) },
+  ...Object.fromEntries(Object.keys(WEAPONS).map((id) => [id, gun(id)])),
+  'gatling + rockets': { input: (w, inp) => still(inp) },
   ...Object.fromEntries(Object.keys(STRIKES).filter((id) => !STRIKES[id].special).map((id) => [id, strike(id)])),
   ...Object.fromEntries(Object.entries(MISSION_ALLIES).map(([id, groups]) => [`allies ${id}`, squad(groups)])),
 };

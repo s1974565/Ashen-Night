@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const SRC = path.resolve(import.meta.dirname, '../src');
-const LEVELS = [['config'], ['core'], ['sim', 'story'], ['render', 'audio'], ['ui'], ['app']]; // from the bottom up
+const LEVELS = [['text'], ['config'], ['core'], ['sim', 'story'], ['render', 'audio'], ['ui'], ['app']]; // from the bottom up
 /** Static imports and re-exports of other modules here; types named in comments do not count. */
 const IMPORT = /^(?:import|export)\b(?:[^'"]*?\bfrom)?\s*'(\.[^']+\.js)'/gm;
 

@@ -3,8 +3,7 @@
 import { LOADING } from '../config/index.js';
 import { inBackground, runSliced } from '../core/tasks.js';
 import { buildWorld } from '../sim/world.js';
-
-const FAILED = '전장을 불러오다가 문제가 생겼어요. 다시 시도해도 같으면 페이지를 새로 고치거나, 설정에서 화질을 바꿔 보세요.';
+import { T } from '../text/index.js';
 
 /** Creates the loader and starts preparing at once. */
 export function createLoader({ renderer, audio, hud, screens, perf }) {
@@ -25,10 +24,10 @@ export function createLoader({ renderer, audio, hud, screens, perf }) {
     const total = phases.reduce((sum, p) => sum + p.weight, 0);
     let before = 0;
     return function run(id, work) {
-      const { label, weight } = phases.find((p) => p.id === id), from = before;
-      const onProgress = (f) => view.set((from + weight * f) / total, label);
+      const { weight } = phases.find((p) => p.id === id), from = before;
+      const onProgress = (f) => view.set((from + weight * f) / total, id);
       before += weight;
-      perf.phase(id, label);
+      perf.phase(id);
       onProgress(0);
       return work({ budget: LOADING.budget, onProgress, onSlice: perf.phaseSlice });
     };
@@ -51,7 +50,7 @@ export function createLoader({ renderer, audio, hud, screens, perf }) {
       console.error(err);
       perf.phasesDone();
       await reset();
-      await view.fail(FAILED);
+      await view.fail(T.screens.loading.why);
       return null;
     } finally {
       view.hide();
@@ -85,7 +84,7 @@ export function createLoader({ renderer, audio, hud, screens, perf }) {
     async rebuild(quality, world) {
       await reset(quality);
       const ids = LOADING.phases.map((p) => p.id).filter((id) => !['map', 'sounds'].includes(id));
-      const info = { eyebrow: '다시 준비하는 중', title: '전장을 다시 그리고 있어요' };
+      const info = { eyebrow: T.screens.loading.again, title: T.screens.loading.redraw };
       return !!(await behindScreen(info, async (view) => { await loadScene(progress(view, ids), world); perf.phasesDone(); return true; }));
     },
   };

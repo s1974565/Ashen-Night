@@ -1,5 +1,5 @@
 // Dev page: the menus, and the HUD over a fake first-person view or a live scene (test/dev-ui.mjs, which lists the scenes).
-import { STRIKES, PLAYER, UPGRADES, PERKS as PERK_DEFS, MISSIONS, LOADING, GAME } from '../../src/config/index.js';
+import { STRIKES, PLAYER, WEAPONS, UPGRADES, PERKS as PERK_DEFS, MISSIONS, LOADING, GAME } from '../../src/config/index.js';
 import { RECORDS } from '../../src/config/ui.js';
 import { createWorld, stepWorld, emptyInput, missionMap } from '../../src/sim/world.js';
 import { spawnEnemy } from '../../src/sim/enemies.js';
@@ -45,12 +45,12 @@ const screens = createScreens(document.getElementById('screen'), audio, { perfTe
 fillPerf();
 /** Ten seconds of made-up frames and one loading for the performance display. */
 function fillPerf() {
-  for (const p of LOADING.phases) { perf.phase(p.id, p.label); perf.phaseSlice(6 + p.weight / 4); }
+  for (const p of LOADING.phases) { perf.phase(p.id); perf.phaseSlice(6 + p.weight / 4); }
   perf.phasesDone();
   for (let i = 0, t = 0; i < 900; i++) {
     perf.section('sim', 1.2 + Math.sin(i) * 0.4);
     perf.section('render', 2.8);
-    if (i === 500) perf.note('폭발');
+    if (i === 500) perf.note('explosion');
     perf.frame(t += i === 500 ? 62 : 11 + Math.sin(i * 1.7));
   }
 }
@@ -70,7 +70,7 @@ const CAMPAIGNS = {
 CAMPAIGNS.long = CAMPAIGNS.rich;
 function campaign(state = 'some') {
   if (state === 'long') for (const d of [...Object.values(STRIKES), ...Object.values(UPGRADES)]) Object.assign(d, { name: `${d.name} 집중 지원 사격 편대`, desc: `${d.desc}, ${d.desc}` });
-  return { loadout: ['barrage', 'sentry'], ...CAMPAIGNS[state] };
+  return { loadout: ['barrage', 'sentry'], weapons: ['gatling'], weapon: 'gatling', strikeLevels: {}, abilities: [], ...CAMPAIGNS[state] };
 }
 const PARTS = [{ id: 'reward', label: '밤을 버틴 보상', amount: 40 }, { id: 'bases', label: '부순 거점 2곳', amount: 50 }, { id: 'sides', label: '보조 목표', amount: 40 },
   { id: 'caches', label: '찾은 보급품', amount: 15 }, { id: 'wreck', label: '잔해', amount: 0 }];
@@ -80,8 +80,7 @@ const MENU = {
   prep: () => screens.prep(campaign(arg), 2, NEWS),
   settings: () => screens.settings({ master: 0.7, music: 0.5, sfx: 0.8, sensitivity: 1.2, invertY: false, fov: 80, quality: 'medium', reduceShake: false, fullscreen: true, difficulty: 'normal' }),
   controls: () => screens.controls(),
-  /** results:old is a result without the list of where its parts came from. */
-  results: () => screens.results({ kills: 412, time: 205, strikes: 9, salvage: 145, parts: arg === 'old' ? undefined : PARTS, structureAlive: true, structureHp: 0.62, ejects: 1, allyLosses: 12, killsBy: { player: 251, strike: 38, sentry: 74, ally: 49, env: 0 } }, 2),
+  results: () => screens.results({ kills: 412, time: 205, strikes: 9, salvage: 145, parts: PARTS, structureAlive: true, structureHp: 0.62, ejects: 1, allyLosses: 12, killsBy: { player: 251, strike: 38, sentry: 74, ally: 49, env: 0 } }, 2),
   pause: () => screens.pause(),
   /** loading:45 shows 45 %, loading:ready the prompt, loading:fail the failure. */
   loading: () => {
@@ -91,7 +90,7 @@ const MENU = {
     let done = 0;
     const total = LOADING.phases.reduce((s, p) => s + p.weight, 0);
     const phase = LOADING.phases.find((p) => (done += p.weight / total) * 100 > percent) || LOADING.phases.at(-1);
-    view.set(percent / 100 || 0, phase.label);
+    view.set(percent / 100 || 0, phase.id);
     if (arg === 'ready') view.ready(() => { window.__dropped = navigator.userActivation.isActive; }).then(() => view.hide());
   },
   skirmish: () => {
@@ -110,7 +109,7 @@ const MENU = {
   /** defenceresults:lost is a run that ended on the last line, below the record. */
   defenceresults: () => {
     const lost = arg === 'lost';
-    if (lost) localStorage.setItem(GAME.saveKey + RECORDS.defence.bestKey, JSON.stringify({ pass: { score: 9120, time: 612, kills: 3020, won: true, name: '보통 · 방어선 2/3' } }));
+    if (lost) localStorage.setItem(GAME.saveKey + RECORDS.defence.bestKey, JSON.stringify({ pass: { score: 9120, time: 612, kills: 3020, won: true, difficulty: 'normal', walls: 2 } }));
     screens.walledResults('defence', { won: !lost, linesHeld: lost ? 0 : 2, kills: 2841, time: lost ? 428 : 618, score: lost ? 3269 : 9459, strikes: 38, ejects: 3, allyLosses: 22,
       killsBy: { player: 1402, strike: 811, sentry: 402, ally: 208, env: 18 } }, { difficulty: lost ? 'hard' : 'normal' });
   },
@@ -207,12 +206,14 @@ const LIVE_STATES = {
     const a = w.allies[0];
     if (a) hud.handleEvent({ type: 'allyCallout', id: a.id, kind: 'contact', x: a.x, y: a.y });
   },
+  rounds(w) { Object.assign(w, { weapon: WEAPONS.autocannon }); Object.assign(w.player, { rounds: 5, reload: 0 }); },
+  loading(w) { Object.assign(w, { weapon: WEAPONS.autocannon }); Object.assign(w.player, { rounds: 0, reload: 0.7 }); },
   side(w, hud, input) {
     const [x1, y1] = ahead(w, 420, 0.12), [x2, y2] = ahead(w, 900, 2.4);
     w.sides = [
-      { id: 's1', kind: 'rescue', name: '생존자 구출', x: x1, y: y1, r: 130, state: 'active', progress: 0.45, t: 38, total: 150, holding: true, reward: { kind: 'squad', name: '생존자 합류', amount: 3 } },
-      { id: 's2', kind: 'beacon', name: '방공 표지 재점화', x: x2, y: y2, r: 90, state: 'active', progress: 0.1, t: 120, total: 180, contested: true, reward: { kind: 'strike', name: '무상 포화 지원' } },
-      { id: 's3', kind: 'data', name: '자료 회수', x: x1, y: y1, r: 60, state: 'done', progress: 1, reward: { kind: 'salvage', name: '회수품 +40', amount: 40 } },
+      { id: 's1', kind: 'survivors', name: '생존자 구출', x: x1, y: y1, r: 130, state: 'active', progress: 0.45, t: 38, total: 150, foes: 1, holding: true, reward: { kind: 'squad', name: '생존자 합류', amount: 3 } },
+      { id: 's2', kind: 'beacon', name: '방공 표지등 복구', x: x2, y: y2, r: 90, state: 'active', progress: 0.1, t: 120, total: 180, foes: 5, contested: true, reward: { kind: 'strike', name: '무상 포화 지원' } },
+      { id: 's3', kind: 'cache', name: '자료 회수', x: x1, y: y1, r: 60, state: 'done', progress: 1, foes: 0, reward: { kind: 'salvage', name: '회수품 +40', amount: 40 } },
     ];
     hud.handleEvent({ type: 'sideStart', id: 's1', name: w.sides[0].name, x: x1, y: y1, r: 130 });
     hud.handleEvent({ type: 'sideDone', id: 's3', name: '자료 회수', reward: w.sides[2].reward });
@@ -237,10 +238,12 @@ const LIVE_STATES = {
     hud.handleEvent({ type: 'dawn', left: 7 });
   },
   dawnmap(w, hud, input) { LIVE_STATES.dawn(w, hud); input.mapHeld = true; },
-  /** The giant is announced; `titanlater` shows what stays once the title is gone. */
+  /** The giant shows on the horizon; `titanlater` shows what stays once the title is gone. */
   titan(w, hud) {
-    const [x, y] = ahead(w, 2600, -0.7);
-    hud.handleEvent({ type: 'titanWarn', x, y, a: w.player.aim - 0.7, t: 20 });
+    const x = w.player.x, y = -1500, enemy = spawnEnemy(w, 'massif', x, y, { abroad: true });
+    enemy.facing = Math.PI / 2;
+    w.giant = { state: 'coming', enemy };
+    hud.handleEvent({ type: 'titanWarn', x, y, a: -Math.PI / 2, t: 20 });
   },
   titanlater(w, hud) { LIVE_STATES.titan(w, hud); w.time += 7; },
   /** The giant has arrived, still far away. */

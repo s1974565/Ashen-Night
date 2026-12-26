@@ -12,6 +12,7 @@ import { cancelHazards } from './hazards.js';
 
 export { handful, roomLeft, spawnEnemy } from './enemies/body.js';
 export { updateEnemyShots, updateHazards } from './enemies/attacks.js';
+export { createVolleys, updateVolleys } from './enemies/volleys.js';
 
 const POPS = [];
 
@@ -44,8 +45,8 @@ const dark = (world, e, def) => e.post || (world.dawn && def.static);
 
 function think(world, e, def, dt) {
   e.flash = Math.max(0, e.flash - dt);
-  e.atkCd -= dt;
-  e.cd -= dt;
+  e.atkCd -= dt * e.slow; // what slows a machine down also has it strike and shoot less often
+  e.cd -= dt * e.slow;
   e.st -= dt;
   e.wob += dt;
   e.retarget -= dt;

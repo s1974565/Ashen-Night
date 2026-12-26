@@ -7,41 +7,40 @@
 // off while the player's guns do the heavy work. Kill share is very sensitive to numbers: check test/dev-firepower.mjs.
 // role: 'line' stands in the firing line, 'rocket' behind it, 'heavy' abreast of the player and never stepping back.
 // Movement and handling: aimRate / turnRate (rad/s, weapon and body), accel (units/s²), muzzleZ (shot height above the
-// ground), walkFrac and sprint (× speed), reaction ([lo, hi] s before the first shot at a fresh sighting).
+// ground), walkFrac and sprint (× speed; the sprint beats PLAYER.mech.speed, or they never catch up),
+// reaction ([lo, hi] s before the first shot at a fresh sighting).
+import { T, worded } from '../text/index.js';
 
-export const ALLIES = {
+export const ALLIES = worded({
   trooper: {
-    name: '경기갑', radius: 8, height: 24, hp: 100, speed: 150, range: 460, role: 'line',
+    radius: 8, height: 24, hp: 100, speed: 150, range: 460, role: 'line',
     rate: 12, damage: 1.8, ap: 2, spread: 0.13, bulletSpeed: 1150, knock: 18, pierce: 1, color: '#7fc8ff',
     mag: 40, reload: [2.4, 3.2], burst: [10, 18], burstGap: [0.12, 0.35], reaction: [0.1, 0.3],
-    aimRate: 6, turnRate: 6, accel: 700, muzzleZ: 18, walkFrac: 0.5, sprint: 1.4,
+    aimRate: 6, turnRate: 6, accel: 700, muzzleZ: 18, walkFrac: 0.5, sprint: 1.75,
   },
   launcher: {
-    name: '포격 기갑', radius: 11, height: 28, hp: 160, speed: 130, range: 600, role: 'rocket',
+    radius: 11, height: 28, hp: 160, speed: 130, range: 600, role: 'rocket',
     rate: 3, damage: 45, ap: 5, splash: 48, spread: 0.09, bulletSpeed: 640, knock: 140, rocket: true, color: '#5fa8ff',
     mag: 3, reload: [6, 7.5], burst: [3, 3], burstGap: [0.3, 0.6], reaction: [0.2, 0.5],
-    aimRate: 4, turnRate: 4, accel: 600, muzzleZ: 26, walkFrac: 0.5, sprint: 1.4,
+    aimRate: 4, turnRate: 4, accel: 600, muzzleZ: 26, walkFrac: 0.5, sprint: 2,
   },
   walker: {
-    name: '파수꾼', radius: 15, height: 36, hp: 700, speed: 130, range: 520, role: 'heavy',
+    radius: 15, height: 36, hp: 700, speed: 130, range: 520, role: 'heavy',
     rate: 20, damage: 3, ap: 2, spread: 0.05, bulletSpeed: 1200, knock: 30, pierce: 1, color: '#9fdcff',
     mag: 120, reload: [1.8, 2.4], burst: [24, 40], burstGap: [0.2, 0.45], reaction: [0.1, 0.25],
-    aimRate: 2.6, turnRate: 1.6, accel: 300, muzzleZ: 30, walkFrac: 0.5, sprint: 1.3,
+    aimRate: 2.6, turnRate: 1.6, accel: 300, muzzleZ: 30, walkFrac: 0.5, sprint: 1.9,
     strafe: 0.35, // share of speed it keeps when moving sideways to its hull
   },
   proxy: {
-    name: '다라의 원격 기갑', radius: 12, height: 32, hp: 700, speed: 170, range: 560, role: 'heavy', hero: true,
+    radius: 12, height: 32, hp: 700, speed: 170, range: 560, role: 'heavy', hero: true,
     rate: 18, damage: 7, ap: 3, spread: 0.035, bulletSpeed: 1250, knock: 25, pierce: 1, color: '#c6f0ff',
     mag: 90, reload: [1.2, 1.6], burst: [12, 24], burstGap: [0.12, 0.3], reaction: [0.08, 0.2],
-    aimRate: 4, turnRate: 3, accel: 600, muzzleZ: 27, walkFrac: 0.5, sprint: 1.35, strafe: 0.6,
+    aimRate: 4, turnRate: 3, accel: 600, muzzleZ: 27, walkFrac: 0.5, sprint: 1.55, strafe: 0.6,
   },
-};
-
-/** Call signs, assigned in order, then repeated: tools of a smithy, kin of 모루 (anvil). */
-export const ALLY_NAMES = ['쐐기', '망치', '집게', '톱니', '나사', '지레', '풀무', '숫돌', '도르래', '부싯돌', '화덕', '징', '꺾쇠', '굴대', '받침', '빗장'];
+}, () => T.allies);
 
 export const ALLY_AI = {
-  maxAlive: 26, // machines on the field at once; a drop brings only as many as there is room for
+  maxAlive: 64, // machines on the field at once: a night's own and a squad at its top level; a drop brings only as many as there is room for
   think: [0.22, 0.42], // s between decisions (each rolls its own, so they never act in lockstep); a dead target ends the wait
   aware: 680, // enemies this close are noticed (sight is checked only for targets)
   engage: 1.1, // a threat inside range × this puts the machine in a fight
@@ -66,12 +65,12 @@ export const ALLY_AI = {
     keep: 0.55, // heading smoothing on each re-anchor (share of the old heading kept)
     turn: 0.25, // or once the assault side has turned by this many radians
     // line: arcs ahead of the player, `row` apart, open in the middle (gap, rad) and reaching max rad to each side
-    line: { radius: 120, row: 46, spacing: 40, gap: 0.3, max: 1.2 },
+    line: { radius: 120, row: 46, spacing: 40, gap: 0.35, max: 1.8 },
     rocket: { depth: 60, depthStep: 22, lateral: 48, lateralStep: 48 }, // just behind the player
     heavy: { depth: 10, lateral: 150, lateralStep: 70 }, // abreast on the flanks
     open: 1.35, // everything spreads by this once engaged, and closes again after `close` s of calm
     close: 4,
-    runDist: 60, catchUp: 340, // walk to near slots, run to far ones, sprint when this far from the player
+    runDist: 60, catchUp: 240, // walk to near slots, run to far ones, sprint when this far from the player
     regroup: [0.4, 1.6], // extra s of delay before returning to the formation or post after a fight
     leash: 270, // a fight carries followers no farther than this from the player
     navUse: 220, // farther than this from the player with no straight path: follow the nav flow field

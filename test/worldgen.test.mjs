@@ -92,7 +92,7 @@ test('deterministic for a seed, different across seeds', () => {
   assert.notEqual(sig(night(2, 99).map), sig(night(2, 100).map));
 });
 
-for (const biome of SKIRMISH_OPTIONS.biome.map((o) => o.value).filter((v) => v !== 'random')) {
+for (const biome of SKIRMISH_OPTIONS.biome.filter((v) => v !== 'random')) {
   test(`skirmish ${biome} builds a valid, fair map in time`, () => {
     const { map, ms } = skirmish(biome);
     assert.ok(ms < BUDGET_MS, `built in ${ms.toFixed(0)} ms`);
@@ -102,7 +102,7 @@ for (const biome of SKIRMISH_OPTIONS.biome.map((o) => o.value).filter((v) => v !
 }
 
 test('skirmish options and arenas', () => {
-  for (const key of ['biome', 'settlement', 'size', 'weather', 'time']) assert.ok(SKIRMISH_OPTIONS[key].every((o) => o.value && o.label));
+  for (const key of ['biome', 'settlement', 'size', 'weather', 'time']) assert.ok(SKIRMISH_OPTIONS[key].includes(key === 'size' ? 'large' : 'random'), key);
   assert.deepEqual(skirmishArena('small'), [3600, 3600]);
   assert.deepEqual(skirmishArena('large'), [6000, 6000]);
   const r = skirmishRecipe({ biome: 'random', settlement: 'random', size: 'small', weather: 'random', time: 'random' }, createRng(3));

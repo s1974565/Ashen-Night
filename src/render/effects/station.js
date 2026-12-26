@@ -1,6 +1,6 @@
 // The supply station (world.pickups 'resupply'): a green ring on the ground at its reach that runs down with its life, light
 // rising out of the opened pod, and a warning in its last seconds.
-import { FX, STRIKES, VISUALS } from '../../config/index.js';
+import { FX, VISUALS } from '../../config/index.js';
 import { TAU, clamp } from '../../core/math.js';
 import { rgb, rand, pick, emits, NO_FLOOR } from './util.js';
 import { MARK } from './marks.js';
@@ -14,7 +14,7 @@ export function createStation(fx) {
   const green = rgb(VISUALS.station.tint);
 
   function drawStation(k, dt) {
-    const g = ground(k.x, k.y), r = k.def?.radius || STRIKES.resupply.radius;
+    const g = ground(k.x, k.y), r = k.def.radius;
     const total = k.maxLife || k.life, last = clamp(1 - k.life / S.warn, 0, 1);
     const on = last > 0 && Math.sin(fx.now * S.blink * TAU) < 0 ? S.dim : 1;
     outline.ring(k.x, k.y, r, green, S.ring * on, clamp(k.life / total, 0, 1), -Math.PI / 2, S.posts);
@@ -30,7 +30,7 @@ export function createStation(fx) {
   }
 
   return {
-    handlers: { supplyEnd: (ev) => fx.transient('shock', ev.x, ev.y, ground(ev.x, ev.y), STRIKES.resupply.radius, 0.6, green, 0.5) },
+    handlers: { supplyEnd: (ev) => fx.transient('shock', ev.x, ev.y, ground(ev.x, ev.y), ev.r, 0.6, green, 0.5) },
     draw(w, dt) {
       for (const k of w.pickups) if (k.kind === 'resupply') drawStation(k, dt);
     },

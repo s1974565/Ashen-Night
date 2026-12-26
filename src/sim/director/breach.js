@@ -72,11 +72,11 @@ function unseal(world) {
 
 /** A gate broken through is the player's: a camp to fall back on. */
 function pitchCamp(world, gate) {
-  const { rally, turrets, crew } = B.camp;
+  const { rally, turrets, crew, station } = B.camp;
   world.rally = [gate.x, gate.y + rally];
   mountGuns(world, gate, turrets);
   manPosts(world, { sites: [gate], crew, rally: world.rally });
-  addStation(world, STRIKES.resupply, ...world.rally);
+  addStation(world, { ...STRIKES.resupply, ...station }, ...world.rally);
 }
 
 /** `gate` lies open and its whole line gives way: what guarded it dies (garrison.js), and whatever was on its way is thrown into confusion. */

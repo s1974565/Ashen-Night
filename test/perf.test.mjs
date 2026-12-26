@@ -68,14 +68,14 @@ test('hitches carry their note and time; a steady low frame rate is none', () =>
 test('loading phases keep their time and longest block; a new loading starts afresh', () => {
   let now = 0;
   const perf = createPerf(() => now);
-  perf.phase('map', '지도'); perf.phaseSlice(5); perf.phaseSlice(12); perf.phaseSlice(3);
+  perf.phase('map'); perf.phaseSlice(5); perf.phaseSlice(12); perf.phaseSlice(3);
   now = 100;
-  perf.phase('sky', '하늘');
+  perf.phase('sky');
   now = 140;
   perf.phasesDone(); perf.phasesDone();
-  assert.deepEqual(perf.phases(), [{ id: 'map', label: '지도', ms: 100, longest: 12 }, { id: 'sky', label: '하늘', ms: 40, longest: 0 }]);
+  assert.deepEqual(perf.phases(), [{ id: 'map', ms: 100, longest: 12 }, { id: 'sky', ms: 40, longest: 0 }]);
   perf.frame(0); run(perf, 0, 10, 10);
-  perf.phase('map', '지도');
+  perf.phase('map');
   assert.deepEqual(perf.phases(), []);
   assert.equal(perf.snapshot().avg, 0);
 });
@@ -83,11 +83,11 @@ test('loading phases keep their time and longest block; a new loading starts afr
 test('the report holds every number a developer asks for', () => {
   Object.assign(globalThis, { innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1 });
   const perf = createPerf(() => 0);
-  perf.phase('map', '전장 지형을 짜는 중'); perf.phaseSlice(9); perf.phasesDone();
+  perf.phase('map'); perf.phaseSlice(9); perf.phasesDone();
   perf.frame(0);
   const t = run(perf, 0, 50, 10);
-  perf.note('폭격');
+  perf.note('explosion');
   run(perf, t, 1, 90);
   const text = perfReport(perf, { calls: 1200, triangles: 2e6, programs: 80, scale: 1, width: 1280, height: 720, gpu: '시험 장치', gpuMs: null, failed: [] }, { 품질: '높음' });
-  for (const part of ['품질: 높음', '시험 장치', '1280×720', '2,000,000', '90ms 폭격', '전장 지형을 짜는 중: 0ms (가장 긴 멈춤 9ms)', '알 수 없음']) assert.ok(text.includes(part), `${part} missing in\n${text}`);
+  for (const part of ['품질: 높음', '시험 장치', '1280×720', '2,000,000', '90ms 폭발', '지형을 만드는 중: 0ms (가장 긴 멈춤 9ms)', '알 수 없음']) assert.ok(text.includes(part), `${part} missing in\n${text}`);
 });

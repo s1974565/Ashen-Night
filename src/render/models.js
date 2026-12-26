@@ -3,14 +3,16 @@
 //
 // The build… functions are step generators (core/tasks.js): a builder first lists its parts (cheap), then the kit makes,
 // places and merges them one by one, yielding in between, so even the largest model never holds the page up.
-export { buildEnemyModel } from './models/swarm.js';
+export { bodiesOf, buildEnemyModel } from './models/swarm.js';
 export { buildBaseModel, BASE_PARTS } from './models/base.js';
 export { buildAllyModel } from './models/robots.js';
 export {
   buildSentryBase, buildSentryHead, buildSentryBarrels, buildTownGunBase, buildTownGunHead,
-  buildPodModel, buildStationModel, buildJetModel,
+  buildPodModel, buildStationModel, buildBomberModel, buildJetModel,
 } from './models/hardware.js';
-export { buildMechArmsModel, buildCowlModel, buildPistolModel } from './models/viewmodel.js';
+export { buildWingModel } from './models/wing.js';
+export { buildMechArmsModel, buildPistolModel } from './models/viewmodel.js';
+export { buildMechHullModel, buildMechLegsModel } from './models/hull.js';
 export { buildMechGunModel } from './models/guns.js';
 export { createChunkGeometry, createFlameTexture, createBirdGeometry } from './models/sprites.js';
 export { buildShipModel, shipLights } from './models/ship.js';

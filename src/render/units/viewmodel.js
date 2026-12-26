@@ -1,9 +1,9 @@
-// First-person view model on the camera: the mech's arms with its main gun, shoulders, rocket pod and hull lip, and the pilot's sidearm.
+// First-person view model on the camera: the mech's arms with its main gun, shoulders, rocket pod and the hull under the cockpit, and the pilot's sidearm.
 // Every gun is built and warmed up; the one of the world's weapon shows.
 import * as THREE from 'three';
 import { FIRST_WEAPON, VISUALS, WEAPONS } from '../../config/index.js';
-import { TAU, angleDiff, clamp, lerp } from '../../core/math.js';
-import { buildCowlModel, buildMechArmsModel, buildMechGunModel, buildPistolModel, createFlameTexture } from '../models.js';
+import { TAU, angleDiff, clamp, lerp, smoothstep } from '../../core/math.js';
+import { buildMechArmsModel, buildMechGunModel, buildMechHullModel, buildPistolModel, createFlameTexture } from '../models.js';
 
 const C = VISUALS.viewModel;
 const SPRING_STEP = 1 / 120, SPRING_MAX = 0.25; // seconds per sub-step, and at most per frame
@@ -47,6 +47,10 @@ function muzzleFlash(mat, at) {
   };
 }
 
+/** How far the arms are out of aim (0..1) and the barrels run back (0..1) at a share of the reload; 1: loaded. */
+const lowering = (share, { down, up } = C.reload) => smoothstep(0, 1, Math.min(share / down, (1 - share) / up));
+const runBack = (share, { open, home, run } = C.reload) => clamp(Math.min((share - open) / run, (home - share) / run), 0, 1);
+
 function disposeModels(models) {
   for (const m of models) { m.body.dispose(); m.glow?.dispose(); }
 }
@@ -84,14 +88,14 @@ function* buildGun(id, arms, mats, tess) {
       heat.fire();
       turning?.fire();
     },
-    /** kicks: how far each arm's spring is pushed back. */
-    sync(dt, kicks) {
-      const glow = lerp(G.rest, 1, heat.step(dt));
+    /** kicks: how far each arm's spring is pushed back; share: of the reload that is done, 1: loaded. */
+    sync(dt, kicks, share) {
+      const glow = lerp(G.rest, 1, heat.step(dt)) * (G.charge ? share : 1), back = (cfg.back ?? 0) * runBack(share);
       vents.color.copy(rest).lerp(hot, glow * glow).multiplyScalar(glow * C.ventGain);
       if (turning) angle = (angle + turning.step(dt) * dt) % TAU;
       sides.forEach(({ barrels }, i) => {
         barrels.rotation.z = angle;
-        barrels.position.z = Math.max(0, kicks[i].x) * cfg.slide;
+        barrels.position.z = Math.max(0, kicks[i].x) * cfg.slide + back;
       });
     },
     dispose() {
@@ -139,24 +143,27 @@ function* buildCannons(mats, flashMat, tess) {
       for (const { sprite } of flashes) sprite.position.set(gun.muzzle[0], gun.muzzle[1], gun.muzzle[2] - 1);
       pod.visible = abilities.has('rockets');
     },
-    /** Fires the right (side 1) or left (-1) arm with a flash of its size × k; writes where its muzzle light goes into `at`. */
-    fire(at, side, k) {
+    /** Fires the right (side 1) or left (-1) arm with a flash of its size × k, no larger than `most`; writes where its muzzle light goes into `at`. */
+    fire(at, side, k, most) {
       const i = sides.indexOf(side), { flash, muzzle: [x, y, z] } = gun;
       kicks[i].v += gun.cfg.kick;
-      flashes[i].fire(flash.size * k, flash.time);
+      flashes[i].fire(Math.min(most, flash.size * k), flash.time);
       gun.fire();
       at.set((M.arm[0] + x * M.scale) * side, M.arm[1] + y * M.scale, M.arm[2] + (z - C.muzzle.ahead) * M.scale);
     },
     launch() { podKick.v += 1; },
-    sync(dt) {
+    /** share: of the reload that is done, 1: loaded. */
+    sync(dt, share) {
+      const R = C.reload, low = lowering(share);
       for (let i = 0; i < sides.length; i++) {
         const kick = kicks[i];
         stepSpring(kick, dt, gun.cfg);
-        arms[i].position.set(M.arm[0] * sides[i], M.arm[1], M.arm[2] + kick.x * C.recoil.kick);
-        arms[i].rotation.x = kick.x * C.recoil.pitch;
+        arms[i].position.set(M.arm[0] * sides[i], M.arm[1] - R.drop * low, M.arm[2] + kick.x * C.recoil.kick);
+        arms[i].rotation.x = kick.x * C.recoil.pitch + R.pitch * low;
+        arms[i].rotation.z = -sides[i] * R.roll * low;
         flashes[i].step(dt);
       }
-      gun.sync(dt, kicks);
+      gun.sync(dt, kicks, share);
       stepSpring(podKick, dt);
       pod.position.z = C.pod[2] + podKick.x * C.rocketKick;
     },
@@ -178,7 +185,7 @@ function* buildSidearm(mats, flashMat, tess) {
   const kick = spring();
   return {
     group,
-    flash: { time: C.muzzle.time, color: new THREE.Color(C.muzzle.color) },
+    flash: { time: C.muzzle.time, color: new THREE.Color(C.muzzle.color), light: 1 },
     /** Fires; writes where the muzzle light goes into `at`. */
     fire(at) {
       kick.v += 1;
@@ -196,9 +203,9 @@ function* buildSidearm(mats, flashMat, tess) {
   };
 }
 
-/** Step generator: the hull lip. It follows the eye's position and heading but not its pitch, so looking down reveals the hull. */
-function* buildCowl(camera, mats, tess) {
-  const model = yield* buildCowlModel(tess);
+/** Step generator: the hull. It follows the eye's position and heading but not its pitch, so looking down reveals it. */
+function* buildHull(camera, mats, tess) {
+  const model = yield* buildMechHullModel(tess);
   const group = assemble(model, mats);
   group.rotation.order = 'YXZ';
   const eye = new THREE.Vector3(), dir = new THREE.Vector3();
@@ -210,7 +217,7 @@ function* buildCowl(camera, mats, tess) {
       camera.getWorldPosition(eye);
       camera.getWorldDirection(dir);
       group.position.copy(eye);
-      group.position.y -= bob * C.cowl.bob;
+      group.position.y -= bob * C.hull.bob;
       group.rotation.set(0, Math.atan2(-dir.x, -dir.z), 0);
     },
     dispose() { disposeModels([model]); },
@@ -249,14 +256,14 @@ export function* buildViewModel(camera, scene, mats, tess) {
   const flashMat = new THREE.SpriteMaterial({ map: flameTex, color: C.muzzle.color, blending: THREE.AdditiveBlending,
     depthWrite: false, toneMapped: false, fog: false });
   const cannons = yield* buildCannons(mats, flashMat, tess);
-  const cowl = yield* buildCowl(camera, mats, tess);
-  scene.add(cowl.group);
+  const hull = yield* buildHull(camera, mats, tess);
+  scene.add(hull.group);
   const sidearm = yield* buildSidearm(mats, flashMat, tess);
   const light = new THREE.PointLight(C.muzzle.color, 0, C.muzzle.lightDist, VISUALS.lights.decay);
   root.add(cannons.group, sidearm.group, light);
   const sway = createSway(root);
   const hot = new THREE.Color(C.muzzle.hot);
-  let lightT = 0, level = 1, overcharged = false, dressed = null, lowered = 0; // lowered 0..1: the arms still down after a drop
+  let lightT = 0, level = 1, calm = false, overcharged = false, dressed = null, lowered = 0; // lowered 0..1: the arms still down after a drop
 
   return {
     sync(world, dt, viewState) {
@@ -269,12 +276,13 @@ export function* buildViewModel(camera, scene, mats, tess) {
       lowered = p.mode === 'dropping' ? 1 : lowered * Math.exp(-C.raise.rate * dt);
       root.position.y -= C.raise.drop * lowered;
       root.rotation.x -= C.raise.pitch * lowered;
-      cowl.sync(mech || !!world.opening, bob);
+      hull.sync(mech || !!world.opening, bob);
       overcharged = p.overcharge > 0;
+      calm = !!viewState?.reduceShake;
       const { color, time } = (pilot ? sidearm : cannons).flash;
       light.color.copy(overcharged ? hot : color);
       flashMat.color.copy(light.color).multiplyScalar(C.muzzle.gain);
-      cannons.sync(dt);
+      cannons.sync(dt, mech && p.reload > 0 && world.status === 'running' ? 1 - p.reload / world.weapon.reload : 1);
       sidearm.sync(dt);
       lightT -= dt;
       light.intensity = lightT > 0 ? C.muzzle.light * level * (lightT / time) : 0;
@@ -282,9 +290,9 @@ export function* buildViewModel(camera, scene, mats, tess) {
     handleEvent(ev) {
       if (ev.type === 'shot') {
         const gun = ev.mode === 'pilot' ? sidearm : cannons;
-        gun.fire(light.position, ev.side, overcharged ? C.muzzle.hotSize : 1);
+        gun.fire(light.position, ev.side, overcharged ? C.muzzle.hotSize : 1, calm ? 1 : Infinity);
         flashMat.rotation = Math.random() * TAU;
-        level = lerp(...C.muzzle.vary, Math.random());
+        level = lerp(...C.muzzle.vary, Math.random()) * (calm ? 1 : gun.flash.light);
         lightT = gun.flash.time;
       } else if (ev.type === 'rocketSalvo') {
         cannons.launch();
@@ -292,8 +300,8 @@ export function* buildViewModel(camera, scene, mats, tess) {
     },
     dispose() {
       camera.remove(root);
-      scene.remove(cowl.group);
-      for (const p of [cannons, cowl, sidearm]) p.dispose();
+      scene.remove(hull.group);
+      for (const p of [cannons, hull, sidearm]) p.dispose();
       flashMat.dispose();
       flameTex.dispose();
     },

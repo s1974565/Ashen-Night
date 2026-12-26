@@ -10,13 +10,13 @@ import { manEmplacements } from './director/emplacements.js';
 import { updateConvoy } from './director/convoy.js';
 import { bookGarrisons } from './director/garrison.js';
 import { isRegrouping, updateBreach } from './director/breach.js';
-import { breakDawn, dawnAt, updateDawn, updateLastHorde } from './director/dawn.js';
-import { isLull, updateDefence } from './director/defence.js';
+import { breakDawn, updateDawn, updateLastHorde } from './director/dawn.js';
+import { isLull } from './director/defence.js';
 import { endlessStream, updateEndless } from './director/endless.js';
 import { updateExtract } from './director/extract.js';
 import { setupGiant, updateGiant } from './director/giant.js';
-import { updateHorde } from './director/horde.js';
-import { objectiveMet, setupObjective } from './director/objectives.js';
+import { dawnAt, updateHorde } from './director/horde.js';
+import { objectiveMet, setupObjective, updateObjective } from './director/objectives.js';
 import { newPacks, updatePacks } from './director/packs.js';
 import { updatePicks } from './director/picks.js';
 import { openSides, updateSides } from './director/sides.js';
@@ -25,10 +25,12 @@ import { HORDE, TOWN_SENTRY } from '../config/index.js';
 import { earn } from './salvage.js';
 import { addSentry } from './sentries.js';
 
-export { dawnAt, isLeft } from './director/dawn.js';
+export { isLeft } from './director/dawn.js';
+export { dawnAt } from './director/horde.js';
 export { isLull, manStand, standOf } from './director/defence.js';
 export { wallOf } from './director/breach.js';
 export { burning } from './director/furnaces.js';
+export { giantDueIn } from './director/giant.js';
 export { endlessScore, missionResult } from './director/result.js';
 export { nestsLeft } from './director/objectives.js';
 export { startSide } from './director/sides.js';
@@ -70,9 +72,11 @@ function holdDawn(world, dt) {
 
 /** Everything that brings new machines onto the field; none of it runs after dawn. The horde has the field to itself. */
 function updateArrivals(world, dt) {
-  if (world.defence) updateDefence(world, dt);
+  updateObjective(world, dt);
   if (world.breach) updateBreach(world, dt);
-  if (isLull(world) || isRegrouping(world)) return holdDawn(world, dt);
+  const lull = isLull(world) || isRegrouping(world);
+  updateGiant(world, dt, lull);
+  if (lull) return holdDawn(world, dt);
   updateLastHorde(world);
   updateHorde(world, dt);
   if (world.endless) updateEndless(world, dt);
@@ -85,7 +89,6 @@ function updateArrivals(world, dt) {
   updateMusters(world, dt);
   updateBurrows(world, dt);
   updateBases(world, dt);
-  updateGiant(world);
 }
 
 /** The night's work is done, dawn comes: neither happens twice. */

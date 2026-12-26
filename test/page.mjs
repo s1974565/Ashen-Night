@@ -38,7 +38,7 @@ export const takeSeat = (page) => page.evaluate(() => { const a = window.__ashen
 /** From the title to the briefing of the first night. onStep(i) runs between the lines of the story. */
 export async function toFirstBriefing(page, onStep) {
   await page.getByText('이야기 시작').click();
-  await page.locator('.btn', { hasText: '처음 하는 분께' }).click();
+  await page.locator('.btn', { hasText: '처음이라면' }).click();
   for (let i = 0; i < 200 && !(await launchButton(page).count()); i++) {
     const choice = page.locator('.choices .btn');
     if (await choice.count()) await choice.first().click();

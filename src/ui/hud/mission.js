@@ -3,6 +3,7 @@
 import { HUD } from '../../config/index.js';
 import { OBJECTIVE_UI } from '../../config/ui.js';
 import { endlessScore } from '../../sim/director.js';
+import { T } from '../../text/index.js';
 import { h, createDiff } from '../dom.js';
 import { bestFor } from '../skirmish.js';
 import { createFeed } from './feed.js';
@@ -20,11 +21,11 @@ export function createMissionPanel(world, prompt, onRecord) {
   let shownAt = Infinity; // when the player first sat in the mech: the panel stands large for a moment
 
   function tallyLine() {
-    const kills = `처치 ${world.stats.kills}`;
+    const kills = T.hud.panel.kills(world.stats.kills);
     if (!world.endless) return kills;
     const score = endlessScore(world), record = score > best;
     set('record', record, (v) => { if (v) onRecord(); });
-    return [kills, `점수 ${score.toLocaleString()}`, record ? '신기록' : best && `최고 ${best.toLocaleString()}`].filter(Boolean).join(' · ');
+    return [kills, T.hud.panel.score(score.toLocaleString()), record ? T.hud.panel.newRecord : best && T.hud.panel.best(best.toLocaleString())].filter(Boolean).join(' · ');
   }
   return {
     el,

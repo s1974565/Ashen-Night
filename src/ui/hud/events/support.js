@@ -1,9 +1,8 @@
-// Who fights beside the player: the machine squad, turrets, the supply station.
+// Who fights beside the player: the machine squad, turrets, flying escorts, the supply station.
 import { STRIKES } from '../../../config/index.js';
 import { SUPPORT_UI } from '../../../config/ui.js';
 import { dist } from '../../../core/math.js';
-
-const TURRET_END = { spent: '탄약 소진', lost: '파괴됨', replaced: '교체됨' };
+import { T } from '../../../text/index.js';
 
 export function supportEvents({ world, notice, radio }) {
   /** Machines of a squad can fall by the dozen: one name now and then, the support panel counts. */
@@ -11,19 +10,22 @@ export function supportEvents({ world, notice, radio }) {
   function allyDown(ev) {
     if (world.time < nextLoss) return;
     nextLoss = world.time + SUPPORT_UI.lossGap;
-    notice(`${ev.name || '기계 아군'} 기능 정지`, 'danger');
+    notice(T.hud.events.allyDown(ev.name || T.hud.ally), 'danger');
   }
 
   /** Why a turret stopped; those of a line that was given up, and the settlements' far off, go without a word. */
   function sentryEnd({ x, y, name, place, town, cause }) {
-    if (!TURRET_END[cause] || (town && dist(world.player.x, world.player.y, x, y) > SUPPORT_UI.postNear)) return;
-    notice(`${place ? `${place} ` : ''}${name} ${TURRET_END[cause]}`, town || cause === 'lost' ? 'danger' : '');
+    const end = T.hud.events.turretEnd[cause];
+    if (!end || (town && dist(world.player.x, world.player.y, x, y) > SUPPORT_UI.postNear)) return;
+    notice(`${place ? `${place} ` : ''}${name} ${end}`, town || cause === 'lost' ? 'danger' : '');
   }
 
   return {
     allyDown,
     sentryEnd,
     allyCallout: radio.callout,
-    supplyEnd: () => notice(`${STRIKES.resupply.name} 종료`, 'supply'),
+    wingUp: (ev) => notice(T.hud.events.wingUp(ev.name), 'ally'),
+    wingLeave: (ev) => notice(`${T.hud.events.wingLeave(ev.name)} · ${T.hud.support.kills(ev.kills)}`, 'ally'),
+    supplyEnd: () => notice(T.hud.events.supplyEnd(STRIKES.resupply.name), 'supply'),
   };
 }

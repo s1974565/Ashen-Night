@@ -17,7 +17,7 @@ export function viewSize(usual = '960x540') {
 
 /** A new tab. `errors` collects page errors and console errors, with { warnings: true } console warnings too. */
 export async function openTab(browser, { warnings = false, ...viewport } = {}) {
-  const page = await browser.newPage({ viewport: { ...viewSize(), ...viewport } });
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: { ...viewSize(), ...viewport } });
   page.setDefaultTimeout(PATIENCE);
   // a real lock makes headless Chromium re-centre its missing cursor without end, which takes the CPU that draws
   await page.addInitScript(() => { Element.prototype.requestPointerLock = async () => {}; });

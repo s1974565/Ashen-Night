@@ -3,13 +3,12 @@ import { LOADING } from '../../config/loading.js';
 import { SKIRMISH_UI } from '../../config/ui.js';
 import { runSliced } from '../../core/tasks.js';
 import { buildMissionMap } from '../../sim/world.js';
+import { T } from '../../text/index.js';
 import { h } from '../dom.js';
 import { OPTION_KEYS, loadLastSetup, menuChoices, optionChoices, parseSeed, parseShareCode, randomSeed, saveLastSetup, shareCode } from '../skirmish.js';
 import { panel } from './kit.js';
 import { createMapPreview, placeTags } from './mappreview.js';
 import { difficultyRow, knownSetup, optionRow, showLoadoutStep } from './sortie.js';
-
-const OPTION_LABELS = { biome: '지역', settlement: '정착지', size: '크기', weather: '날씨', time: '시간' };
 
 /** The remembered setup, with whatever this version does not know replaced by defaults: {options, difficulty, seed, weapon, loadout}. */
 function firstSetup() {
@@ -24,12 +23,12 @@ function firstSetup() {
 
 /** skirmish() resolves {skirmish: options, seed, code, difficulty, weapon, loadout, strikeLevels, map, biome, name}, or null (back). */
 export const createFreePlay = (kit) => () => new Promise((resolve) => {
-  const { show, button, segmented, copy } = kit;
+  const { show, button, segmented, copy } = kit, words = T.screens.free;
   const setup = firstSetup(), { options } = setup;
   let map = null, timer = 0, building = 0;
   const preview = createMapPreview(SKIRMISH_UI.previewPx);
   const title = h('div', { class: 'map-title' }), tags = h('div'), rows = h('div'), codeOut = h('span', { class: 'seed-code' });
-  const next = button('무기와 폭격 고르기', loadoutStep, { primary: true, disabled: true });
+  const next = button(T.screens.pickLoadout, loadoutStep, { primary: true, disabled: true });
   const seedIn = h('input', { class: 'seed-in', value: String(setup.seed), maxlength: 24, spellcheck: 'false', onchange: applySeed,
     onkeydown: (e) => {
       e.stopPropagation();
@@ -52,12 +51,12 @@ export const createFreePlay = (kit) => () => new Promise((resolve) => {
       const ground = await runSliced(buildMissionMap('skirmish', { skirmish: options, seed: setup.seed }), { budget: LOADING.idleBudget, cancelled });
       if (!ground || !(await preview.draw(ground)) || cancelled()) return;
       map = ground;
-      title.textContent = map.name || '이름 없는 땅';
+      title.textContent = map.name || words.unnamed;
       tags.replaceChildren(placeTags(map));
       next.disabled = false;
     } catch (err) {
       console.error(err);
-      if (!cancelled()) preview.setError('이 조합으로는 지도를 만들 수 없어요');
+      if (!cancelled()) preview.setError(words.impossible);
     }
   }
 
@@ -81,7 +80,7 @@ export const createFreePlay = (kit) => () => new Promise((resolve) => {
       options[key] = id;
       rebuild();
     };
-    rows.replaceChildren(...OPTION_KEYS.map((key) => optionRow(OPTION_LABELS[key], segmented(menuChoices(key), options[key], pick(key)))),
+    rows.replaceChildren(...OPTION_KEYS.map((key) => optionRow(words.options[key], segmented(menuChoices(key), options[key], pick(key)))),
       difficultyRow(kit, setup));
   }
 
@@ -92,15 +91,15 @@ export const createFreePlay = (kit) => () => new Promise((resolve) => {
 
   function placeStep() {
     show(panel({ width: 1080, share: 96, cls: 'skirmish' },
-      h('h2', {}, '자유 전투'),
+      h('h2', {}, T.screens.freePlay),
       h('div', { class: 'skirmish-grid' },
         h('div', {}, rows,
-          optionRow('시드', h('div', { class: 'seed-box' }, seedIn,
-            button('다시 굴리기', () => setSeed(randomSeed()), { title: '새 시드' }),
-            button('코드 복사', () => copy(codeOut.textContent, '시드 코드를 복사했어요'), { title: '시드 코드 복사' }))),
-          h('div', { class: 'muted' }, '시드 코드 ', codeOut)),
+          optionRow(words.seed, h('div', { class: 'seed-box' }, seedIn,
+            button(words.reroll, () => setSeed(randomSeed()), { title: words.newSeed }),
+            button(words.copyCode, () => copy(codeOut.textContent, words.copied)))),
+          h('div', { class: 'muted' }, `${words.code} `, codeOut)),
         h('div', { class: 'map-col' }, title, preview.el, tags)),
-      h('div', { class: 'row actions' }, button('뒤로', leave), next)));
+      h('div', { class: 'row actions' }, button(T.screens.back, leave), next)));
   }
 
   function drop() {
@@ -113,7 +112,7 @@ export const createFreePlay = (kit) => () => new Promise((resolve) => {
   }
 
   function loadoutStep() {
-    showLoadoutStep(kit, setup, { eyebrow: `자유 전투 · ${map.name || ''}`, tags: placeTags(map), onBack: placeStep, onGo: drop });
+    showLoadoutStep(kit, setup, { eyebrow: [T.screens.freePlay, map.name].filter(Boolean).join(' · '), tags: placeTags(map), onBack: placeStep, onGo: drop });
   }
 
   renderRows();

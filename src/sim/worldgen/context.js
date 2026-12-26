@@ -78,7 +78,7 @@ export function createContext(recipe, rng, arena, mission) {
     keepouts: keepouts(recipe, anchors, w, h),
     sites: [], legs: [], rivers: [], lakes: [], passes: [], exits: [], roads: [], bridges: [], zones: [], fields: [],
     why: recipe.debug ? {} : null, // placement failure tally for dev harnesses
-    obstacles: [], decor: [], caches: [], emplacements: [], fixed: new Set(), occ: createOccupancy(), groupSeq: 1, forests: [], hills: [],
+    obstacles: [], decor: [], caches: [], emplacements: [], strongpoint: [], fixed: new Set(), occ: createOccupancy(), groupSeq: 1, forests: [], hills: [],
     mounds: [], heaps: [], craters: [],
   };
   ctx.hgrid = { ...grid, data: ctx.height };

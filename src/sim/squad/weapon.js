@@ -62,7 +62,7 @@ function shoot(world, a, def, t, moving) {
   const rise = def.rocket ? d : Math.max(d - ENEMIES[t.type].radius, 1); // a round is at that height where it meets the body
   a.fireT = 0;
   const shot = {
-    x: mx, y: my, z, vz: ((tz - z) * def.bulletSpeed) / rise, vx: cx * def.bulletSpeed, vy: cy * def.bulletSpeed, damage: def.damage, owner: 'ally',
+    x: mx, y: my, z, vz: ((tz - z) * def.bulletSpeed) / rise, vx: cx * def.bulletSpeed, vy: cy * def.bulletSpeed, damage: a.damage, owner: 'ally',
     ap: def.ap, radius: ALLY_AI.bulletRadius, life: def.range / def.bulletSpeed, knock: def.knock, pierce: def.pierce,
   };
   if (def.rocket) {

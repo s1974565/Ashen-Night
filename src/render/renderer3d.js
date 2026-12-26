@@ -71,7 +71,7 @@ export function createRenderer(canvas, opts = {}) {
 
   let world = null, map = null;
   const env = createEnv();
-  const ctx = { THREE, scene, camera, renderer, materials, textures: null, heightAt: (x, y) => (map ? heightAt(map, x, y) : 0), quality: null, env };
+  const ctx = { THREE, scene, camera, renderer, materials, textures: null, heightAt: (x, y) => (content?.terrain ? content.terrain.heightAt(x, y) : map ? heightAt(map, x, y) : 0), quality: null, env };
   const lights = (env.lights = createLights(scene, camera));
   const sky = createSky(ctx);
   for (const g of sky.groups) scene.add(g);
@@ -79,6 +79,7 @@ export function createRenderer(canvas, opts = {}) {
   scene.add(weather.group);
   env.flash = weather.flash;
   const rig = createCameraRig(camera, ctx);
+  env.aimPoint = () => rig.aimPoint();
   const sceneLook = createSceneLook(ctx, { lights, sky, weather });
   let post = null, postLinked = false, content = null, time = 0;
   const fixtures = new Set(scene.children); // what stays from one battle to the next

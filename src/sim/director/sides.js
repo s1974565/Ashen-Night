@@ -3,6 +3,7 @@
 import { SIDES, SIDE_RULES } from '../../config/index.js';
 import { dist2, norm } from '../../core/math.js';
 import { extents } from '../../core/geom.js';
+import { T } from '../../text/index.js';
 import { joinSquad } from '../allies.js';
 import { launchStrike } from '../calls.js';
 import { handful, spawnEnemy } from '../enemies.js';
@@ -26,7 +27,7 @@ const PAY = {
     launchStrike(world, r.strike, ...spot);
   },
   salvage(world, s, r) {
-    if (world.endless) return { ...r, amount: 0, name: `${SIDES[s.kind].score}점` }; // parts are of no use there: the job's points are its reward
+    if (world.endless) return { ...r, amount: 0, name: T.hud.events.points(SIDES[s.kind].score) }; // parts are of no use there: the job's points are its reward
     earn(world, 'sides', r.amount);
   },
   reinforce(world, s, r) { gainReinforcement(world, r.amount); },
@@ -69,7 +70,7 @@ export function startSide(world, kind) {
   if (!place) return null;
   const [x, y, r] = place;
   const s = { id: world.nextId++, kind, name: def.name, x, y, r, state: 'active', progress: 0, t: def.limit, total: def.limit,
-    reward: def.reward, contested: false, holding: false, linger: SIDE_RULES.linger };
+    reward: def.reward, foes: 0, contested: false, holding: false, linger: SIDE_RULES.linger };
   for (const type in def.guard) {
     for (let i = handful(world, def.guard[type]); i > 0; i--) {
       const spot = findSpot(world, x, y, SIDE_RULES.guardRing, 14, 20, 6);
@@ -86,6 +87,7 @@ function hold(world, s, dt) {
   const p = world.player, inside = (o) => dist2(o.x, o.y, s.x, s.y) < s.r * s.r;
   let foes = 0;
   world.forEnemiesNear(s.x, s.y, s.r, (e) => { if (!e.dead && inside(e)) foes++; });
+  s.foes = foes;
   s.contested = foes >= SIDE_RULES.contest;
   s.holding = p.mode !== 'dropping' && inside(p);
   if (s.holding && !s.contested) s.progress = Math.min(1, s.progress + dt / SIDES[s.kind].hold);

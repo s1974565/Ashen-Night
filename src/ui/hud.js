@@ -1,6 +1,7 @@
 // In-mission first-person HUD. The parts live in ui/hud/; each writes to the DOM only when a value changes, while markers,
 // arcs, compass and radar follow the view each frame.
 import { part } from '../core/tasks.js';
+import { T } from '../text/index.js';
 import { createBaseGuide } from './baseguide.js';
 import { h } from './dom.js';
 import { createApproaches } from './hud/approaches.js';
@@ -11,6 +12,7 @@ import { createEventHandlers } from './hud/events.js';
 import { createExtractPanel, createGroundRings } from './hud/extraction.js';
 import { createFrame } from './hud/frame.js';
 import { createHealth } from './hud/health.js';
+import { createHoldGauge } from './hud/hold.js';
 import { createMarkers } from './hud/markers.js';
 import { createMissionPanel, createBossBar } from './hud/mission.js';
 import { createPicks } from './hud/picks.js';
@@ -35,9 +37,9 @@ function createWorldHud(world) {
   const bannerLine = createBanner(), title = createTitle(), extract = createExtractPanel(), titan = createTitanStrip(world);
   const frame = createFrame(), health = createHealth();
   const banner = (text, kind) => bannerLine.show(text, kind, world.time);
-  const mission = createMissionPanel(world, extract.prompt, () => banner('신기록', 'win')), boss = createBossBar();
+  const mission = createMissionPanel(world, extract.prompt, () => banner(T.hud.events.newRecord, 'win')), boss = createBossBar();
   const radio = createRadio(world), tutorial = createTutorial(world), picks = createPicks();
-  const calls = createCallTray(), status = createStatus(banner), reticle = createReticle(), support = createSupport();
+  const calls = createCallTray(), status = createStatus(banner), reticle = createReticle(), support = createSupport(), hold = createHoldGauge();
   status.el.prepend(support.el); // grows upward from the armour bar
 
   const markerLayer = h('div', { class: 'hud-markers' }), arcLayer = h('div', { class: 'hud-arcs' });
@@ -48,16 +50,17 @@ function createWorldHud(world) {
   const compassCanvas = h('canvas'), radarCanvas = h('canvas', { class: 'cv' }), mapCanvas = h('canvas');
   const compass = createCompass(compassCanvas), radar = createRadar(radarCanvas), tacMap = createTacMap(mapCanvas);
   const radarPanel = h('div', { class: 'hud-radar' }, radarCanvas), threat = createThreatMeter(radarPanel);
-  radarPanel.append(threat.el, h('div', { class: 'maphint' }, h('kbd', {}, 'Tab'), ' 전체 지도'));
+  radarPanel.append(threat.el, h('div', { class: 'maphint' }, h('kbd', {}, 'Tab'), ` ${T.hud.map}`));
   const mapPanel = h('div', { class: 'hud-tac hidden' },
-    h('div', { class: 'tac-head' }, h('b', {}, world.map.name || world.mission.title), h('span', {}, '손을 떼면 닫혀요')), mapCanvas, createBaseGuide(world.map));
+    h('div', { class: 'tac-head' }, h('b', {}, world.map.name || world.mission.title), h('span', {}, T.hud.mapClose)), mapCanvas, createBaseGuide(world.map));
   let mapOpen = false;
 
-  const handlers = createEventHandlers({ world, banner, notice: mission.notice, radio, title, titan, targets, approaches, arcs, reticle, picks, health });
+  const handlers = createEventHandlers({ world, banner, notice: mission.notice, radio, title, targets, approaches, arcs, reticle, picks, health });
 
   function updateObjectives() {
     mission.update();
     extract.update(world);
+    hold.update(world);
     picks.update(world, world.time);
   }
 
@@ -74,10 +77,10 @@ function createWorldHud(world) {
 
   return {
     els: [
-      frame.el, ...health.els, ringLayer, markerLayer, arcLayer, reticle.el, mission.el,
+      frame.el, ...health.els, ringLayer, markerLayer, arcLayer, reticle.el, hold.el, mission.el,
       h('div', { class: 'hud-top' }, compassCanvas, titan.el, extract.el, boss.el),
       radarPanel, radio.el, bannerLine.el, title.el, tutorial.el, picks.el, calls.el, status.el, health.call,
-      h('div', { class: 'hud-pause' }, h('kbd', {}, 'Esc'), ' 일시 정지'), mapPanel],
+      h('div', { class: 'hud-pause' }, h('kbd', {}, 'Esc'), ` ${T.hud.pause}`), mapPanel],
     resize(width, height) {
       W = width;
       H = height;
@@ -113,8 +116,12 @@ function createWorldHud(world) {
       title.update(now);
       tutorial.update(input, yaw);
     },
-    /** The battle is over: nothing warns any more. */
-    end: () => health.update(world),
+    /** The battle is over: nothing warns any more, and the gauge shows how its place ended. */
+    end() {
+      health.update(world);
+      hold.update(world);
+      reticle.update(world, world.time);
+    },
     handleEvent(ev) {
       if (!ev.town) radio.once(ev.type); // a town's guns speak for themselves
       tutorial.handleEvent(ev);

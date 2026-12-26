@@ -2,7 +2,7 @@
 // rounds are the plain tracers of weapons.js, the autocannon's bursts are explosions (combat.js).
 import * as THREE from 'three';
 import { FX, WEAPONS } from '../../config/index.js';
-import { TAU } from '../../core/math.js';
+import { TAU, lerp } from '../../core/math.js';
 import { rgb, rand, pick, count, NO_FLOOR } from './util.js';
 
 const G = FX.guns;
@@ -81,6 +81,15 @@ export function createMainGuns(fx) {
     }
   }
 
+  /** A tongue of fire out of the muzzle at `at`, along `way`: the faster its parts, the smaller. */
+  function flame([n, speed, size0, size1, life], c) {
+    for (let i = 0, most = count(n * fx.em, 2); i < most; i++) {
+      const u = (i + Math.random()) / most, v = lerp(speed[0], speed[1], u), size = lerp(size1, size0, u);
+      fireball(at.x, at.y, at.z, way.x * v + rand(-20, 20), way.y * v + rand(-10, 20), way.z * v + rand(-20, 20),
+        c, 1.3, size * 0.4, size, pick(life), 0, 3, 0, NO_FLOOR);
+    }
+  }
+
   /** What a gun blows out of its muzzle beyond the flash of the view model. */
   function muzzle({ side, gun }) {
     const M = G[gun]?.muzzle;
@@ -89,6 +98,7 @@ export function createMainGuns(fx) {
     at.set(mx * side, my, mz).applyMatrix4(fx.camera.matrixWorld);
     fx.camera.getWorldDirection(way);
     if (M.fan) fan(at.x, at.y, at.z, way.x, way.y, way.z, count(M.fan[0] * fx.em, 2), M.fan[1], M.fan[2], M.fan[3], M.fan[4], c);
+    if (M.flame) flame(M.flame, c);
     if (M.flash) flash(at.x, at.y, at.z, M.flash[0], c, M.flash[1], M.flash[2]);
     if (!M.smoke) return;
     const [n, size, life] = M.smoke;
@@ -96,6 +106,18 @@ export function createMainGuns(fx) {
       const v = rand(40, 130);
       droplet(at.x, at.y, at.z, way.x * v + rand(-14, 14), way.y * v + rand(2, 14), way.z * v + rand(-14, 14),
         trailSmoke, size * 0.3, size, life * rand(0.7, 1.3), 8, 2.4, 0.02, NO_FLOOR, 0, null, 0.4);
+    }
+  }
+
+  /** Smoke rolling out of both barrels, hot from a whole magazine. */
+  function vent({ gun }) {
+    const [n, size, life] = G[gun].vent, [mx, my, mz] = G.muzzleAt;
+    fx.camera.getWorldDirection(way);
+    for (let i = 0; i < n * 2; i++) {
+      const v = rand(6, 46);
+      at.set(i % 2 ? mx : -mx, my, mz).applyMatrix4(fx.camera.matrixWorld);
+      droplet(at.x, at.y, at.z, way.x * v + rand(-5, 5), rand(6, 22), way.z * v + rand(-5, 5), trailSmoke, size * 0.25, size,
+        life * rand(0.6, 1.3), 12, 1.6, 0.02, NO_FLOOR, 0, null, 0.32);
     }
   }
 
@@ -121,7 +143,7 @@ export function createMainGuns(fx) {
   }
 
   return {
-    rounds, muzzle, ignite,
+    rounds, muzzle, vent, ignite,
     /** A round met something. Only the player's piercing gun answers here; the common hit is combat.js's. */
     hit(ev) {
       const w = fx.world, p = w?.player;

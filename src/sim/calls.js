@@ -1,11 +1,13 @@
 // Called-in support: direction-code entry, thrown beacons, salvos, areas and drop pods (what they bring lives in sentries.js,
-// supply.js and allies.js).
-import { STRIKES, STRIKE_RULES, PLAYER, ENEMIES, EXPLOSION } from '../config/index.js';
+// supply.js, wing.js and allies.js; where and when the rounds of a salvo land in salvo.js).
+import { CONTROLS, STRIKES, STRIKE_RULES, PLAYER, ENEMIES, EXPLOSION } from '../config/index.js';
 import { TAU, clamp, dist2, lerp, norm } from '../core/math.js';
 import { blowShell, explode, damageAlly, blastObstacles } from './combat.js';
 import { spawnAlly } from './allies.js';
 import { callSentry } from './sentries.js';
 import { addStation } from './supply.js';
+import { jetRun, landsAt, passStarts, planSalvo, salvoCount } from './salvo.js';
+import { callWing } from './wing.js';
 import { heightAt, openGround } from './terrain.js';
 
 const B = PLAYER.beacon;
@@ -89,6 +91,9 @@ function enterCodes(world, c, codes) {
 /** The kinds of strike that set something down for the player's side: not behind a wall the swarm still holds. */
 const LANDS = new Set(['sentry', 'resupply', 'squad', 'mechdrop']);
 
+/** The point a beacon is thrown at: `hit`, the ground under the crosshair, or where it meets none as far out along `angle` as a beacon flies. */
+export const throwPoint = ({ x, y }, angle, hit) => hit ?? { x: x + Math.cos(angle) * CONTROLS.throwFallback, y: y + Math.sin(angle) * CONTROLS.throwFallback };
+
 /** Where the armed beacon thrown at (ax, ay) comes down, within reach and inside the arena, and how far that is: {x, y, d}. */
 export function beaconSpot(world, ax, ay) {
   const p = world.player, m = STRIKE_RULES.edgeMargin, [nx, ny] = norm(ax - p.x, ay - p.y);
@@ -145,7 +150,7 @@ export function updateBeacons(world, dt) {
     }
     const def = world.arsenal[b.id];
     if (def.pods && !b.pods) b.pods = planPods(world, b, def);
-    if (salvoCount(def) && !b.points) b.points = planSalvo(world, b, def);
+    if (salvoCount(def) && !b.points) b.points = planSalvo(world.rng, b, def);
     if (def.seek && (!b.prey || b.prey.dead)) b.prey = biggestNear(world, b, def);
     b.timer -= dt;
     if (b.timer > 0 || START[def.kind](world, b, def) === WAIT) keep.push(b);
@@ -169,31 +174,10 @@ function biggestNear(world, b, def) {
   return best;
 }
 
-const ONCE = { n: 1, gap: 0 };
-const passesOf = (def) => def.passes ?? ONCE;
-const passPeriod = (def) => def.count * def.interval + passesOf(def).gap;
-
-/** Impacts of a salvo over all its passes; 0 for other strikes. */
-export const salvoCount = (def) => (def.count ?? 0) * passesOf(def).n;
-/** Seconds from the first impact of a salvo to its nth. */
-export const landsAt = (def, n) => Math.floor(n / def.count) * passPeriod(def) + (n % def.count) * def.interval;
-/** Seconds from the first impact of a salvo to its last. */
-export const salvoSpan = (def) => landsAt(def, salvoCount(def) - 1);
-/** When each pass of a salvo begins, in seconds after the first. */
-export const passStarts = (def) => Array.from({ length: passesOf(def).n }, (_, i) => i * passPeriod(def));
-
-/** Speed over the ground of what drops a salvo along its line. */
-export const passSpeed = (def) => def.length / (def.count - 1) / def.interval;
-
-/** The way of a strike plane over a beacon, the same on every pass: { x0, y0, x1, y1, dur, lead (s before its first impact) }. */
-export function jetRun({ x, y, dirX, dirY }, def) {
-  const speed = passSpeed(def), { lead } = def.jet, past = def.length + lead;
-  return { x0: x - dirX * lead, y0: y - dirY * lead, x1: x + dirX * past, y1: y + dirY * past, dur: (lead + past) / speed, lead: lead / speed };
-}
-
 function startSalvo(world, b, def) {
   const t = def.jet ? -jetRun(b, def).lead : 0; // drops start when the first plane is overhead
-  world.strikes.push({ id: b.id, def, x: b.x, y: b.y, dirX: b.dirX, dirY: b.dirY, points: b.points, t, n: 0, jets: 0, jetAt: t });
+  world.strikes.push({ id: b.id, def, x: b.x, y: b.y, dirX: b.dirX, dirY: b.dirY, points: b.points, t, n: 0,
+    jets: 0, passes: passStarts(def).map((after) => t + after) }); // jets: passes that have begun, passes: when each does
 }
 
 function startField(world, b, def) {
@@ -262,6 +246,9 @@ const START = {
     const [x, y] = dropPod(world, b, def);
     callSentry(world, def, x, y, Math.atan2(b.dirY, b.dirX));
   },
+  wing(world, b, def) {
+    callWing(world, def);
+  },
   resupply(world, b, def) {
     addStation(world, def, ...dropPod(world, b, def));
   },
@@ -272,7 +259,7 @@ const START = {
       landPod(world, b.id, def, pod.x, pod.y);
       pod.crew.forEach((type, i) => {
         const a = (i / pod.crew.length) * TAU;
-        spawnAlly(world, type, pod.x + Math.cos(a) * def.ring, pod.y + Math.sin(a) * def.ring, { mode: 'follow' });
+        spawnAlly(world, type, pod.x + Math.cos(a) * def.ring, pod.y + Math.sin(a) * def.ring, { mode: 'follow', fresh: def.fresh });
       });
     }
     return b.pods.every((pod) => pod.landed) ? undefined : WAIT;
@@ -283,28 +270,9 @@ const START = {
   },
 };
 
-const GOLDEN = 0.618034; // steps of this share of a width never fall on the same place and leave no wide gap
-
-/** Where every shell of a salvo will land, [x, y] each: scattered in a circle, or pass after pass along the throw line. Known before the first is fired, so that all can be seen falling. */
-function planSalvo(world, b, def) {
-  const { rng } = world;
-  let across = 0;
-  return Array.from({ length: salvoCount(def) }, (_, n) => {
-    if (def.spread) {
-      const a = rng.next() * TAU, r = Math.sqrt(rng.next()) * def.spread;
-      return [b.x + Math.cos(a) * r, b.y + Math.sin(a) * r];
-    }
-    const i = n % def.count;
-    if (!i) across = rng.next(); // each pass covers the strip in an order of its own
-    const along = ((i + (rng.next() - 0.5) * def.stray) / (def.count - 1)) * def.length, side = (((across + i * GOLDEN) % 1) - 0.5) * def.width;
-    return [b.x + b.dirX * along - b.dirY * side, b.y + b.dirY * along + b.dirX * side];
-  });
-}
-
 /** The planes of a strike set out on their passes one after another. */
 function sendJets(world, s) {
-  const { n } = passesOf(s.def);
-  for (; s.jets < n && s.t >= s.jetAt; s.jets++, s.jetAt += passPeriod(s.def)) world.events.emit('jet', { id: s.id, pass: s.jets, ...jetRun(s, s.def) });
+  for (; s.jets < s.passes.length && s.t >= s.passes[s.jets]; s.jets++) world.events.emit('jet', { id: s.id, pass: s.jets, ...jetRun(s, s.def) });
 }
 
 /** Ongoing salvos: shells, bombs and gun runs landing over time. */
@@ -325,13 +293,14 @@ export function updateStrikes(world, dt) {
   world.strikes = keep;
 }
 
-const stun = (world, e) => {
-  if (!ENEMIES[e.type].boss) e.stun = Math.max(e.stun, STRIKE_RULES.stunRefresh);
+/** Hold it. A boss only for a moment, and the giant not at all once it goes home. */
+const stun = (world, e, def, dt, f) => {
+  if (!ENEMIES[e.type].boss || (f.t < def.bossHold && e.state !== 'leave')) e.stun = Math.max(e.stun, STRIKE_RULES.stunRefresh);
 };
-const slowDown = (world, e, def) => { e.slow = Math.min(e.slow, def.slow); };
+const slowDown = (world, e, def) => { e.slow = Math.min(e.slow, ENEMIES[e.type].boss ? def.bossSlow : def.slow); };
 const burn = (world, e, def, dt) => blowShell(world, e, def.ap, def.dps * dt);
 
-/** What each area kind does to an enemy inside it, per step. */
+/** What each area kind does to an enemy inside it, per step: (world, e, def, dt, the field). */
 const FIELD_EFFECT = {
   field: slowDown,
   fire: burn,
@@ -354,7 +323,7 @@ export function updateFields(world, dt, input) {
     if (def.kind === 'lance') moveLance(world, f, def, dt, input);
     if (def.kind === 'shield') shieldBlock(world, f, def, dt);
     const effect = FIELD_EFFECT[def.kind];
-    if (effect) forEnemiesIn(world, f.x, f.y, def.radius, (e) => effect(world, e, def, dt));
+    if (effect) forEnemiesIn(world, f.x, f.y, def.radius, (e) => effect(world, e, def, dt, f));
     if (def.dps && crossed(f.t, dt, STRIKE_RULES.allyTick)) {
       burnAllies(world, f, def);
       if (def.wreck) blastObstacles(world, f.x, f.y, def.radius, def.dps * STRIKE_RULES.allyTick * def.wreck, f.id);
@@ -406,7 +375,7 @@ function shieldBlock(world, f, def, dt) {
     const line = h.kind === 'line';
     const hx = line ? h.x2 : h.x, hy = line ? h.y2 : h.y;
     if (dist2(hx, hy, f.x, f.y) >= r2) continue;
-    h.damage = 0;
+    h.damage = h.active = 0; // nor does it burn on
     h.shielded = true;
     world.events.emit('shieldHit', { x: hx, y: hy });
   }

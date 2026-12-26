@@ -1,9 +1,10 @@
 // The bridge between story and combat: story variables shape missions, mission results feed the story.
 import { MISSIONS, STORY_EFFECTS as E } from '../config/index.js';
+import { T } from '../text/index.js';
 
 const heldBuilding = (st, id) => st.get('defended') === id && st.get('n2_held');
 
-/** Machines the people of 아랫마을 got running again: nobody you saved fights. */
+/** Machines the people of the lower village got running again: nobody you saved fights. */
 const salvaged = (st) => Math.max(0, st.get('saved') | 0) * E.salvagedPerTruck;
 
 /** What helps on every night after the convoy. */
@@ -25,7 +26,7 @@ const MODS = {
     ...(heldBuilding(st, 'generator') && { townSentries: true, walkers: 1 }),
     ...{ lullaby: E.lullaby, refuse: E.refuse }[st.get('final')],
     salvaged: Math.round(salvaged(st) * (st.get('escort') === 'taken' ? E.escortLeft : 1)),
-    ...(st.get('dara') >= E.proxyFrom && { proxy: true }), // 다라 runs one by remote
+    ...(st.get('dara') >= E.proxyFrom && { proxy: true }), // Dara runs one by remote
   }),
 };
 
@@ -45,19 +46,19 @@ export function applyMissionResult(id, st, result) {
   for (const [name, value] of Object.entries(RESULTS[id]?.(result) ?? {})) st.set(name, value);
 }
 
-/** Short Korean lines describing what the story changed for this mission (shown on the prep screen). */
-export function describeMods(mods) {
-  const out = [];
-  if (mods.defendTarget) out.push(mods.defendTarget === 'clinic' ? '지킬 곳: 진료소' : '지킬 곳: 발전소');
-  if (mods.trucks) out.push(`피난 차량 ${mods.trucks}대`);
-  if (mods.townSentries) out.push('마을 방어포 둘 합류');
-  if (mods.pilotMult) out.push('진통 패치: 조종사 체력과 회복 증가');
-  if (mods.cooldownMult) out.push('고친 중계탑: 폭격 대기 감소');
-  if (mods.bossHpMult) out.push('자장가: 거상 약화');
-  if (mods.spawnMult) out.push(mods.frontGate ? '버텨 낸 앞 관문: 무리 감소' : '피난로 개방: 무리 감소');
-  if (mods.escort) out.push(`앞장서는 경기갑 ${mods.escort}대`);
-  if (mods.salvaged) out.push(`고친 경기갑 ${mods.salvaged}대 합류`);
-  if (mods.walkers) out.push('파수꾼 1대 합류');
-  if (mods.proxy) out.push('다라의 원격 기갑 합류');
-  return out;
+/** Short lines on what the story changed for this mission (shown on the prep screen). */
+export function describeMods(mods, words = T.screens.mods) {
+  return [
+    words[mods.defendTarget],
+    mods.trucks && words.trucks(mods.trucks),
+    mods.townSentries && words.townSentries,
+    mods.pilotMult && words.pilot,
+    mods.cooldownMult && words.cooldown,
+    mods.bossHpMult && words.boss,
+    mods.spawnMult && (mods.frontGate ? words.frontGate : words.earlyBridge),
+    mods.escort && words.escort(mods.escort),
+    mods.salvaged && words.salvaged(mods.salvaged),
+    mods.walkers && words.walkers,
+    mods.proxy && words.proxy,
+  ].filter(Boolean);
 }

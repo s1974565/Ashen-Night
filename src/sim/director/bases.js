@@ -4,6 +4,7 @@
 // Events, all with {id, name, size, x, y}: raid {a, n}, baseAlert, coreBared, baseDown {r, salvage, score}.
 import { BASES, ENEMIES } from '../../config/index.js';
 import { dist2 } from '../../core/math.js';
+import { T } from '../../text/index.js';
 import { quicken } from '../calls.js';
 import { crowding } from '../crowd.js';
 import { spawnEnemy } from '../enemies.js';
@@ -15,7 +16,7 @@ import { furnacesOf, tendFurnaces } from './furnaces.js';
 import { digIn } from './garrison.js';
 import { sendPack } from './packs.js';
 
-/** The part of the map, north, south, east or west, that a point lies farthest toward: an index into BASES.sides. */
+/** The part of the map, north, south, east or west, that a point lies farthest toward: as T.baseName counts them. */
 function sideOf(world, x, y) {
   const dx = x / world.arena.w - 0.5, dy = y / world.arena.h - 0.5;
   if (Math.abs(dy) >= Math.abs(dx)) return dy < 0 ? 0 : 1;
@@ -29,7 +30,7 @@ export function setupBases(world) {
 /** Everything of a base stands on `post` for it: it does nothing until the base wakes. */
 function raiseBase(world, x, y, size) {
   const def = BASES.sizes[size], { r, core, guard, raid } = def, ring = BASES.guardRing.map((share) => share * r), [px, py] = world.map.anchors.player;
-  const base = { id: world.nextId++, size, def, name: `${BASES.sides[sideOf(world, x, y)]} ${def.label}`, x, y, r, core: null, furnaces: [], lit: 0,
+  const base = { id: world.nextId++, size, def, name: T.baseName(size, sideOf(world, x, y)), x, y, r, core: null, furnaces: [], lit: 0,
     state: 'quiet', alarm: false, raidT: world.rng.range(...BASES.firstRaid), raids: world.endless ? Infinity : raid.perNight };
   base.core = spawnEnemy(world, 'nest', x, y, { post: base });
   base.core.hp = base.core.maxHp *= core.hp;

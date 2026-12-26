@@ -1,4 +1,4 @@
-// First-person models in camera space (−Z forward): the mech's arms, shoulders and hull lip, and the pilot's sidearm (main guns: guns.js).
+// First-person models in camera space (−Z forward): the mech's arms and shoulders, and the pilot's sidearm (main guns: guns.js, hull and legs: hull.js).
 import * as THREE from 'three';
 import { VISUALS } from '../../config/index.js';
 import { ball, box, collect, cyl, dome, mergeParts } from './kit.js';
@@ -90,30 +90,6 @@ function mirrorX(geo) {
     }
   }
   return g;
-}
-
-/**
- * The mech's hull lip seen at the bottom of the view and when looking down: a sloped armour deck in the yaw-only
- * cockpit frame (camera units, origin at the eye, −Z forward), with chipped edges, hazard chevrons and vents.
- */
-export function* buildCowlModel(tess = 0) {
-  return yield* collect(friendly(ARM), tess, (k) => {
-    const C = VISUALS.viewModel.cowl;
-    const [y, z] = C.lip;
-    const w = C.width, len = -z + C.back;
-    const deck = [-C.slope, 0, 0];
-    k.body(box(w, 1.0, len), { at: [0, y + 1.3 + Math.sin(C.slope) * len / 2, z + len / 2], rot: deck, m: 'paint' }); // top deck
-    for (const t of [0.3, 0.62]) k.body(box(w + 0.1, 1.05, 0.25), { at: [0, y + 1.3 + Math.sin(C.slope) * len * t, z + len * t], rot: deck, m: 'joint' }); // plate seams
-    k.body(box(w * 0.35, 1.2, 4), { at: [w * 0.18, y + 1.75 + Math.sin(C.slope) * len * 0.45, z + len * 0.45], rot: deck, m: 'steel' }); // hatch
-    k.body(box(w + 0.4, 1.4, 1.0), { at: [0, y, z], m: 'steel' }); // chipped front lip
-    hazardStripe(k, [0, y + 0.2, z - 0.55], w - 3, 0.7, 0.1, 10);
-    for (const x of [-0.4, 0.4]) k.body(cyl(0.35, 0.35, 0.3, 8), { at: [x * w, y + 0.85, z + 0.6], m: 'steel' }); // bolts
-    // glacis: the chest plate sloping down and back under the deck, and the hull sides, so the drop to the ground shows
-    const [gy, gz] = C.glacis;
-    const gl = Math.hypot(gy - y, gz - z);
-    k.body(box(w * 0.9, gl, 1.2), { at: [0, (y + gy) / 2, (z + gz) / 2 - 0.4], rot: [Math.atan2(z - gz, y - gy), 0, 0], m: 'paint' });
-    k.mirror((s) => k.body(box(1.2, -gy + y, len * 0.8), { at: [s * (w / 2 + 0.2), (y + gy) / 2 + 1, z + len * 0.45], m: 'paint' }));
-  }).build();
 }
 
 /** First-person pilot sidearm (camera space, −Z forward, ≈ 8 units long): blackened steel, polymer frame, tritium dots. */

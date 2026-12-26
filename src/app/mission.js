@@ -1,9 +1,10 @@
 // Playing one world: loading, the drop, fixed simulation steps, pause, and the way out.
-import { CONTROLS, GAME, PERF } from '../config/index.js';
+import { CONTROLS, GAME } from '../config/index.js';
 import { stepWorld } from '../sim/world.js';
 import { startOpening } from '../sim/player.js';
 import { missionResult } from '../sim/director.js';
 import { angleTo } from '../core/math.js';
+import { T } from '../text/index.js';
 
 /** Closing or reloading the tab in the middle of a mission asks first. */
 function confirmLeaving(e) {
@@ -34,7 +35,7 @@ export function createMissionRunner({ loop, renderer, loader, audio, hud, input,
     listener.z = world.player.z;
     listener.yaw = input.state.yaw;
     const events = world.events.drain();
-    for (const ev of events) if (PERF.notes[ev.type]) perf.note(PERF.notes[ev.type]);
+    for (const ev of events) if (ev.type in T.screens.perf.notes) perf.note(ev.type);
     timed('render', () => events.forEach((ev) => renderer.handleEvent(ev)));
     timed('audio', () => events.forEach((ev) => audio.play(ev, listener)));
     timed('ui', () => events.forEach((ev) => hud.handleEvent(ev)));

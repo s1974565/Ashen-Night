@@ -10,7 +10,8 @@ export function createAttacks({ E, S, at, giants }) {
   const C = S.creatures;
 
   /** Incoming falling whistle with a doppler-like fall, ending as the shell lands at (x, y) after `t` s. */
-  function incoming(x, y, t, { f0 = 1900, f1 = 520, gain = C.whistle, color = 'sine' } = {}) {
+  function incoming(x, y, t, { f0 = 1900, f1 = 520, level = 1, color = 'sine' } = {}) {
+    const gain = C.whistle * level;
     const len = Math.min(t, S.strikes.whistle);
     const v = E.voice({ x, y, range: S.ranges.large, prio: 4, len: t + 0.2, at: E.ac.currentTime + t - len, er: 0.2, occlusion: false });
     if (!v) return;
@@ -53,8 +54,8 @@ export function createAttacks({ E, S, at, giants }) {
           const v = at(ev.x, ev.y, 'medium', 2, 0.8);
           if (v) E.sample(v, 'spitLaunch', v.t, { gain: C.spit });
         } else if (ev.enemy === 'mortar' || (ev.lob && C.giants[ev.enemy])) {
-          const v = at(ev.x, ev.y, 'large', 3, 1.2, { er: 0.9 });
-          if (v) E.sample(v, 'mortarThoomp', v.t, { gain: C.mortar, rate: C.giants[ev.enemy]?.lobRate ?? 1 });
+          const { range = 'large', lobRate = 1 } = C.giants[ev.enemy] ?? {}, v = at(ev.x, ev.y, range, 3, 1.2, { er: 0.9 }); // a giant's from as far as its steps
+          if (v) E.sample(v, 'mortarThoomp', v.t, { gain: C.mortar, rate: lobRate });
         } else if (ev.enemy === 'thorn') {
           const v = at(ev.x, ev.y, 'medium', 2.5, 0.3, { er: 0.5 });
           if (v) E.sample(v, 'thornShot', v.t, { gain: C.thorn.shot });
@@ -83,14 +84,9 @@ export function createAttacks({ E, S, at, giants }) {
       },
       telegraph(ev) {
         const t = ev.t || 1;
-        switch (ev.source) {
-          case 'shell': return incoming(ev.x, ev.y, t);
-          case 'barrage': return incoming(ev.x, ev.y, t, { f0: 900, f1: 260, color: 'triangle', gain: C.whistle * 1.2 });
-          case 'spit': return incoming(ev.x, ev.y, t, { f0: 700, f1: 380, color: 'triangle', gain: C.whistle * 0.7 });
-          case 'slam': return giants.slam(ev, t);
-          case 'beam': return giants.beam(ev, t);
-          default:
-        }
+        if (ev.source === 'slam') giants.slam(ev, t);
+        else if (ev.source === 'beam') giants.beam(ev, t);
+        else if (C.incoming[ev.source]) incoming(ev.x, ev.y, t, C.incoming[ev.source]);
       },
     },
   };

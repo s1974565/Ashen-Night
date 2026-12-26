@@ -1,6 +1,12 @@
-# 잿빛 밤 (Ashen Night)
+# Ashen Night
+
+## ▶ [Play it now in your browser](https://s1974565.github.io/Ashen-Night/play/ashen-night.html)
+
+You need a desktop browser, a mouse, a keyboard and WebGL2. Want the file instead? Grab [ashen-night.html](https://github.com/s1974565/Ashen-Night/blob/main/play/ashen-night.html) (the download button is at the top right of that page) and open it in the browser.
 
 A first-person mech shooter that runs in your browser. Thousands of feral mining machines come at you every night, and you call down orbital strikes until the sun is up.
+
+I made this because I wanted to take on a truly ridiculous number of enemies and wipe them all out.
 
 ## What's in it
 
@@ -11,16 +17,16 @@ A first-person mech shooter that runs in your browser. Thousands of feral mining
 - Free play on generated maps, plus a mode to hold the line and one to break through it
 - Everything in one HTML file, no server needed
 
-The game's text is in Korean for now.
+Playable in Korean and English.
 
-## Run it
+## Build it
 
 ```
 npm install
 npm run build
 ```
 
-Then open `dist/index.html` in a desktop browser. You need a mouse, a keyboard and WebGL2.
+That writes `dist/index.html`.
 
 ## About
 

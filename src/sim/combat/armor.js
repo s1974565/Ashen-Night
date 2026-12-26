@@ -9,8 +9,8 @@ const inBand = (band, f) => f >= band[0] && f <= band[1];
 /** Share of its damage a blow of level `ap` does to armour of level `armor`: all, ARMOR.equal or none (always none through a screen, armorOf). */
 export const penetration = (ap, armor) => (armor === Infinity ? 0 : ap > armor ? 1 : ap === armor ? ARMOR.equal : 0);
 
-/** What a shell or part of level `armor` still counts for on e: nothing gets through a screen, a resonance field strips some levels off. */
-export const armorOf = (e, armor) => (e.screened ? Infinity : e.bare > 0 ? Math.max(0, armor - STRIKE_RULES.bare.levels) : armor);
+/** What a shell or part of level `armor` still counts for on e: nothing gets through a screen, a resonance field strips some levels off, and so do slabs a giant has lost. */
+export const armorOf = (e, armor) => (e.screened ? Infinity : Math.max(0, armor - e.shed - (e.bare > 0 ? STRIKE_RULES.bare.levels : 0)));
 
 /** By type, for shooters who aim: the softest level a shot from any side can find, and where it is (share of the height). */
 const SOFT = Object.fromEntries(Object.entries(ENEMIES).map(([type, { armor, plate, soft, weak }]) => {

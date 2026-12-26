@@ -1,4 +1,5 @@
 // The cards that guns, strikes, abilities and upgrades are chosen and bought by.
+import { T } from '../../text/index.js';
 import { h } from '../dom.js';
 
 const MOST = 5; // pips of a meter
@@ -6,11 +7,11 @@ const MOST = 5; // pips of a meter
 /** Pips a value is worth: how many of the five rising `steps` it has reached; undefined stays undefined. */
 export const pips = (value, steps) => (value === undefined ? undefined : steps.filter((step) => value >= step).length);
 
-/** A small bar of pips; {label, pips (a dash without any), text (behind it), wait: more is worse}. */
+/** A small bar of pips; {label, pips, text (behind them, or a line of its own without; a dash without either), wait: more is worse}. */
 function meter({ label, pips: n, text = null, wait = false }) {
-  const none = n === undefined, said = none ? `${label} 없음` : `${label} ${n}/${MOST}`;
-  return h('span', { class: `meter ${wait ? 'wait' : ''}`, role: 'img', 'aria-label': said },
-    label, none ? null : h('i', { style: `--fill:${n / MOST}` }), none ? h('b', {}, '–') : text !== null && h('b', {}, text));
+  const bar = n !== undefined, said = bar ? `${label} ${n}/${MOST}` : text === null ? T.screens.cards.none(label) : `${label} ${text}`;
+  return h('span', { class: `meter ${wait ? 'wait' : ''} ${bar || text === null ? '' : 'wide'}`, role: 'img', 'aria-label': said },
+    h('span', {}, label), bar && h('i', { style: `--fill:${n / MOST}` }), (!bar || text !== null) && h('b', {}, text ?? '–'));
 }
 
 export const pill = (text, cls = '') => h('span', { class: `pill ${cls}` }, text);
@@ -28,7 +29,7 @@ export function card({ icon = null, color = null, name, tags = [], desc, weak = 
     h('div', { class: 'grow' },
       h('div', { class: 'name' }, name, ...tags),
       h('div', { class: 'desc' }, desc),
-      weak && h('div', { class: 'desc weak' }, h('b', {}, '약점'), weak),
+      weak && h('div', { class: 'desc weak' }, h('b', {}, T.screens.cards.weak), weak),
       meters && h('div', { class: 'meters' }, meters.map(meter)),
       under),
     end);

@@ -92,7 +92,7 @@ export const STYLES = {
   truck: ['cargo', 'tanker', 'military'],
   wagon: ['box', 'tanker', 'hopper', 'flat'],
   fence: ['wood', 'chain', 'picket', 'barbed'],
-  wall: ['concrete', 'stone', 'brick', 'barrier'],
+  wall: ['concrete', 'stone', 'brick', 'barrier', 'barricade'],
   bunker: ['concrete', 'sandbag'],
   billboard: ['ad', 'warning', 'colony'],
   container: ['red', 'blue', 'green', 'rust', 'white'],

@@ -111,17 +111,31 @@ export const SOUND = {
       tail: { gain: 0.42, full: 1, least: 0.35 }, // full weight after `full` s of fire
       hot: { cut: 12000, rate: 1.06, gain: 1.08, spark: 0.13 }, // overcharged
     },
-    // its other main guns (mainguns.js): score of a shot [[sample, after s, gain, rate], ...], lowpass Hz, reflections, reverb, spark of an overcharged shot
+    // its other main guns (mainguns.js): score of a shot [[sample, after s, gain, rate], ...] and of a reload [[sample, share of it, gain, rate], ...]
+    // (open and home as the barrel is seen to move: VISUALS.viewModel.reload), lowpass Hz, reflections, reverb, spark of an overcharged shot
     guns: {
-      incendiary: { score: [['flameFwoomp', 0, 0.78, 1], ['flameHiss', 0.03, 0.2, 1]], cut: 7000, er: 0.3, wet: 0.5, spark: 0.1 },
-      scatter: { score: [['scatterBoom', 0, 0.95, 1], ['subThump', 0, 0.25, 0.8], ['pumpClack', 0.24, 0.28, 1]], cut: 8000, er: 0.7, wet: 1, spark: 0.2 },
-      piercing: { score: [['pierceCrack', 0, 0.85, 1], ['pierceRing', 0.012, 0.17, 1]], cut: 11000, er: 0.6, wet: 0.8, spark: 0.16 },
+      incendiary: {
+        score: [['flameFwoomp', 0, 0.86, 0.94], ['subThump', 0.012, 0.18, 0.95], ['flameHiss', 0.03, 0.26, 1]],
+        cut: 7600, er: 0.35, wet: 0.55, spark: 0.1,
+      },
+      scatter: {
+        score: [['scatterBoom', 0, 0.9, 0.93], ['subThump', 0, 0.36, 0.68], ['cannonTail', 0.03, 0.14, 0.85]],
+        reload: [['cannonTail', 0, 0.4, 0.75], ['breechOpen', 0.16, 0.5, 1.12], ['casing', 0.34, 0.16, 0.7], ['casing', 0.46, 0.14, 0.78], ['casing', 0.58, 0.16, 0.66],
+          ['breechHome', 0.84, 0.62, 1.1]],
+        cut: 9000, er: 0.8, wet: 1, spark: 0.2,
+      },
+      piercing: {
+        score: [['pierceCrack', 0, 0.74, 0.95], ['subThump', 0.004, 0.2, 1], ['pierceRing', 0.012, 0.13, 0.95], ['cannonTail', 0.03, 0.06, 1.25]],
+        reload: [['cannonTail', 0, 0.3, 1.1], ['pierceRing', 0, 0.2, 0.8], ['breechOpen', 0.16, 0.26, 1.5], ['railCharge', 0.2, 0.3, 1], ['breechHome', 0.84, 0.4, 1.45]],
+        cut: 12000, er: 0.7, wet: 0.9, spark: 0.16,
+      },
       autocannon: {
-        score: [['autoThunk', 0, 0.72, 1], ['subThump', 0.028, 0.2, 0.7], ['casing', 0.34, 0.12, 0.55]], cut: 6000, er: 0.6, wet: 0.8,
-        spark: 0.18,
+        score: [['autoThunk', 0, 0.74, 0.94], ['subThump', 0.028, 0.28, 0.62], ['cannonTail', 0.04, 0.08, 0.9], ['casing', 0.3, 0.07, 0.55]],
+        reload: [['cannonTail', 0, 0.42, 0.8], ['breechOpen', 0.16, 0.55, 0.86], ['casing', 0.36, 0.14, 0.5], ['pumpClack', 0.52, 0.3, 0.8], ['breechHome', 0.84, 0.72, 0.86]],
+        cut: 6600, er: 0.7, wet: 0.9, spark: 0.18,
       },
     },
-    ignite: 0.4,
+    ignite: 0.5,
     pilot: { crack: 0.26, body: 0.14, sub: 0.1 },
     rocket: { ignite: 0.3, whoosh: 0.32 },
     crit: { tick: 0.24, crack: 0.42, kill: 0.45, gap: 0.07 }, // weak-point layers on top of the normal hit
@@ -148,6 +162,8 @@ export const SOUND = {
   },
   // the supply station (station.js)
   station: { hum: 0.3, busyRate: 1.12, busyTime: 0.4, fadeIn: 1.2, fadeOut: 0.8, powerUp: 0.34, powerDown: 0.4, turretDown: 0.3, turretRate: 1.3 },
+  // the flying escorts (escorts.js): rate of the rotors up by `rise` at `fast` units/s, each `apart` from the next
+  escorts: { level: 0.17, fade: 0.5, fast: 900, rise: 0.35, apart: 0.06, ease: 0.15 },
   // allied machines (squad.js, guns.js): footsteps of the nearest few, guns (the rocket turret's too), hits, shutdowns, radio callouts
   squad: {
     hear: 700, maxSteps: 5, forgetAfter: 64,
@@ -179,6 +195,7 @@ export const SOUND = {
       trooper: { range: 'medium', level: 0.54, shot: 'trooperShot', rate: 1, farRate: 1.15, tail: 0.3 },
       proxy: { range: 'medium', level: 0.6, shot: 'proxyShot', rate: 1, farRate: 1, tail: 0.32, gap: 0.045 },
       walker: { range: 'large', level: 0.62, shot: 'walkerShot', rate: 1, farRate: 0.72, tail: 0.36, gap: 0.042 },
+      wing: { range: 'medium', level: 0.34, shot: 'trooperShot', rate: 1.35, farRate: 1.3, tail: 0.16, gap: 0.03 },
       launcher: { range: 'large', level: 0.5, shot: 'launcherShot', rate: 1, farRate: 0.7, tail: 0.36, gap: 0.06, whoosh: 0.55 },
       rocketSentry: { range: 'large', level: 0.55, shot: 'launcherShot', rate: 1.22, farRate: 0.8, tail: 0.36, gap: 0.06, whoosh: 0.55 },
       townGun: { range: 'medium', level: 0.55, shot: 'trooperShot', rate: 0.72, farRate: 0.9, tail: 0.32, gap: 0.05 },
@@ -259,6 +276,7 @@ export const SOUND = {
       rocket: { level: 1, prio: 1, rate: 1.1, crack: 1.1, sub: 1.1, punch: 0.75, muffle: 0.4 },
       support: { level: 0.7, prio: -1, rate: 1.15, crack: 0.9, sub: 0.8, muffle: 0.4 },
       barrage: { level: 1, prio: 0, rate: 0.84, crack: 0.75, sub: 1.15, muffle: 0.6 },
+      airstrike: { level: 1.3, prio: 2, rate: 0.74, crack: 0.9, sub: 1.5, punch: 0.6, muffle: 1, length: [3, 1.8] },
       autocannon: { level: 0.62, prio: 0, rate: 1.1, crack: 0.8, sub: 1, punch: 0.6, muffle: 0.2, length: [0.8, 0.55] },
       mine: { level: 0.75, prio: 0, rate: 1.3, crack: 1.1, sub: 0.75, muffle: 0.5, length: [1.3, 0.7], layers: [['boltSplash', 0.5, 0.7]] },
       stomp: { level: 0.7, prio: 2, rate: 0.75, crack: 0.2, sub: 1.1, muffle: 0, length: [1.4, 1], layers: [['mechStep', 1, 0.65], ['hullHit', 0.55, 0.5]] },
@@ -283,13 +301,19 @@ export const SOUND = {
       furnace: { sample: 'furnaceRoar', level: 0.5, range: 'medium', prio: 2, er: 0.4, fade: 0.5, max: 3 },
     },
     deaths: { furnace: [['metalCrash', 0, 0.45, 0.8], ['crunchBig', 0, 0.35, 0.6], ['subThump', 0.02, 0.4, 0.7]] }, // scores of types that do not simply crunch
+    // what falls out of the sky, by hazard source: Hz from and to, level × whistle
+    incoming: {
+      shell: {}, barrage: { f0: 900, f1: 260, color: 'triangle', level: 1.2 }, spit: { f0: 700, f1: 380, color: 'triangle', level: 0.7 },
+      spore: { f0: 2600, f1: 1100, level: 0.7 }, trail: { f0: 1100, f1: 240, color: 'triangle', level: 1.3 },
+      resin: { f0: 520, f1: 170, color: 'triangle', level: 1.4 }, husk: { f0: 420, f1: 210, color: 'sawtooth', level: 0.5 },
+    },
     whistle: 0.2, bigKill: 40, midKill: 20, killRate: 1.15, kill: 0.42,
     killPool: 128, killGap: 0.1, killFlush: 0.25, killVoices: 2, killMass: 0.3, killWave: 8, // pooled small deaths per frame
     spawn: 0.25, summon: 0.45, leap: 0.7, spit: 0.6, mortar: 0.9, bolt: 0.6, fuseTicks: 8, fuse: 0.3,
     thorn: { charge: 0.8, shot: 0.5 }, mineFuse: { gain: 0.45, pairs: 6, rate: [0.9, 1.5] }, // pairs of clacks, their pitch from first to last
     bellow: 0.9, stampede: 0.55, assaultRumble: { loud: 1.3, rate: 0.6 }, hordeRumble: { loud: 2, rate: 0.48 }, assaultBreak: 1, beam: 0.35,
     /**
-     * The giants. Scores [[sample, after s, gain, rate (1), dur (whole)], ...]: step (every `stride` units walked), arrive, summon, death, leave;
+     * The giants. Scores [[sample, after s, gain, rate (1), dur (whole)], ...]: step (every `stride` units walked), arrive, summon, death, leave, warn (it shows on the horizon), hurt (a slab of its hull is gone);
      * slam [sample, gain, rate] fills the windup; hum: Hz under the beam; lobRate: pitch of its mortars; quakeNear: a step ducks the mix
      * this near; creak: gap s and rate at random.
      */
@@ -315,10 +339,10 @@ export const SOUND = {
           ['creak', 3.4, 1, 0.22], ['blastTail', 4.4, 0.8, 0.9],
           ['massifStep', 6.4, 1.5, 0.72], ['blastTail', 6.5, 1.3, 0.7], ['debrisRain', 6.7, 1.3, 0.5], ['debrisRain', 9, 0.8, 0.42]],
         leave: [['massifHorn', 0, 0.8, 0.8]],
+        warn: [['massifHorn', 0, 1.3, 0.74], ['massifHorn', 5.5, 1, 0.68]], warnLen: 12,
+        hurt: [['blastTail', 0, 1.1, 0.95], ['massifHorn', 0.25, 0.8, 1.25, 2.6], ['creak', 0.5, 0.9, 0.26], ['debrisRain', 0.8, 1.2, 0.55], ['massifStep', 1.3, 1, 0.85]],
       },
     },
-    // before a giant walks in: its steps every s, louder `from` → `to`
-    omen: { every: 3.1, from: 0.35, to: 1, rate: 0.8, horn: [['massifHorn', 0, 0.55, 0.74]] },
   },
   /**
    * The swarm's bases and their furnaces (bases.js): scores as for the giants, with hearing class, voice priority and length. sizes: gain and
@@ -353,6 +377,7 @@ export const SOUND = {
     beacon: { range: 'huge', land: 0.6, motif: 0.34, after: 0.3 },
     carpetRoll: 0.8, railCharge: 0.35, empHum: 0.18, lanceCharge: 0.25,
     podFall: 0.5, podClang: 0.4, flybySteps: 24, jet: 0.8, jetHeight: 260, dopplerMin: 0.7, dopplerMax: 1.45, gatling: 0.75,
+    planes: { strafe: { gain: 1, rate: 1.1 }, airstrike: { gain: 1.35, rate: 0.62 } }, // × the jets' level and pitch, per strike: a bomber drones deep, a fighter whistles past
     strafeHit: 0.45, rail: 0.9, railMuffle: 500, emp: 0.6, shield: 0.4, shieldHit: 0.35,
     napalm: 0.7, stasis: 0.25, lullaby: [523, 659, 784, 659], lullabyGain: 0.12,
     // persistent loop per active field kind: [sample, level, range class, rate]

@@ -44,10 +44,14 @@ export function createDebris(scene, max, castShadow) {
 
   return {
     launch,
-    /** Chunk thrown upward and outward from (x,y,z) at about speed; trail makes it smoke and shed embers while airborne. */
-    spawn(x, y, z, gy, speed, sz, c, hasTrail = false) {
+    /**
+     * Chunk thrown upward and outward from (x,y,z) at about speed, on top of the push (px, pz) it gets; trail makes it smoke and shed embers
+     * while airborne.
+     */
+    spawn(x, y, z, gy, speed, sz, c, hasTrail = false, px = 0, pz = 0) {
       const a = Math.random() * TAU;
-      launch(x, y, z, gy, Math.cos(a) * speed * rand(0.2, 0.6), speed * rand(0.5, 1.1), Math.sin(a) * speed * rand(0.2, 0.6), sz, c, hasTrail ? 1 : 0);
+      launch(x, y, z, gy, px + Math.cos(a) * speed * rand(0.2, 0.6), speed * rand(0.5, 1.1), pz + Math.sin(a) * speed * rand(0.2, 0.6),
+        sz, c, hasTrail ? 1 : 0);
     },
     /**
      * Integrate; chunks flying past the camera (at `eye`) shrink instead of filling the view. onTrail(x, y, z, mode) for trailing chunks in

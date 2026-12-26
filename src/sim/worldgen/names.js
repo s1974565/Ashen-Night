@@ -1,21 +1,21 @@
-// Korean place names (root + suffix per zone kind) and named zones: settlements, lakes, rivers, forests, fields,
+// Place names (a root and an ending by kind of place, T.places) and named zones: settlements, lakes, rivers, forests, fields,
 // the canyon, a hill and the open wastes.
-import { NAMES, ZONES } from '../../config/worldgen.js';
+import { ZONES } from '../../config/worldgen.js';
 import { SLICE } from '../../config/game.js';
+import { T } from '../../text/index.js';
 import { polyDist } from './grid.js';
 import { inArena, perArea } from './context.js';
 
-/** A fresh Korean name for a zone kind (one-syllable suffixes join, longer ones follow a space). */
-export function placeName(ctx, kind, suffix) {
-  const rng = ctx.rng, used = (ctx.usedNames ??= new Set()), list = NAMES.suffix[kind] || NAMES.suffix.village;
+/** A fresh name for a zone kind. */
+export function placeName(ctx, kind, ending) {
+  const { roots, endings, join } = T.places, rng = ctx.rng, used = (ctx.usedNames ??= new Set()), list = endings[kind] || endings.village;
   for (let t = 0; t < 40; t++) {
-    const root = rng.pick(NAMES.roots), suf = suffix ?? rng.pick(list), name = suf.length === 1 ? root + suf : `${root} ${suf}`;
-    if (used.has(name) || used.has(root)) continue;
-    used.add(name);
+    const root = rng.pick(roots), name = join(root, ending ?? rng.pick(list));
+    if (used.has(root)) continue;
     used.add(root);
     return name;
   }
-  return `${rng.pick(NAMES.roots)}${list[0]}`;
+  return join(rng.pick(roots), list[0]);
 }
 
 /** Greedy clusters of points: up to `max` centres with at least `min` points within `r`, `sep` apart. */
@@ -45,7 +45,7 @@ export function* buildZones(ctx) {
     kind, name: name ?? placeName(ctx, kind), x: Math.round(x), y: Math.round(y), r: Math.round(r),
   });
   for (const s of ctx.sites) {
-    s.name = placeName(ctx, s.type, s.type === 'outpost' && ctx.biomeId === 'frost' ? NAMES.research : undefined);
+    s.name = placeName(ctx, s.type, s.type === 'outpost' && ctx.biomeId === 'frost' ? T.places.research : undefined);
     add(s.type, s.x, s.y, s.type === 'city' && s.metro ? Math.min(ctx.w, ctx.h) / 2 : s.r, s.name);
   }
   for (const l of ctx.lakes) add('lake', l.x, l.y, l.r);

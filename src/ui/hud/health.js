@@ -4,12 +4,13 @@
 import { HEALTH_ALERT, HUD } from '../../config/index.js';
 import { availableStrikes, strikeCooldown } from '../../sim/calls.js';
 import { healthStage } from '../../core/health.js';
+import { T } from '../../text/index.js';
 import { h, createDiff } from '../dom.js';
 
 const CRITICAL = HEALTH_ALERT.stages.length;
 const canCall = (w, id) => availableStrikes(w).includes(id) && !strikeCooldown(w, id);
 
-/** What helps most right now: a key of HEALTH_ALERT.advice. */
+/** What helps most right now: a key of T.hud.health.advice. */
 function wayOut(w) {
   const p = w.player;
   if (p.atStation) return 'served';
@@ -35,8 +36,8 @@ export function createHealth() {
       set('flash', w.time < flashUntil, (v) => flash.classList.toggle('on', v));
       set('critical', stage === CRITICAL, (v) => call.classList.toggle('on', v));
       if (stage === CRITICAL) {
-        set('word', HEALTH_ALERT.stages[stage - 1][w.player.mode], (v) => { word.textContent = v; });
-        set('advice', HEALTH_ALERT.advice[wayOut(w)], (v) => { advice.textContent = v; });
+        set('word', T.hud.health[w.player.mode][stage - 1], (v) => { word.textContent = v; });
+        set('advice', T.hud.health.advice[wayOut(w)], (v) => { advice.textContent = v; });
       }
       return stage;
     },

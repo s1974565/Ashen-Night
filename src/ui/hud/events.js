@@ -8,7 +8,7 @@ import { swarmEvents } from './events/swarm.js';
 
 /**
  * Handlers by event type. parts: {world, banner(text, kind) and notice(text, kind), which show a line, and the HUD's parts: radio, title,
- * titan, targets, approaches, arcs, reticle, picks, health}.
+ * targets, approaches, arcs, reticle, picks, health}.
  */
 export const createEventHandlers = (parts) => ({
   ...playerEvents(parts), ...swarmEvents(parts), ...goalEvents(parts), ...supportEvents(parts), ...placeEvents(parts),

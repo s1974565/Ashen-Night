@@ -11,7 +11,7 @@ import { createStory } from '../src/story/story.js';
 import { createStoryScreens } from '../src/ui/screens/story.js';
 
 const { body, window } = installDom();
-const ink = fs.readFileSync(new URL('../src/story/story.ink', import.meta.url), 'utf8'), json = new Compiler(ink).Compile().ToJson();
+const ink = fs.readFileSync(new URL('../src/text/ko/story.ink', import.meta.url), 'utf8'), json = new Compiler(ink).Compile().ToJson();
 const VARIABLES = [...ink.matchAll(/^VAR (\w+)/gm)].map((m) => m[1]);
 const RESULTS = {
   good: { won: true, structureAlive: true, trucksSaved: 4, trucksTotal: 4 },

@@ -14,7 +14,8 @@ export function spawnBullet(world, b) {
     // blast, source: damage and look of the explosion it ends in; prey: the machine it follows
     splash: b.splash ?? 0, blast: b.blast || b.damage, prey: b.prey, source: b.source ?? 'rocket', tx: b.tx, ty: b.ty, rocket: !!b.rocket,
     burn: b.burn, burnMult: b.burnMult ?? 1, gun: b.gun, // what it sets alight, the main gun it left (its look)
-    pierce: b.pierce ?? 0, // bodies it still flies on through as it kills them
+    // bodies it still flies on through as it kills them (through: also as it only wounds them; struck: those)
+    pierce: b.pierce ?? 0, through: !!b.through, struck: null,
     from: b.from, // the turret whose kill count it adds to
     z: b.z, vz: b.vz ?? 0, // z (absolute height) only on aimed shots: they fly in 3D and stop on the ground
   });
@@ -23,6 +24,7 @@ export function spawnBullet(world, b) {
 /**
  * A bullet meets an enemy body at (x, y): aimed shots (z known) slip under or over plates and, the player's own, crit on weak
  * points. The hit event carries crit / part / bounce, so that what each hit was worth can be seen and heard.
+ * Returns whether it got through the shell.
  */
 function bulletHit(world, b, e, x, y, z, foot) {
   const def = ENEMIES[e.type];
@@ -33,6 +35,7 @@ function bulletHit(world, b, e, x, y, z, foot) {
   if (bounce) glance(world, e);
   else damageEnemy(world, e, b.damage * mult, nx, ny, b.knock, b.owner, crit, b.from);
   world.events.emit('hit', { x, y, z, owner: b.owner, enemy: e.type, crit, part, bounce });
+  return !bounce;
 }
 
 /** A round off the shell does no harm, but a base hears it. */
@@ -43,10 +46,13 @@ function glance(world, e) {
 // the bullet being tested (one at a time, no closure per bullet): it, its path this step and whether it has stopped
 const SHOT = { world: null, b: null, x0: 0, y0: 0, z0: 0, dt: 0, dx: 0, dy: 0, len: 0, stopped: false };
 
-/** Does the bullet's path this step meet e? Hits it at the point of contact; a round that kills may fly on (`pierce`). */
+/**
+ * Does the bullet's path this step meet e? Hits it at the point of contact; a round that kills may fly on (`pierce`), some also
+ * through those it only wounds (`through`).
+ */
 function meetBody(e) {
   const { world, b, x0, y0, dx, dy, len } = SHOT;
-  if (SHOT.stopped || e.dead) return;
+  if (SHOT.stopped || e.dead || b.struck?.includes(e)) return;
   const def = ENEMIES[e.type], rr = b.radius + def.radius;
   const ex = e.x - x0, ey = e.y - y0, along = ex * dx + ey * dy, off2 = ex * ex + ey * ey - along * along;
   if (off2 >= rr * rr) return;
@@ -66,9 +72,10 @@ function meetBody(e) {
     }
     return;
   }
-  bulletHit(world, b, e, x0 + dx * at, y0 + dy * at, aimed ? z : undefined, foot);
-  if (e.dead && b.pierce > 0) b.pierce--;
-  else stopAt(b, at);
+  const wounded = bulletHit(world, b, e, x0 + dx * at, y0 + dy * at, aimed ? z : undefined, foot);
+  if (b.pierce <= 0 || !(e.dead || (b.through && wounded))) return stopAt(b, at);
+  b.pierce--;
+  if (!e.dead) (b.struck ??= []).push(e);
 }
 
 /** The round ends `at` along its path: what it bursts into does so there. */

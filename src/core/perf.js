@@ -10,8 +10,8 @@ export function createPerf(clock = () => performance.now()) {
   const times = new Float32Array(N), sorted = new Float32Array(N); // ms per frame; scratch for percentiles
   const cpu = S.map(() => new Float32Array(N)), current = new Float32Array(S.length); // ms per section and frame; the open frame
   let head = 0, filled = 0; // next slot to write, slots in use
-  let last = null, word = '', played = 0; // time stamp of the previous frame, note of the open one, s measured since loading
-  let phases = [], open = null; // finished and running phases of a loading: {id, label, ms, longest}
+  let last = null, word = '', played = 0; // time stamp of the previous frame, note of the open one (the type of the event before a hitch), s measured since loading
+  let phases = [], open = null; // finished and running phases of a loading: {id, ms, longest}
   let usual = 0; // frame time (ms) of late, which a hitch is measured against; 0 before the first frame
   let hitches = { count: 0, longest: 0, recent: [] };
 
@@ -34,7 +34,7 @@ export function createPerf(clock = () => performance.now()) {
 
   function closePhase() {
     if (!open) return;
-    phases.push({ id: open.id, label: open.label, ms: clock() - open.from, longest: open.longest });
+    phases.push({ id: open.id, ms: clock() - open.from, longest: open.longest });
     open = null;
   }
 
@@ -57,7 +57,7 @@ export function createPerf(clock = () => performance.now()) {
     resume() { last = null; },
 
     /** Start a loading phase (closes the one before). The first one of a new loading clears the previous records. */
-    phase(id, label) {
+    phase(id) {
       if (!open) {
         phases = [];
         hitches = { count: 0, longest: 0, recent: [] };
@@ -65,12 +65,12 @@ export function createPerf(clock = () => performance.now()) {
         last = null;
       }
       closePhase();
-      open = { id, label, from: clock(), longest: 0 };
+      open = { id, from: clock(), longest: 0 };
     },
     /** Report a slice that blocked the page for `ms` in the running phase. */
     phaseSlice(ms) { if (open) open.longest = Math.max(open.longest, ms); },
     phasesDone: closePhase,
-    /** Finished phases of the last loading: [{id, label, ms, longest}]. */
+    /** Finished phases of the last loading: [{id, ms, longest}]. */
     phases: () => phases.slice(),
 
     /** Statistics over the last PERF.window seconds; hitches since the last loading, `at` in played seconds. */

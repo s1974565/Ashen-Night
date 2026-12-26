@@ -3,13 +3,7 @@
 import { DAWN, ENEMIES, HORDE } from '../../config/index.js';
 import { fellEnemy } from '../combat.js';
 import { wakeBase } from './bases.js';
-import { callHorde } from './horde.js';
-
-/**
- * When dawn breaks: at a set time, or so long after the night's objective is met (world.metAt) that its last horde has come; later by
- * what held that up (world.held).
- */
-export const dawnAt = (world) => world.held + (world.mission.duration || (world.metAt ?? Infinity) + HORDE.rest + HORDE.lead);
+import { callHorde, dawnAt } from './horde.js';
 
 export function updateLastHorde(world) {
   if (!world.horde && world.time >= dawnAt(world) - HORDE.lead) callHorde(world, world.mission.horde);

@@ -2,30 +2,29 @@
 import { ABILITIES, LOADOUT_SLOTS, MISSIONS, STRIKES, STRIKE_LEVELS, UPGRADES, WEAPONS } from '../../config/index.js';
 import { SKIRMISH_UI } from '../../config/ui.js';
 import { LOADOUT_STRIKES, unlockAbility, unlockStrike, unlockWeapon } from '../../core/campaign.js';
+import { T } from '../../text/index.js';
 import { h } from '../dom.js';
 import { abilityCards } from './abilities.js';
 import { armorGuide } from './armor.js';
 import { card, pill, remark } from './cards.js';
-import { headline, panel } from './kit.js';
+import { headline, panel, sectionHead } from './kit.js';
 import { createMapPreview, placeTags } from './mappreview.js';
 import { growthCards, strikeCard, strikePicker } from './strikes.js';
 import { weaponPicker } from './weapons.js';
 
-const NO_MAP = '지도를 그리지 못했어요';
-
 /** prep(campaign, missionId, modLines, map or a promise of it) edits the campaign's purchases and loadout; resolves 'go' | 'controls'. */
 export const createPrep = ({ click, menu, button }) => (campaign, missionId, modLines, map = null) => menu((done) => {
-  const mission = MISSIONS[missionId];
+  const mission = MISSIONS[missionId], words = T.screens.prep;
   const shop = h('div');
   const preview = map && createMapPreview(SKIRMISH_UI.prepPreviewPx);
-  const place = h('div', { class: 'sec' }, `전장 · ${mission.title}`), tags = h('div');
-  const held = h('span'), parts = () => h('span', {}, '부품 ', h('span', { class: 'salvage' }, campaign.salvage));
-  const go = button('출격', () => done('go'), { primary: true });
+  const place = h('span'), tags = h('div');
+  const held = h('span'), parts = () => h('span', {}, `${words.parts} `, h('span', { class: 'salvage' }, campaign.salvage));
+  const go = button(T.screens.drop, () => done('go'), { primary: true });
 
   async function showMap() {
     preview.setBusy(true);
     const ground = await map;
-    place.textContent = `전장 · ${ground.name || mission.title}`;
+    place.textContent = ground.name || '';
     tags.replaceChildren(placeTags(ground));
     await preview.draw(ground);
   }
@@ -42,7 +41,7 @@ export const createPrep = ({ click, menu, button }) => (campaign, missionId, mod
       (shopButtons().slice(at).find((b) => !b.disabled) ?? go).focus({ preventScroll: true });
     };
     const short = cost - campaign.salvage;
-    const el = button([`부품 ${cost}`, short > 0 && h('small', {}, `${short} 부족`)], buy, { disabled: short > 0 });
+    const el = button([words.price(cost), short > 0 && h('small', {}, words.short(short))], buy, { disabled: short > 0 });
     return el;
   }
 
@@ -55,7 +54,7 @@ export const createPrep = ({ click, menu, button }) => (campaign, missionId, mod
   /** How the card of something with levels ends: the next one for sale, or that this was the last. */
   function nextLevel(levels, id, costs) {
     const level = levels[id] || 0;
-    return level < costs.length ? forSale(costs[level], () => { levels[id] = level + 1; }) : { end: remark('최대') };
+    return level < costs.length ? forSale(costs[level], () => { levels[id] = level + 1; }) : { end: remark(words.max) };
   }
 
   function upgradeCard([id, { name, desc, costs }]) {
@@ -63,7 +62,7 @@ export const createPrep = ({ click, menu, button }) => (campaign, missionId, mod
     return card({ name, tags: [pill(`${level}/${costs.length}`)], desc, ...nextLevel(campaign.upgrades, id, costs) });
   }
 
-  const section = (title, cards) => [h('div', { class: 'sec' }, title), h('div', { class: 'card-grid' }, cards)];
+  const section = (title, cards, count) => [sectionHead(title, count), h('div', { class: 'card-grid' }, cards)];
 
   function render() {
     const owned = LOADOUT_STRIKES.filter((id) => campaign.unlocked.includes(id));
@@ -75,27 +74,28 @@ export const createPrep = ({ click, menu, button }) => (campaign, missionId, mod
     shop.replaceChildren(
       h('div', { class: `prep-grid ${preview ? 'mapped' : ''}` },
         h('div', {},
-          section('주무기', weaponPicker(click, campaign.weapons, campaign.weapon, pick('weapon'), buyWeapon)),
-          section(`폭격 선택 (${campaign.loadout.length}/${LOADOUT_SLOTS})`, strikePicker(click, owned, campaign.loadout, campaign.strikeLevels, pick('loadout')))),
-        preview && h('div', { class: 'ground' }, place, preview.el, tags)),
-      h('div', { class: 'headline shop-head' }, h('b', {}, '부품으로 갖추기'), parts()),
+          section(T.screens.mainGun, weaponPicker(click, campaign.weapons, campaign.weapon, pick('weapon'), buyWeapon)),
+          section(T.screens.strikes, strikePicker(click, owned, campaign.loadout, campaign.strikeLevels, pick('loadout')),
+            `${campaign.loadout.length}/${LOADOUT_SLOTS}`)),
+        preview && h('div', { class: 'ground' }, sectionHead(words.ground, place), preview.el, tags)),
+      h('div', { class: 'shop-head' }, headline(words.shop, parts())),
       ...(campaign.loadout.length
-        ? section('폭격 강화', growthCards(campaign.loadout, campaign.strikeLevels, (id) => nextLevel(campaign.strikeLevels, id, STRIKE_LEVELS.costs)))
+        ? section(T.screens.strikeLevels, growthCards(campaign.loadout, campaign.strikeLevels, (id) => nextLevel(campaign.strikeLevels, id, STRIKE_LEVELS.costs)))
         : []),
-      ...section('기체 능력', abilityCards(campaign, missionId, buyAbility)),
-      ...section('정비', Object.entries(UPGRADES).map(upgradeCard)),
-      ...(buyable.length ? section('새 폭격 들이기', buyable.map(newStrike)) : []),
+      ...section(words.abilities, abilityCards(campaign, missionId, buyAbility)),
+      ...section(words.upgrades, Object.entries(UPGRADES).map(upgradeCard)),
+      ...(buyable.length ? section(words.unlock, buyable.map(newStrike)) : []),
       armorGuide());
     held.replaceChildren(parts());
   }
 
   render();
-  if (preview) showMap().catch(() => preview.setError(NO_MAP));
+  if (preview) showMap().catch(() => preview.setError(T.screens.noMap));
   return panel({ width: preview ? 1240 : 920, share: 96 },
-    h('div', { class: 'eyebrow' }, '출격 준비'),
+    h('div', { class: 'eyebrow' }, words.title),
     headline(mission.title, held),
     h('p', { class: 'muted', style: 'margin:4px 0 0' }, mission.brief),
     modLines.length ? h('ul', { class: 'mods' }, modLines.map((t) => h('li', {}, t))) : null,
     shop,
-    h('div', { class: 'row actions' }, button('조작법', () => done('controls')), go));
+    h('div', { class: 'row actions' }, button(T.screens.controls, () => done('controls')), go));
 });

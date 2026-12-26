@@ -1,10 +1,11 @@
 // Scenarios for the gigantic enemy (산괴) and the swarm bases. The world stands still but for what the scenario moves.
-import { ENEMIES } from '../../../src/config/index.js';
+import { ENEMIES, GIANT as VISITS } from '../../../src/config/index.js';
 import { killEnemy } from '../../../src/sim/combat.js';
 import { query, number } from '../../lib/scene.js';
 import { SOUTH, NORTH } from './director.js';
 import { faceShip } from './ship.js';
 
+const VOLLEYS = VISITS.volley.kinds;
 const EYE = 44; // the player's eye in the mech
 
 /** The giant `far` ahead (?far=), turned by ?face= from facing the player, walking unless it does something. */
@@ -33,11 +34,13 @@ function attack(S, e, far) {
     beam: () => ({ kind: 'line', x: e.x, y: e.y, x2: x + 160, y2: y - 420, w: def.beam.width, t: 0, total: def.beam.windup, active: 1, firing: true, source: 'beam', owner: e }),
   };
   if (hazards[e.state]) S.world.hazards.push(hazards[e.state]());
-  if (e.state === 'barrage') {
+  if (e.state === 'volley') {
+    e.state = 'move'; // it lobs while it walks
+    const source = query.get('kind') || 'spore', { r } = VOLLEYS[source];
     for (let i = 0; i < 14; i++) {
-      const t = 0.3 + i * 0.16, tx = x + Math.cos(i * 2.4) * 60 * i ** 0.5, ty = y - 260 + Math.sin(i * 2.4) * 90 * i ** 0.5;
-      S.world.hazards.push({ kind: 'circle', x: tx, y: ty, r: 100, t, total: t + 0.9, ox: e.x, oy: e.y, oz: def.height * 0.8, source: 'barrage' });
-      S.sendAt(S.duration * (i / 14), 'enemyShot', e.x, e.y, { z: def.height, enemy: 'massif', lob: true, tx, ty });
+      const t = 0.3 + i * 0.16, tx = x + Math.cos(i * 2.4) * 110 * i ** 0.5, ty = y - 260 + Math.sin(i * 2.4) * 110 * i ** 0.5;
+      S.world.hazards.push({ kind: 'circle', x: tx, y: ty, r, t, total: t + 2.4, ox: e.x, oy: e.y, oz: def.height * def.lobFrom, source });
+      S.sendAt(S.duration * (i / 14), 'enemyShot', e.x, e.y, { z: def.height * def.lobFrom, enemy: 'massif', lob: true, tx, ty, source });
     }
   }
   if (e.state === 'summon') S.sendAt(0.2, 'summon', e.x, e.y, { enemy: 'massif' });
@@ -53,7 +56,7 @@ function base(S, id, [x, y], state = 'active') {
 }
 
 export const GIANT = {
-  /** ?far=300|1200|2500, ?face=, ?act=slam|beam|barrage|summon, ?with=1 puts a colossus and mites beside it. */
+  /** ?far=300|1200|2500, ?face=, ?act=slam|beam|summon|volley (?kind= of GIANT.volley), ?with=1 puts a colossus and mites beside it. */
   massif: {
     seconds: 3,
     run(S) {
@@ -87,12 +90,12 @@ export const GIANT = {
       lookUp(S, far);
     },
   },
-  /** ?left= s until it walks in. */
-  titanwarn: {
+  /** On the horizon, seen from the cockpit: ?far=. */
+  horizon: {
     seconds: 6,
     run(S) {
-      const [x, y] = [S.p.x, 0];
-      S.sendAt(0.05, 'titanWarn', x, y, { a: NORTH, t: 12 });
+      const e = giant(S, number('far', 6600), { state: 'move', abroad: true });
+      S.world.giant = { state: 'coming', enemy: e };
       S.look([S.p.x, EYE, S.p.y], [S.p.x, EYE + 60, S.p.y - 600]);
     },
   },

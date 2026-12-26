@@ -1,8 +1,8 @@
 // App controller: title → story ↔ missions → ending. Owns the frame loop, saving and settings (loading.js and mission.js
 // prepare and play one battlefield).
-import storyJson from 'story-json';
+import stories from 'story-json';
 import workerCode from 'sound-worker';
-import { GAME, STRIKES, DIFFICULTY, LOADING, MISSIONS, SCREENS, SETTINGS } from '../config/index.js';
+import { GAME, STRIKES, DIFFICULTY, LOADING, MISSIONS, SCREENS } from '../config/index.js';
 import { kitFor, newCampaign, newSeed, restoreCampaign, unlockStrike } from '../core/campaign.js';
 import { createPerf } from '../core/perf.js';
 import { forget, load, store } from '../core/storage.js';
@@ -14,6 +14,7 @@ import { createStory } from '../story/story.js';
 import { readStory } from '../story/reader.js';
 import { nightAhead, resumeStory, STORY_EDITION } from '../story/resume.js';
 import { missionModsFromStory, applyMissionResult, describeMods } from '../story/consequences.js';
+import { T, language } from '../text/index.js';
 import { createRenderer } from '../render/renderer3d.js';
 import { createBackdrop } from '../render/backdrop.js';
 import { createAudio } from '../audio/index.js';
@@ -23,14 +24,17 @@ import { createPerfOverlay, perfReport } from '../ui/perf.js';
 import { codeText } from '../ui/dom.js';
 import { shareCode } from '../ui/skirmish.js';
 import { createInput } from './input.js';
+import { rememberedLanguage, speak } from './language.js';
 import { createLoader } from './loading.js';
 import { createMissionRunner } from './mission.js';
 import { SHORTCUT_SALVAGE, breachOf, defenceOf, nightOf, skipTo, skirmishOf } from './shortcuts.js';
 
+speak(rememberedLanguage());
+
 const canvas = document.getElementById('game');
 const audio = createAudio({ workerCode });
 const perf = createPerf();
-const screens = createScreens(document.getElementById('screen'), audio, { perfText });
+const screens = createScreens(document.getElementById('screen'), audio, { perfText, calm: () => settings.reduceShake || matchMedia('(prefers-reduced-motion: reduce)').matches });
 const hud = createHud(document.getElementById('hud'));
 const input = createInput(canvas);
 const settings = input.settings;
@@ -91,7 +95,7 @@ async function runStory() {
 function unlock(id) {
   if (!unlockStrike(campaign, id)) return;
   const { name, code } = STRIKES[id];
-  screens.toast(`새 폭격: ${name}  ${codeText(code)}`);
+  screens.toast(`${T.screens.app.newStrike(name)}  ${codeText(code)}`);
 }
 
 // ---------- missions ----------
@@ -102,7 +106,7 @@ async function playMission(id) {
   const { title, brief } = MISSIONS[id];
   for (;;) {
     // fresh each attempt: the last one may lie in ruins
-    const mapJob = inBackground(buildMissionMap(id, { seed: campaign.seed }), LOADING.idleBudget);
+    const mapJob = inBackground(buildMissionMap(id, { seed: campaign.seed, mods }), LOADING.idleBudget);
     let pick;
     do {
       pick = await screens.prep(campaign, id, describeMods(mods), mapJob.done);
@@ -135,7 +139,7 @@ const walledMode = (id, fromAddress) => ({
 const FREE_MODES = {
   skirmish: {
     setup: screens.skirmish, results: screens.endlessResults, fromAddress: addressedSkirmish,
-    title: ({ name }, title) => (name ? `자유 전투 · ${name}` : title),
+    title: ({ name }, title) => (name ? `${T.screens.freePlay} · ${name}` : title),
   },
   defence: walledMode('defence', defenceOf),
   breach: walledMode('breach', breachOf),
@@ -169,10 +173,14 @@ function playFreeMode(id, setup, map) {
   return missions.run(id, { skirmish, seed, difficulty, loadout, strikeLevels, weapon, map }, { info: { title: FREE_MODES[id].title(setup, title), brief } });
 }
 
-/** Settings, with the difficulty of the story `run` if there is one. A new quality preset is the caller's to apply. */
+/**
+ * Settings, with the difficulty of the story `run` if there is one, and the language outside a mission, whose HUD has its words already.
+ * A new quality preset is the caller's to apply.
+ */
 async function openSettings(run = campaign) {
-  const { difficulty, ...s } = await screens.settings({ ...settings, difficulty: run?.difficulty });
-  input.applySettings(s);
+  const { difficulty, language: spoken, ...s } = await screens.settings({ ...settings, difficulty: run?.difficulty, language: loop.world ? null : language });
+  if (spoken) speak(spoken);
+  input.applySettings({ ...s, language });
   audio.setVolume(s);
   hud.applySettings(s);
   overlay.show(s.perf);
@@ -183,10 +191,11 @@ async function openSettings(run = campaign) {
 
 /** Text of the "copy performance record" buttons. */
 function perfText() {
-  const world = loop.world;
+  const world = loop.world, { perf: words, options } = T.screens;
   return perfReport(perf, renderer.stats(), {
-    판: GAME.version, 화질: SETTINGS.qualities[settings.quality],
-    장소: world ? `${world.mission.title}${world.map.name ? ` · ${world.map.name}` : ''}` : '메뉴',
+    [words.version]: GAME.version,
+    [words.quality]: options.qualities[settings.quality],
+    [words.place]: world ? [world.mission.title, world.map.name].filter(Boolean).join(' · ') : words.menu,
   });
 }
 
@@ -206,7 +215,7 @@ async function runShortcut(params) {
 async function jumpTo(night) {
   campaign = newCampaign('normal');
   campaign.salvage = SHORTCUT_SALVAGE * (night - 1);
-  story = createStory(storyJson);
+  story = createStory(stories[language]);
   if (!skipTo(story, night, unlock)) return boot();
   return playFrom(night);
 }
@@ -227,6 +236,11 @@ async function boot() {
   for (;;) {
     const pick = await screens.title({ night: hasSave ? nightAhead(saved) : null, modesOpen: modesOpen(settings) });
     audio.resume();
+    if (pick.language) {
+      speak(pick.language);
+      input.applySettings({ language });
+      continue;
+    }
     if (pick === 'controls') { await screens.controls(); continue; }
     if (pick === 'settings') {
       await openSettings(hasSave ? saved : null);
@@ -239,12 +253,12 @@ async function boot() {
       const diff = await screens.difficulty();
       if (!diff) continue;
       campaign = newCampaign(diff);
-      story = createStory(storyJson);
+      story = createStory(stories[language]);
       return runStory();
     }
     if (pick === 'continue') {
       campaign = restoreCampaign(saved);
-      story = createStory(storyJson);
+      story = createStory(stories[language]);
       resumeStory(story, campaign);
       if (campaign.pendingMission) {
         audio.startMusic('story');
@@ -260,7 +274,7 @@ function start() {
   try {
     renderer = createRenderer(canvas, { quality: settings.quality, checkShaders: new URLSearchParams(location.search).has('debug') });
   } catch (e) {
-    screens.error('이 브라우저나 그래픽 장치에서는 3D 화면(WebGL2)을 켤 수 없어요. 최신 Chrome, Edge, Firefox에서 하드웨어 가속을 켜고 다시 열어 주세요.');
+    screens.error(T.screens.app.noWebgl);
     throw e;
   }
   loader = createLoader({ renderer, audio, hud, screens, perf });

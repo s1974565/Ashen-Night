@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { createWorld, stepWorld, emptyInput } from '../src/sim/world.js';
 import { spawnEnemy } from '../src/sim/enemies.js';
 import { openGround, overlapsObstacle } from '../src/sim/terrain.js';
-import { launchStrike, jetRun } from '../src/sim/calls.js';
-import { STRIKES, STRIKE_RULES, PLAYER, GAME, SHIP } from '../src/config/index.js';
+import { launchStrike } from '../src/sim/calls.js';
+import { jetRun } from '../src/sim/salvo.js';
+import { STRIKES, STRIKE_RULES, PLAYER, GAME, SHIP, STRONGPOINT } from '../src/config/index.js';
 
 const finite = (o) => Number.isFinite(o.x) && Number.isFinite(o.y);
 
@@ -96,3 +97,20 @@ test('a replacement mech lands where the pilot can reach it, even when its beaco
   assert.ok(!overlapsObstacle(map, pod.x, pod.y, r));
 });
 
+
+for (const kind of ['clinic', 'generator']) {
+  test(`the ${kind} is dug in behind barricades, and machines bite their way through`, () => {
+    const w = createWorld(2, { seed: 5, mods: { defendTarget: kind } }), [site] = w.structures, { ring, guns } = STRONGPOINT;
+    const walls = w.map.obstacles.filter((o) => o.gnawed), [wall] = walls;
+    assert.ok(walls.length >= 9 && walls.every((o) => Math.hypot(o.x - site.x, o.y - site.y) < ring.r + 1), `${walls.length} barricades`);
+    assert.equal(w.sentries.filter((s) => s.place === site.name).length, ring.openings * guns.turns.length);
+    w.sentries.length = w.allies.length = 0;
+    const share = (ring.r + 30) / ring.r, mite = spawnEnemy(w, 'mite', site.x + (wall.x - site.x) * share, site.y + (wall.y - site.y) * share);
+    for (let t = 0; t < 4 && wall.hp === wall.maxHp; t += GAME.fixedDt) {
+      Object.assign(mite, { target: site, tk: 'site', retarget: 1, hp: mite.maxHp });
+      stepWorld(w, emptyInput(), GAME.fixedDt);
+    }
+    assert.ok(wall.hp < wall.maxHp, 'bitten');
+    assert.equal(site.hp, site.maxHp, 'kept out');
+  });
+}

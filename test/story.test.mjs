@@ -4,11 +4,11 @@ import fs from 'node:fs';
 import { Compiler } from 'inkjs/compiler/Compiler';
 import { createStory } from '../src/story/story.js';
 import { missionModsFromStory, applyMissionResult } from '../src/story/consequences.js';
-import { RADIO_CALLOUT, RADIO_PROXY } from '../src/story/radio.js';
+import { TABLES } from '../src/text/index.js';
 import { ALLY_CALLOUTS, STRIKES } from '../src/config/index.js';
 import { defenceOf, skipTo, skirmishOf } from '../src/app/shortcuts.js';
 
-const json = new Compiler(fs.readFileSync(new URL('../src/story/story.ink', import.meta.url), 'utf8')).Compile().ToJson();
+const json = new Compiler(fs.readFileSync(new URL('../src/text/ko/story.ink', import.meta.url), 'utf8')).Compile().ToJson();
 
 function playthrough(seed) {
   let s = seed;
@@ -45,7 +45,7 @@ test('every random playthrough reaches an ending through seven nights', () => {
 });
 
 test('every callout of the machines has a line, in their own voice and in 다라\'s', () => {
-  for (const lines of [RADIO_CALLOUT, RADIO_PROXY]) {
+  for (const lines of Object.values(TABLES).flatMap(({ radio }) => [radio.callout, radio.proxy])) {
     for (const kind of Object.keys(ALLY_CALLOUTS.cd)) assert.ok(lines[kind]?.length, kind);
   }
 });

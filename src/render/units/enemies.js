@@ -8,12 +8,17 @@ const ANIM = VISUALS.enemyAnim, { burning: BURNING, bare: BARE } = VISUALS.mater
 const NO_STATE = {};
 
 /** Lift off the ground from the gait (sim units), with the pitch that goes with it. */
-function gaitLift(o, e, vis, t, r, speed, walk, time) {
+function gaitLift(o, e, vis, t, r, speed, walk, amp, time) {
   const z = e.z || 0;
   switch (vis.gait) {
     case 'hover':
       o.pitch -= clamp(speed * ANIM.hoverTilt, 0, ANIM.hoverTiltMax); // dip the nose into flight
       return (z > 0 ? z : vis.hover) + Math.sin(time * ANIM.hoverBobRate + (e.id || 0)) * vis.bob * r; // sim altitude, or a hover fallback
+    case 'hop': { // the feet push off together and swing forward in the air: up for that half of the cycle, as high as the step is long
+      const stride = amp / vis.legAmp;
+      o.pitch -= Math.cos(t.phase) * vis.hop * stride;
+      return z + Math.max(0, -Math.sin(t.phase)) * vis.bob * r * stride;
+    }
     case 'gallop':
       o.pitch += Math.sin(t.phase * 2) * vis.gallop * walk;
       break;
@@ -82,7 +87,10 @@ export function poseEnemy(o, e, t, site, dt, time) {
   t.atk += ((S.atk || 0) - t.atk) * approach(vis.atkRate ?? ANIM.atkRate, dt);
 
   o.sx = o.sz = r;
-  o.sy = (vis.uniform ? r : def.height / mh) * lerp(1, S.crouch ?? 1, poise);
+  const settle = vis.settle ? approach(vis.settle, dt) : 1; // the giants sink and bow slowly
+  t.crouch += ((S.crouch ?? 1) - t.crouch) * settle;
+  t.pitch += ((S.pitch || 0) - t.pitch) * settle;
+  o.sy = (vis.uniform ? r : def.height / mh) * lerp(1, t.crouch, poise);
   o.yaw = -yaw;
   o.amp = amp;
   o.phase = t.phase;
@@ -92,10 +100,12 @@ export function poseEnemy(o, e, t, site, dt, time) {
   o.glow = vis.glow * (S.glow ?? 1) * (stunned ? ANIM.stunGlow : 1);
   if (vis.blink) o.glow *= 1 - vis.blink.dim * (0.5 + 0.5 * Math.sin(time * vis.blink.rate + (e.id || 0)));
   o.fold = S.fold || 0;
-  o.pitch = (S.pitch || 0) * poise;
+  if (e.slabs) t.char += (vis.scorched[e.slabs - 1] - t.char) * settle; // its hull blackens and its fires sink with every slab it loses
+  o.char = t.char;
+  o.pitch = t.pitch * poise;
   o.roll = t.lean + Math.sin(t.phase) * vis.sway * walk;
 
-  const lift = gaitLift(o, e, vis, t, r, speed, walk, time);
+  const lift = gaitLift(o, e, vis, t, r, speed, walk, amp, time);
   actState(o, e, def, vis, t, lift, dt);
   o.atk = ACT[t.act] + t.atk;
   t.z = lift;
@@ -107,5 +117,6 @@ export function poseEnemy(o, e, t, site, dt, time) {
   o.z = e.y + Math.cos(time * ANIM.shakeRate * 1.3 + id) * shake;
   const rise = hover || vis.walksIn ? 0 : (1 - clamp(t.age / ANIM.spawnRise, 0, 1)) * o.sy * mh;
   const ground = site.heightAt(e.x, e.y);
-  o.y = (hover || lift > 1 ? ground : wadeBase(site.map, t, e.x, e.y, ground, Math.min(def.height, VISUALS.wade.tallest), dt)) + lift - rise;
+  const flying = hover || (e.z || 0) > 1;
+  o.y = (flying ? ground : wadeBase(site.map, t, e.x, e.y, ground, Math.min(def.height, VISUALS.wade.tallest), dt)) + lift - rise;
 }

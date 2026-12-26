@@ -1,7 +1,7 @@
 // The danger marks on the ground (world.hazards) and what flies or shines over them: enemy globs and beams.
 import { ENEMIES, VISUALS, FX } from '../../../config/index.js';
 import { clamp } from '../../../core/math.js';
-import { rand, NO_FLOOR } from '../util.js';
+import { memo, rand, rgb, NO_FLOOR } from '../util.js';
 import { MARK } from '../marks.js';
 
 const TG = FX.telegraph;
@@ -9,17 +9,31 @@ const TG = FX.telegraph;
 /** C: palette of combat.js. Returns drawHazards(world), called once a frame. */
 export function createTelegraphs(fx, C) {
   const { em, ground, discGround, fireball, spark, sparkBurst, puff, streaks, marks, lights } = fx;
+  /** How a shot of this source looks in the air (FX.telegraph.glob, globs). */
+  const globOf = memo((source) => {
+    const look = { ...TG.glob, ...TG.globs[source] };
+    return { ...look, tint: rgb(look.color) };
+  });
+  const burn = rgb(FX.burn.color), burnGlow = rgb(FX.burn.glowColor);
 
   function drawGlob(h, prog) {
-    const d = Math.hypot(h.x - h.ox, h.y - h.oy);
-    const arc = Math.max(TG.globMinArc, d * TG.globArc);
+    const G = globOf(h.source), d = Math.hypot(h.x - h.ox, h.y - h.oy);
+    const arc = clamp(d * G.arc, G.minArc, G.maxArc);
     const x = h.ox + (h.x - h.ox) * prog, z = h.oy + (h.y - h.oy) * prog;
     const y = ground(x, z) + 10 + (h.oz ?? 0) * (1 - prog) + 4 * arc * prog * (1 - prog);
-    streaks.glow(x, y, z, TG.globSize, C.glob, 3);
-    if (Math.random() < fx.dt / TG.globTrailEvery) {
-      fireball(x, y, z, rand(-6, 6), rand(-6, 6), rand(-6, 6), C.glob, 1.2, TG.globSize * 0.9, TG.globSize * 1.6, 0.4, 10, 1, 0, NO_FLOOR);
-      spark(x, y, z, rand(-20, 20), rand(0, 20), rand(-20, 20), C.glob, 1.5, 0.35, 0.8, 0.3, 200, 1, 0.03, NO_FLOOR);
+    const size = Math.max(G.size, G.least && G.least * Math.hypot(x - fx.camPos.x, y - fx.camPos.y, z - fx.camPos.z));
+    streaks.glow(x, y, z, size, G.tint, G.gain);
+    if (Math.random() < fx.dt / G.trail) {
+      fireball(x, y, z, rand(-6, 6), rand(-6, 6), rand(-6, 6), G.tint, 1.2, size * 0.9, size * 1.6, 0.4, 10, 1, 0, NO_FLOOR);
+      spark(x, y, z, rand(-20, 20), rand(0, 20), rand(-20, 20), G.tint, 1.5, 0.35, 0.8, 0.3, 200, 1, 0.03, NO_FLOOR);
     }
+  }
+
+  /** The circle of a shot that has landed and goes on burning: flames in the red ring that told of it. */
+  function drawPool(h, y) {
+    const P = TG.pool, fade = clamp(h.active / P.fadeOut, 0, 1);
+    marks.add(MARK.DISC, h.x, y, h.y, 0, h.r, h.r, 1, C.danger, P.alpha, Math.min(0.5, TG.edge / h.r), 0, 1 / TG.hatch);
+    fx.flameField(h.x, h.y, ground(h.x, h.y), h.r, fade, fx.dt, FX.burn, burn, burnGlow, null, 1, false);
   }
 
   const from = [0, 0, 0];
@@ -63,6 +77,10 @@ export function createTelegraphs(fx, C) {
       if (h.kind === 'circle') {
         if (!(h.r > 0)) continue;
         const y = discGround(h.x, h.y, h.r) + TG.lift;
+        if (h.firing) {
+          drawPool(h, y);
+          continue;
+        }
         marks.add(MARK.DISC, h.x, y, h.y, 0, h.r, h.r, prog, C.danger, TG.alpha, Math.min(0.5, (TG.edge * (h.big ? 1.6 : 1)) / h.r), TG.rimPulse, 1 / TG.hatch);
         if (h.ox !== undefined) drawGlob(h, prog);
       } else if (h.kind === 'line') {

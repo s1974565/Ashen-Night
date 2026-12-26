@@ -5,9 +5,10 @@ import { BREACH } from '../config/breach.js';
 import { SURFACE } from '../config/catalog.js';
 import { DEFENCE } from '../config/defence.js';
 import { BASES, GARRISON } from '../config/swarm.js';
-import { MAPVIEW, ZONE_LABELS } from '../config/ui.js';
+import { MAPVIEW } from '../config/ui.js';
 import { angleTo, clamp, lerp } from '../core/math.js';
 import { part, runNow } from '../core/tasks.js';
+import { T } from '../text/index.js';
 import { paintBlip, paintFront, paintPointer, paintReach, paintSpan } from './blips.js';
 
 const SURFACE_RGB = Float64Array.from(SURFACE.flatMap((id) => MAPVIEW.surface[id] || MAPVIEW.surface.ash)); // r, g, b per surface id
@@ -286,7 +287,7 @@ export function drawZoneLabels(ctx, zones, toScreen, { font = MAPVIEW.zoneFont, 
     if (placed.some((b) => Math.abs(b[0] - p[0]) < b[2] + half && Math.abs(b[1] - y) < gap * 0.6)) continue; // never stack labels
     placed.push([p[0], y, half]);
     haloText(ctx, z.name, p[0], y, font, color);
-    if (kindFont && ZONE_LABELS[z.kind]) haloText(ctx, ZONE_LABELS[z.kind], p[0], p[1] - lift + 13, kindFont, 'rgba(230,216,190,0.75)');
+    if (kindFont && T.zones[z.kind]) haloText(ctx, T.zones[z.kind], p[0], p[1] - lift + 13, kindFont, 'rgba(230,216,190,0.75)');
   }
   ctx.restore();
 }

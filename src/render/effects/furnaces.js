@@ -1,4 +1,4 @@
-// The swarm's furnaces (models/swarm.js `furnace`), those of its bases and those behind its gates: the glow of their mouths and chimneys, smoke
+// The swarm's furnaces (models/swarm/planted.js `furnace`), those of its bases and those behind its gates: the glow of their mouths and chimneys, smoke
 // and embers, the line of light that feeds a screen, and how one goes up. All of it only while they burn.
 import { ENEMIES, FX, PROPS } from '../../config/index.js';
 import { TAU, lerp } from '../../core/math.js';

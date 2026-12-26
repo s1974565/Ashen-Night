@@ -1,7 +1,7 @@
 // Thin wrapper over the ink runtime: turns ink output into lines, choices and game commands.
 import { Story } from 'inkjs';
 
-const SPEAKER = /^([^\s:.,!?'"]{1,8}(?: [^\s:.,!?'"]{1,8})?): (.+)$/;
+const SPEAKER = /^([^\s:.,!?'"]{1,12}(?: [^\s:.,!?'"]{1,12})?): (.+)$/;
 
 /** Parse "key:value" tags into an object (a bare tag becomes key: true). */
 function parseTags(tags = []) {

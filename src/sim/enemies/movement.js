@@ -15,7 +15,7 @@ let groundReach = 0;
 /** Apply S to the body: smoothed velocity (along the facing for slow turners), knockback, facing. */
 export function integrate(world, e, def, dt) {
   let speed = (e.march ? AI.march.speed : def.speed) * steer.speed * e.slow;
-  if (!def.flying) speed *= terrainSpeed(world.map, e.x, e.y);
+  if (!def.flying && !e.abroad) speed *= terrainSpeed(world.map, e.x, e.y);
   let hx = steer.x, hy = steer.y;
   if (def.turnRate && !def.facesTarget) {
     turnToward(e, Math.atan2(steer.y, steer.x), def.turnRate * dt);
@@ -80,6 +80,15 @@ function crush(world, e, def, dt) {
   GROUND.length = 0;
 }
 
+/** A barricade between a machine and what it is after: it bites its way through. After the player only the big ones do, too wide for the openings. */
+function gnaw(world, e, def) {
+  const o = e.blocked, t = e.target ?? (isBig(def) ? world.player : null);
+  if (!o.gnawed || !t || e.atkCd > 0 || def.damage <= 0 || e.stun > 0 || e.emerge > 0) return;
+  if ((o.x - e.x) * (t.x - e.x) + (o.y - e.y) * (t.y - e.y) <= 0) return; // behind it
+  e.atkCd = AI.contactRate;
+  hitObstacle(world, o, def.damage * world.diff.enemyDmg, e.type, e.x, e.y, 'raw');
+}
+
 /** A closed gate in its way: whatever it was after, it takes that gate on first. */
 function stopAtGate(world, e, def) {
   const gate = heldAtGate(world, e, def.radius);
@@ -101,10 +110,13 @@ export function settle(world, dt) {
     const def = ENEMIES[e.type];
     const mobile = !def.static && !airborne(e, def);
     if (def.crush && mobile) crush(world, e, def, dt);
-    e.blocked = mobile && !def.flying && !def.strides && resolveObstacles(world.map, e, def.radius);
+    e.blocked = mobile && !def.flying && !def.strides ? resolveObstacles(world.map, e, def.radius) : null; // what is in its way
+    if (e.blocked) gnaw(world, e, def);
     if (world.defence && mobile && !def.flying && !def.strides) stopAtGate(world, e, def);
-    e.x = clamp(e.x, -AI.bounds, w + AI.bounds);
-    e.y = clamp(e.y, -AI.bounds, h + AI.bounds);
+    if (!e.abroad) {
+      e.x = clamp(e.x, -AI.bounds, w + AI.bounds);
+      e.y = clamp(e.y, -AI.bounds, h + AI.bounds);
+    }
     contact(world, e, def);
   }
 }

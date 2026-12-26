@@ -1,5 +1,6 @@
 // Strike calls: the tray at the bottom with every strike's arrow code, lit as the arrows are pressed, and what each is waiting for.
 import { availableStrikes, strikeCooldown } from '../../sim/calls.js';
+import { T } from '../../text/index.js';
 import { h, codeEl, createDiff, setCodeProgress } from '../dom.js';
 import { strikeIcon } from '../icons.js';
 
@@ -18,7 +19,7 @@ function createSlot(id, def) {
     const matches = !left && entered.length > 0 && entered.every((dir, i) => code[i] === dir);
     const look = armed ? 'ready' : left ? 'cool' : matches ? 'match' : ready || entered.length ? 'dim' : '';
     set('look', look, (v) => LOOKS.forEach((c) => el.classList.toggle(c, c === v)));
-    set('state', armed ? '던지기' : left ? `${Math.ceil(left)}초` : '준비', (v) => { state.textContent = v; });
+    set('state', armed ? T.hud.tray.throw : left ? T.hud.seconds(Math.ceil(left)) : T.hud.tray.ready, (v) => { state.textContent = v; });
     set('lit', armed ? code.length : matches ? entered.length : 0, (n) => setCodeProgress(arrows, n));
     set('left', Math.round((left / (cooldown * world.cooldownMult || 1)) * 100), (percent) => {
       shade.style.height = percent + '%';
@@ -40,7 +41,7 @@ export function createCallTray() {
       row.replaceChildren(...slots.map((slot) => slot.el));
     });
     for (const slot of slots) slot.update(world);
-    set('key', ready || entered.length ? 'X' : '방향키', (v) => key.replaceChildren(h('kbd', {}, v), v === 'X' ? '취소' : '폭격'));
+    set('key', !!ready || entered.length > 0, (v) => key.replaceChildren(h('kbd', {}, v ? 'X' : T.hud.tray.arrows), v ? T.hud.tray.cancel : T.hud.tray.strikes));
     set('fail', failFlash > 0, (v) => el.classList.toggle('fail', v));
   }
   return { el, update };
