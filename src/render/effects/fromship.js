@@ -1,0 +1,85 @@
+// What comes down from 등대, drawn all the way from its port to the ground: shells, drop pods, canisters and beams, with the flash of
+// what fires them. Their light is not swallowed by fog (toolkit's `tracers`), so that every weather shows where a strike comes from.
+import { FX, SHIP } from '../../config/index.js';
+import { clamp, lerp } from '../../core/math.js';
+import { flightTime, onWay, progress, shipOver } from '../../core/ship.js';
+
+const F = FX.strike.fromShip;
+const WHITE = [1, 1, 1];
+const a = {}, b = {}; // scratch points on a way
+
+/** fx: the effect toolkit. Call begin(world) before anything else in a frame. */
+export function createFromShip(fx) {
+  const { tracers, camPos } = fx;
+  const live = fx.env.ship; // what the ship itself shows of it, see render/sky/ship.js
+  let ship = shipOver({ w: 0, h: 0 }), dt = 0; // the map's own from the first frame on
+
+  /** Half width that still shows at (x, y, z): never thinner than `least` radians seen from the camera. */
+  const wide = (w, { x, y, z }, least = F.least) => Math.max(w, Math.hypot(x - camPos.x, y - camPos.y, z - camPos.z) * least);
+
+  const port = (name, n) => ship.ports[name][n % ship.ports[name].length];
+
+  /** Muzzle flash, k 1 → 0: a glow and a tongue of flame along the way out. */
+  function flash(from, to, c, k) {
+    const { size, tongue, gain } = F.muzzle, at = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) || 1, reach = (tongue * k) / at;
+    tracers.glow(from.x, from.y, from.z, size * (0.6 + 0.4 * k), c, gain * k);
+    tracers.add(from.x, from.y, from.z, lerp(from.x, to.x, reach), lerp(from.y, to.y, reach), lerp(from.z, to.z, reach), size * 0.22, WHITE, gain * k, 1);
+  }
+
+  /** The glowing way behind a falling thing: a bright tail over `trail` of it and a faint thread back to the port. */
+  function trail(kind, from, x, y, z, u, c, L) {
+    const { trail: length } = SHIP.falls[kind], start = Math.max(0, u - length), n = F.segments;
+    onWay(kind, from, x, y, z, 0, a);
+    for (let i = 0; i < n; i++) { // the thread
+      onWay(kind, from, x, y, z, (start * (i + 1)) / n, b);
+      tracers.add(a.x, a.y, a.z, b.x, b.y, b.z, wide(L.width * 0.4, b), c, L.thread * ((i + 1) / n), i / (i + 1));
+      Object.assign(a, b);
+    }
+    for (let i = 0; i < n; i++) {
+      onWay(kind, from, x, y, z, lerp(start, u, (i + 1) / n), b);
+      const k = (i + 1) / n;
+      tracers.add(a.x, a.y, a.z, b.x, b.y, b.z, wide(L.width * (0.4 + 0.6 * k), b), c, L.gain * k * k, (i / (i + 1)) ** 2);
+      Object.assign(a, b);
+    }
+    tracers.glow(b.x, b.y, b.z, wide(L.head, b, F.leastHead), c, L.gain);
+    tracers.glow(b.x, b.y, b.z, wide(L.head * 0.3, b, F.leastHead * 0.3), WHITE, L.gain);
+  }
+
+  /** Draws a thing of a kind (SHIP.falls) that lands at (x, y, z) in `left` s of its `flight` s; returns where it is, or null when still aboard. */
+  function falling(kind, from, x, y, z, left, flight, c) {
+    const u = progress(kind, left, flight), L = F[kind];
+    if (u < 0) return null;
+    trail(kind, from, x, y, z, u, c, L);
+    const k = 1 - (flight - left) / F.muzzle.life;
+    if (k > 0) flash(from, onWay(kind, from, x, y, z, 0.1, a), c, k * L.flash);
+    return b;
+  }
+
+  return {
+    begin(world, step) {
+      ship = shipOver(world.arena);
+      dt = step;
+      live.fire = Math.max(0, live.fire - dt / F.muzzle.life);
+      live.charge = Math.max(0, live.charge - dt / F.lampFade);
+    },
+    /** Shell n of a salvo, landing at (x, y, z) in `left` s. */
+    shell(n, x, y, z, left, c) {
+      const flight = flightTime('shell');
+      if (left > flight - F.muzzle.life && left <= flight) live.fire = 1;
+      falling('shell', port('guns', n), x, y, z, left, flight, c);
+    },
+    /** Drop pod n or a canister; `delay`: the strike's, which its flight never exceeds. Returns the point it has reached, or null. */
+    drop: (kind, n, x, y, z, left, delay, c) => falling(kind, port('bays', n), x, y, z, left, flightTime(kind, delay), c),
+    /** A beam from a port ('rail' | 'lamp') down to (x, y, z), half width w there, brightness k; tail: its share at the ship. */
+    beam(name, x, y, z, w, c, k, tail = 0.8) {
+      const from = port(name, 0);
+      tracers.add(from.x, from.y, from.z, x, y, z, wide(w, from), c, k, tail);
+      tracers.glow(from.x, from.y, from.z, F.beamGlow, c, clamp(k, 0, F.muzzle.gain));
+      if (name === 'lamp') live.charge = Math.min(1, live.charge + (2 * dt) / F.lampFade);
+    },
+    port,
+    wide,
+    /** The ship's rotation about y: its near flank faces (sin, cos) on the ground. */
+    facing: () => ship.yaw,
+  };
+}

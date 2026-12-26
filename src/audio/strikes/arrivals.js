@@ -1,0 +1,112 @@
+// What a landed beacon has called, heard before it is there: guns and whistles of a salvo, engines leaving the ship, the pod's roar,
+// the capacitors and the beam charging.
+import { PLAYER, SHIP, STRIKES } from '../../config/index.js';
+import { flightTime } from '../../core/ship.js';
+import { passStarts, salvoSpan } from '../../sim/calls.js';
+import { motifOf } from '../motifs.js';
+
+/**
+ * @param {{E: object, S: object, at: Function, ship: object, incoming: Function}} ctx engine, SOUND, the voices of the strikes,
+ *   the ship's sounds, the whistle of a shell
+ */
+export function createArrivals({ E, S, at, ship, incoming }) {
+  const K = S.strikes;
+  // sounds still to come, {at, play(s too late)}: started one by one, so that a long barrage holds no voices for later
+  const due = [];
+
+  const later = (time, play) => due.push({ at: time, play });
+
+  /** Guns and whistles of a salvo, all its passes long, whose first shell lands at time `first`. */
+  function salvo(ev, def, first) {
+    const span = salvoSpan(def), flight = flightTime('shell'), [x, y] = ship.falling(ev.x, ev.y);
+    for (let i = 0, n = Math.max(1, Math.round(span / K.whistleEvery)); i < n; i++) {
+      const lands = first + (i ? (i - Math.random() * 0.5) / n * span : 0);
+      later(lands - flight, (late) => incoming(x, y, Math.max(0.2, flight - late), K.whistles[def.kind]));
+    }
+    for (let t = 0; t < span; t += K.ship.gunEvery) {
+      later(first + t - flight, () => ship.thump(K.ship.guns, 0.9 + Math.random() * 0.2));
+    }
+  }
+
+  /** The thunder of a carpet of bombs rolling off, pass by pass. */
+  function carpetRoll(ev, def, first) {
+    for (const after of passStarts(def)) {
+      later(first + after, () => {
+        const v = at(ev.x, ev.y, 'huge', 4, 6, { lag: true, er: 1, wet: 1.4 });
+        if (v) E.sample(v, 'blastTail', v.t + 0.2, { gain: K.carpetRoll, rate: 0.8 });
+      });
+    }
+  }
+
+  /** A pod that lands at (x, y) in T s: let go high above, then its roar. */
+  function podFall(x, y, T) {
+    const len = Math.min(T, 3), now = E.ac.currentTime;
+    later(now + T - flightTime('pod', T), () => ship.thump(K.ship.release));
+    const v = at(...ship.falling(x, y), 'huge', 4, T + 0.2, { at: now + T - len, occlusion: false });
+    if (v) E.sample(v, 'podFall', v.t, { gain: K.podFall, offset: 3 - len });
+  }
+
+  /** What strike `def` sounds like in the T s until it is there, by its kind. */
+  const approach = {
+    barrage: (ev, def, T) => salvo(ev, def, E.ac.currentTime + T),
+    carpet(ev, def, T) {
+      const first = E.ac.currentTime + T;
+      salvo(ev, def, first);
+      carpetRoll(ev, def, first);
+    },
+    rail(ev, def, T) {
+      const v = at(ev.x, ev.y, 'large', 5, T + 0.2, { at: E.ac.currentTime + 0.2 });
+      if (v) E.sample(v, 'railCharge', v.t, { gain: K.railCharge, rate: 1.6 / Math.max(0.4, T - 0.2) });
+    },
+    emp(ev, def, T) {
+      const v = at(ev.x, ev.y, 'medium', 3, T + 0.2);
+      if (!v) return;
+      E.tone(v, v.t, 0.05, { freq: 40, type: 'sawtooth', peak: K.empHum, attack: T, slide: 10 });
+      E.sample(v, 'arcBuzz', v.t + T * 0.4, { gain: K.empHum, dur: T * 0.6, fadeIn: T * 0.5 });
+    },
+    fire: (ev, def, T) => incoming(...ship.falling(ev.x, ev.y), T, { f0: 1500, f1: 400, gain: S.creatures.whistle * 0.9 }),
+    lance(ev, def, T) {
+      const v = at(ev.x, ev.y, 'huge', 4, T + 0.5);
+      if (!v) return;
+      E.tone(v, v.t, 0.1, { freq: 55, type: 'sawtooth', peak: K.lanceCharge, attack: T, slide: 2 });
+      E.noise(v, v.t, 0.1, { color: 'pink', freq: 300, peak: K.lanceCharge, attack: T, sweep: 8 });
+    },
+  };
+  for (const kind of ['sentry', 'resupply', 'squad', 'mechdrop']) approach[kind] = (ev, def, T) => podFall(ev.x, ev.y, T);
+
+  /** A beacon bites into the ground, says what it is for, and what it summons is heard before it lands. */
+  function announce(ev) {
+    const def = STRIKES[ev.id], v = at(ev.x, ev.y, K.beacon.range, 5, 1.3, { occlusion: false });
+    if (v) {
+      E.sample(v, 'beaconLand', v.t, { gain: K.beacon.land });
+      E.sample(v, motifOf(ev.id), v.t + K.beacon.after, { gain: K.beacon.motif, vary: 0 });
+    }
+    if (!def) return;
+    const T = def.delay, now = E.ac.currentTime;
+    if (def.jet) {
+      for (const after of passStarts(def)) later(now + after, () => ship.takeOff(T));
+      return;
+    }
+    if (SHIP.canisters.includes(def.kind)) later(now + T - flightTime('canister', T), () => ship.thump(K.ship.release, 1.5));
+    approach[def.kind]?.(ev, def, T);
+  }
+
+  return {
+    /** Every frame: play what is due. */
+    tend() {
+      const now = E.ac.currentTime;
+      for (let i = due.length - 1; i >= 0; i--) {
+        if (due[i].at > now) continue;
+        const [{ at: time, play }] = due.splice(i, 1);
+        play(now - time);
+      }
+    },
+    /** The mission stood still for `secs`: so did the shells and pods on their way. */
+    postpone(secs) { for (const d of due) d.at += secs; },
+    clear() { due.length = 0; },
+    on: {
+      beacon: announce,
+      reinforce(ev) { podFall(ev.x, ev.y, PLAYER.reinforce.delay); },
+    },
+  };
+}

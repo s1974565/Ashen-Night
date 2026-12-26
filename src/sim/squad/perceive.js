@@ -1,0 +1,124 @@
+// What an ally knows: the nearest threat (seen or heard), the melee machines on top of it and the way out from them, the
+// target it wants (fire is spread over the crowd; rocket units look for the best blast), and the big enemies worth a
+// radio call.
+import { ALLY_AI, ALLY_CALLOUTS, ENEMIES } from '../../config/index.js';
+import { dist2, lerp } from '../../core/math.js';
+import { canHurt, penetration, softSpot } from '../combat.js';
+import { lineOfSight, shotBlocked } from '../terrain.js';
+import { callout } from './callouts.js';
+import { roll, setTarget, squadState } from './state.js';
+
+const K = ALLY_AI.kite, BIG = ALLY_AI.bigThreat, TG = ALLY_AI.target, BL = ALLY_AI.blast;
+const OVER_STEP = 8; // sample spacing when checking a shot over low cover
+
+/** Per enemy type: melee (no shots of its own: the kind that swarms a position), big, and the height share to aim at. */
+const TRAITS = Object.fromEntries(Object.entries(ENEMIES).map(([type, d]) => [type, {
+  melee: !d.range && !d.burst && !d.rangeMax && !d.static,
+  big: d.radius >= BIG.radius || d.height >= BIG.height,
+  aimZ: d.height * softSpot(type), // under the plate, or at a weak point any side shows
+}]));
+
+/** Aim height of an enemy above its ground. */
+export const targetZ = (e) => (e.z || 0) + TRAITS[e.type].aimZ;
+
+/**
+ * Can a shot from (x, y) at height z0 above the ground reach (tx, ty) at height z1? Low obstacles right in front of the
+ * shooter are cleared if the shot passes over them (bullets fly in 3D); anything beyond that must leave a clear line.
+ */
+function clearShot(map, x, y, z0, tx, ty, z1) {
+  if (lineOfSight(map, x, y, tx, ty)) return true;
+  const d = Math.hypot(tx - x, ty - y);
+  if (d < 1e-6) return true;
+  const reach = Math.min(ALLY_AI.overReach, d * 0.5), ux = (tx - x) / d, uy = (ty - y) / d;
+  for (let s = OVER_STEP; s <= reach; s += OVER_STEP) {
+    if (shotBlocked(map, x + ux * s, y + uy * s, lerp(z0, z1, s / d))) return false;
+  }
+  return lineOfSight(map, x + ux * reach, y + uy * reach, tx, ty);
+}
+
+// scan scratch (one scan at a time, no closure per call)
+const Q = {
+  world: null, claims: null, def: null, rng: null, x: 0, y: 0, ux: 0, uy: 0, range2: 0, threat: null, threatD2: 0, close: 0, awayX: 0, awayY: 0,
+  target: null, score: 0, bigSeen: null, seen: 0, cx: 0, cy: 0, value: 0,
+};
+const PICKS = new Array(BL.samples).fill(null); // enemies a rocket unit considers
+
+const canHit = (e) => clearShot(Q.world.map, Q.x, Q.y, Q.def.muzzleZ, e.x, e.y, targetZ(e));
+
+function scanOne(e) {
+  if (e.dead) return;
+  const q = Q, dx = e.x - q.x, dy = e.y - q.y, d2 = dx * dx + dy * dy, tr = TRAITS[e.type];
+  if (d2 < q.threatD2) { q.threatD2 = d2; q.threat = e; }
+  if (tr.melee && d2 < K.radius * K.radius && d2 > 1e-6) {
+    const d = Math.sqrt(d2), w = (1 - d / K.radius) / d;
+    q.close++;
+    q.awayX -= dx * w;
+    q.awayY -= dy * w;
+  }
+  if (d2 > q.range2) return;
+  if (tr.big && !q.bigSeen && canHit(e)) q.bigSeen = e;
+  if (!canHurt(q.def.ap, e, q.def.rocket)) return;
+  if (q.def.rocket) { sample(e, d2); return; }
+  const d = Math.sqrt(d2) + 1e-6, off = 1 - (dx * q.ux + dy * q.uy) / d;
+  const claims = q.claims.get(e.id);
+  let score = d * (1 + TG.sector * off);
+  if (claims) score *= 1 + TG.claim * claims * Math.min(1, (TG.salvo * q.def.damage) / e.hp);
+  if (score < q.score && canHit(e)) { q.score = score; q.target = e; }
+}
+
+/** Keep an even sample (a reservoir) of the enemies in range whose blast would burst clear of the shooter and of the player's hull. */
+function sample(e, d2) {
+  const p = Q.world.player;
+  if (d2 < BL.minDist * BL.minDist || dist2(e.x, e.y, p.x, p.y) < BL.clear * BL.clear) return;
+  const k = Q.seen++, j = k < PICKS.length ? k : Q.rng.int(0, k);
+  if (j < PICKS.length) PICKS[j] = e;
+}
+
+function addValue(e) {
+  if (!e.dead && dist2(e.x, e.y, Q.cx, Q.cy) < Q.def.splash * Q.def.splash) {
+    Q.value += Math.min(e.hp, Q.def.damage * penetration(Q.def.ap, ENEMIES[e.type].armor));
+  }
+}
+
+/** Of the sampled enemies, the one whose blast takes off the most hp, a little less for far or already chosen ones. */
+function bestBlast() {
+  const q = Q;
+  let best = null, bestV = 0;
+  for (let k = Math.min(q.seen, PICKS.length) - 1; k >= 0; k--) {
+    const e = PICKS[k];
+    PICKS[k] = null;
+    q.cx = e.x; q.cy = e.y; q.value = 0;
+    q.world.forEnemiesNear(e.x, e.y, q.def.splash, addValue);
+    const v = (q.value * (1 - BL.near * Math.sqrt(dist2(e.x, e.y, q.x, q.y) / q.range2))) / (1 + (q.claims.get(e.id) || 0));
+    if (v > bestV && canHit(e)) { bestV = v; best = e; }
+  }
+  return best;
+}
+
+/** Refresh ai.threat / threatD / close / awayX, awayY / target; also says 'thanks' and 'big one' when they apply. */
+export function perceive(world, a, def, g) {
+  const ai = a.ai, sq = squadState(world), aware = Math.max(ALLY_AI.aware, def.range), q = Q;
+  const saved = ai.threat?.dead && ai.threatD < ALLY_CALLOUTS.thanksR && world.player.fireT < ALLY_CALLOUTS.thanksFire;
+  const fresh = world.time - ai.seenAt > ALLY_AI.reacquire;
+  setTarget(sq, ai, null); // its own claim must not put it off the enemy it is shooting at
+  const look = fresh ? Math.atan2(a.y - g.cy, a.x - g.cx) : a.aim; // a fight starts in its own sector
+  q.world = world; q.claims = sq.claims; q.def = def; q.rng = ai.rng; q.x = a.x; q.y = a.y; q.ux = Math.cos(look); q.uy = Math.sin(look);
+  q.range2 = def.range * def.range; q.threat = null; q.threatD2 = aware * aware; q.close = 0; q.awayX = q.awayY = 0;
+  q.target = null; q.score = Infinity; q.bigSeen = null; q.seen = 0;
+  world.forEnemiesNear(a.x, a.y, aware, scanOne);
+  ai.threat = q.threat;
+  ai.threatD = q.threat ? Math.sqrt(q.threatD2) : Infinity;
+  ai.close = q.close;
+  ai.awayX = q.awayX;
+  ai.awayY = q.awayY;
+  const target = def.rocket ? bestBlast() : q.target;
+  if (target) {
+    if (fresh) ai.react = roll(ai, def.reaction); // a beat to react
+    ai.seenAt = world.time;
+  }
+  setTarget(sq, ai, target);
+  const big = q.bigSeen;
+  q.world = q.claims = q.def = q.rng = q.threat = q.target = q.bigSeen = null;
+  if (big && !sq.spotted.has(big.id) && callout(world, a, 'big one')) sq.spotted.add(big.id);
+  if (saved) callout(world, a, 'thanks');
+}

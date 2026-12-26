@@ -1,0 +1,98 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createWorld, stepWorld, emptyInput } from '../src/sim/world.js';
+import { spawnEnemy } from '../src/sim/enemies.js';
+import { openGround, overlapsObstacle } from '../src/sim/terrain.js';
+import { launchStrike, jetRun } from '../src/sim/calls.js';
+import { STRIKES, STRIKE_RULES, PLAYER, GAME, SHIP } from '../src/config/index.js';
+
+const finite = (o) => Number.isFinite(o.x) && Number.isFinite(o.y);
+
+test('strike codes are unique and prefix-free', () => {
+  const codes = Object.values(STRIKES).map((d) => d.code.join(''));
+  for (const [i, a] of codes.entries()) {
+    assert.ok(a.length >= 3 && a.length <= 5, a);
+    for (const [j, b] of codes.entries()) if (i !== j) assert.ok(!b.startsWith(a), `${a} is a prefix of ${b}`);
+  }
+});
+
+for (const id of Object.keys(STRIKES)) {
+  test(`strike ${id} resolves and runs 15 s`, () => {
+    const w = createWorld(1, { seed: 5 });
+    const p = w.player;
+    const x = p.x + 260, y = p.y;
+    for (let i = 0; i < 12; i++) spawnEnemy(w, i % 3 ? 'mite' : 'beetle', x + (i % 4) * 30, y + (i >> 2) * 30);
+    w.beacons.push({ id, x, y, tx: x, ty: y, dirX: 1, dirY: 0, landed: true, timer: 0.1, t: 0 });
+    const input = { ...emptyInput(), ax: x, ay: y, tx: x + 100, ty: y };
+    for (let t = 0; t < 15 && w.status === 'running'; t += GAME.fixedDt) stepWorld(w, input, GAME.fixedDt);
+    w.events.drain();
+    assert.equal(w.beacons.length, 0);
+    for (const o of [p, ...w.enemies, ...w.allies, ...w.sentries, ...w.fields]) assert.ok(finite(o), `${id}: NaN position`);
+  });
+}
+
+const SALVOS = Object.keys(STRIKES).filter((id) => STRIKES[id].count);
+
+/** Calls a salvo in an empty world and plays it: its planned points, when the beacon came down and every impact {x, y, t}. */
+function playSalvo(id, seed) {
+  const w = createWorld(1, { seed }), def = STRIKES[id], impacts = [], hit = def.kind === 'strafe' ? 'strafe' : 'explosion';
+  launchStrike(w, id, w.player.x + 500, w.player.y, 0.6, 0.8);
+  const [beacon] = w.beacons;
+  let points = null;
+  for (let t = 0; t < def.delay + 30; t += GAME.fixedDt) {
+    stepWorld(w, emptyInput(), GAME.fixedDt);
+    points ??= beacon.points.map((at) => [...at]); // known from the first step on
+    for (const ev of w.events.drain()) if (ev.type === hit && (hit === 'strafe' || ev.source === id)) impacts.push({ x: ev.x, y: ev.y, t });
+  }
+  return { points, impacts };
+}
+
+for (const id of SALVOS) {
+  test(`${id}: every shell lands where it was announced, in order, after its fall from the ship`, () => {
+    const { points, impacts } = playSalvo(id, 7), def = STRIKES[id];
+    assert.equal(impacts.length, points.length);
+    impacts.forEach(({ x, y, t }, n) => {
+      assert.ok(Math.hypot(x - points[n][0], y - points[n][1]) < 1e-6, `shell ${n}`);
+      if (!def.jet) assert.ok(t > SHIP.falls.shell.flight, `shell ${n} is seen falling all the way`);
+    });
+    assert.deepEqual(playSalvo(id, 7).points, points, 'the same seed scatters the same way');
+  });
+}
+
+test('a strike plane is over the first point of its line when the drops begin', () => {
+  for (const def of [STRIKES.strafe, STRIKES.airstrike]) {
+    const run = jetRun({ x: 100, y: 50, dirX: 0, dirY: 1 }, def), k = run.lead / run.dur;
+    assert.ok(Math.hypot(run.x0 + (run.x1 - run.x0) * k - 100, run.y0 + (run.y1 - run.y0) * k - 50) < 1e-6);
+  }
+});
+
+test('allies fight on their own in night 2', () => {
+  const w = createWorld(2, { seed: 2 });
+  assert.ok(w.allies.length > 0);
+  let shots = 0;
+  for (let t = 0; t < 30 && w.status === 'running'; t += GAME.fixedDt) {
+    stepWorld(w, emptyInput(), GAME.fixedDt);
+    for (const ev of w.events.drain()) if (ev.type === 'allyShot') shots++;
+  }
+  assert.ok(shots > 0 && w.stats.kills > 0, `allies shot ${shots}, kills ${w.stats.kills}`);
+});
+
+test('a replacement mech lands where the pilot can reach it, even when its beacon is inside a rock', () => {
+  const w = createWorld(3, { seed: 7 }), { map } = w, r = PLAYER.pilot.radius;
+  let blocked = 0;
+  for (let y = 200; y < map.arena.h - 200; y += 60) {
+    for (let x = 200; x < map.arena.w - 200; x += 60) {
+      if (!overlapsObstacle(map, x, y, r)) continue;
+      blocked++;
+      const [ox, oy] = openGround(map, x, y, PLAYER.mech.radius, STRIKE_RULES.podSearch);
+      assert.ok(!overlapsObstacle(map, ox, oy, PLAYER.mech.radius), `no open ground around (${x}, ${y})`);
+    }
+  }
+  assert.ok(blocked > 0);
+  const { x, y } = map.obstacles.find((o) => o.x > 300 && o.y > 300 && overlapsObstacle(map, o.x, o.y, r));
+  w.beacons.push({ id: 'mechdrop', x, y, tx: x, ty: y, dirX: 1, dirY: 0, landed: true, timer: 0, t: 0 });
+  stepWorld(w, emptyInput(), GAME.fixedDt);
+  const pod = w.pickups.find((k) => k.kind === 'mech');
+  assert.ok(!overlapsObstacle(map, pod.x, pod.y, r));
+});
+

@@ -1,0 +1,265 @@
+// Friendly strike visuals, each in the colour of its strike: beacons (beacons.js), strike areas, what falls and shines from the ship
+// (fromship.js), bombs, rail, lance, fields (stasis, napalm, resonance, shield, EMP), gun runs and the strike jets.
+import { STRIKES, FX, SHIP } from '../../config/index.js';
+import { clamp, TAU } from '../../core/math.js';
+import { landsAt, passSpeed } from '../../sim/calls.js';
+import { rgb, rand, count, NO_FLOOR } from './util.js';
+import { createBeacons } from './beacons.js';
+import { MARK } from './marks.js';
+import { DOME } from './domes.js';
+import { colorOf } from './combat.js';
+import { buildJets } from './jets.js';
+import { createFromShip } from './fromship.js';
+import { eachPod } from '../units.js';
+
+const X = FX.explosion;
+const S = FX.strike;
+const TG = FX.telegraph;
+const A = FX.strike.area;
+
+/** Radius of a strike's circle: as far as it scatters, seeks or works. */
+const reachOf = (def) => (def.spread ? def.spread + def.splash : def.seek ?? def.radius ?? def.dropRadius);
+
+/** Step generator: strike effects on the shared toolkit -> {handlers, draw(world, dt), dispose()}. */
+export function* buildStrikes(fx) {
+  const { fireball, smokePuff, spark, sparkBurst, flash, puff, dustRing, transient, streaks, marks, domes, lights, discGround, outline, DUST } = fx;
+  const ground = fx.ground;
+  const em = fx.em;
+  const C = { ...fx.C, fireTint: rgb(S.fire.color, X.fire.gain), fireGlow: rgb(S.fire.glowColor) };
+  let shieldFlash = 0;
+  const fromShip = createFromShip(fx);
+  const beacons = createBeacons(fx);
+  const jets = yield* buildJets(fx, fromShip);
+
+  /** Outline of where a strike lands, by its kind; the ground a scattered salvo can reach gets a bright beating edge to keep out of. */
+  function strikeArea(def, x, z, dirX, dirY, c, k) {
+    if (def.length) {
+      outline.band(x, z, dirX, dirY, def.length, (def.width || 60) / 2 + (def.splash || 0) * 0.5, c, k, (fx.now * A.slide) % 1);
+      return;
+    }
+    const beat = def.spread ? A.gain[0] + A.gain[1] * Math.sin(fx.now * A.pulse * TAU) : 1;
+    outline.ring(x, z, reachOf(def), c, k * beat, 1, fx.now * A.turn, def.spread ? A.posts : 0);
+  }
+
+  /** The shells of a salvo on their way, t s into it: shell n lands on points[n]. */
+  function drawShells(def, points, from, t, c) {
+    const { flight } = SHIP.falls.shell;
+    for (let n = from; n < points.length; n++) {
+      const left = landsAt(def, n) - t;
+      if (left > flight) break;
+      const [x, z] = points[n];
+      fromShip.shell(n, x, ground(x, z), z, left, c);
+    }
+  }
+
+  /** The canister a strike sends ahead, or the thin beam that finds its spot. */
+  function drawForerunner(b, def, g) {
+    if (SHIP.canisters.includes(def.kind)) fromShip.drop('canister', 0, b.x, g, b.y, b.timer, def.delay, colorOf(b.id));
+    const G = S.fromShip.guide, q = 1 - b.timer / G.lead;
+    if (q > 0 && (def.kind === 'lance' || def.kind === 'resonance')) fromShip.beam('lamp', b.x, g, b.y, G.width, colorOf(b.id), G.gain * q);
+  }
+
+  /** Bombs under a bomber's path, falling for the last S.bomb.fall seconds before each impact. */
+  function drawBombs(s, def) {
+    const B = S.bomb, c = colorOf(s.id), speed = passSpeed(def), alt = S.jet.altitude;
+    for (let n = s.n; n < s.points.length; n++) {
+      const tti = landsAt(def, n) - s.t;
+      if (tti >= B.fall) break;
+      if (tti <= 0) continue;
+      const [ix, iz] = s.points[n];
+      const q = tti / B.fall;
+      const px = ix - s.dirX * speed * tti, pz = iz - s.dirY * speed * tti;
+      const y = ground(px, pz) + alt * q * q;
+      const vy = (2 * alt * q) / B.fall;
+      const back = Math.min(B.trail, B.fall - tti);
+      streaks.add(px - s.dirX * speed * back, y + vy * back, pz - s.dirY * speed * back, px, y, pz, B.width, c, B.gain, 0.1);
+      streaks.glow(px, y, pz, B.glow, c, B.gain);
+      streaks.glow(px, y, pz, B.core, C.white, B.gain);
+    }
+  }
+
+  function drawBeacons(w) {
+    for (const b of w.beacons) {
+      const def = w.arsenal[b.id], c = colorOf(b.id);
+      beacons.draw(b, def, c);
+      strikeArea(def, b.tx, b.ty, b.dirX, b.dirY, c, b.landed ? A.alpha : A.ahead);
+      if (!b.landed) continue;
+      const g = ground(b.x, b.y);
+      if (b.points && !def.jet) drawShells(def, b.points, 0, -b.timer, c);
+      if (def.kind === 'rail' && b.timer < S.rail.charge) drawRailCharge(b.prey ?? b, 1 - b.timer / S.rail.charge, c);
+      drawForerunner(b, def, g);
+    }
+    eachPod(w, drawPod);
+    for (const s of w.strikes) {
+      const def = s.def, c = colorOf(s.id);
+      strikeArea(def, s.x, s.y, s.dirX, s.dirY, c, A.alpha);
+      if (def.kind === 'airstrike') drawBombs(s, def);
+      else if (!def.jet) drawShells(def, s.points, s.n, s.t, c);
+    }
+  }
+
+  /** The rail cannon's aiming beam on its target, narrowing and brightening as the shot charges (q 0 → 1). */
+  function drawRailCharge({ x, y }, q, c) {
+    const R = S.rail, g = ground(x, y);
+    const flick = 0.75 + 0.25 * Math.sin(fx.now * 60);
+    fromShip.beam('rail', x, g, y, R.core * (1.4 - q), c, R.intensity * q * q * flick);
+    marks.add(MARK.GLOW, x, g + TG.lift, y, 0, R.ring * (1 - q * 0.7), R.ring * (1 - q * 0.7), 0, c, q * 1.5, 0, 0);
+  }
+
+  /** Re-entry of drop pod n: the fiery way from its bay, shed sparks, a smoke trail and glow on the ground. */
+  function drawPod(n, x, z, left, delay, big, key, id) {
+    const P = S.pod, c = colorOf(id), g = ground(x, z), at = fromShip.drop('pod', n, x, g, z, left, delay, c);
+    if (!at || at.y - g > P.near) return;
+    if (Math.random() < fx.dt / P.smokeEvery) {
+      smokePuff(at.x + rand(-4, 4), at.y + 20, at.z + rand(-4, 4), rand(-15, 15), 40, rand(-15, 15), C.trailSmoke, 10, 34, rand(1.6, 2.6), 10, 0.8, 0, NO_FLOOR, 0.8);
+      spark(at.x, at.y, at.z, rand(-120, 120), rand(60, 200), rand(-120, 120), c, 1.5, 0.4, 1.2, 0.4, 300, 1.2, 0.04, g);
+    }
+    lights.pulse(at.x, at.y, at.z, STRIKES[id].color, P.light, 500, 0.1, key);
+  }
+
+  function drawFields(w, dt) {
+    for (const f of w.fields) {
+      const def = f.def || {};
+      const life = def.life || 1;
+      const fade = clamp(Math.min(f.t / S.fieldFade, (life - f.t) / S.fieldFade), 0, 1);
+      const r = def.radius || 100;
+      const g = discGround(f.x, f.y, r), c = colorOf(f.id);
+      outline.ring(f.x, f.y, r, c, S.fieldEdge * fade, 1, fx.now * A.turn);
+      switch (def.kind) {
+        case 'field':
+          domes.add(f.x, g, f.y, r, r * 0.55, c, S.stasis.alpha * 2 * fade, DOME.BANDS);
+          marks.add(MARK.GLOW, f.x, g + TG.lift, f.y, 0, r, r, 0, c, 0.25 * fade, 0, 2);
+          break;
+        case 'fire': fx.flameField(f.x, f.y, g, r, fade, dt, S.fire, C.fireTint, C.fireGlow, f); break;
+        case 'lance': drawLance(f, r, g, fade, dt, c); break;
+        case 'resonance': {
+          const R = S.resonance;
+          for (let i = 0; i < R.rings; i++) {
+            const ph = (f.t / R.period + i / R.rings) % 1;
+            outline.ring(f.x, f.y, r * ph, c, R.gain * (1 - ph) * fade, 1, i, 0, R.width * (0.4 + ph));
+          }
+          domes.add(f.x, g, f.y, r, r * 0.3, c, 0.25 * fade, DOME.BANDS);
+          break;
+        }
+        case 'shield':
+          domes.add(f.x, g, f.y, r, r, c, (S.shield.alpha + shieldFlash) * 2 * fade, DOME.SHIELD);
+          break;
+        case 'emp': drawEmp(f, r, g, fade * (1 - (1 - S.emp.rest) * (f.t / life)), c); break;
+      }
+    }
+  }
+
+  /** The orbital lance: a searing beam with a white core, molten ground glow, boiling sparks and smoke. */
+  function drawLance(f, r, g, fade, dt, c) {
+    const L = S.lance;
+    const lr = r * L.radius;
+    const flick = 0.9 + 0.1 * Math.sin(fx.now * 37);
+    fromShip.beam('lamp', f.x, g, f.y, lr, c, L.intensity * fade * flick, 0.5);
+    fromShip.beam('lamp', f.x, g, f.y, lr * 0.25, C.white, L.core * fade, 0.6);
+    streaks.glow(f.x, g + 6, f.y, lr * 2.2, c, 1.4 * fade);
+    marks.add(MARK.GLOW, f.x, g + TG.lift, f.y, 0, r * 1.4, r * 1.4, 0, c, 1.4 * fade, 0, 14);
+    sparkBurst(f.x, g + 4, f.y, Math.ceil(L.sparksPerSec * em * dt * fade), 320, c, 0.7, 1.2, 600, 0.05, g + 0.5, 0.5);
+    if (Math.random() < L.boil * dt) fireball(f.x + rand(-lr, lr), g + 8, f.y + rand(-lr, lr), 0, 40, 0, c, 0.8, lr * 0.8, lr * 2, 0.7, 60, 1.5, 0, g);
+    if (Math.random() < 0.4) puff(f.x, g, f.y, 1, r, C.smoke, 2.5, 50, 0.6);
+    lights.pulse(f.x, g + 60, f.y, STRIKES[f.id].color, L.light * fade, r * 6, 0.2, f);
+  }
+
+  /** EMP: a crackling dome of strength k with jagged arcs dancing over its surface while it lasts. */
+  function drawEmp(f, r, g, k, c) {
+    const E = S.emp;
+    domes.add(f.x, g, f.y, r, r * 0.7, c, E.alpha * k, DOME.CRACKLE, f.t);
+    for (let i = 0; i < E.arcs; i++) {
+      if (Math.random() > 0.6) continue;
+      let a = Math.random() * TAU, e = rand(0.1, 1.2);
+      let px = f.x + Math.cos(a) * Math.cos(e) * r, py = g + Math.sin(e) * r * 0.7, pz = f.y + Math.sin(a) * Math.cos(e) * r;
+      for (let s = 0; s < E.arcSegs; s++) {
+        a += rand(-1, 1) * E.arcJitter * 2;
+        e = clamp(e + rand(-1, 1) * E.arcJitter * 2, 0.05, 1.4);
+        const nx = f.x + Math.cos(a) * Math.cos(e) * r, ny = g + Math.sin(e) * r * 0.7, nz = f.y + Math.sin(a) * Math.cos(e) * r;
+        streaks.add(px, py, pz, nx, ny, nz, E.arcWidth, c, 3 * k, 1);
+        px = nx; py = ny; pz = nz;
+      }
+    }
+  }
+
+  /** What hangs in the air for a moment where a shell came down. */
+  function shellTrail(ev) {
+    const L = S.shellStreak, y = ground(ev.x, ev.y);
+    if (!L.sources.includes(ev.source)) return;
+    const { x, y: h, z } = fromShip.port('guns', 0);
+    transient('shell', ev.x, ev.y, y, L.height, L.life, colorOf(ev.source), (x - ev.x) / h, (z - ev.y) / h);
+  }
+
+  /** The railgun hit: a blinding beam, a flash, a shock ring and shell, a fan of sparks, dust and a hard light. */
+  function railHit(ev) {
+    const R = S.rail, c = colorOf(ev.id);
+    const y = ground(ev.x, ev.y), from = fromShip.port('rail', 0);
+    transient('rail', ev.x, ev.y, y, from.y, R.life, c, from.x, from.z);
+    transient('shock', ev.x, ev.y, y, R.ring, R.life, c);
+    transient('shockDome', ev.x, ev.y, y, R.ring * 0.8, R.life * 0.6, c);
+    flash(ev.x, y + 40, ev.y, R.flash, c, 2.5, 0.25, 1.5);
+    sparkBurst(ev.x, y + 4, ev.y, count(R.sparks * em, 10), R.sparkSpeed, c, 0.9, 1.4, 700, 0.06, y + 0.5, 0.6);
+    dustRing(ev.x, ev.y, y, R.dust[0], R.dust[1], DUST.blast);
+    lights.pulse(ev.x, y + 80, ev.y, STRIKES[ev.id].color, R.light, R.lightReach, R.life);
+  }
+
+  function empBlast(ev) {
+    const E = S.emp, c = colorOf(ev.id);
+    const y = ground(ev.x, ev.y);
+    const r = ev.r || E.radius;
+    transient('shock', ev.x, ev.y, y, r, E.life, c);
+    transient('dome', ev.x, ev.y, y, r, E.life * 0.8, c);
+    flash(ev.x, y + 30, ev.y, r * E.flash, c, 1.6, 0.2);
+    sparkBurst(ev.x, y + 20, ev.y, count(E.sparks * em, 8), r * 2.5, c, 0.6, 1, 200, 0.05);
+    lights.pulse(ev.x, y + 50, ev.y, STRIKES[ev.id].color, E.light, r * 2.5, 0.6);
+  }
+
+  /** One round of a gun run: a tracer line from the plane, sparks and a puff of dust where it lands. */
+  function strafeHit(ev) {
+    const G = S.strafe, c = colorOf(ev.id);
+    const y = ground(ev.x, ev.y);
+    const j = jets.nearest(ev.x, ev.y);
+    const sx = j ? j.x : ev.x - G.fallback, sy = j ? j.y : y + S.jet.altitude, sz = j ? j.z : ev.y;
+    transient('line', ev.x, ev.y, y + 2, sy, G.life, c, sx, sz);
+    sparkBurst(ev.x, y + 2, ev.y, count(G.sparks * em, 2), G.sparkSpeed, c, 0.4, 0.9, 700, 0.04, y + 0.5);
+    if (j) flash(sx, sy - 4, sz, G.muzzle, c, 2, 0.05);
+    puff(ev.x, y, ev.y, 1, G.dust, C.dust, 1.2, 20);
+  }
+
+  function podLanding(ev) {
+    const P = S.pod.landing;
+    const y = ground(ev.x, ev.y);
+    const k = ev.big ? P.big : 1;
+    dustRing(ev.x, ev.y, y, P.dust[0] * k, Math.round(P.dust[1] * k));
+    sparkBurst(ev.x, y + 6, ev.y, count(P.sparks * em, 4), P.sparkSpeed * k, colorOf(ev.id), 0.7, 1.2, 800, 0.05, y + 0.5, 0.4);
+  }
+
+  const handlers = {
+    explosion: shellTrail,
+    rail: railHit,
+    emp: empBlast,
+    shieldUp: (ev) => transient('shock', ev.x, ev.y, ground(ev.x, ev.y), ev.r || STRIKES.shield.radius, 0.6, colorOf(ev.id)),
+    shieldHit: () => { shieldFlash = S.shield.hitFlash; },
+    beacon: (ev) => {
+      const def = STRIKES[ev.id];
+      beacons.land(ev, def, colorOf(ev.id));
+      if (def.jet) jets.launch(ev, def);
+    },
+    jet: (ev) => jets.begin(ev),
+    strafe: strafeHit,
+    pod: podLanding,
+  };
+
+  return {
+    handlers,
+    /** Draws beacons, salvos and fields; flies the jets. */
+    draw(w, dt) {
+      shieldFlash = Math.max(0, shieldFlash - dt);
+      fromShip.begin(w, dt);
+      drawBeacons(w);
+      drawFields(w, dt);
+      jets.update(dt, fx.now);
+    },
+    dispose() { jets.dispose(); },
+  };
+}

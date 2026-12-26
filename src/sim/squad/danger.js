@@ -1,0 +1,59 @@
+// Danger zones allies step out of: red telegraphs, friendly strike areas and burning fields, gathered once per step.
+import { ALLY_AI } from '../../config/index.js';
+import { clamp } from '../../core/math.js';
+
+// segments (a point when x0 === x1) with a clearance radius, pooled across steps
+const zones = [];
+let zoneCount = 0;
+
+function addZone(x0, y0, x1, y1, r) {
+  if (!(r > 0)) return;
+  const z = zones[zoneCount] || (zones[zoneCount] = {});
+  z.x0 = x0; z.y0 = y0; z.x1 = x1; z.y1 = y1; z.r = r + ALLY_AI.dangerMargin;
+  zoneCount++;
+}
+
+/** Where a friendly strike will hurt: a salvo line, a scatter circle or a single blast. */
+function addStrikeZone(def, x, y, dx, dy) {
+  if (def.spread) addZone(x, y, x, y, def.spread + def.splash);
+  else if (def.length) addZone(x, y, x + dx * def.length, y + dy * def.length, def.width / 2 + def.splash);
+  else addZone(x, y, x, y, (def.dps || def.kind === 'rail') ? def.radius : def.dropRadius || 0);
+}
+
+/** Gather this step's danger zones from hazards, landed beacons, running strikes and damaging fields. */
+export function collectDanger(world) {
+  zoneCount = 0;
+  for (const h of world.hazards) {
+    if (h.kind === 'line') addZone(h.x, h.y, h.x2, h.y2, h.w / 2);
+    else addZone(h.x, h.y, h.x, h.y, h.r);
+  }
+  for (const b of world.beacons) {
+    if (b.pods) for (const pod of b.pods) { if (!pod.landed) addStrikeZone(world.arsenal[b.id], pod.x, pod.y); }
+    else if (b.landed) addStrikeZone(world.arsenal[b.id], b.x, b.y, b.dirX, b.dirY);
+  }
+  for (const s of world.strikes) addStrikeZone(s.def, s.x, s.y, s.dirX, s.dirY);
+  for (const f of world.fields) if (f.def.dps) addZone(f.x, f.y, f.x, f.y, f.def.radius);
+}
+
+/** Sum of pushes out of every danger zone a circle at (x, y) touches; writes into out, returns true if in danger. */
+export function dangerPush(x, y, radius, out) {
+  let px = 0, py = 0;
+  for (let i = 0; i < zoneCount; i++) {
+    const z = zones[i];
+    const sx = z.x1 - z.x0, sy = z.y1 - z.y0;
+    const l2 = sx * sx + sy * sy;
+    const t = l2 > 0 ? clamp(((x - z.x0) * sx + (y - z.y0) * sy) / l2, 0, 1) : 0;
+    const dx = x - (z.x0 + sx * t), dy = y - (z.y0 + sy * t);
+    const d2 = dx * dx + dy * dy;
+    const rr = z.r + radius;
+    if (d2 >= rr * rr) continue;
+    const d = Math.sqrt(d2);
+    let nx = 1, ny = 0; // dead centre on a point: step east
+    if (d > 1e-3) { nx = dx / d; ny = dy / d; } else if (l2 > 0) { const l = Math.sqrt(l2); nx = -sy / l; ny = sx / l; } // on a line: sideways
+    px += nx * (rr - d);
+    py += ny * (rr - d);
+  }
+  out[0] = px;
+  out[1] = py;
+  return px !== 0 || py !== 0;
+}

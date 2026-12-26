@@ -1,0 +1,56 @@
+// The stand-in page that dev-headless.mjs plays the built game on: that it sees what it is there to see, and that the game opens on it.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import * as THREE from 'three';
+import { installDom } from './fixtures/dom.js';
+import { AudioStandIn } from './lib/headless/audio.mjs';
+import { createGl } from './lib/headless/gl.mjs';
+import { reflect } from './lib/headless/glsl.mjs';
+
+const THREE_CODE = ['three.core.js', 'three.module.js'].map((name) => fs.readFileSync(path.join(import.meta.dirname, '../node_modules/three/build', name), 'utf8')).join('\n');
+
+/** Draws three machines, with matrices as spoil(mesh) leaves them. */
+function draw(spoil = () => {}) {
+  installDom();
+  const problems = [], canvas = document.createElement('canvas');
+  const { gl, counts } = createGl(canvas, { script: THREE_CODE, attributes: {}, checks: true, report: (text) => problems.push(text) });
+  const renderer = new THREE.WebGLRenderer({ canvas, context: gl }), scene = new THREE.Scene();
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 3);
+  mesh.frustumCulled = false;
+  for (let i = 0; i < 3; i++) mesh.setMatrixAt(i, new THREE.Matrix4());
+  spoil(mesh);
+  renderer.render(scene.add(mesh), new THREE.PerspectiveCamera());
+  return { problems, counts };
+}
+
+test('draws are counted, and nothing is said about a sound one', () => {
+  const { problems, counts } = draw();
+  assert.deepEqual(problems, []);
+  assert.deepEqual(counts, { calls: 1, instances: 3, triangles: 36 });
+});
+
+test('a matrix that is no number and a buffer that is too short are told', () => {
+  assert.match(draw((mesh) => { mesh.instanceMatrix.array[20] = NaN; }).problems.join(), /instanceMatrix holds NaN at instance 1 of 3/);
+  assert.match(draw((mesh) => { mesh.count = 4; }).problems.join(), /instanceMatrix is too short for 4 instances/);
+  assert.match(draw((mesh) => { mesh.material.opacity = NaN; }).problems.join(), /uniform opacity is NaN/);
+});
+
+test('a program knows the variables its preprocessed sources use', () => {
+  const vertex = '#define BONES 2\nin vec3 position;\nin mat4 instanceMatrix;\n#ifdef USE_TILT\nin float tilt;\n#endif\nuniform mat4 bones[BONES * 2], view;\nuniform float unused;\nvoid main() { gl_Position = view * bones[1] * instanceMatrix * vec4(position, 1.); }';
+  const { uniforms, attributes } = reflect(vertex, 'void main() {}', new Map());
+  assert.deepEqual(uniforms.map(({ name, size }) => [name, size]), [['bones[0]', 4], ['view', 1]]);
+  assert.deepEqual(attributes.map(({ name, slots }) => [name, slots]), [['position', 1], ['instanceMatrix', 4]]);
+});
+
+test('sound refuses what a browser refuses', () => {
+  const context = new AudioStandIn(), { gain } = context.createGain();
+  assert.throws(() => { gain.value = NaN; }, TypeError);
+  assert.throws(() => gain.exponentialRampToValueAtTime(0, 1), RangeError);
+});
+
+test('the built game goes through its menus', { timeout: 60000 }, () => {
+  assert.match(execFileSync(process.execPath, [path.join(import.meta.dirname, 'dev-headless.mjs'), 'menus'], { encoding: 'utf8' }), /^ok +menus/);
+});

@@ -1,0 +1,199 @@
+// Explosions and heavy impacts: crack + body + sub + debris rain + rolling tail, scaled by blast radius. Big ones
+// arrive late from far away, duck the music and the gunfire, and very close ones briefly muffle hearing. In a long bombardment the
+// blasts lean on one another: each is a little softer and shorter, and one roll of thunder carries on under them all.
+import { addBurst, addGrains, addThump, addModes, pinkGen, brownGen, Biquad, wander, ad, scatter, sat } from './dsp.js';
+import { clamp, lerp } from '../core/math.js';
+import { STRIKES } from '../config/index.js';
+import { LOW } from './synth.js';
+
+/** Generated samples for this module. */
+export const EXPLOSION_SAMPLES = {
+  blastCrack: { seconds: 0.35, variants: 4, make([d], sr, rnd) {
+    addBurst(d, sr, 0, { type: 'hp', f: 1200, attack: 0.0003, decay: 0.008, gain: 1, gen: rnd, drive: 4 });
+    addBurst(d, sr, 0.001, { type: 'bp', f: rnd.range(2000, 3000), q: 0.9, attack: 0.0005, decay: 0.03, gain: 0.6, gen: rnd, drive: 2 });
+    addBurst(d, sr, 0, { type: 'lp', f: 3000, attack: 0.001, decay: 0.05, gain: 0.6, gen: rnd });
+  } },
+  // high explosive close to the point of impact: a hard double slap and steel tearing, on top of the blast
+  blastPunch: { seconds: 0.5, variants: 4, make([d], sr, rnd) {
+    for (const [t, g] of [[0, 1], [rnd.range(0.011, 0.017), 0.75]]) {
+      addBurst(d, sr, t, { type: 'bp', f: rnd.range(650, 900), q: 0.7, attack: 0.0003, decay: 0.014, gain: g, gen: rnd, drive: 3 });
+      addThump(d, sr, t, { f: rnd.range(190, 230), f2: 62, glide: 0.018, attack: 0.0008, decay: 0.06, gain: 1.1 * g, drive: 2.5 });
+    }
+    const k = rnd.range(0.88, 1.14);
+    addModes(d, sr, 0.004, [[287 * k, 0.07, 0.22], [521 * k, 0.05, 0.18], [1130 * k, 0.03, 0.12]]);
+    addBurst(d, sr, 0.02, { type: 'lp', f: 1500, f2: 260, attack: 0.004, decay: 0.07, gain: 0.8, gen: rnd, drive: 2 });
+  } },
+  // the fireball roar: darkening, rumbling, saturated
+  blastBody: { ...LOW, seconds: 2.4, variants: 4, make([d], sr, rnd) {
+    const pink = pinkGen(rnd), brown = brownGen(rnd);
+    const lp = new Biquad(sr), lo = new Biquad(sr).set('lp', 420, 0.6), rum = wander(rnd, sr, 14);
+    const f0 = rnd.range(3500, 4800);
+    for (let i = 0; i < d.length; i++) {
+      const t = i / sr;
+      if ((i & 31) === 0) lp.set('lp', 170 + f0 * Math.exp(-t * 3.2), 0.7);
+      const am = 0.55 + 0.9 * rum();
+      const x = lp.run(pink()) * 2.2 * ad(t, 0.004, 0.32) * am + lo.run(brown()) * ad(t, 0.02, 0.7) * 0.9;
+      d[i] = sat(x, 2.2);
+    }
+  } },
+  blastSub: { ...LOW, seconds: 1.8, variants: 3, make([d], sr, rnd) {
+    const brown = brownGen(rnd), lp = new Biquad(sr).set('lp', 90, 0.7);
+    addThump(d, sr, 0, { f: rnd.range(58, 66), f2: 26, glide: 0.12, attack: 0.004, decay: 0.34, gain: 1, drive: 1.8 });
+    for (let i = 0; i < d.length; i++) d[i] += lp.run(brown()) * ad(i / sr, 0.01, 0.5) * 1.4;
+  } },
+  // the long roll after a big blast (also carpet bombing and far artillery)
+  blastTail: { ...LOW, seconds: 5, variants: 3, make([d], sr, rnd) {
+    const brown = brownGen(rnd), lp = new Biquad(sr).set('lp', 340, 0.6), swell = wander(rnd, sr, 1.1), grit = new Biquad(sr).set('bp', 900, 0.8);
+    for (let i = 0; i < d.length; i++) {
+      const t = i / sr;
+      const e = ad(t, 0.25, 1.5) * (0.35 + 0.9 * swell());
+      d[i] = (lp.run(brown()) * 1.6 + grit.run(rnd()) * 0.08) * e;
+    }
+  } },
+  // stones, splinters and scrap raining back down
+  debrisRain: { seconds: 3.2, variants: 4, make([d], sr, rnd) {
+    scatter(rnd, 140, 0.05, 2.9, 1.7, (t, k, u) => {
+      const g = (1 - u * 0.85) * rnd.range(0.2, 1);
+      const kind = rnd.next01();
+      if (kind < 0.55) { // stone and concrete chips
+        const f = rnd.range(500, 2200);
+        addModes(d, sr, t, [[f, 0.012, g * 0.5], [f * 1.9, 0.008, g * 0.3]]);
+        addBurst(d, sr, t, { type: 'bp', f: f * 1.5, q: 1, attack: 0.0003, decay: 0.006, gain: g * 0.5, gen: rnd });
+      } else if (kind < 0.8) { // dirt clods
+        addBurst(d, sr, t, { type: 'lp', f: rnd.range(500, 1200), attack: 0.001, decay: 0.02, gain: g * 0.7, gen: rnd });
+      } else if (kind < 0.93) { // scrap metal
+        const f = rnd.range(1200, 4200);
+        addModes(d, sr, t, [[f, 0.06, g * 0.25], [f * 2.7, 0.03, g * 0.15], [f * 0.53, 0.08, g * 0.12]]);
+      } else { // a heavy chunk
+        addThump(d, sr, t, { f: rnd.range(110, 180), f2: 60, glide: 0.02, decay: 0.05, gain: g * 0.8 });
+        addBurst(d, sr, t, { type: 'lp', f: 900, attack: 0.001, decay: 0.04, gain: g * 0.6, gen: rnd });
+      }
+    });
+  } },
+  shrapnel: { seconds: 1.3, variants: 3, make([d], sr, rnd) {
+    scatter(rnd, 14, 0.01, 1, 1.4, (t) => {
+      const f = rnd.range(2000, 6000);
+      addModes(d, sr, t, [[f, rnd.range(0.03, 0.08), 0.3], [f * 1.53, 0.03, 0.15]]);
+      const bq = new Biquad(sr), n = Math.floor(0.15 * sr), i0 = Math.floor(t * sr), f0 = rnd.range(3000, 7000);
+      for (let i = 0; i < n && i0 + i < d.length; i++) {
+        if ((i & 31) === 0) bq.set('bp', f0 * (1 - 0.5 * i / n), 6);
+        d[i0 + i] += bq.run(rnd()) * ad(i / sr, 0.01, 0.04) * 0.5;
+      }
+    });
+  } },
+  // fuel fireball: a swelling whoomph with crackle
+  fireball: { ...LOW, seconds: 3, variants: 3, make([d], sr, rnd) {
+    const bq = new Biquad(sr), lo = new Biquad(sr).set('lp', 250, 0.7), brown = brownGen(rnd), flick = wander(rnd, sr, 9);
+    for (let i = 0; i < d.length; i++) {
+      const t = i / sr;
+      if ((i & 31) === 0) bq.set('bp', 260 + 700 * ad(t, 0.15, 0.6), 0.9);
+      const e = ad(t, 0.12, 0.75);
+      d[i] = sat((bq.run(rnd()) * 1.5 + lo.run(brown()) * 1.2) * e * (0.6 + 0.8 * flick()), 1.6);
+    }
+    addGrains(d, sr, rnd, 60, 0.2, 2.8, 1.3, (u) => ({ type: 'hp', f: 2500, attack: 0.0002, decay: 0.003, gain: (1 - u) * rnd.range(0.1, 0.5) }));
+  } },
+};
+
+/**
+ * @param {{E: object, S: object}} ctx engine and SOUND
+ */
+export function createExplosions({ E, S }) {
+  const X = S.explosions;
+  let tailAt = -1; // salvos: blasts close together share one debris/tail layer
+  let busy = 0, busyAt = 0; // blasts of the last moments, fading
+
+  /** 0 for a blast on its own .. 1 in the middle of a bombardment. */
+  function crowding(now) {
+    busy = busy * Math.exp((busyAt - now) / X.crowd.window) + 1;
+    busyAt = now;
+    return clamp((busy - 1) / X.crowd.full, 0, 1);
+  }
+
+  /**
+   * One explosion at (x, y). o: {radius, big, gain, fire (fuel fireball), noDebris, kind (row of SOUND.explosions.kinds)}. Returns the voice or null.
+   */
+  function blast(x, y, o) {
+    const r = o.radius || 60, k = clamp(r / X.ref, 0.3, 2.4), big = o.big || r > X.bigFrom;
+    const range = k > 1 ? S.ranges.huge : k > 0.55 ? S.ranges.large : S.ranges.medium;
+    const own = X.kinds[o.kind] ?? X.kinds.any, crowd = crowding(E.ac.currentTime), level = own.level * lerp(1, X.crowd.level, crowd);
+    const v = E.voice({ x, y, range, prio: 3 + 2 * k + own.prio, len: 0.5, lag: true, er: 1, wet: 1.2, level: (o.gain ?? 1) * level });
+    if (!v) return null;
+    const t = v.t, d = v.dist, rate = clamp(X.rateFrom - X.rateK * k, 0.55, 1.3) * own.rate;
+    const [alone, dense] = own.length ?? X.crowd.length, len = lerp(alone, dense, crowd);
+    const ring = (o2) => ({ ...o2, dur: len, fadeOut: len * 0.6 });
+    E.sample(v, 'blastCrack', t, { gain: X.crack * own.crack * Math.min(1, k + 0.3), rate: own.rate });
+    E.sample(v, 'blastBody', t, ring({ gain: X.body, rate }));
+    E.sample(v, 'blastSub', t, ring({ gain: X.sub * own.sub * Math.min(1.3, k), rate: rate * 1.05 }));
+    if (own.punch) E.sample(v, 'blastPunch', t, { gain: own.punch, rate: own.rate });
+    if (own.layers) for (const [name, gain, r2] of own.layers) E.sample(v, name, t, { gain, rate: r2 });
+    const layered = t - tailAt > X.tailGap;
+    if (layered) tailAt = t;
+    if (layered && !o.noDebris && k > X.debrisFrom) {
+      E.sample(v, 'debrisRain', t + 0.1 + Math.random() * 0.1, { gain: X.debris * Math.min(1.2, k), rate: rate * 1.2 });
+    }
+    if (layered && (big || d > X.farFrom)) {
+      const gain = X.tail * Math.min(1.3, k) * (d > X.farFrom ? 1.4 : 1);
+      E.sample(v, 'blastTail', t + 0.05, { gain, rate: 0.9 + Math.random() * 0.2 });
+    }
+    if (k > X.shrapnelFrom && !own.layers && Math.random() < 0.6) E.sample(v, 'shrapnel', t + 0.02, { gain: X.shrapnel });
+    if (o.fire) E.sample(v, 'fireball', t + 0.03, { gain: X.fire, rate: rate * 1.1 });
+    impactFeel(v, r, k, big, own);
+    return v;
+  }
+
+  /** Loud moments feel loud: duck the score and ambience; at point-blank range, muffle. */
+  function impactFeel(v, r, k, big, own) {
+    const loud = v.spat.gain.value * k, G = X.guns;
+    if (loud > G.from) {
+      const k2 = clamp((loud - G.from) / G.full, 0, 1);
+      E.dip('guns', lerp(1, G.allies, k2), G.hold);
+      E.dip('cannon', lerp(1, G.cannon, k2), G.hold);
+    }
+    if (loud > X.duckFrom) E.duck(lerp(S.duck.big, S.duck.huge, clamp((loud - X.duckFrom) / X.duckFull, 0, 1)));
+    if (big && v.dist < r * X.muffleReach) E.muffle((1 - v.dist / (r * X.muffleReach)) * Math.min(1, k) * own.muffle);
+  }
+
+  /** Enemy area attacks landing: distinct by what made them. */
+  function impact(ev) {
+    const r = ev.r || 40, x = ev.x, y = ev.y;
+    switch (ev.source) {
+      case 'slam': {
+        const v = blast(x, y, { radius: r * 0.8, big: true, noDebris: false });
+        if (v) E.sample(v, 'subThump', v.t, { gain: X.slamSub, rate: 0.45 });
+        return;
+      }
+      case 'leap': case 'charge': {
+        const v = E.voice({ x, y, range: S.ranges.medium, prio: 3, len: 1.2, lag: true, er: 0.6 });
+        if (!v) return;
+        E.sample(v, 'subThump', v.t, { gain: X.thud, rate: ev.source === 'charge' ? 0.75 : 1 });
+        E.sample(v, 'blastBody', v.t, { gain: X.thud * 0.35, rate: 1.7, lp: 900 });
+        E.sample(v, 'chitinHit', v.t, { gain: X.thud * 0.6, rate: 0.6 });
+        return;
+      }
+      case 'bolt': {
+        const v = E.voice({ x, y, range: S.ranges.small, prio: 2, len: 0.6, er: 0.3 });
+        if (v) E.sample(v, 'boltSplash', v.t, { gain: X.bolt });
+        return;
+      }
+      case 'spit': {
+        const v = E.voice({ x, y, range: S.ranges.medium, prio: 2, len: 1, er: 0.4 });
+        if (v) E.sample(v, 'spitSplat', v.t, { gain: X.spit });
+        return;
+      }
+      default:
+        blast(x, y, { radius: r * 1.2, big: r > X.bigFrom });
+    }
+  }
+
+  return {
+    blast,
+    on: {
+      explosion(ev) {
+        if (STRIKES[ev.source]?.kind === 'strafe') return; // gun-run rounds have their own impact (strafe event)
+        const kind = ev.source === 'rocket' && ev.owner !== 'player' ? 'support' : ev.source;
+        blast(ev.x, ev.y, { radius: ev.radius, big: ev.big, fire: ev.source === 'napalm', kind });
+      },
+      impact,
+    },
+  };
+}

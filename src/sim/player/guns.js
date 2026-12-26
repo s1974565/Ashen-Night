@@ -1,0 +1,80 @@
+// What the player shoots with: the mech's main gun (WEAPONS), its rockets and the pilot's rifle.
+import { ABILITIES, ENEMIES, PLAYER, STRIKE_RULES } from '../../config/index.js';
+import { norm } from '../../core/math.js';
+import { aimRay, muzzlePoint } from '../aim.js';
+import { canHurt, spawnBullet } from '../combat.js';
+import { heightAt } from '../terrain.js';
+
+const SEEKER = ABILITIES.seeker;
+
+/** The next shot of held fire: the mech's barrels take turns. */
+export function fire(world, p, k, input) {
+  const mech = p.mode === 'mech', gun = mech ? world.weapon : k.gun;
+  p.fireCd += 1 / (gun.rate * (mech ? world.cannonRateMult : 1));
+  p.side = -p.side;
+  const side = mech ? p.side : 0;
+  fireGun(world, p, gun, input, side);
+  p.fireT = 0;
+  world.events.emit('shot', { x: p.x, y: p.y, mode: p.mode, side, gun: mech ? gun.id : 'pilot' });
+}
+
+/**
+ * One shot from the main gun (side: 1 right barrel, -1 left) or the pilot's rifle (side 0): from the muzzle toward what the
+ * crosshair meets, with spread, as 3D bullets (z absolute, vz) that stop on enemies, cover or the ground.
+ */
+function fireGun(world, p, gun, input, side) {
+  const yaw = p.aim, hit = aimRay(world, p, yaw, input.pitch ?? 0, gun.range); // p.aim follows the crosshair (input.ax, ay)
+  const m = muzzlePoint(world, p, yaw, side);
+  const dx = hit.x - m.x, dy = hit.y - m.y, dz = hit.z - m.z, len = Math.hypot(dx, dy, dz) || 1;
+  const boost = (p.mode === 'mech' ? world.cannonMult : 1) * (p.overcharge > 0 ? STRIKE_RULES.station.boost : 1);
+  const stray = () => (world.rng.next() - 0.5) * 2 * gun.spread;
+  for (let i = gun.pellets ?? 1; i > 0; i--) {
+    const sx = dx / len + stray(), sy = dy / len + stray(), sz = dz / len + stray() * 0.5;
+    const k = gun.speed / (Math.hypot(sx, sy, sz) || 1);
+    spawnBullet(world, {
+      x: m.x, y: m.y, z: m.z, vx: sx * k, vy: sy * k, vz: sz * k, gun: gun.id, life: (gun.range * 1.15) / gun.speed,
+      damage: gun.damage * boost, ap: gun.ap, radius: gun.radius, knock: gun.knock, pierce: gun.pierce,
+      splash: gun.splash, blast: gun.blast && gun.blast * boost, source: gun.source, burn: gun.burn, burnMult: boost,
+    });
+  }
+}
+
+/** A salvo is locked on what the crosshair meets now; its rockets leave one after another. */
+export function queueSalvo(world, p, k, input) {
+  p.rocketCd = k.rockets.cooldown;
+  p.rocketQueue = world.rocketCount;
+  p.rocketTimer = 0;
+  p.rocketTx = input.tx ?? input.ax;
+  p.rocketTy = input.ty ?? input.ay;
+  p.rocketPrey = world.abilities.has('seeker') ? findPrey(world, p.rocketTx, p.rocketTy) : [];
+  world.events.emit('rocketSalvo', { x: p.x, y: p.y, count: world.rocketCount });
+}
+
+/** The thick-shelled machines around the aimed spot that a rocket can break, the best worth one first; `each` rockets go at one of them. */
+function findPrey(world, x, y) {
+  const found = [];
+  world.forEnemiesNear(x, y, SEEKER.reach, (e) => {
+    const { armor } = ENEMIES[e.type], d = Math.hypot(e.x - x, e.y - y);
+    if (!e.dead && armor >= SEEKER.least && d < SEEKER.reach && canHurt(PLAYER.mech.rockets.ap, e, true)) found.push({ e, worth: armor * SEEKER.armor - d });
+  });
+  return found.sort((a, b) => b.worth - a.worth).flatMap(({ e }) => Array(SEEKER.each).fill(e)).slice(0, world.rocketCount);
+}
+
+/** The next rocket of the salvo leaves: at a machine of its own if it seeks one, or somewhere around the aimed spot. */
+export function launchSalvo(world, p, dt) {
+  p.rocketTimer -= dt;
+  if (p.rocketTimer > 0) return;
+  const r = PLAYER.mech.rockets;
+  p.rocketTimer = r.interval;
+  p.rocketQueue--;
+  const prey = p.rocketPrey[p.rocketQueue]; // the others fall around the aimed spot
+  const around = (v) => v + (world.rng.next() - 0.5) * r.scatter;
+  const tx = prey?.x ?? around(p.rocketTx), ty = prey?.y ?? around(p.rocketTy);
+  const [nx, ny] = norm(tx - p.x, ty - p.y), d = Math.hypot(tx - p.x, ty - p.y);
+  // off the ground they come down over what lies between onto the spot; on it they fly flat
+  const z = p.z > 0 ? heightAt(world.map, p.x, p.y) + p.z + PLAYER.muzzle.mech : undefined;
+  spawnBullet(world, {
+    x: p.x, y: p.y, z, vz: z === undefined ? 0 : ((heightAt(world.map, tx, ty) - z) * r.speed) / Math.max(d, 1), vx: nx * r.speed, vy: ny * r.speed,
+    damage: r.damage, ap: r.ap, radius: r.radius, life: Math.max(0.05, d / r.speed), knock: r.knock, splash: r.splash, rocket: true, tx, ty, prey,
+  });
+}

@@ -1,0 +1,101 @@
+// Scenarios that show a world as it is, or play it.
+import { STRIKES, STRUCTURES } from '../../../src/config/index.js';
+import { query, number } from '../../lib/scene.js';
+import { NORTH } from './director.js';
+
+const PACK = ['mite', 'mite', 'mite', 'mite', 'leaper', 'beetle', 'spitter', 'bomber', 'charger', 'flyer'];
+const FIELD = 1.2; // radians: how wide the pack stands in front of the player
+
+function pack({ enemy, p }, count, near, deep) {
+  for (let i = 0; i < count; i++) {
+    const a = NORTH + (Math.random() - 0.5) * FIELD, d = near + Math.sqrt(Math.random()) * deep;
+    enemy(PACK[i % PACK.length], [p.x + Math.cos(a) * d, p.y + Math.sin(a) * d]);
+  }
+}
+
+/** Calls ?strike= onto the point ?dist= ahead, toward the nearest machine. */
+function callStrike(S, id) {
+  const { world, p } = S, e = nearest(world), a = e ? Math.atan2(e.y - p.y, e.x - p.x) : NORTH, dist = number('dist', 380);
+  const x = p.x + Math.cos(a) * dist, y = p.y + Math.sin(a) * dist;
+  world.beacons.push({ id, x, y, tx: x, ty: y, dirX: Math.cos(a + FIELD), dirY: Math.sin(a + FIELD), landed: true, timer: STRIKES[id].delay, t: 0 });
+  S.target = { x, y };
+}
+
+export function nearest({ enemies, player: p }) {
+  let best = null, least = Infinity;
+  for (const e of enemies) {
+    const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+    if (!e.dead && d < least) { least = d; best = e; }
+  }
+  return best;
+}
+
+export const PLAY = {
+  /** Terrain, sky, weather and props from the player's place. */
+  look: { map: 'sample', seconds: 0.4 },
+  /** The real fight: ?enemies=, ?strike=, ?dist=, ?pitch=, ?fire=0, ?mode=pilot. */
+  sim: {
+    map: '1', seconds: 2,
+    run(S) {
+      Object.assign(S, { live: true, fire: query.get('fire') !== '0' });
+      S.view.pitch = number('pitch', -0.08);
+      pack(S, number('enemies', 40), 300, 400);
+      if (query.has('strike')) S.at(0.2, () => callStrike(S, query.get('strike')));
+    },
+  },
+  /** Machines around the player and a turret against the swarm: ?troopers=, ?launchers=, ?enemies=, ?turret=gun|rocket, ?overcharge=1, ?strike=, ?high= looks from above. */
+  battle: {
+    map: '1', seconds: 3,
+    run(S) {
+      const { world, p, ahead } = S;
+      Object.assign(S, { live: true, fire: query.get('fire') !== '0' });
+      S.view.pitch = number('pitch', -0.05);
+      pack(S, number('enemies', 60), 330, 420);
+      const stand = (type, n, far) => { for (let i = 0; i < n; i++) S.ally(type, ahead(far + (i % 2) * 40, (i - (n - 1) / 2) * 52)); };
+      stand('trooper', number('troopers', 10), 110);
+      stand('launcher', number('launchers', 3), 60);
+      const [x, y] = ahead(150, number('side', 130)), kind = query.get('turret') || 'gun', def = STRIKES[kind === 'gun' ? 'sentry' : 'rocketSentry'];
+      world.sentries.push({ id: 900, x, y, kind, aim: NORTH, life: def.life, maxLife: def.life, cd: 0, spin: 0, firing: false, kills: 0, target: null, def });
+      if (query.has('strike')) S.at(0.2, () => callStrike(S, query.get('strike')));
+      if (query.get('overcharge')) S.each(() => { p.overcharge = 10; });
+      if (query.has('high')) S.look([p.x + 150, number('high'), p.y + 120], [p.x + 20, 10, p.y - 260]);
+    },
+  },
+  horde: {
+    map: '1', seconds: 1,
+    run(S) {
+      Object.assign(S, { live: true, fire: true });
+      pack(S, 600, 500, 900);
+      S.enemy('reaver', S.ahead(900, -300));
+      S.enemy('colossus', S.ahead(1500, 200));
+    },
+  },
+  /** Every structure whole and nearly lost, a convoy with a lost truck, the wreck of the story. */
+  things: {
+    run(S) {
+      const { world, ahead } = S;
+      Object.keys(STRUCTURES).filter((kind) => kind !== 'truck').forEach((kind, i) => {
+        for (const [far, left] of [[420, 1], [700, 0.2]]) {
+          const [x, y] = ahead(far, (i - 1) * 260);
+          world.structures.push({ kind, name: '', x, y, radius: STRUCTURES[kind].radius, hp: 100 * left, maxHp: 100, flash: 0 });
+          S.label(`${kind} ${left * 100} %`, { x, y });
+        }
+      });
+      for (let n = 0; n < 3; n++) {
+        const [x, y] = ahead(220, (n - 1) * 130);
+        world.trucks.push({ kind: 'truck', x, y, radius: STRUCTURES.truck.radius, hp: 800, maxHp: 800, state: n === 2 ? 'lost' : 'driving', flash: 0, n });
+      }
+      const [x, y] = ahead(200, 330);
+      world.wreck = { x, y, t: 1 };
+      S.watch(-0.12, { eye: 110 });
+    },
+  },
+  /** A new mech falling, seen from above. */
+  drop: {
+    map: '1', seconds: 1,
+    run({ world, p }) {
+      p.mode = 'dropping';
+      world.respawn = { x: p.x, y: p.y, t: 2, total: 3 };
+    },
+  },
+};

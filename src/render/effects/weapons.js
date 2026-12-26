@@ -1,0 +1,214 @@
+// Guns: bullets in flight (one round in a few as a tracer, the rest as faint heat streaks; the mech's other main guns: maingun.js),
+// rockets, enemy bolts, world muzzle flashes for allies and turrets, the gun turret's fire and smoke, and spent casings.
+import * as THREE from 'three';
+import { ALLIES, VISUALS, FX } from '../../config/index.js';
+import { TAU, clamp } from '../../core/math.js';
+import { rgb, rand, pick, hash, memo, budget, emits, NO_FLOOR } from './util.js';
+import { createMainGuns } from './maingun.js';
+
+const T = VISUALS.team;
+const TR = FX.tracer;
+const M = FX.muzzleFx;
+const G = FX.gatling;
+const B = FX.casing;
+const TURRET = VISUALS.sentries;
+const SIDES = [-1, 1];
+const CASING = Object.keys(FX.debris.shapes).indexOf('casing');
+/** Barrel tips of the turrets: [ahead, up] of where they stand. */
+const TIP = {
+  gun: [(TURRET.barrel.from + TURRET.barrel.length) * TURRET.scale.gun, TURRET.axis * TURRET.scale.gun],
+  rocket: [TURRET.scale.rocket, TURRET.axis * TURRET.scale.rocket],
+  light: [TURRET.town.tip * TURRET.town.scale, TURRET.town.axis * TURRET.town.scale],
+};
+
+/** Weapon effects on the shared toolkit: returns {handlers, draw(world, dt)}. */
+export function createWeapons(fx) {
+  const { smokePuff, droplet, spark, flash, streaks, lights, debris, ground } = fx;
+  const C = {
+    tracer: Object.fromEntries(Object.entries(TR.color).map(([k, v]) => [k, rgb(v)])), shimmer: rgb(TR.shimmer.color),
+    rocket: rgb(TR.rocketColor), trailSmoke: fx.C.trailSmoke, ally: rgb(TR.color.ally), sentry: rgb(TR.color.sentry),
+    boltCore: rgb(FX.bolt.coreColor), gunSmoke: rgb(M.smokeColor), overcharge: rgb(TR.overcharge.color), hotSmoke: rgb(G.smoke.color), brass: rgb(B.color),
+  };
+  const guns = createMainGuns(fx);
+  /** Colour of the bolts an enemy fires. */
+  const boltColor = memo((enemy) => rgb(FX.bolt.colors[enemy] || T.enemyShot));
+
+  /** Is this round a tracer? Stable for a bullet's whole flight (its velocity never changes), so no per-bullet state. */
+  const isTracer = (b, every) => hash(b.vx * 0.0731 + b.vy * 0.0173 + (b.vz || 0) * 0.11) * every < 1;
+
+  function drawBullets(w) {
+    const p = w.player;
+    const pilot = p?.mode === 'pilot', O = p?.overcharge > 0 ? TR.overcharge : null;
+    for (const b of w.bullets) {
+      const sp = Math.hypot(b.vx, b.vy);
+      if (!(sp > 0)) continue;
+      const mine = b.owner === 'player';
+      // the player's streaks start at the muzzles, not inside the cockpit
+      const room = mine ? Math.hypot(b.x - p.x, b.y - p.y) - (pilot ? TR.clip.pilot : TR.clip.mech) : Infinity;
+      if (room <= 0) continue;
+      const len = Math.min(room, clamp(sp * TR.speedLen, TR.minLen, TR.maxLen));
+      const ux = b.vx / sp, uz = b.vy / sp;
+      // 3D shots fly their true path (vz per unit of ground travel); the rest at their owner's height
+      const s = b.z !== undefined ? b.vz / sp : 0;
+      const y = b.z ?? ground(b.x, b.y) + (mine ? (pilot ? TR.height.pilot : TR.height.player) : TR.height[b.owner] ?? TR.height.ally);
+      if (b.rocket) { drawRocket(b, ux, s, uz, y, sp, len); continue; }
+      const who = C.tracer[b.owner] ? b.owner : 'ally', hot = mine ? O : null;
+      if (guns.rounds[b.gun]) { guns.rounds[b.gun](b, ux, s, uz, y, sp, room, hot ? hot.gain : 1); continue; }
+      if (isTracer(b, hot ? hot.every : TR.every[who])) {
+        streaks.add(b.x - ux * len, y - s * len, b.y - uz * len, b.x, y, b.y, TR.width[who] * (hot ? hot.width : 1), hot ? C.overcharge : C.tracer[who],
+          TR.intensity[who] * (hot ? hot.gain : 1), TR.tail);
+      } else {
+        const L = len * TR.shimmer.len;
+        streaks.add(b.x - ux * L, y - s * L, b.y - uz * L, b.x, y, b.y, TR.shimmer.width, C.shimmer, TR.shimmer.gain, 0);
+      }
+    }
+  }
+
+  function drawRocket(b, ux, s, uz, y, sp, len) {
+    streaks.add(b.x - ux * len * 0.6, y - s * len * 0.6, b.y - uz * len * 0.6, b.x, y, b.y, TR.rocketWidth, C.rocket, 2.5, 0);
+    streaks.glow(b.x, y, b.y, TR.rocketWidth * 2.2, C.rocket, 2.2);
+    if (Math.random() < (sp * fx.dt) / TR.rocketSmokeEvery) {
+      smokePuff(b.x, y, b.y, rand(-8, 8), rand(4, 12), rand(-8, 8), C.trailSmoke, 3, 14, 1.8, 6, 1.5, 0, NO_FLOOR);
+      spark(b.x, y, b.y, -ux * 60, 0, -uz * 60, C.rocket, 1.5, 0.12, 2, 0.8, 0, 2, 0.02, NO_FLOOR);
+    }
+  }
+
+  function drawEnemyShots(w) {
+    const B = FX.bolt;
+    for (const s of w.enemyShots) {
+      const sp = Math.hypot(s.vx, s.vy);
+      if (!(sp > 0)) continue;
+      const len = Math.max(B.minLen, sp * B.len);
+      const ux = s.vx / sp, uz = s.vy / sp;
+      const y = ground(s.x, s.y) + (s.z ?? B.height), c = boltColor(s.enemy);
+      streaks.add(s.x - ux * len, y, s.y - uz * len, s.x, y, s.y, B.size, c, B.intensity, 0.1);
+      streaks.glow(s.x, y, s.y, B.size * B.head, c, B.intensity);
+      streaks.glow(s.x, y, s.y, B.size * B.core, C.boltCore, B.coreGain);
+      if (Math.random() < fx.dt / B.trailEvery) {
+        spark(s.x, y, s.y, rand(-15, 15), rand(-5, 15), rand(-15, 15), c, 1.5, 0.3, B.size * 0.8, 0.3, 40, 1, 0, NO_FLOOR);
+      }
+    }
+  }
+
+  const rich = budget(M.rich), brass = budget(B.rate);
+  const near = (x, z, range) => (x - fx.camPos.x) ** 2 + (z - fx.camPos.z) ** 2 < range ** 2;
+
+  /**
+   * Muzzle flash at sim (x, z), height h, firing along angle a: a brief flame tongue of random length and a round flash; near the
+   * camera, for as many as the budget allows, also side prongs, a stray spark, and a wisp of gun smoke left hanging.
+   */
+  function muzzle(x, z, h, a, scale, c) {
+    const g = ground(x, z), y = g + h;
+    const life = pick(M.life), size = pick(M.size) * scale, L = size * pick(M.length);
+    const ux = Math.cos(a), uz = Math.sin(a);
+    spark(x, y, z, (ux * L) / life, 0, (uz * L) / life, c, M.gain, life, size * 0.32, size * 0.1, 0, 0, life, NO_FLOOR);
+    flash(x, y, z, size * rand(0.6, 1), c, M.gain * 0.8, life);
+    if (!near(x, z, M.range) || !rich(fx.now)) return;
+    if (Math.random() < M.prongs) {
+      for (const sd of SIDES) {
+        const px = ux * 0.5 - uz * sd, pz = uz * 0.5 + ux * sd;
+        spark(x, y, z, (px * L * 0.35) / life, 0, (pz * L * 0.35) / life, c, M.gain * 0.7, life, size * 0.18, size * 0.05, 0, 0, life, NO_FLOOR);
+      }
+    }
+    for (let i = 0; i < M.sparks; i++) {
+      const sp = rand(150, 320), sd = rand(-0.4, 0.4);
+      spark(x, y, z, (ux - uz * sd) * sp, rand(-30, 60), (uz + ux * sd) * sp, c, 2, 0.12, 0.4, 0.15, 300, 1, 0.03, g);
+    }
+    if (Math.random() < M.smoke) {
+      const s = pick(M.smokeSize) * scale;
+      droplet(x + ux * 4, y, z + uz * 4, ux * 25, 6, uz * 25, C.gunSmoke, s * 0.4, s, pick(M.smokeLife), 6, 2, 0.02, g, 0, null, 0.5);
+    }
+  }
+
+  /** Smoke blown out of the back of a rocket launcher at height y. */
+  function backblast(x, y, z, a) {
+    const K = M.backblast, ux = Math.cos(a), uz = Math.sin(a), g = ground(x, z);
+    for (let i = 0; i < K.count; i++) {
+      const sp = K.speed * rand(0.4, 1);
+      droplet(x - ux * 6, y, z - uz * 6, -ux * sp + rand(-14, 14), rand(-4, 14), -uz * sp + rand(-14, 14), C.gunSmoke, K.size[0],
+        K.size[1], pick(K.life), 8, 2.4, 0, g, 0, null, 0.6);
+    }
+  }
+
+  /** A spent casing leaving a gun at three (x, y, z) that points along angle a, to its right (side 1) or left (-1). */
+  function casing(x, y, z, a, side, size = B.size) {
+    if (!brass(fx.now)) return;
+    const [out, up, back] = B.speed, rx = -Math.sin(a) * side, rz = Math.cos(a) * side, v = out * rand(0.7, 1.3), w = back * rand(0.4, 1.4);
+    debris.launch(x, y, z, ground(x, z), rx * v - Math.cos(a) * w, up * rand(0.7, 1.3), rz * v - Math.sin(a) * w, size, C.brass, 0, CASING, B.life, B.bounce);
+  }
+
+  const heat = new WeakMap(); // gun turret -> how hot its barrels are, 0..1
+  /** The turrets' fire while they fire (redrawn every frame, so it flickers like a rotary gun), and their smoke after. */
+  function drawTurrets(w, dt) {
+    for (const s of w.sentries) {
+      if (s.kind !== 'gun') continue;
+      const h = clamp((heat.get(s) || 0) + (s.firing ? dt / G.heat : -dt / G.cool), 0, 1);
+      heat.set(s, h);
+      if (h <= 0) continue;
+      const a = s.aim || 0, ux = Math.cos(a), uz = Math.sin(a), g = ground(s.x, s.y);
+      const x = s.x + ux * TIP.gun[0], y = g + TIP.gun[1], z = s.y + uz * TIP.gun[0];
+      const S = G.smoke;
+      if (near(x, z, M.range)) {
+        for (let i = 0, n = emits((s.firing ? S.hot : S.after * h) * dt); i < n; i++) {
+          smokePuff(x - ux * rand(0, 12), y + 1, z - uz * rand(0, 12), rand(-4, 4), S.rise * 0.5, rand(-4, 4), C.hotSmoke, S.size[0],
+            S.size[1] * rand(0.7, 1.2), pick(S.life), S.rise, 1.4, 0, NO_FLOOR, 0, null, S.opacity);
+        }
+      }
+      if (!s.firing) continue;
+      const k = pick(G.gain), L = G.size * pick(G.length);
+      streaks.add(x + ux * L, y, z + uz * L, x, y, z, G.size * G.width, C.sentry, k, 1);
+      streaks.glow(x + ux * 2, y, z + uz * 2, G.size * G.glow * rand(0.7, 1.15), C.sentry, k * 0.6);
+      for (let i = 0, turn = Math.random() * TAU; i < G.arms; i++) { // a star of short flames around the barrels
+        const b = turn + (i / G.arms) * TAU, r = G.size * pick(G.arm), side = Math.cos(b) * r;
+        streaks.add(x - uz * side + ux * r * 0.6, y + Math.sin(b) * r, z + ux * side + uz * r * 0.6, x, y, z, G.size * G.width * 0.5, C.sentry, k * 0.7, 1);
+      }
+      lights.pulse(x, y, z, TR.color.sentry, G.light * rand(0.6, 1.1), G.lightReach, 0.1, s);
+    }
+  }
+
+  const eject = new THREE.Vector3();
+  let twin = 1; // which of a walker's guns fires next
+  const handlers = {
+    ignite: guns.ignite,
+    hit: guns.hit,
+    /** The player's own flash belongs to the view model; what else leaves the gun and the brass fly past the cockpit. */
+    shot: (ev) => {
+      if (ev.mode !== 'mech' || !fx.world) return;
+      guns.muzzle(ev);
+      const size = B.mech.size * (FX.guns[ev.gun]?.brass ?? 1);
+      if (!size) return;
+      const [x, y, z] = B.mech.at;
+      eject.set(x * ev.side, y, z).applyMatrix4(fx.camera.matrixWorld);
+      casing(eject.x, eject.y, eject.z, fx.world.player.aim || 0, ev.side, size);
+    },
+    allyShot: (ev) => {
+      // the queue overwrites a payload field named `type` with the event name, so the shooter's type comes as allyType
+      const { muzzle: [ahead, up, right], twin: both } = VISUALS.allies[ev.allyType], def = ALLIES[ev.allyType];
+      const a = ev.aim ?? 0, side = both ? right * (twin = -twin) : right, d = ahead - def.radius; // the event stands a radius ahead already
+      const x = ev.x + Math.cos(a) * d - Math.sin(a) * side, z = ev.y + Math.sin(a) * d + Math.cos(a) * side;
+      muzzle(x, z, up, a, M.ally[ev.allyType], def.rocket ? C.rocket : C.ally);
+      if (def.rocket) backblast(x - Math.cos(a) * ahead, ground(x, z) + up, z - Math.sin(a) * ahead, a);
+    },
+    sentryShot: (ev) => {
+      const a = ev.aim ?? 0, y = ground(ev.x, ev.y), [d, up] = TIP[ev.kind], rocket = ev.kind === 'rocket';
+      if (ev.kind !== 'gun') muzzle(ev.x + Math.cos(a) * d, ev.y + Math.sin(a) * d, up, a, rocket ? M.rocket : M.town, rocket ? C.rocket : C.sentry);
+      if (rocket) backblast(ev.x, y + up, ev.y, a);
+      else if (near(ev.x, ev.y, B.range)) casing(ev.x, y + up, ev.y, a, -1);
+    },
+    enemyShot: (ev) => {
+      const y = ground(ev.x, ev.y) + (ev.z ?? FX.bolt.height);
+      flash(ev.x, y, ev.y, FX.bolt.flash, boltColor(ev.enemy), 1.6, M.life[1] * 1.5);
+    },
+  };
+
+  return {
+    handlers,
+    /** Bullets, rockets and bolts in flight, and firing turrets. */
+    draw(w, dt) {
+      drawBullets(w);
+      guns.draw();
+      drawEnemyShots(w);
+      drawTurrets(w, dt);
+    },
+  };
+}

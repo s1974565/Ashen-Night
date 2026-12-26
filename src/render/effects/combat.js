@@ -1,0 +1,78 @@
+// Combat effects: explosions, kills, enemy hits (ichor, crits, cover), hazard telegraphs, enemy impacts and the
+// data-driven small bursts (FX.bursts), one file each in combat/. Bullets, tracers and muzzle flashes live in weapons.js; shots into
+// the ground in ground.js.
+import { ENEMIES, FX } from '../../config/index.js';
+import { rgb, rand } from './util.js';
+import { createBlast } from './combat/blast.js';
+import { createBursts } from './combat/bursts.js';
+import { createHits } from './combat/hits.js';
+import { createIchor } from './combat/ichor.js';
+import { createKills } from './combat/kills.js';
+import { createTelegraphs } from './combat/telegraphs.js';
+
+export { colorOf, namedColor } from './combat/style.js';
+
+const X = FX.explosion;
+const TG = FX.telegraph;
+const H = FX.hit;
+
+/** The toolkit's palette with the colours of combat. */
+const createPalette = (shared) => ({
+  ...shared,
+  glob: rgb(TG.globColor),
+  beam: rgb(TG.beamColor),
+  allyHull: rgb(FX.debris.allyHull),
+  hit: rgb(H.sparks.color, H.sparks.gain),
+  crit: rgb(H.crit.color, H.crit.gain),
+  pin: rgb(H.flashColor),
+  wallDust: rgb(H.wall.dustColor),
+});
+
+/** Combat effects on the shared toolkit: returns {explosion, burst, handlers, draw(world, dt)}. */
+export function createCombat(fx) {
+  const { ground, debris } = fx;
+  const C = createPalette(fx.C);
+  const explosion = createBlast(fx, C);
+  const wound = createIchor(fx);
+  const kills = createKills(fx, C, { explosion, wound });
+  const { burst, enemyBurst, impact } = createBursts(fx, C);
+  const drawHazards = createTelegraphs(fx, C);
+
+  function allyDown(ev) {
+    burst('allyDown', ev.x, ev.y);
+    const y = ground(ev.x, ev.y);
+    for (let i = 0; i < FX.debris.allyChunks; i++) debris.spawn(ev.x, y + 10, ev.y, y, FX.debris.speed * 0.6, rand(1.5, 3), C.allyHull, i === 0);
+  }
+
+  const handlers = {
+    explosion: (ev) => explosion(ev.x, ev.y, ev.radius || 60, ev.big, ev.source),
+    impact,
+    kill: kills.kill,
+    hit: createHits(fx, C, wound),
+    allyHit: (ev) => burst('allyHit', ev.x, ev.y),
+    shieldHit: (ev) => burst('shieldHit', ev.x, ev.y),
+    allyDown,
+    spawn: (ev) => burst('spawn', ev.x, ev.y, ENEMIES[ev.enemy]?.radius || 10),
+    leap: (ev) => burst('leap', ev.x, ev.y),
+    charge: enemyBurst('charge'),
+    fuse: enemyBurst('fuse'),
+    summon: (ev) => burst('summon', ev.x, ev.y),
+    bossArrive: (ev) => burst('bossArrive', ev.x, ev.y),
+    eject: (ev) => burst('eject', ev.x, ev.y),
+    embark: (ev) => burst('embark', ev.x, ev.y),
+    allySpawn: (ev) => burst('allySpawn', ev.x, ev.y),
+    resupplied: (ev) => burst('resupplied', ev.x, ev.y),
+    cache: (ev) => burst('cache', ev.x, ev.y),
+    structureDown: (ev) => ev.kind !== 'gate' && explosion(ev.x, ev.y, X.structureRadius, true, 'structure'), // gates: effects/gates.js
+    truckLost: (ev) => explosion(ev.x, ev.y, X.truckRadius, true, 'truck'),
+  };
+
+  return {
+    explosion, burst, handlers,
+    /** Draws the per-frame combat layer (hazard telegraphs) and fires due secondary blasts. */
+    draw(w, dt) {
+      kills.runLater(dt);
+      drawHazards(w);
+    },
+  };
+}
