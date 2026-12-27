@@ -33,7 +33,7 @@ src/config/     game, enemies, swarm, missions, opening, strikes, weapons, abili
 src/core/       math, geom, rng, noise, heap, spatial (grid), events (queue), tasks (step generators), perf (log), storage, unlocks (which modes are open), campaign, arsenal (strikes at their upgrade levels), health (how hurt the player is), ship, opening (the path of the first drop)
 src/sim/        world (create, step), player, finds (caches and places walked into), perks (and mechs in reserve), aim, combat, enemies, shields (over large bases), hull (the backs of large machines: what falls on one goes off up there), allies, squad/ (their minds; ranks: the line of battle that followers and companies on the push stand in, giants: keeping clear of what strides, danger: out of and round strikes and telegraphs), calls (strike codes and strikes), salvo (where and when what they drop lands),
                 player/ (guns: main guns and rockets; jump), combat/ (armour, bullets, blasts, damage, burning),
-                sentries (turrets), wing (flying escorts), carriers (transports from the ship that set a heavy machine down), supply (stations, the replacement mech),
+                gunnery (the ship swings until its guns bear), sentries (turrets), wing (flying escorts), carriers (transports from the ship that set a heavy machine down), supply (stations, the replacement mech),
                 sites (what has to be held), crowd (many climbing out together), salvage (the night's parts), spawn (where machines appear),
                 terrain (what others import of terrain/), nav + nav/ (flow field: the ground, the spreading, the ways). `x.js` beside a folder `x/` is its front door: others import only that
 src/sim/director/   objectives, packs, assault, garrison (what is dug in around a nest), ambush, bosses, bases, giant, endless, defence, care (of what is held), convoy, sides, picks, extract, storm, dawn, result
@@ -89,10 +89,11 @@ allies   [{id, type, name, x, y, vx, vy, facing, aim, hp, maxHp, damage (of a ro
 bullets  [{x, y, z?, vx, vy, vz, damage, radius, life, owner, rocket, splash, pierce, through, struck, from, shot}]     z on aimed shots (the player's, turrets', allies')
 enemyShots [{x, y, z, vx, vy, vz, damage, radius, life, kind}]
 hazards  [{kind 'circle'|'line', x, y, r | x2, y2, w, t, total, damage, source, big?, visualOnly?, active?, dps?, brood?}]       the telegraphs; `active`: s a circle goes on burning once it has landed, `brood`: what climbs out of it
-beacons [{id, x, y, tx, ty, landed, timer, dirX, dirY, pods? [{x, y, after, crew, landed}], points? [[x, y]]}]    strikes, fields [{id, def, x, y, t, pools? [[x, y]]}] (def: row of STRIKES; pools: it burns only around these, one for each canister of napalm that has landed)
+beacons [{id, x, y, tx, ty, landed, timer, delay (all of it, with the wait for the ship's guns), dirX, dirY, pods? [{x, y, after, crew, landed}], points? [[x, y]]}]    strikes, fields [{id, def, x, y, t, pools? [[x, y]]}] (def: row of STRIKES; pools: it burns only around these, one for each canister of napalm that has landed)
 sentries [{id, x, y, radius, aim, ammo, maxAmmo, hp, maxHp (Infinity: never runs dry / cannot be hurt), kind 'gun'|'rocket', spin 0..1, firing, kills, town, place, dead, def}]
 pickups [{kind 'resupply'|'mech', x, y, life, maxLife, def}]
-wings    [{id, def, life, maxLife, up, gone, kills, yaw, x, y, craft: [{id, phase 'arrive'|'hover'|'leave', t, x, y, z (absolute), vx, vy, vz, aim, target, owed, passed, firing}]}]     flying escorts; core/ship.js escortAt draws their way
+wings    [{id, def, life, maxLife, up, gone, kills, yaw, x, y, craft: [{id, phase 'arrive'|'hover'|'leave', t, x, y, z (absolute), vx, vy, vz, aim, target, owed, passed, firing}]}]     flying escorts; core/ship.js escortAt draws their way from the hangar and back
+ship     {x, y, z, yaw, ports, home, swing {q, v}, goal, then, orders, there}     core/ship.js, sim/gunnery.js
 carriers [{type (of the ally it brings), x, y, z (ground), face, mode, t, down}]     core/carrier.js carrierAt gives their way
 bigEnemies [enemies too large for one grid cell]     stats.killsBy {player, ally, wing, sentry, strike, env}
 dawn     {t, left, quiet} | null     set once nothing new comes: the rest has to fall, no defeat any more, then 'won'; quiet: s since one fell
@@ -123,14 +124,14 @@ call     {entered [], entryT (s until a part-entered code lapses), ready id | nu
 forEnemiesNear(x, y, r, fn), inArena(x, y, margin)
 ```
 `owner` is who gets the kill: 'player' (guns and rockets), 'ally', 'sentry', 'strike' or 'env'; a turret's own count is `kills`, and `source` is its id.
-A beacon stays until its last pod is down. What aircraft fly in to deliver (`jet`) runs ahead from the beacon, along the throw; everything else is centred on it. A salvo's `points` say where every shell lands, from the moment its beacon is down (the same list is on its row in `strikes`), pass after pass (`passes`), and `landsAt(def, n)` when; `passStarts`, `salvoSpan` and `salvoCount` (`sim/salvo.js`) say the rest. Rounds that come packed (`split`) share a carrier, which opens over the point's third and fourth number at `opensAt(def, n)`. `STRIKES[id].friendlyFrac` caps what one shell or pod may take from the player's armour.
+A beacon stays until its last pod is down. What aircraft fly in to deliver (`jet`) runs ahead from the beacon, along the throw; everything else is centred on it. Those planes leave the ship's hangar as the beacon is thrown and fly back into it (`core/flight.js`, drawn and heard only); right after the opening drop they and the escorts wait until the ship is there (`ship.there`). A salvo's `points` say where every shell lands, from the moment its beacon is down (the same list is on its row in `strikes`), pass after pass (`passes`), and `landsAt(def, n)` when; `passStarts`, `salvoSpan` and `salvoCount` (`sim/salvo.js`) say the rest. Rounds that come packed (`split`) share a carrier, which opens over the point's third and fourth number at `opensAt(def, n)`. `STRIKES[id].friendlyFrac` caps what one shell or pod may take from the player's armour.
 The opening drop (`config/opening.js`, its path in `core/opening.js`): the app calls `startOpening` as a mission begins; `player.mode` is `'dropping'` and `world.opening` set until
 `dropLand`. The battle and `world.time` stand still meanwhile, so a fight is the same however long the fall was. The camera, the ship (`ctx.env.ship.berth`), effects and sounds
-follow `dropAt`; the HUD runs unseen. `world.respawn` is the other drop, a new mech after a death, seen from outside.
+follow `dropAt`; after the landing the ship jumps to its place outside the arena (`shipLeaves`, drawn only: for the simulation it is there all along); the HUD runs unseen. `world.respawn` is the other drop, a new mech after a death, seen from outside.
 Armour (`config/armor.js`, `sim/combat/armor.js`): every weapon, blast and strike has a penetration `ap`, every machine a level `ENEMIES[type].armor`. Above goes through, equal does `ARMOR.equal`, below does nothing. Blasts and fields meet the whole shell (`blowShell`), shots the part they hit (`hitFactor`), and where that is (`contactAt`): `plate {arc, band}` with `soft` elsewhere, `weak {band, side 'front'|'back'|'any', armor}`, where an aimed hit that gets through does `ARMOR.weak` times its damage, on every machine and whoever fires. Nothing else changes what a blow does: no exceptions by type, by size or by who deals it. A rocket gives the body it touches its whole blast, at the part it touched, and the others around it the blast. `crit` on events: the player's own hit on a weak spot. No `ap` means it goes through everything. `ap` is not `pierce` (bodies a round flies on through). Shooters who pick their own target ask `getsThrough(ap, e, x, y)` (from where they stand), others `canHurt(ap, e, blast)`, and aim at `softSpot(type)`.
 A jump (`sim/player/jump.js`) lifts the player over what is lower than the feet: `resolveObstacles`, `lineOfSight` take that height as `clear`. Ground machines cannot touch a player above them, but climb at one who stands on something (`ENEMY_AI.climbReach`).
 Upgrades of strikes: `STRIKE_GROWTH` gives each strike one trait, the one it is picked for; job, `ap` and weakness never grow. Levels are `campaign.strikeLevels`.
-The free modes prepare as the story does: their setup is a campaign too (`freeCampaign`, with `FREE_PARTS` to spend), edited on the same screen (`ui/screens/prep.js`).
+The free modes prepare as the story does: their setup is a campaign too (`freeCampaign`, with `FREE_PARTS` to spend), edited on the same screen (`ui/screens/prep.js`). A past night has the same fixed sum (`withFreeParts`) under what was bought for it, and earns nothing (`world.replay`).
 
 What the story's mech can do is data: `world.abilities.has(id)` in the simulation, `hasAbility` / `kitFor` (`core/campaign.js`) in the campaign, never a night number in logic.
 Every area attack goes through `addHazard`, which enforces `FAIRNESS.minTelegraph`.
@@ -170,7 +171,7 @@ so a payload must never have a field called `type` (hence `enemy`, `allyType`, `
   `footstep{x,y,mode,surface,material,height}` `hurt{amount,frac,x,y,friendly,fromX,fromY}` `eject` `embark` `pilotDown` `reinforce{x,y,left}` `reinforceGain{left,n}` `dropRelease{x,y}` `dropBrake{x,y}` `dropLand{x,y,mode,surface}` (the opening drop) `resupplied{x,y}` (stepping into a station) `supplyEnd{x,y,r}`
 - Hits: `hit{x,y,z,owner,enemy,crit,part,bounce,rocket? | wall | ground}` `kill{x,y,id,enemy,radius,owner,crit,source,kx,ky (the knock it died of),burning}` `explosion{x,y,radius,big,source,owner,lift (height above the ground it goes off at: on a base's shield, on a large machine, where a rocket touched; for the eye only, what it does is the same)}`
   `impact{x,y,r,source,lift}`
-- Codes and strikes: `codeKey{dir,step}` `codeOk{id}` `codeFail` `codeCancel` `throw{id,x,y,tx,ty,dirX,dirY,flight}` (where its beacon will land, in `flight` s) `beacon{id,x,y,dirX,dirY}` `pod{id,x,y,big}`
+- Codes and strikes: `codeKey{dir,step}` `codeOk{id}` `codeFail` `codeCancel` `throw{id,x,y,tx,ty,dirX,dirY,flight,late}` (where its beacon will land, in `flight` s; late: s its strike has to wait for the ship) `beacon{id,x,y,dirX,dirY,delay,flight}` `pod{id,x,y,big}`
   `field{id,x,y}` `fieldEnd` `jet{id,pass,x0,y0,x1,y1,dur,lead}` (one for each pass: the way of the middle of its planes, `rowRuns` in `sim/salvo.js` has theirs) `strafe{id,x,y,lift}` `rail{id,x,y}` `emp{id,x,y,r}` `shieldUp{id,x,y,r}` `shieldHit` `sentryShot{id,x,y,aim,kind,spin,town}` `wingUp{id,name,count}` `wingShot{id,x,y,z,aim}` `wingLeave{id,name,kills}` `sentryEnd{x,y,name,kind,kills,town,place,cause 'spent'|'lost'|'replaced'|'left'}`
 - Enemies: `spawn{x,y,enemy}` `telegraph{kind,x,y,r,source,t,enemy (whose it is)}` `enemyShot{x,y,z,enemy}` (mortars add `lob,tx,ty`) `leap{x,y,tx,ty}`
   `fuse{x,y,r,t}` `charge{x,y,enemy,phase}` `summon` `bossArrive{x,y,enemy,spots [[x,y]] (one for each that comes)}` `flank{x,y,n,side}` `burrow{x,y,r,t,phase 'warn'|'emerge',n}`
@@ -243,9 +244,15 @@ Endless CSS animations move only `opacity` and `transform`; `filter`, `box-shado
 Reading the size of an element between style writes forces a layout: `project()` uses the canvas size kept by `resize()`.
 
 **The ship.** 등대 hangs outside the arena and everything called in comes from it. `core/ship.js` is the one place that knows where it is
-(`shipOver(arena)` with its ports) and how things come down (`onWay`, `progress`, `flightTime`; numbers in `config/ship.js`). Effects draw all of it
+(`shipOver(arena)` at first, `world.ship` in a battle, with its ports) and how things come down (`onWay`, `progress`, `flightTime`; numbers in `config/ship.js`). Effects draw all of it
 through `effects/fromship.js`, pod models and sounds use the same helpers. A new strike picks a port and a way there and never falls from
-the empty sky. `ctx.env.ship {fire, charge}` tells the ship's model (`sky/ship.js`) what it is doing. The simulation does not know the ship.
+the empty sky. `ctx.env.ship {now, guns, fire, charge}` tells the ship's model (`sky/ship.js`) what it is doing.
+Its guns fire the salvos that no plane brings, and the railgun. They reach only the bearings of `SHIP.guns.arc`: for a place outside it
+`sim/gunnery.js` swings the ship (`world.ship.swing`) and the beacon counts down that much longer, so that everyone sees and hears the same
+moment. How the turrets turn, which barrel fires and how it recoils is only drawn (`effects/gundeck.js`): a shell keeps the muzzle it left.
+The simulation uses the ship for nothing else.
+It hangs beyond the far plane of the lower qualities, so it is drawn nearer and smaller (`SHIP.look.far`), and what leaves it lies as deep in the picture (`env.ship.drawn`).
+Its model is `models/ship.js` (the hull) from `shipparts.js` (guns, bays, hangar, lamp) and `plating.js` (armour on a dark core).
 Strike planes are the exception to the port: `planFlight` (`core/flight.js`) brings them out of the haze on the ship's side, in on a wide turn onto the
 lane the simulation gives them and off on another; planes and their sound start at `throw` so that there is time for it.
 

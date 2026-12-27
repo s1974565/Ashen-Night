@@ -1,4 +1,6 @@
 // Units and effects without a GPU: building comes in short slices, and a whole battle creates nothing new to compile.
+import { shipLeaves } from '../src/core/opening.js';
+import { restingGuns } from '../src/render/effects/gundeck.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -18,7 +20,7 @@ const DT = 1 / 30, FAR = 1e5;
 function stage(world, quality) {
   const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-FAR, FAR, FAR, -FAR, -FAR, FAR); // sees everything
   const renderer = { getDrawingBufferSize: (v) => v.set(1280, 720) };
-  const ctx = { scene, camera, renderer, env: { ship: { fire: 0, charge: 0 } }, heightAt: (x, y) => heightAt(world.map, x, y), quality: { name: quality, shadows: true } };
+  const ctx = { scene, camera, renderer, env: { ship: { guns: restingGuns(), fire: 0, charge: 0, drawn: { value: { x: 1, y: 1 } }, berth: shipLeaves(0, Infinity, {}) } }, heightAt: (x, y) => heightAt(world.map, x, y), quality: { name: quality, shadows: true } };
   const slices = [], progress = [];
   const run = (steps) => {
     for (;;) {

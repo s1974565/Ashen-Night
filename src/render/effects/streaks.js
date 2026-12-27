@@ -15,10 +15,10 @@ void main() {
 
 /**
  * Per-frame capsule streaks: tracers, bolts, beams, light pillars, shell trails; a zero-length streak is a glow dot.
- * fog: whether the air swallows them (what comes down from the ship shines through it).
+ * fromShip: what comes down from the ship. The air doesn't swallow it, and it lies as deep in the picture as the ship is drawn.
  */
-export function createStreaks(scene, max, uniforms, fog = true) {
-  const mat = new THREE.ShaderMaterial({ uniforms: withFog(uniforms), vertexShader: STREAK_VERT, fragmentShader: CAPSULE_FRAG, fog, ...ADD });
+export function createStreaks(scene, max, uniforms, fromShip = false) {
+  const mat = new THREE.ShaderMaterial({ uniforms: withFog(uniforms), vertexShader: STREAK_VERT, fragmentShader: CAPSULE_FRAG, fog: !fromShip, defines: fromShip ? { FROM_SHIP: '' } : {}, ...ADD });
   const { data, next, begin, end, dispose } = createFrameQuads(scene, max, { aA: 4, aB: 4, aCol: 4 }, mat, STRIP, 5);
   /** Tail (ax,ay,az) → head (bx,by,bz) in three coords, half width w, colour c × intensity k; tail brightness 0..1. */
   function add(ax, ay, az, bx, by, bz, w, c, k, tail = 0) {

@@ -66,7 +66,7 @@ function fireGun(world, p, gun, input, side) {
 
 /** A salvo begins: its rockets leave one after another, those that seek after the machines around the spot the crosshair meets now. */
 export function queueSalvo(world, p, k, input) {
-  p.rocketCd = k.rockets.cooldown;
+  p.rocketCd = world.rocketCooldown;
   p.rocketQueue = world.rocketCount;
   p.rocketTimer = 0;
   const seeks = world.abilities.has('seeker'), spot = seeks && aimRay(world, p, p.aim, input.pitch ?? 0, k.rockets.range);

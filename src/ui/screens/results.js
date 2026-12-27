@@ -96,18 +96,18 @@ export function createResults(kit, calm) {
       });
     },
 
-    /** A night of the story was won. */
-    results(res, missionId) {
+    /** A night of the story was won. replay: it was played again, and its parts are not kept. */
+    results(res, missionId, replay = false) {
       const mission = MISSIONS[missionId], main = outcome(res, mission), words = T.screens.results;
       const time = mission.objective === 'survive' ? [] : [timeRow(res, mission.objective)];
       const ledger = res.parts.filter((p) => p.amount).map((p) => [p.label, parts(p.amount)]);
       return show({
         verdict: verdictOf(main.bad ? 'half' : 'won'),
         place: mission.title,
-        figures: [main, kills(res), { label: words.gained, count: res.salvage, format: parts, look: 'gain' }],
+        figures: [main, kills(res), ...(replay ? [] : [{ label: words.gained, count: res.salvage, format: parts, look: 'gain' }])],
         lists: [
           { title: words.fight, rows: [...time, ...baseRows(res), ...fightRows(res)] },
-          { title: words.ledger, rows: ledger, look: 'gain' },
+          { title: words.ledger, rows: replay ? [] : ledger, look: 'gain' },
         ],
         choices: [[T.screens.next]],
       });

@@ -73,8 +73,8 @@ export function createBeacons(fx, ground) {
 
   /** The pillar over a beacon that has landed, bursting out wide at first, and the ring that fills as its timer runs down. */
   function drawPillar(b, def, c) {
-    const P = B.pillar, g = ground(b.x, b.y), d = distance(b.x, g, b.y), prog = clamp(1 - b.timer / def.delay, 0, 1);
-    const beat = 0.8 + 0.2 * Math.sin(fx.now * (6 + prog * 16)), flare = 1 + P.flare[0] * clamp(1 - (def.delay - b.timer) / P.flare[1], 0, 1);
+    const P = B.pillar, g = ground(b.x, b.y), d = distance(b.x, g, b.y), prog = clamp(1 - b.timer / b.delay, 0, 1);
+    const beat = 0.8 + 0.2 * Math.sin(fx.now * (6 + prog * 16)), flare = 1 + P.flare[0] * clamp(1 - (b.delay - b.timer) / P.flare[1], 0, 1);
     const w = seen(P.width, d, P) * flare, r = markerRadius(d);
     tracers.add(b.x, g + P.height, b.y, b.x, g, b.y, w, c, P.gain * beat, 0);
     tracers.add(b.x, g + P.height * 0.6, b.y, b.x, g, b.y, w * P.core, C.white, P.coreGain * beat, 0);
@@ -123,7 +123,7 @@ export function createBeacons(fx, ground) {
         return;
       }
       drawPillar(b, def, c);
-      if (b.prey) drawReticle(b.prey, c, clamp(1 - b.timer / def.delay, 0, 1));
+      if (b.prey) drawReticle(b.prey, c, clamp(1 - b.timer / b.delay, 0, 1));
     },
     /** It has come down at (x, y): a flash, a shock ring and sparks. */
     land({ x, y }, def, c) {

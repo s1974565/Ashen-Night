@@ -1,4 +1,4 @@
-// The planes of a pass, heard all along their way (core/flight.js): in on their turn, over the battlefield and off again, with their gun run or bombs.
+// The planes of a pass, heard all along their way (core/flight.js): in from the ship, over the battlefield and off again, with their gun run or bombs.
 import { planFlight } from '../../core/flight.js';
 import { clamp, lerp } from '../../core/math.js';
 import { jetRun } from '../../sim/salvo.js';
@@ -12,26 +12,32 @@ const here = {}; // scratch point on a way
 export function createFlyby({ E, S, at, ship, incoming, defOf }) {
   const K = S.strikes, F = K.flyby;
 
-  /** What a plane sounds like where the listener stands, step by step from time `from` of its run to `to`: [[time, gain, pan, cut, rate], ...]. */
+  /**
+   * What a plane sounds like where the listener stands, step by step from time `from` of its run to `to`: [[time, gain, pan, cut, rate], ...].
+   * Where it comes in faster than its own sound, that part is not heard: what it makes later is there first.
+   */
   function heard(way, from, to, start, pitch) {
     const c = S.space.speed, n = Math.ceil((to - from) / F.step);
+    let next = Infinity;
     return Array.from({ length: n + 1 }, (_, k) => {
       const t = lerp(from, to, k / n), { x, y: h, z: y, dx, dy, dz } = way(t, 0, here);
       const s = E.locate(x, y, S.ranges.sky, false, h);
       const rx = x - E.L.x, ry = y - E.L.y, d = Math.hypot(rx, ry, h) || 1, toward = -(dx * rx + dz * ry + dy * h) / d; // closing speed
       return [start + t - from + d / c, s.gain, s.pan, s.cut, pitch * clamp(1 / (1 - toward / c), K.dopplerMin, K.dopplerMax)];
-    });
+    }).reverse().filter(([time]) => time < next && (next = time)).reverse();
   }
 
-  /** The engines of a pass over `run` from time `from` of it to `to`: doppler, propagation delay, pan and air absorption along the way. */
-  function engines(id, run, from, to) {
+  /** The engines of a pass over `run`, whose planes left the ship `out` s before it, from time `from` of it to `to`: doppler, propagation delay, pan and air absorption along the way. */
+  function engines(id, run, out, from, to) {
     const plane = K.planes[id] ?? K.planes.strafe, v = E.voice({ prio: 6, len: to - from + 2, er: 0.6, wet: 1.2 });
     if (!v) return;
     const { src } = E.sample(v, 'jetRoar', v.t, { loop: true, gain: K.jet * plane.gain, rate: plane.rate, dur: to - from + 2 });
     const g = v.spat.gain, p = v.pan.pan, f = v.lp.frequency, r = src.playbackRate;
     let last = 0;
+    const steps = heard(planFlight(run, ship.place(), F.height, out), from, to, v.t, plane.rate);
     g.setValueAtTime(0, v.t);
-    for (const [time, gain, pan, cut, rate] of heard(planFlight(run, ship.place(), F.height), from, to, v.t, plane.rate)) {
+    g.setValueAtTime(0, Math.max(v.t, steps[0][0] - F.fade));
+    for (const [time, gain, pan, cut, rate] of steps) {
       g.linearRampToValueAtTime(gain, time);
       p.linearRampToValueAtTime(pan, time);
       f.linearRampToValueAtTime(cut, time);
@@ -56,12 +62,13 @@ export function createFlyby({ E, S, at, ship, incoming, defOf }) {
 
   return {
     /** A pass of the strike at beacon `ev` begins in `wait` s: its planes come in. */
-    comeIn: (ev, def, wait) => engines(ev.id, jetRun(ev, def), -wait, 0),
+    comeIn: (ev, def, wait) => engines(ev.id, jetRun(ev, def), ev.flight + def.delay, -wait, 0),
     /** A pass has begun. */
     cross(ev) {
       const def = defOf(ev.id);
-      engines(ev.id, ev, 0, ev.dur + F.after);
-      if (def) fire(ev, def);
+      if (!def) return;
+      engines(ev.id, ev, def.delay, 0, ev.dur + F.after);
+      fire(ev, def);
     },
   };
 }

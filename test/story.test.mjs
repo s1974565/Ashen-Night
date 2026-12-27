@@ -8,6 +8,7 @@ import { TABLES } from '../src/text/index.js';
 import { ALLY_CALLOUTS, FREE_PARTS, STRIKES, UPGRADES, WEAPONS } from '../src/config/index.js';
 import { keepNight, nightAgain } from '../src/app/replays.js';
 import { freeCampaign, kitFor, newCampaign, partsSpent, sellAll, unlockAbility, unlockStrike, unlockWeapon } from '../src/core/campaign.js';
+import { CACHE_GAIN, baseReward } from '../src/ui/hud/events/reward.js';
 import { defenceOf, skipTo, skirmishOf } from '../src/app/shortcuts.js';
 
 const json = new Compiler(fs.readFileSync(new URL('../src/text/ko/story.ink', import.meta.url), 'utf8')).Compile().ToJson();
@@ -64,23 +65,37 @@ test('the address shortcuts reach every night and read a free-play place', () =>
   assert.deepEqual([ground, difficulty, loadout.every((id) => STRIKES[id])], [9, 'hard', true]);
 });
 
-test('a night played again has what it was begun with, or what is usual by then', () => {
+test('a night played again has what it was begun with, or what the story gives by then, and always the same parts', () => {
   const before = globalThis.localStorage, held = new Map();
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => held.get(k) ?? null, setItem: (k, v) => held.set(k, v) } });
   try {
     for (let night = 1; night <= 7; night++) {
       const { campaign, mods } = nightAgain(night, json);
-      assert.equal(campaign.salvage > 0, night > 1);
+      assert.equal(campaign.salvage, FREE_PARTS, `night ${night}`);
       assert.equal(typeof mods, 'object');
     }
     const { campaign } = nightAgain(6, json);
     keepNight(6, { ...campaign, salvage: 12, upgrades: { armor: 2 }, storyState: 'long' }, { escort: 3 });
     const again = nightAgain(6, json);
-    assert.deepEqual([again.campaign.salvage, again.campaign.upgrades, again.campaign.storyState, again.mods], [12, { armor: 2 }, null, { escort: 3 }]);
-    assert.notEqual(nightAgain(7, json).campaign.salvage, 12);
+    assert.deepEqual([again.campaign.salvage, again.campaign.upgrades, again.campaign.storyState, again.mods], [FREE_PARTS - 120, { armor: 2 }, null, { escort: 3 }]);
+    assert.equal(nightAgain(7, json).campaign.salvage, FREE_PARTS);
+    // from when every win added its parts: down to the sum, with what was bought as long as that pays for it
+    keepNight(6, { ...again.campaign, salvage: 9000 }, {});
+    assert.deepEqual(nightAgain(6, json).campaign, again.campaign);
+    const all = Object.fromEntries(Object.entries(UPGRADES).map(([id, { costs }]) => [id, costs.length]));
+    const levels = Object.fromEntries(Object.keys(STRIKES).map((id) => [id, 3]));
+    keepNight(6, { ...again.campaign, salvage: 9000, upgrades: all, strikeLevels: levels }, {});
+    const greedy = nightAgain(6, json).campaign;
+    assert.deepEqual([greedy.salvage, partsSpent(greedy), greedy.unlocked], [FREE_PARTS, 0, again.campaign.unlocked]);
   } finally {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: before });
   }
+});
+
+test('parts are told of where they are kept: in the story, not in a night played again', () => {
+  const story = { missionId: 5 }, again = { missionId: 5, replay: true };
+  assert.deepEqual([CACHE_GAIN.salvage(15, again), baseReward({ salvage: 20 }, again)], ['', '']);
+  assert.ok(CACHE_GAIN.salvage(15, story) && baseReward({ salvage: 20 }, story));
 });
 
 test('giving everything back returns all parts and keeps what the story gave', () => {
@@ -91,7 +106,7 @@ test('giving everything back returns all parts and keeps what the story gave', (
   unlockAbility(campaign, 'dash');
   campaign.upgrades.armor = 2;
   campaign.strikeLevels.cluster = 3;
-  const bought = campaign.weapons[1], spent = 45 + WEAPONS[bought].cost + 35 + (35 + 70) + (15 + 25 + 40);
+  const bought = campaign.weapons[1], spent = 45 + WEAPONS[bought].cost + 35 + (50 + 70) + (15 + 25 + 40);
   assert.equal(partsSpent(campaign), spent);
   campaign.salvage = 7;
   sellAll(campaign);

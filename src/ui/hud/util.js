@@ -18,6 +18,8 @@ export const healthLeft = ({ hp, maxHp }) => percentLeft(hp, maxHp);
 
 /** A night of the story, not one of the modes beside it. */
 export const isStoryNight = (w) => Number.isInteger(w.missionId);
+/** Are the parts found here kept? Only in the story itself, not in a night played again. */
+export const keepsParts = (w) => isStoryNight(w) && !w.replay;
 
 /** Angle of (x, y) seen from (px, py), relative to yaw: 0 ahead, + to the right. */
 export const relAngle = (yaw, px, py, x, y) => angleDiff(yaw, angleTo(px, py, x, y));

@@ -56,6 +56,9 @@ export const RING_AGE = `
 // tracers flying straight away from the camera stay well-formed; never thinner than uMinPx (energy kept by vGain).
 export const GLSL_CAPSULE = `
 uniform vec2 uRes; uniform float uFocal; uniform float uNear; uniform float uMinPx;
+#ifdef FROM_SHIP
+uniform vec2 uShip;
+#endif
 varying vec2 vP; varying vec3 vL; varying float vGain;
 void capsule(vec3 wa, vec3 wb, float w) {
   vec3 A = (modelViewMatrix * vec4(wa, 1.0)).xyz;
@@ -77,7 +80,13 @@ void capsule(vec3 wa, vec3 wb, float w) {
   bool head = position.x > 0.5;
   float r = head ? rb : ra;
   vec2 s = (head ? sb + dir * rb : sa - dir * ra) + perp * position.y * r;
-  gl_Position = vec4(s / (0.5 * uRes), min(head ? cb.z / wB : ca.z / wA, 1.0), 1.0); // an end beyond the far plane still shows
+  float depth = head ? cb.z / wB : ca.z / wA;
+#ifdef FROM_SHIP
+  // up there as much nearer as the ship is drawn, so that its hull hides nothing that is in front of it
+  float k = mix(1.0, uShip.y, clamp(length(head ? B : A) / uShip.x * 2.5 - 1.0, 0.0, 1.0));
+  depth += projectionMatrix[3][2] * (1.0 / k - 1.0) / (head ? wB : wA);
+#endif
+  gl_Position = vec4(s / (0.5 * uRes), min(depth, 1.0), 1.0); // an end beyond the far plane still shows
   vP = vec2(head ? L + rb : -ra, position.y * r);
   vL = vec3(L, ra, rb);
   vGain = min(1.0, (pa + pb) / max(ra + rb, 1e-3));

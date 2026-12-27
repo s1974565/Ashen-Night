@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { STRIKES, VISUALS } from '../../config/index.js';
 import { TAU, approach, clamp, smoothstep } from '../../core/math.js';
-import { flightTime, onWay, progress, shipOver } from '../../core/ship.js';
+import { flightTime, onWay, progress } from '../../core/ship.js';
 import { newPose, resetPose } from './pose.js';
 
 const { sentries: SENTRY, sentries: { town: TOWN }, pickups: PICKUP, pods: POD, station: STATION } = VISUALS;
@@ -154,7 +154,7 @@ export function createSupport(batches, heightAt) {
     }
     pose.yaw = 0;
     syncHusks(dt);
-    ship = shipOver(world.arena);
+    ({ ship } = world);
     eachPod(world, pushFalling);
   }
 

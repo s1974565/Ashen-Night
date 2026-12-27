@@ -4,12 +4,11 @@ import { launchStrike, updateCallInput } from '../../../src/sim/calls.js';
 import { spawnBullet } from '../../../src/sim/combat.js';
 import { heightAt } from '../../../src/sim/terrain.js';
 import { emptyInput } from '../../../src/sim/world.js';
-import { shipOver } from '../../../src/core/ship.js';
 import { query, number } from '../../lib/scene.js';
 
 /** Turns the player to the ship: ?up= degrees above its keel, ?side= degrees beside it. */
 export function faceShip({ p, view, world }) {
-  const s = shipOver(world.arena), rad = Math.PI / 180;
+  const s = world.ship, rad = Math.PI / 180;
   view.yaw = Math.atan2(s.z - p.y, s.x - p.x) + number('side', 0) * rad;
   view.pitch = Math.atan2(s.y, Math.hypot(s.x - p.x, s.z - p.y)) + number('up', 0) * rad;
 }

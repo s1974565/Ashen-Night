@@ -2,6 +2,12 @@
 import { norm } from '../../core/math.js';
 import { shipOver } from '../../core/ship.js';
 
+/** A place {x, y, h} in the ship's direction, near enough to be heard from anywhere on the map. */
+export function towardShip({ E, S }, ship) {
+  const dx = ship.x - E.L.x, dy = ship.z - E.L.y, k = S.strikes.ship.far / Math.hypot(dx, dy, ship.y);
+  return { x: E.L.x + dx * k, y: E.L.y + dy * k, h: ship.y * k };
+}
+
 /**
  * @param {{E: object, S: object, at: Function}} ctx engine, SOUND and the voices of the strikes
  */
@@ -9,15 +15,14 @@ export function createShipSounds({ E, S, at }) {
   const K = S.strikes.ship;
   let ship = shipOver({ w: 0, h: 0 }); // the current map's own from the first update on
 
-  /** Calls play(x, y, h) with a place in the ship's direction, near enough to be heard from anywhere on the map. */
   function aloft(play) {
-    const dx = ship.x - E.L.x, dy = ship.z - E.L.y, k = K.far / Math.hypot(dx, dy, ship.y);
-    play(E.L.x + dx * k, E.L.y + dy * k, ship.y * k);
+    const { x, y, h } = towardShip({ E, S }, ship);
+    play(x, y, h);
   }
 
   return {
     /** Every frame. */
-    follow(world) { ship = shipOver(world.arena); },
+    follow(world) { ({ ship } = world); },
 
     /** Where the ship is. */
     place: () => ship,

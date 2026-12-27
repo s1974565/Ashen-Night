@@ -6,14 +6,19 @@
 //   env.wind      THREE.Vector3 wind (units/s, X/Z) for smoke, debris, flags, foliage
 //   env.wet       0..1 rain wetness (props can darken and gloss surfaces)    env.snow  0..1 snow cover on flat tops
 //   env.flash     { light 0..1 scene lightning flash, sky, dir, at (Vector3 strike point) }
-//   env.ship      { fire, charge, berth } 0..1: gun flashes on the ship's belly and its lamp feeding the sunlance (set by the effects);
-//                  berth: the ship with a drop bay at (x, y, z), turned by yaw, as far as k 0..1 says (the opening drop, set by the camera)
+//   env.ship      { now (the ship, core/ship.js), guns (how they lie, effects/gundeck.js), fire, charge, berth, drawn }; fire, charge 0..1: gun flashes on
+//                  the ship's belly and its lamp feeding the sunlance (set by the effects);
+//                  berth: where the ship lets the player go (a drop bay at (x, y, z), turned by yaw) and how it leaves for its place (shipLeaves of
+//                  core/opening.js), set by the camera;
+//                  drawn: uniform, how far away it is and how many times nearer and smaller it is drawn (sky/ship.js)
 //   env.keyDir    THREE.Vector3 toward the key light (sun at dusk, moon otherwise); env.keyColor THREE.Color
 //   env.lights    the lights that carry the look (render/lights.js): { key, hemi, ambient, fill }
 //   env.uniforms  shared shader uniforms { gEnv (x wet, y snow, z rain, w time), gSnowCol, gSkyRefl } (see render/groundglsl.js)
 import * as THREE from 'three';
 import { RENDER } from '../config/index.js';
 import { colorDial, createDawn, dial } from './dawn.js';
+import { shipLeaves } from '../core/opening.js';
+import { restingGuns } from './effects/gundeck.js';
 
 const L = RENDER.light, LT = RENDER.weather.lightning;
 
@@ -24,7 +29,7 @@ export const createEnv = () => ({
   wet: 0,
   snow: 0,
   flash: null,
-  ship: { fire: 0, charge: 0, berth: { x: 0, y: 0, z: 0, yaw: 0, k: 0 } },
+  ship: { now: null, guns: restingGuns(), fire: 0, charge: 0, berth: { x: 0, y: 0, z: 0, yaw: 0, ...shipLeaves(0, Infinity, {}) }, drawn: { value: new THREE.Vector2(1, 1) } },
   keyDir: new THREE.Vector3(...L.moon.dir).normalize(),
   keyColor: new THREE.Color(1, 1, 1),
   uniforms: {

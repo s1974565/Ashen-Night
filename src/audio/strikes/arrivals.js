@@ -95,8 +95,9 @@ export function createArrivals({ E, S, at, ship, flyby, incoming, defOf }) {
       E.sample(v, motifOf(ev.id), v.t + K.beacon.after, { gain: K.beacon.motif, vary: 0 });
     }
     if (!def) return;
-    const T = def.delay, now = E.ac.currentTime;
+    const T = ev.delay, now = E.ac.currentTime;
     if (def.jet) {
+      ship.takeOff(T * 0.5);
       passStarts(def).forEach((after) => later(now + after, () => flyby.comeIn(ev, def, T)));
       return;
     }

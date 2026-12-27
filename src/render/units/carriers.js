@@ -1,7 +1,6 @@
 // The carriers (sim/carriers.js) with what hangs under them.
 import { ALLIES, VISUALS } from '../../config/index.js';
 import { carrierAt, loaded } from '../../core/carrier.js';
-import { shipOver } from '../../core/ship.js';
 import { newPose, resetPose } from './pose.js';
 
 const V = VISUALS.carrier;
@@ -27,5 +26,5 @@ export function createCarriers({ carrier, allies }) {
     load.push(pose);
   }
 
-  return { sync(world) { for (const c of world.carriers) draw(c, shipOver(world.arena)); } };
+  return { sync(world) { for (const c of world.carriers) draw(c, world.ship); } };
 }

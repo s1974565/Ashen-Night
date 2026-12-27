@@ -65,14 +65,23 @@ export function sellAll(campaign) {
     loadout: [...FIRST_LOADOUT], unlocked: campaign.unlocked.filter((id) => !STRIKES[id]?.cost) });
 }
 
+/**
+ * Leave the campaign FREE_PARTS less what it has bought, whatever it had: outside the story parts are a fixed sum that no battle adds to.
+ * More than that pays for is all given back.
+ */
+export function withFreeParts(campaign) {
+  campaign.salvage = FREE_PARTS - partsSpent(campaign);
+  if (campaign.salvage < 0) sellAll(campaign);
+  return campaign;
+}
+
 /** The levels of what has a price, no higher than it goes. */
 const knownLevels = (levels, costsOf) => Object.fromEntries(Object.entries(levels).filter(([id, level]) => costsOf(id) && level > 0)
   .map(([id, level]) => [id, Math.min(Math.floor(level), costsOf(id).length)]));
 
 /**
  * The mech of a free mode: a new campaign's, with FREE_PARTS to spend and the strikes that the story hands out for nothing. `saved`: the last
- * setup, of which everything stays that this version knows; before 0.17.0 its gun and strikes cost nothing and are paid for now. More than
- * the parts pay for is all given back.
+ * setup, of which everything stays that this version knows; before 0.17.0 its gun and strikes cost nothing and are paid for now.
  */
 export function freeCampaign({ weapon, loadout = [], upgrades = {}, strikeLevels = {}, abilities = [], unlocked = loadout, weapons = [weapon], difficulty }, usual) {
   const campaign = newCampaign(DIFFICULTY[difficulty] ? difficulty : usual), given = LOADOUT_STRIKES.filter((id) => !STRIKES[id].cost);
@@ -84,9 +93,7 @@ export function freeCampaign({ weapon, loadout = [], upgrades = {}, strikeLevels
   if (campaign.weapons.includes(weapon)) campaign.weapon = weapon;
   const taken = loadout.filter((id) => campaign.unlocked.includes(id)).slice(0, LOADOUT_SLOTS);
   if (taken.length) campaign.loadout = taken;
-  campaign.salvage = FREE_PARTS - partsSpent(campaign);
-  if (campaign.salvage < 0) sellAll(campaign);
-  return campaign;
+  return withFreeParts(campaign);
 }
 
 /** Does the mech have the ability on that night: bought, or come by itself by then? A free mode has no number and comes after them all. */

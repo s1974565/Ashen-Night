@@ -2,6 +2,7 @@
 // what fires them. Their light is not swallowed by fog (toolkit's `tracers`), so that every weather shows where a strike comes from.
 import { FX, SHIP } from '../../config/index.js';
 import { clamp, lerp } from '../../core/math.js';
+import { createGunDeck } from './gundeck.js';
 import { flightTime, onWay, progress, shipOver } from '../../core/ship.js';
 
 const F = FX.strike.fromShip;
@@ -11,13 +12,19 @@ const a = {}, b = {}; // scratch points on a way
 /** fx: the effect toolkit. Call begin(world) before anything else in a frame. */
 export function createFromShip(fx) {
   const { tracers, camPos } = fx;
-  const live = fx.env.ship; // what the ship itself shows of it, see render/sky/ship.js
+  const live = fx.env.ship, deck = createGunDeck(live.guns); // what the ship itself shows of it, see render/sky/ship.js
   let ship = shipOver({ w: 0, h: 0 }), dt = 0; // the map's own from the first frame on
 
   /** Half width that still shows at (x, y, z): never thinner than `least` radians seen from the camera. */
   const wide = (w, { x, y, z }, least = F.least) => Math.max(w, Math.hypot(x - camPos.x, y - camPos.y, z - camPos.z) * least);
 
-  const port = (name, n) => ship.ports[name][n % ship.ports[name].length];
+  /** How many times nearer and smaller a body at (x, y, z) has to be drawn to lie as deep in the picture as the light around it (FROM_SHIP in glsl.js). */
+  function nearer({ x, y, z }) {
+    const { x: far, y: scale } = live.drawn.value;
+    return lerp(1, scale, clamp((Math.hypot(x - camPos.x, y - camPos.y, z - camPos.z) / far) * 2.5 - 1, 0, 1));
+  }
+
+  const port = (name, n) => (name === 'rail' ? deck.railEnd : ship.ports[name][n % ship.ports[name].length]);
 
   /** Muzzle flash, k 1 → 0: a glow and a tongue of flame along the way out. */
   function flash(from, to, c, k) {
@@ -61,16 +68,18 @@ export function createFromShip(fx) {
 
   return {
     begin(world, step) {
-      ship = shipOver(world.arena);
+      ({ ship } = world);
       dt = step;
+      deck.begin(ship, dt);
       live.fire = Math.max(0, live.fire - dt / F.muzzle.life);
       live.charge = Math.max(0, live.charge - dt / F.lampFade);
     },
-    /** Shell n of a salvo of the strike `id`, or a carrier of it: at (x, y, z) in `left` s. */
-    shell(id, n, x, y, z, left, c) {
+    guns: deck,
+    /** Shell n of the salvo `key` of the strike `id`, or a carrier of it: at (x, y, z) in `left` s. */
+    shell(id, key, n, x, y, z, left, c) {
       const flight = flightTime('shell');
       if (left > flight - F.muzzle.life && left <= flight) live.fire = 1;
-      falling('shell', port('guns', n), x, y, z, left, flight, c, F.salvo[id]);
+      falling('shell', deck.shot(key, n), x, y, z, left, flight, c, F.salvo[id]);
     },
     /** Drop pod n or a canister; `delay`: the strike's, which its flight never exceeds. Returns the point it has reached, or null. */
     drop: (kind, n, x, y, z, left, delay, c) => falling(kind, port('bays', n), x, y, z, left, flightTime(kind, delay), c),
@@ -83,6 +92,7 @@ export function createFromShip(fx) {
     },
     /** The rail gun's slug, there in `left` of its `flight` s: too fast to follow, a bolt with the flash of the muzzle behind it. */
     slug(x, y, z, left, c, { flight, length, width, head, gain, muzzle }) {
+      if (left > flight - dt) deck.railShot();
       const from = port('rail', 0), u = clamp(1 - left / flight, 0, 1), v = Math.max(0, u - length);
       const hx = lerp(from.x, x, u), hy = lerp(from.y, y, u), hz = lerp(from.z, z, u);
       Object.assign(a, { x: hx, y: hy, z: hz });
@@ -94,6 +104,7 @@ export function createFromShip(fx) {
     },
     port,
     wide,
+    nearer,
     /** Where the ship is. */
     place: () => ship,
   };

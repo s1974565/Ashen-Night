@@ -212,6 +212,7 @@ export function createRenderer(canvas, opts = {}) {
     lights.update(w, rig, ctx, weather.flash);
     weather.update(camera, time, dt, lights.beam);
     sceneLook.update(time);
+    ctx.env.ship.now = w.ship;
     sky.update(camera, time, scene.fog, weather.flash);
     content.terrain.update(time, camera.position);
     content.props.update(w, dt, time);

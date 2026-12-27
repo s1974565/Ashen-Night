@@ -46,10 +46,11 @@ Every number of the game is in `src/config/`. Change it and build again.
 | The player | `game.js` | `PLAYER`; the most one hit may take is in `FAIRNESS` |
 | Main guns | `weapons.js` | `WEAPONS` |
 | Strikes and turrets | `strikes.js` | `STRIKES`, upgrades in `STRIKE_GROWTH` and `STRIKE_LEVELS` |
+| The ship: its size, its guns, how far they reach and how fast it swings | `ship.js` | `SHIP.scale`, `SHIP.guns`, `SHIP.swing` |
 | Most allies alive at once | `allies.js` | `ALLY_AI.maxAlive` |
 | Allies, town guns | `allies.js`, `emplacements.js` | `ALLIES`, `MISSION_ALLIES`, `GUN`, `EMPLACEMENTS` |
 | The building of night 2: its health, barricades and guns | `game.js`, `emplacements.js`, `maps.js` | `STRUCTURES`, `STRONGPOINT`, `OBSTACLE_TUNING.wall.styles.barricade` |
-| Prices and rewards | `economy.js`, `missions.js`, `enemies.js`, `sides.js` | `UPGRADES`, `cost`, `reward`, `salvage` |
+| Prices and rewards | `economy.js`, `missions.js`, `enemies.js`, `sides.js` | `UPGRADES`, `KILL_PAY`, `cost`, `reward`, `salvage` |
 | Colours, light, effects, sound | `visuals.js`, `render.js`, `fx.js`, `audio.js` | |
 
 Good to know:

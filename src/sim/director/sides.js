@@ -29,6 +29,7 @@ const PAY = {
   },
   salvage(world, s, r) {
     if (world.endless) return { ...r, amount: 0, name: T.hud.events.points(SIDES[s.kind].score) }; // parts are of no use there: the job's points are its reward
+    if (world.replay) return { ...r, amount: 0, name: '' }; // nor there, and it has no points either
     earn(world, 'sides', r.amount);
   },
   reinforce(world, s, r) { gainReinforcement(world, r.amount); },

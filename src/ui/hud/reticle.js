@@ -1,7 +1,7 @@
 // Crosshair: a thin cockpit reticle with feedback for hits (by how much got through the armour), weak points and kills, a multi-kill
 // count, an arc on the right that shows the rocket salvo recharging and one on the left with the rounds of a gun that has a magazine.
 // Styles live in page.html (.hud-xhair). The DOM is written only while something changes.
-import { HUD, PLAYER, RETICLE } from '../../config/index.js';
+import { HUD, RETICLE } from '../../config/index.js';
 import { lerp } from '../../core/math.js';
 import { T } from '../../text/index.js';
 import { h, createDiff } from '../dom.js';
@@ -79,7 +79,7 @@ export function createReticle() {
       if (v) streak.animate?.([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 160);
     });
     set('streakFade', showStreak && now - s.lastKill > life - 0.4, (v) => streak.classList.toggle('fade', v));
-    updateGauge(p);
+    updateGauge(world);
     updateRounds(world);
   }
 
@@ -96,9 +96,8 @@ export function createReticle() {
     bloom.style.transform = `scale(${lerp(a, b, Math.sqrt(k)).toFixed(3)})`;
   }
 
-  function updateGauge(p) {
-    const cd = PLAYER.mech.rockets.cooldown;
-    const rk = p.mode === 'mech' && p.rocketCd > 0 ? Math.round((1 - p.rocketCd / cd) * 50) * 2 : -1;
+  function updateGauge({ player: p, rocketCooldown }) {
+    const rk = p.mode === 'mech' && p.rocketCd > 0 ? Math.round((1 - p.rocketCd / rocketCooldown) * 50) * 2 : -1;
     set('rk', rk, (v) => {
       el.classList.toggle('rk-on', v >= 0);
       if (v >= 0) rkArc.style.strokeDasharray = `${v} 100`;

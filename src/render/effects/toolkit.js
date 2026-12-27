@@ -34,9 +34,9 @@ function fxQuality(ctx) {
 }
 
 /** Uniform objects shared by reference, so one update per frame reaches every material. */
-const createUniforms = (noise) => ({
+const createUniforms = (noise, env) => ({
   uTime: { value: 0 }, uNoise: { value: noise }, uRes: { value: new THREE.Vector2(1, 1) }, uFocal: { value: 500 },
-  uNear: { value: 2 }, uMinPx: { value: SP.minPx }, uNearFade: { value: new THREE.Vector2(...SP.nearFade) }, uSoft: { value: SP.groundSoft },
+  uNear: { value: 2 }, uMinPx: { value: SP.minPx }, uNearFade: { value: new THREE.Vector2(...SP.nearFade) }, uSoft: { value: SP.groundSoft }, uShip: env.ship.drawn,
 });
 
 const createPalette = () => ({
@@ -53,7 +53,7 @@ export function* buildToolkit(ctx) {
   const noise = yield* buildNoiseTexture();
   yield 0.4;
   // transparent meshes of one renderOrder are sorted by the order they are added in
-  const U = createUniforms(noise);
+  const U = createUniforms(noise, ctx.env);
   const lights = createLights(scene, Q.lights);
   const smokeLight = createSmokeLight(ctx);
   const detail = Q.detail ? { DETAIL: '' } : {};
@@ -66,7 +66,7 @@ export function* buildToolkit(ctx) {
   yield 0.7;
   const ripples = createRipples(scene, Q.ripples, U);
   const streaks = createStreaks(scene, FX.strike.streakMax, U);
-  const tracers = createStreaks(scene, FX.strike.fromShip.max, U, false);
+  const tracers = createStreaks(scene, FX.strike.fromShip.max, U, true);
   const marks = createMarks(scene, FX.strike.markMax, U);
   const decals = createDecals(scene, FX.decal.max, U), splats = createDecals(scene, FX.decal.splats, U); // stains of the swarm apart from blasts
   yield;

@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import { OPENING, RENDER, PLAYER, VISUALS } from '../config/index.js';
 import { clamp, approach, smoothstep, dist } from '../core/math.js';
-import { shipOver } from '../core/ship.js';
 import { valueNoise } from '../core/noise.js';
-import { OPENING_TIME, dropAt, dropHeight } from '../core/opening.js';
+import { OPENING_TIME, dropAt, dropHeight, shipLeaves } from '../core/opening.js';
 
-const MAX_PITCH = 1.5;
+const MAX_PITCH = 1.5, LONG_AGO = 60;
 const C = RENDER.camera, { guns: GUNS, slam: SLAM } = VISUALS.viewModel;
 
 /**
@@ -15,7 +14,8 @@ export function createCameraRig(camera, ctx) {
   const st = {
     eye: PLAYER.eye.mech, bob: 0, recoil: 0, push: 0, trauma: 0, fov: C.fov, dip: 0, kick: 0, land: 0,
     drop: 0, dropAngle: 0, dropX: 0, dropY: 0, override: null, calm: false,
-    opening: null, openT: 0, height: 0, landed: 9, // the opening drop: its clock runs on between the simulation's steps
+    opening: null, openT: 0, height: 0, landed: LONG_AGO, // the opening drop: its clock runs on between the simulation's steps
+    released: 0, // s since the ship let go; it does not hurry when the drop does
   };
   const fall = dropAt(OPENING_TIME, OPENING.height.least, {}), { berth } = ctx.env.ship;
   const base = new THREE.Vector3(), fp = new THREE.Vector3(), orbit = new THREE.Vector3(), look = new THREE.Vector3();
@@ -42,7 +42,8 @@ export function createCameraRig(camera, ctx) {
     }
     st.opening = opening;
     dropAt(opening ? st.openT : OPENING_TIME, st.height || OPENING.height.least, fall);
-    berth.k = opening ? fall.berth : 0;
+    st.released = opening && st.openT < OPENING.hold ? 0 : st.released + dt;
+    shipLeaves(st.released, opening ? -1 : st.landed, berth);
     if (!opening) return;
     const back = OPENING.behind.share * st.height;
     berth.x = p.x - Math.cos(opening.yaw) * back;
@@ -69,7 +70,7 @@ export function createCameraRig(camera, ctx) {
       const p = world.player;
       Object.assign(st, {
         eye: p.mode === 'pilot' ? PLAYER.eye.pilot : PLAYER.eye.mech,
-        recoil: 0, push: 0, trauma: 0, dip: 0, kick: 0, land: 0, drop: 0, opening: null, landed: 9,
+        recoil: 0, push: 0, trauma: 0, dip: 0, kick: 0, land: 0, drop: 0, opening: null, landed: LONG_AGO,
       });
     },
     override(pose) { st.override = pose; },
@@ -162,7 +163,7 @@ export function createCameraRig(camera, ctx) {
 
       // while a new mech falls: from behind its landing spot, with the ship it comes from above
       if (world.respawn) {
-        const { x, y, t: left, total } = world.respawn, ship = shipOver(world.arena);
+        const { x, y, t: left, total } = world.respawn, { ship } = world;
         Object.assign(st, { dropX: x, dropY: y, dropAngle: Math.atan2(y - ship.z, x - ship.x) + C.drop.spin * (total / 2 - left) });
       }
       st.drop += ((p.mode === 'dropping' && !world.opening ? 1 : 0) - st.drop) * approach(C.drop.blendRate, dt);

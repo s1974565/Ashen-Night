@@ -1,81 +1,86 @@
-// The way of the planes of a strike: in on a wide turn, straight and level along their lane, off on a climbing turn. The simulation knows
-// only the lane (sim/salvo.js); what draws the planes and what sounds them take the rest from here. Points as in core/ship.js.
+// The way of the planes of a strike: out of the ship's hangar, round onto their lane, straight and level along it, round again and back into the
+// hangar. The simulation knows only the lane (sim/salvo.js); what draws the planes and what sounds them take the rest from here. Points as in core/ship.js.
 import { SHIP } from '../config/ship.js';
 import { hermite } from './curve.js';
 import { angleDiff, clamp, lerp, smoothstep } from './math.js';
+import { fromHangar, toHangar } from './ship.js';
 
 const A = SHIP.aircraft;
-const STEP = 1 / 20; // s between two points of a way
+const STEP = 1 / 40; // s between two points of a turn
+const LOOK = 1 / 60; // s ahead at which a way's turning is measured
 
 /** rad/s of a turn, t s after it begins: rolled into and out of over A.roll s. */
 const turnRate = ({ rate, lasts }, t) => rate * smoothstep(0, A.roll, t) * (1 - smoothstep(lasts, lasts + A.roll, t));
 
-/** The turn that takes a plane at (x, z) from `heading` toward the ship. */
-function turnToShip(ship, x, z, heading, speed) {
-  const off = angleDiff(heading, Math.atan2(ship.z - z, ship.x - x)), side = off < 0 ? -1 : 1, rate = speed / A.radius;
-  return { rate: side * rate, lasts: clamp(Math.abs(off), ...A.sweep) / rate };
-}
-
-/** Makes the climb of a leg from height y as steep as it takes to stay clear of the mountains below it. */
-function overMountains(pieces, y, ground) {
-  const [usual, steepest] = A.climb;
-  const need = pieces.reduce((most, p) => (p.y1 > y ? Math.max(most, (ground(p.x1, p.z1) + A.clear - y) / (p.y1 - y)) : most), 1);
-  const k = Math.min(need, steepest / usual);
-  for (const p of pieces) Object.assign(p, { y0: lerp(y, p.y0, k), y1: lerp(y, p.y1, k), vy0: p.vy0 * k, vy1: p.vy1 * k });
-  return pieces;
-}
-
-/** The way from an end of the lane outward for `seconds`, as pieces of STEP s: faster, higher and round into its turn, all of it gradually. */
-function leg(x, y, z, heading, speed, turn, seconds) {
-  const point = { x, y, z };
+/**
+ * The turn from an end of the lane, at (x, y, z) in the direction `heading` away from it, toward the hangar: faster and round, and up to the
+ * slope at which the ship is seen, all of it gradually. { rate, lasts, time, pieces of STEP s, end (as a place on a way: core/ship.js) }.
+ */
+function turnToShip(ship, x, y, z, heading, speed) {
+  const [door] = ship.ports.hangar, off = angleDiff(heading, Math.atan2(door.z - z, door.x - x)), lasts = Math.max(Math.abs(off) / A.rate, A.roll);
+  const turn = { rate: off / lasts, lasts, time: Math.ceil((lasts + A.roll) / STEP) * STEP, pieces: [], end: null };
+  const slope = (door.y - y) / Math.hypot(door.x - x, door.z - z), point = { x, y, z };
   const knot = (t) => {
     const v = speed * lerp(1, A.haste, smoothstep(0, A.gather, t));
-    return { ...point, vx: Math.cos(heading) * v, vy: v * A.climb[0] * smoothstep(0, A.pull, t), vz: Math.sin(heading) * v };
+    return { ...point, dx: Math.cos(heading) * v, dy: v * slope * smoothstep(0, turn.time, t), dz: Math.sin(heading) * v };
   };
   let a = knot(0);
-  return Array.from({ length: Math.ceil(seconds / STEP) }, (_, i) => {
-    const t = i * STEP;
+  for (let t = 0; t < turn.time - STEP / 2; t += STEP) {
     heading += turnRate(turn, t + STEP / 2) * STEP;
     const next = knot(t + STEP);
-    for (const c of ['x', 'y', 'z']) point[c] += ((a[`v${c}`] + next[`v${c}`]) / 2) * STEP;
-    const b = Object.assign(next, point), piece = {
-      x0: a.x, y0: a.y, z0: a.z, vx0: a.vx, vy0: a.vy, vz0: a.vz, x1: b.x, y1: b.y, z1: b.z, vx1: b.vx, vy1: b.vy, vz1: b.vz, T: STEP };
+    for (const c of ['x', 'y', 'z']) point[c] += ((a[`d${c}`] + next[`d${c}`]) / 2) * STEP;
+    const b = Object.assign(next, point);
+    turn.pieces.push({ x0: a.x, y0: a.y, z0: a.z, vx0: a.dx, vy0: a.dy, vz0: a.dz, x1: b.x, y1: b.y, z1: b.z, vx1: b.dx, vy1: b.dy, vz1: b.dz, T: STEP });
     a = b;
-    return piece;
-  });
+  }
+  turn.end = a;
+  return turn;
 }
 
-/**
- * The way of the planes of one pass, whose middle flies `run` (jetRun of the sim) at the height `y`. They come from the ship and go back to
- * it. Returns at(t, side, out): the place, t s after the run began (< 0: before it), of the plane
- * `side` to the right of the middle, with its velocity (dx, dy, dz), how fast it turns (turn, rad/s) and its bank (radians, > 0 to the right).
- * ground(x, z): the height of the land, for those who see it.
- */
-export function planFlight({ x0, y0, x1, y1, dur }, ship, y, ground = () => -Infinity) {
-  const vx = (x1 - x0) / dur, vz = (y1 - y0) / dur, speed = Math.hypot(vx, vz), heading = Math.atan2(vz, vx);
-  const back = heading + Math.PI; // the way in is made from the lane backward
-  const turnIn = turnToShip(ship, x0, y0, back, speed), turnOut = turnToShip(ship, x1, y1, heading, speed);
-  const wayIn = overMountains(leg(x0, y, y0, back, speed, turnIn, A.seen.before), y, ground);
-  const wayOut = overMountains(leg(x1, y, y1, heading, speed, turnOut, A.seen.after), y, ground);
+const ahead = {}; // scratch
 
-  /** On a leg, t s from the lane; sense: -1 on the way in, against its direction. */
-  function onLeg(pieces, turn, t, sense, out) {
-    const i = Math.min(pieces.length - 1, Math.floor(t / STEP));
-    hermite(pieces[i], Math.min(1, t / STEP - i), out);
-    out.dx *= sense; out.dy *= sense; out.dz *= sense;
-    out.turn = sense * turnRate(turn, t);
+/**
+ * The way of the planes of one pass, whose middle flies `run` (jetRun of the sim) at the height `y`; they leave the hangar `out` s before the run
+ * begins and are back in it SHIP.aircraft.home s after its end, wherever the ship has sailed by then. Returns at(t, side, at): the place, t s after
+ * the run began (< 0: before it), of the plane `side` to the right of the middle, with its velocity (dx, dy, dz), how fast it turns (turn, rad/s)
+ * and its bank (radians, > 0 to the right).
+ */
+export function planFlight({ x0, y0, x1, y1, dur }, ship, y, out) {
+  const vx = (x1 - x0) / dur, vz = (y1 - y0) / dur, speed = Math.hypot(vx, vz), heading = Math.atan2(vz, vx), door = { ...ship.ports.hangar[0] };
+  const turnIn = turnToShip(ship, x0, y, y0, heading + Math.PI, speed), turnOut = turnToShip(ship, x1, y, y1, heading, speed); // the one in is made from the lane backward
+  const { end } = turnIn, wayIn = fromHangar(ship, { ...end, dx: -end.dx, dy: -end.dy, dz: -end.dz }, Math.max(out - turnIn.time, STEP), {});
+  const wayHome = toHangar(ship, turnOut.end, A.home - turnOut.time, {});
+
+  /** On a turn, t s from the lane; sense: -1 on the way in, against its direction. */
+  function onTurn(turn, t, sense, at) {
+    const i = Math.min(turn.pieces.length - 1, Math.floor(t / STEP));
+    hermite(turn.pieces[i], Math.min(1, t / STEP - i), at);
+    at.dx *= sense; at.dy *= sense; at.dz *= sense;
+    at.turn = sense * turnRate(turn, t);
   }
 
-  return function at(t, side, out) {
-    if (t < 0) onLeg(wayIn, turnIn, -t, -1, out);
-    else if (t > dur) onLeg(wayOut, turnOut, t - dur, 1, out);
-    else Object.assign(out, { x: x0 + vx * t, y, z: y0 + vz * t, dx: vx, dy: 0, dz: vz, turn: 0 });
-    const v = Math.hypot(out.dx, out.dz), k = 1 - (side * out.turn) / v; // on the inside of a turn slower, on the outside faster
-    out.x -= (out.dz / v) * side;
-    out.z += (out.dx / v) * side;
-    out.dx *= k;
-    out.dz *= k;
-    out.bank = (out.turn * A.radius * A.maxBank) / speed;
-    return out;
+  /** On a way between a turn and the hangar, `t` s from the turn. Returns how far it is on it: 0 at the turn, 1 at the hangar. */
+  function onWay(way, t, sense, at) {
+    const far = clamp(t / way.T, 0, 1), u = sense > 0 ? far : 1 - far, [now] = ship.ports.hangar, aboard = smoothstep(0, 1, far);
+    hermite(way, Math.min(1, u + LOOK / way.T), ahead);
+    hermite(way, u, at);
+    at.turn = clamp(angleDiff(Math.atan2(at.dz, at.dx), Math.atan2(ahead.dz, ahead.dx)) / LOOK, -A.rate, A.rate) * smoothstep(0, A.roll, t);
+    at.x += (now.x - door.x) * aboard; at.y += (now.y - door.y) * aboard; at.z += (now.z - door.z) * aboard;
+    return aboard;
+  }
+
+  return (t, side, at) => {
+    const off = t < 0 ? -t : t - dur, sense = t < 0 ? -1 : 1, turn = t < 0 ? turnIn : turnOut;
+    let apart = side; // they come out of the hangar one behind another and spread out on their way
+    if (off <= 0) Object.assign(at, { x: x0 + vx * t, y, z: y0 + vz * t, dx: vx, dy: 0, dz: vz, turn: 0 });
+    else if (off < turn.time) onTurn(turn, off, sense, at);
+    else apart *= 1 - onWay(t < 0 ? wayIn : wayHome, off - turn.time, sense, at);
+    const v = Math.hypot(at.dx, at.dz) || 1, k = 1 - (apart * at.turn) / v; // on the inside of a turn slower, on the outside faster
+    at.x -= (at.dz / v) * apart;
+    at.z += (at.dx / v) * apart;
+    at.dx *= k;
+    at.dz *= k;
+    at.bank = (at.turn / A.rate) * A.maxBank;
+    return at;
   };
 }

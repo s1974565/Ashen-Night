@@ -1,7 +1,7 @@
 // The flying escorts (sim/wing.js): on their way from the ship, around the player and back.
 import { STRIKE_RULES, VISUALS } from '../../config/index.js';
 import { TAU, angleDiff, approach, clamp, smoothstep } from '../../core/math.js';
-import { escortAt, shipOver } from '../../core/ship.js';
+import { escortAt } from '../../core/ship.js';
 import { newPose, resetPose } from './pose.js';
 
 const V = VISUALS.escorts, { arrive: ARRIVE } = STRIKE_RULES.wing;
@@ -37,7 +37,7 @@ export function createEscorts(batch) {
   return {
     sync(world, time, dt) {
       if (!world.wings.length) return;
-      const ship = shipOver(world.arena);
+      const { ship } = world;
       for (const wing of world.wings) for (const c of wing.craft) draw(ship, c, time, dt);
     },
   };

@@ -1,5 +1,5 @@
 // Who loses how much: enemies, the player (with the fairness caps), allies and structures, and what their end sets off.
-import { ENEMIES, FAIRNESS, GIANT, PLAYER } from '../../config/index.js';
+import { ENEMIES, FAIRNESS, GIANT, KILL_PAY, PLAYER } from '../../config/index.js';
 import { dist2, norm } from '../../core/math.js';
 import { earn } from '../salvage.js';
 import { armorOf, penetration } from './armor.js';
@@ -36,7 +36,8 @@ export function killEnemy(world, e, owner = 'strike', crit = false, from = undef
   if (ENEMIES[e.type].boss) world.stats.bosses++;
   if (from) from.kills++;
   const def = ENEMIES[e.type];
-  earn(world, e.type === GIANT.enemy ? 'giant' : 'kills', def.salvage * e.worth);
+  if (e.type === GIANT.enemy) earn(world, 'giant', def.salvage * e.worth);
+  else earn(world, 'kills', def.salvage * e.worth * KILL_PAY);
   const p = world.player;
   if (p.mode === 'pilot') p.recall = Math.min(1, p.recall + (PLAYER.mechRecall.perKill * e.worth) / world.recallTime);
   fellEnemy(world, e, owner, crit, from);

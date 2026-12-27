@@ -106,6 +106,7 @@ async function playMission(id) {
   const left = await playNight(id, missionModsFromStory(id, story), {
     keep: save,
     onWon(result) { // before the results: a page closed on them has still won the night
+      campaign.salvage += result.salvage;
       applyMissionResult(id, story, result);
       campaign.pendingMission = null;
       save();
@@ -115,7 +116,7 @@ async function playMission(id) {
   return !left;
 }
 
-/** Any night once more, from the title. Neither the story nor its save hears of it. */
+/** Any night once more, from the title. Neither the story nor its save hears of it, and it earns no parts. */
 async function runReplay() {
   story = null; // the settings of the pause would save it with this mech
   let setup = {};
@@ -123,7 +124,7 @@ async function runReplay() {
     const { night, difficulty } = setup, again = nightAgain(night, stories[language]);
     campaign = { ...again.campaign, difficulty };
     const keep = () => keepNight(night, campaign, again.mods);
-    const left = await playNight(night, again.mods, { keep, onWon: keep, onBack: true });
+    const left = await playNight(night, again.mods, { keep, replay: true });
     setup.difficulty = campaign.difficulty; // it may have been changed on the way
     campaign = null;
     if (left === 'title') return;
@@ -132,23 +133,23 @@ async function runReplay() {
 
 /**
  * Prepare and play a night with the campaign's mech until it is won, then show the results. how: {keep() stores the campaign when it
- * changed, onWon(result), onBack: may the preparation be left}. Resolves null when won, else how the player left: 'back' or 'title'.
+ * changed, onWon(result), replay: a past night, whose preparation may be left}. Resolves null when won, else how the player left:
+ * 'back' or 'title'.
  */
-async function playNight(id, mods, { keep, onWon, onBack = false }) {
+async function playNight(id, mods, { keep, onWon, replay = false }) {
   const { title, brief } = MISSIONS[id];
   for (;;) {
     // fresh each attempt: the last one may lie in ruins
     const mapJob = inBackground(buildMissionMap(id, { seed: campaign.seed, mods }), LOADING.idleBudget);
-    if (await screens.prep(campaign, id, describeMods(mods), mapJob.done, onBack) === 'back') {
+    if (await screens.prep(campaign, id, describeMods(mods), mapJob.done, replay) === 'back') {
       mapJob.stop();
       return 'back';
     }
     keepNight(id, campaign, mods);
-    const out = await missions.run(id, { ...kitFor(campaign, id), mods }, { mapJob, info: { title, brief } });
+    const out = await missions.run(id, { ...kitFor(campaign, id), mods, replay }, { mapJob, info: { title, brief } });
     if (out.status === 'won') {
-      campaign.salvage += out.result.salvage;
-      onWon(out.result);
-      await screens.results(out.result, id);
+      onWon?.(out.result);
+      await screens.results(out.result, id, replay);
       return null;
     }
     if (out.status === 'title') return 'title';

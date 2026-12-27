@@ -81,15 +81,24 @@ export const loft = (sections) => () => {
   return g;
 };
 
+/** A body turned about the Y axis from an outline of [radius, y], closed or open, with flat facets. */
+export const lathe = (outline, seg) => () => {
+  const g = new THREE.LatheGeometry(outline.map(([r, y]) => new THREE.Vector2(r, y)), seg).toNonIndexed();
+  g.computeVertexNormals();
+  return g;
+};
+
 /** Lists n parts in a ring: fn(angle, i), the first at angle `from`. */
 export const around = (n, fn, from = 0) => { for (let i = 0; i < n; i++) fn(from + (i / n) * PI * 2, i); };
 
 /**
  * The joint a part hangs on: aLeg = (phase, weight, mode, k) and the pivot; `seg` and `wing` vary the weight per vertex. k is how far
  * the joint goes: radians for heads, jaws and gates, a share for sacs, for a leg how high it rears (model units, giants only).
+ * ship: what of 등대 moves or lights up, as models/ship.js has it.
  * A swaying tail or segment moves sideways by its weight × the leg sweep. No pivot: the middle of the part, about which a wreck breaks up.
  */
 function jointOf(o) {
+  if (o.ship) return { leg: o.ship, pivot: ORIGIN };
   if (o.leg) return { leg: [o.leg.phase, o.leg.w ?? 1, MODE.leg, o.leg.raise || 0], pivot: o.leg.hip, seg: o.leg.seg };
   if (o.wing) return { leg: [o.wing.phase, 0, MODE.wing, 1], pivot: ORIGIN, wing: o.wing };
   if (o.torso) return { leg: [0, o.torso.recoil || 0, MODE.torso, o.torso.cradle ? 1 : 0], pivot: o.torso.cradle || o.pivot || o.at || ORIGIN };

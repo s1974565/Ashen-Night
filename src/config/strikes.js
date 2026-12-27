@@ -10,7 +10,7 @@
 // Salvo kinds (barrage, carpet, strafe, airstrike, fire; planned in sim/salvo.js) drop `count` impacts, one every `interval` s. Two sorts:
 // - All that falls from the ship covers the circle `spread` around the beacon.
 // - What aircraft fly in to deliver (`jet`) runs from the beacon ahead along the throw, `length` far. jet: { lead: from how far before the beacon
-//   they fly straight, past: how far beyond the lane they still do, craft: which plane (FX.strike.jet.craft) }. rows: { n, gap, lag }: so many planes side by side, `gap` units apart, each dropping
+//   they fly straight, past: how far beyond the lane they still do, craft: which plane (FX.strike.jet.craft) }. Their `delay` is most of the way in from the ship. rows: { n, gap, lag }: so many planes side by side, `gap` units apart, each dropping
 //   `count` in a row of its own; every rank out from the middle comes `lag` s later (all ranks within one `interval`). width: how far a plane
 //   scatters to the sides.
 // stray: how far an impact strays from its place along the lane (steps); in a circle without it they fall anywhere, with it from the middle outward.
@@ -33,9 +33,9 @@ export const STRIKES = worded({
   // ---- sweep: many small machines at once; the wider, the longer the wait
   strafe: {
     job: 'sweep', color: '#ffe81a', code: ['R', 'R', 'D'],
-    cooldown: 30, delay: 0.6, kind: 'strafe', count: 24, passes: { n: 3, gap: 0.55 }, length: 1100, width: 280, interval: 0.041, stray: 0.8,
+    cooldown: 30, delay: 3, kind: 'strafe', count: 24, passes: { n: 3, gap: 0.55 }, length: 1100, width: 280, interval: 0.041, stray: 0.8,
     // ap: light shells only (levels 0 and 1), which a run clears on any difficulty; off all others it bounces
-    damage: 110, ap: 2, splash: 100, friendlyFrac: 0.05, jet: { lead: 1300, past: 450, craft: 'fighter' }, unlocked: true,
+    damage: 110, ap: 2, splash: 100, friendlyFrac: 0.05, jet: { lead: 900, past: 450, craft: 'fighter' }, unlocked: true,
   },
   cluster: {
     job: 'sweep', color: '#5cff1f', code: ['D', 'R', 'R', 'U'],
@@ -68,8 +68,8 @@ export const STRIKES = worded({
   // ---- hunt: few targets, thick armour
   airstrike: {
     job: 'hunt', color: '#a640ff', code: ['U', 'R', 'D', 'D'],
-    cooldown: 65, delay: 1.2, kind: 'airstrike', count: 7, rows: { n: 2, gap: 150, lag: 0.06 }, length: 900, interval: 0.17, stray: 0.2,
-    damage: 1400, ap: 7, splash: 190, friendlyFrac: 0.08, jet: { lead: 1100, past: 450, craft: 'bomber' }, unlocked: false, cost: 60,
+    cooldown: 65, delay: 3.4, kind: 'airstrike', count: 7, rows: { n: 2, gap: 150, lag: 0.06 }, length: 900, interval: 0.17, stray: 0.2,
+    damage: 1400, ap: 7, splash: 190, friendlyFrac: 0.08, jet: { lead: 1000, past: 450, craft: 'bomber' }, unlocked: false, cost: 60,
   },
   railgun: {
     job: 'hunt', color: '#cff6ff', code: ['R', 'U', 'D', 'D', 'R'],

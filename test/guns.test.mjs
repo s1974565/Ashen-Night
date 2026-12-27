@@ -66,6 +66,16 @@ test('rockets leave the way the crosshair looks, up and down too', () => {
   }
 });
 
+test('rockets reload in the time their upgrades leave', () => {
+  const input = Object.assign(emptyInput(), { alt: true });
+  const waits = [0, 1, 2, 3].map((rockets) => {
+    const world = createWorld(2, { seed: 3, upgrades: { rockets } });
+    stepWorld(world, Object.assign(input, { ax: world.player.x, ay: world.player.y - 500 }), DT);
+    return world.player.rocketCd;
+  });
+  assert.deepEqual(waits, [8, 7, 6, 4]);
+});
+
 /** What one shot, flying level at a share `frac` of its height, takes off the front of a machine that stands still. */
 function lost(type, shot, frac) {
   const world = createWorld(1, { seed: 9, loadout: [], giant: false }), { x, y } = world.player, { height, radius } = ENEMIES[type];

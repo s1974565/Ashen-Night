@@ -33,6 +33,7 @@ export default {
     armor: { name: 'Armor plating', desc: 'Max armor +15%' },
     cannon: { name: 'New barrel', desc: 'Main gun damage +15%' },
     uplink: { name: 'Orbital link', desc: 'Strike cooldown -6%' },
+    rockets: { name: 'Fast rocket loader', desc: (now, next) => `Shoulder rockets reload in ${next ? `${now} s → ${next} s` : `${now} s`}` },
     pilot: { name: 'Escape kit', desc: 'Pilot health +25%, mech recall -15%' },
     walls: { name: 'Village walls', desc: 'Protected buildings +25% health' },
   },

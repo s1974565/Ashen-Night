@@ -1,6 +1,7 @@
 // Preparation before a night or a battle of the free modes: the main gun and strikes to take along, a look at the ground, and what parts buy.
 import { ABILITIES, LOADOUT_SLOTS, MISSIONS, STRIKES, STRIKE_LEVELS, UPGRADES, WEAPONS } from '../../config/index.js';
 import { SKIRMISH_UI } from '../../config/ui.js';
+import { rocketReload } from '../../core/arsenal.js';
 import { LOADOUT_STRIKES, partsSpent, sellAll, unlockAbility, unlockStrike, unlockWeapon } from '../../core/campaign.js';
 import { T } from '../../text/index.js';
 import { h } from '../dom.js';
@@ -59,7 +60,7 @@ const ask = ({ click, menu, button }, campaign, missionId, modLines, map = null,
 
   function upgradeCard([id, { name, desc, costs }]) {
     const level = campaign.upgrades[id] || 0;
-    return card({ name, tags: [pill(`${level}/${costs.length}`)], desc, ...nextLevel(campaign.upgrades, id, costs) });
+    return card({ name, tags: [pill(`${level}/${costs.length}`)], desc: id === 'rockets' ? desc(rocketReload(level), rocketReload(level + 1)) : desc, ...nextLevel(campaign.upgrades, id, costs) });
   }
 
   /** The button that gives everything bought back. */

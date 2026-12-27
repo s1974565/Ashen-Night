@@ -1,133 +1,110 @@
-// 등대, the watch ship over the battlefield: a long keel hung under a ring, with a banded lighthouse tower through its middle, guns
-// and drop bays on the belly and a hangar at the stern. Ship space as in config/ship.js; the ports there are the ends of the barrels.
+// 등대, the watch ship over the battlefield: a long arrowhead of a hull with a knife edge, a second prow under it that holds the guns, and a
+// raked mast at the stern with the lamp that gives the ship its name in its fork. Ship space as in config/ship.js; what moves or lights up is
+// marked by `ship` (aShip, see render/sky/ship.js).
 import { SHIP } from '../../config/index.js';
-import { around, ball, box, collect, cyl, dome, ring } from './kit.js';
+import { box, collect, slab } from './kit.js';
+import { armour, body, clad, frameAt } from './plating.js';
+import { ROOMS, WORKS, listBays, listHangar, listLamp, listRail, listSlot, listTurrets } from './shipparts.js';
 
-const PI = Math.PI;
-const BOW = [0, 0, -PI / 2], FLAT = [PI / 2, 0, 0]; // cylinders with their top toward the bow; rings lying level
-const { ports: PORTS, look: { palette, gain } } = SHIP;
+const PI = Math.PI, { lamp: [[X, LANTERN]], bays: BAYS, hangar: [HANGAR] } = SHIP.ports;
+// Frames from bow to stern: [x, [top, edge above, edge below, belly]], each [y, z].
+const BLADE = [
+  [1060, [[10, 2], [3, 9], [-5, 9], [-16, 2]]],
+  [820, [[36, 20], [11, 66], [-3, 66], [-32, 32]]],
+  [640, [[46, 28], [15, 100], [1, 100], [-38, 54]]],
+  [140, [[62, 40], [20, 158], [4, 158], [-46, 88]]],
+  [-430, [[84, 60], [26, 250], [6, 250], [-62, 140]]],
+  [-640, [[88, 62], [26, 236], [6, 236], [-62, 136]]],
+  [-800, [[70, 50], [22, 170], [4, 170], [-44, 100]]],
+];
+const JAW = [
+  [760, [[-34, 4], [-66, 14], [-92, 3]]],
+  [440, [[-38, 40], [-84, 66], [-124, 36]]],
+  [-60, [[-44, 74], [-92, 100], [-138, 58]]],
+  [-520, [[-50, 80], [-92, 104], [-120, 62]]],
+  [-660, [[-40, 60], [-76, 76], [-92, 40]]],
+];
 
-const TOWER = { x: PORTS.lamp[0][0], foot: 30, top: 600, r: [60, 27] };
-const RING = { y: 245, r: 372, tube: 25, rooms: 12, spokes: 6 };
-const LANTERN = PORTS.lamp[0][1];
-
-const towerRadius = (y) => TOWER.r[0] + ((y - TOWER.foot) / (TOWER.top - TOWER.foot)) * (TOWER.r[1] - TOWER.r[0]);
-
-/** Spine of the ship from stern to bow, with frames, tanks on the far flank, a sensor mast and antennas. */
-function listKeel(k) {
-  k.body(cyl(46, 46, 940, 8), { at: [30, 0, 0], rot: BOW, scale: [1, 1, 1.15] });
-  k.body(cyl(13, 46, 300, 8), { at: [650, 0, 0], rot: BOW, scale: [1, 1, 1.15] });
-  k.body(cyl(46, 30, 180, 8), { at: [-530, 0, 0], rot: BOW, scale: [1, 1, 1.15], m: 'dark' });
-  k.body(box(1080, 26, 34), { at: [20, 50, 0], m: 'plate' });
-  k.body(box(620, 16, 66), { at: [190, 62, 0], m: 'dark' });
-  for (let x = -420; x <= 500; x += 92) k.body(cyl(53, 53, 12, 8), { at: [x, 0, 0], rot: BOW, scale: [1, 1, 1.15], m: 'plate' });
-  for (let i = 0; i < 5; i++) k.body(cyl(27, 27, 96, 8), { at: [-60 + i * 108, 26, -72], rot: BOW, m: i % 2 ? 'white' : 'steel' });
-  k.strut('body', [775, 0, 0], [1010, -14, 0], 7, { m: 'steel', taper: 0.3 });
-  k.strut('body', [690, 4, 0], [842, 152, 0], 5, { m: 'steel', taper: 0.4 });
-  k.strut('body', [640, -20, 0], [604, -262, 0], 8, { m: 'steel', taper: 0.5 });
-  k.body(cyl(30, 12, 22, 8), { at: [604, -266, 0], m: 'white' }); // the sensor dish looking down
-  for (let i = 0; i < 3; i++) k.body(box(118, 172, 6), { at: [-430 - i * 74, 128, -10 + i * 10], rot: [0.1, 0, -0.42], m: 'dark' }); // radiators
-}
-
-/** The lighthouse: a white tower with two red bands, a gallery and the glazed lantern. */
-function listTower(k) {
-  const { x, foot, top } = TOWER, bands = 6, h = (top - foot) / bands;
-  for (let i = 0; i < bands; i++) {
-    const y = foot + i * h;
-    k.body(cyl(towerRadius(y + h), towerRadius(y), h, 12), { at: [x, y + h / 2, 0], m: i === 2 || i === 4 ? 'red' : 'white' });
+/** The hull: two bodies of dark machinery under plates of armour, with gaps where it shows. */
+function listHull(k) {
+  const tone = (a, b) => (n) => (n % 3 === 1 ? b : a);
+  clad(k, BLADE, { ship: WORKS, cuts: [1050, 830, 520, 330, 120, -20, -210, -420, -640, -790], plate: { lift: 7, gap: 3, bevel: 7 },
+    faces: [tone('plate', 'white'), null, (n) => (n === 4 ? null : n === 7 ? 'plate' : 'hull')] });
+  clad(k, JAW, { ship: WORKS, cuts: [745, 450, 240, -180, -400, -520, -650], plate: { lift: 6, gap: 3, bevel: 6 },
+    faces: [(n) => (n === 2 ? null : 'hull'), (n) => (n === 2 ? 'plate' : 'hull')] });
+  // the lit deck along the knife edge
+  for (const [x0, x1] of [[560, 130], [60, -200], [-230, -520]]) {
+    const a = frameAt(BLADE, x0), b = frameAt(BLADE, x1), at = (x, o, y, by) => [x, y, o[1][1] + by];
+    k.mirror((s) => k.body(body([[x0, a], [x1, b]].map(([x, o]) => [at(x, o, 19, 2), at(x, o, 6, 2), at(x, o, 6, -16), at(x, o, 19, -16)].map(([px, y, z]) => [px, y, z * s]))), { m: 'dark', ship: ROOMS }));
   }
-  k.body(cyl(86, 104, 40, 10), { at: [x, 60, 0], m: 'plate' });
-  k.body(cyl(56, 34, 18, 12), { at: [x, top + 6, 0], m: 'dark' });
-  k.body(cyl(58, 58, 5, 12), { at: [x, top + 34, 0], m: 'steel' });
-  k.glow(cyl(26, 26, 66, 12), { at: [x, LANTERN, 0], c: 'lamp' });
-  around(6, (a) => k.body(box(5, 74, 5), { at: [x + Math.cos(a) * 34, LANTERN, Math.sin(a) * 34], m: 'dark' }));
-  k.body(dome(46, 12, 3), { at: [x, LANTERN + 36, 0], scale: [1, 0.8, 1], m: 'red' });
-  k.strut('body', [x, LANTERN + 66, 0], [x, LANTERN + 150, 0], 4, { m: 'steel', taper: 0.4 });
-}
-
-/** The ring around the tower: a level tube with rooms on it, spokes inward and stays down to the keel. */
-function listRing(k) {
-  const { y, r, tube, rooms, spokes } = RING, { x } = TOWER;
-  k.body(ring(r, tube, 48), { at: [x, y, 0], rot: FLAT, scale: [1, 1, 0.8] });
-  k.glow(ring(r + tube * 0.97, 3, 48), { at: [x, y, 0], rot: FLAT });
-  around(rooms, (a, i) => {
-    const at = (d, dy) => [x + Math.cos(a) * d, y + dy, Math.sin(a) * d], rot = [0, -a, 0];
-    k.body(box(i % 3 ? 58 : 82, i % 3 ? 44 : 60, 96), { at: at(r, 4), rot, m: i % 3 ? 'plate' : 'white' });
-    k.glow(box(3, 9, 62), { at: at(r + (i % 3 ? 30 : 42), 10), rot });
-    if (i % 3 === 0) k.body(cyl(13, 20, 60, 6), { at: at(r, -52), m: 'dark' });
+  // red flashes on the prow
+  k.mirror((s) => {
+    const a = frameAt(BLADE, 850), b = frameAt(BLADE, 800);
+    k.body(armour([850, a[2][0], s * a[2][1]], [800, b[2][0], s * b[2][1]], [770, b[3][0] - 1, s * b[3][1]], [820, a[3][0], s * a[3][1]], [820, 0, 0], { lift: 9, gap: 0, bevel: 3 }), { m: 'red' });
   });
-  around(spokes, (a) => {
-    const c = Math.cos(a), s = Math.sin(a), hub = towerRadius(y);
-    k.strut('body', [x + c * hub, y, s * hub], [x + c * r, y, s * r], 11, { m: 'steel', taper: 0.8 });
-  }, PI / 6);
-  for (const [ax, az, kx] of [[0.93, 0.37, 480], [0.93, -0.37, 480], [-0.93, 0.37, -480], [-0.93, -0.37, -480]]) {
-    k.strut('body', [x + ax * r, y - 14, az * r], [kx, 44, 0], 5, { m: 'steel', taper: 1 });
+  // fins under the wing tips, swept back
+  k.mirror((s) => {
+    const root = (x, z) => [x, -6, s * z], tip = (x) => [x, -96, s * 318];
+    k.body(body([[root(-400, 222), root(-400, 240), root(-700, 226), root(-700, 208)], [tip(-740), [-740, -93, s * 324], [-920, -93, s * 324], tip(-920)]]), { m: 'plate' });
+    k.body(body([[[-420, 60, s * 100], [-420, 60, s * 112], [-700, 60, s * 112], [-700, 60, s * 100]], [[-790, 196, s * 164], [-790, 196, s * 170], [-920, 196, s * 170], [-920, 196, s * 164]]]), { m: 'hull' });
+  });
+  // low deck houses running into the mast
+  k.body(body([[-60, 30], [-560, 60], [-700, 46]].map(([x, z], i) => [[x, 74, -z], [x, 74, z], [x, [84, 128, 104][i], z * 0.55], [x, [84, 128, 104][i], -z * 0.55]])), { m: 'dark', ship: ROOMS });
+  k.body(slab(300, 10, 66, 4), { at: [-430, 126, 0], rot: [0, 0, -0.07], m: 'plate' });
+}
+
+/** The mast: two raked blades that part into a fork around the lamp, the watch room under it. */
+function listMast(k) {
+  const lean = (y) => X - 74 + (y - 110) * 0.18, top = LANTERN - 64;
+  const blade = (s, y0, y1, m, by = 0) => {
+    const cut = (y) => {
+      const u = (y - 110) / (top - 110), x = lean(y), fore = 92 - 58 * u + by, aft = 96 - 62 * u + by, z0 = 7 + 5 * u, z1 = 30 - 12 * u + by;
+      return [[x + fore, y, s * z0], [x + fore * 0.4, y, s * z1], [x - aft * 0.6, y, s * z1], [x - aft, y, s * z0]];
+    };
+    k.body(body([cut(y1), cut(y0)]), { m });
+  };
+  for (const s of [1, -1]) {
+    blade(s, 96, top, 'dark');
+    for (const [a, b, m] of [[150, 236, 'hull'], [244, 352, 'plate'], [360, 372, 'red'], [380, top - 8, 'white']]) blade(s, a, b, m, 3);
   }
+  k.glow(box(16, top - 130, 6), { at: [lean((top + 130) / 2) + 26, (top + 130) / 2, 0], rot: [0, 0, -0.18], c: 'line', ship: [0, 0, 0, 1] });
+  // the watch room, a wedge that looks forward, and the fork
+  const y = top - 4;
+  k.body(body([[[X + 66, y - 8, 0.1], [X - 40, y - 8, 34], [X - 70, y - 8, 0.1], [X - 40, y - 8, -34]], [[X + 78, y + 14, 6], [X - 44, y + 14, 42], [X - 84, y + 14, 0.1], [X - 44, y + 14, -42]]]), { m: 'dark', ship: ROOMS });
+  k.body(slab(150, 7, 84, 3), { at: [X - 6, y + 18, 0], m: 'plate' });
+  for (const s of [1, -1]) k.body(body([[[X - 30, y + 16, s * 40], [X - 78, y + 16, s * 40], [X - 78, y + 16, s * 50], [X - 30, y + 16, s * 50]], [[X - 62, y + 190, s * 26], [X - 74, y + 190, s * 26], [X - 74, y + 190, s * 30], [X - 62, y + 190, s * 30]]]), { m: 'hull' });
 }
 
-/** A gun whose muzzle is the port, its breech `length` back and up into the hull. */
-function listGun(k, [x, y, z], length, w) {
-  const breech = [x, y + length * 0.62, z - length * 0.78];
-  k.strut('body', breech, [x, y, z], w, { m: 'steel', taper: 0.8, seg: 6 });
-  k.strut('body', breech, [x, y + length * 0.34, z - length * 0.43], w * 1.8, { m: 'dark', taper: 0.85, seg: 6 });
-  k.body(ball(w * 3.2, 0), { at: breech, m: 'plate' });
+function listEngines(k) {
+  // main engines: two tiers of long slots across the stern
+  k.body(slab(70, 96, 260, 14), { at: [-806, 20, 0], m: 'dark', ship: WORKS });
+  for (const z of [-84, 0, 84]) listSlot(k, [-846, 26, z], 34, 70, [0, 0, -PI / 2]);
+  k.mirror((s) => { // lift: slots in the belly of the wings and the prow
+    listSlot(k, [-330, -26, 188 * s], 170, 22, [-0.5 * s, 0, 0]);
+    listSlot(k, [560, -14, 82 * s], 120, 14, [-0.7 * s, 0, 0]);
+  });
 }
 
-/** Belly: the deck of eight guns, the long rail cannon, the drop bays and the hangar. */
-function listBelly(k) {
-  const { guns, rail, bays, hangar: [[hx, hy, hz]] } = PORTS;
-  const middle = (guns[0][0] + guns.at(-1)[0]) / 2, long = guns.at(-1)[0] - guns[0][0] + 90;
-  k.body(box(long, 44, 84), { at: [middle, -52, 12], m: 'dark' });
-  k.body(box(long - 40, 10, 96), { at: [middle, -30, 12], m: 'plate' });
-  for (const gun of guns) listGun(k, gun, 92, 9);
-  listGun(k, rail[0], 280, 17);
-  k.body(box(150, 60, 92), { at: [rail[0][0], -52, 10], m: 'plate' });
-  for (const [x, y] of bays) {
-    k.body(cyl(38, 32, 104, 6), { at: [x, y + 56, 6], m: 'plate' });
-    k.body(cyl(41, 41, 14, 6), { at: [x, y + 22, 6], m: 'red' });
-    k.glow(cyl(27, 27, 4, 6), { at: [x, y + 2, 6], c: 'bay' });
-  }
-  k.body(box(250, 104, 150), { at: [hx, hy, 8] });
-  k.body(box(270, 18, 176), { at: [hx, hy + 60, 8], m: 'plate' });
-  k.body(box(230, 14, 60), { at: [hx, hy - 54, 96], m: 'steel' }); // the launch lip
-  k.glow(box(190, 62, 4), { at: [hx, hy, hz - 12], c: 'bay' });
+const PARTS = [listHull, listMast, listLamp, listTurrets, listRail, (k) => listBays(k, [58, 84], 20), (k) => listHangar(k, 170, 62, 80), listEngines];
+
+/** Its position lights, [x, y, z, size, colour (SHIP.look.beacons), blinks per second, phase]. */
+export function shipLights() {
+  const lights = [], add = (at, size, color, rate = 0, late = 0) => lights.push([...at, size, color, rate, late]);
+  for (const x of [860, 620, 340, 60, -220]) { const o = frameAt(BLADE, x); add([x, o[1][0] + 4, o[1][1] + 3], 3.5, 'run'); }
+  add([1062, 0, 0], 9, 'starboard', 0.8); add([-920, -92, 322], 10, 'port', 0.8, 0.5); add([-920, 197, 168], 8, 'port', 0.8, 0.2);
+  add([X - 68, LANTERN + 128, 28], 7, 'port', 0.5, 0.5);
+  for (const [bx, by, bz] of BAYS) add([bx, by + 6, bz], 12, 'bay');
+  add([HANGAR[0], HANGAR[1] + 10, HANGAR[2] - 30], 20, 'bay');
+  return lights;
 }
 
-/** Four lift engines on outriggers, blowing down. */
-function listLift(k) {
-  for (const x of [470, -470]) {
-    k.mirror((s) => {
-      k.strut('body', [x, 14, 40 * s], [x, 20, 168 * s], 15, { m: 'steel', taper: 1 });
-      k.body(cyl(38, 46, 118, 10), { at: [x, 8, 190 * s], m: 'plate' });
-      k.body(cyl(48, 40, 26, 10), { at: [x, 74, 190 * s], m: 'dark' });
-      k.glow(cyl(33, 33, 4, 10), { at: [x, -52, 190 * s], c: 'drive' });
-    });
-  }
-}
-
-/** Step generator: { body, glow } geometries of the ship. */
+/** Step generator: { body, glow } geometries of the ship, with aShip for what moves (render/sky/ship.js). */
 export function* buildShipModel() {
-  const model = yield* collect({ ...palette, gain }, 1, (k) => {
-    for (const list of [listKeel, listTower, listRing, listBelly, listLift]) list(k);
-  }).build();
-  // joints and surfaces of units
-  for (const geometry of [model.body, model.glow]) for (const name of ['aLeg', 'aPivot', 'aMat']) geometry.deleteAttribute(name);
+  const model = yield* collect({ ...SHIP.look.palette, gain: SHIP.look.gain }, 1, (k) => { for (const list of PARTS) list(k); }).build();
+  for (const geometry of [model.body, model.glow]) {
+    geometry.setAttribute('aShip', geometry.attributes.aLeg);
+    for (const name of ['aLeg', 'aPivot', 'aMat']) geometry.deleteAttribute(name); // joints and surfaces of units
+  }
   return model;
 }
 
-/** Where its position lights hang: [x, y, z, size, colour name, blinks per second (0: steady), share of a blink it is late]. */
-export function shipLights() {
-  const lights = [], { x } = TOWER, { y, r } = RING;
-  const add = (at, size, color, rate = 0, late = 0) => lights.push([...at, size, color, rate, late]);
-  for (let i = 0; i <= 12; i++) add([-560 + i * 110, 72, 20], 9, 'run');
-  around(16, (a, i) => add([x + Math.cos(a) * (r + 30), y, Math.sin(a) * (r + 30)], 10, 'run', 0.35, (i % 8) / 8));
-  for (let i = 0; i < 4; i++) add([x, 130 + i * 120, 62], 8, 'run');
-  add([1010, -14, 0], 17, 'starboard', 0.8);
-  add([-770, 30, 0], 17, 'port', 0.8, 0.5);
-  add([604, -284, 0], 14, 'port', 0.5);
-  add([x, LANTERN + 152, 0], 13, 'port', 0.5, 0.5);
-  for (const bx of [470, -470]) for (const s of [1, -1]) add([bx, -60, 190 * s], 34, 'drive');
-  for (const [bx, by, bz] of PORTS.bays) add([bx, by - 4, bz], 26, 'bay');
-  add(PORTS.hangar[0], 44, 'bay');
-  return lights;
-}

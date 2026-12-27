@@ -1,6 +1,5 @@
 // The carriers (sim/carriers.js): their engines from afar to the ground and away again, and the thud as they set their load down.
 import { carrierAt } from '../core/carrier.js';
-import { shipOver } from '../core/ship.js';
 import { clamp } from '../core/math.js';
 
 const at = {};
@@ -34,7 +33,7 @@ export function createCarriers({ E, S }) {
       },
     },
     update(world, dt) {
-      for (const c of world.carriers) follow(c, shipOver(world.arena), dt);
+      for (const c of world.carriers) follow(c, world.ship, dt);
       for (const [c, { h }] of loops) if (!world.carriers.includes(c)) { E.stopLoop(h, C.fade); loops.delete(c); }
     },
     clear() { for (const { h } of loops.values()) E.stopLoop(h, C.fade); loops.clear(); },

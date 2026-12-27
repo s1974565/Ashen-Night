@@ -1,7 +1,6 @@
 // The carriers' engines (sim/carriers.js): flames and glow under each, blinking lamps, and the dust they roll out over the ground.
 import { FX, VISUALS } from '../../config/index.js';
 import { carrierAt } from '../../core/carrier.js';
-import { shipOver } from '../../core/ship.js';
 import { TAU } from '../../core/math.js';
 import { emits, pick, rand, rgb } from './util.js';
 
@@ -37,5 +36,5 @@ export function createCarrierEffects(fx) {
     }
   }
 
-  return { handlers: {}, draw(w, dt) { for (const c of w.carriers) draw(c, shipOver(w.arena), dt); } };
+  return { handlers: {}, draw(w, dt) { for (const c of w.carriers) draw(c, w.ship, dt); } };
 }

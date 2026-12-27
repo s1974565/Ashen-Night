@@ -33,6 +33,7 @@ export default {
     armor: { name: '장갑 보강', desc: '최대 장갑 +15%' },
     cannon: { name: '포신 교체', desc: '주무기 피해 +15%' },
     uplink: { name: '궤도 통신 강화', desc: '폭격 대기시간 -6%' },
+    rockets: { name: '로켓 급속 장전', desc: (now, next) => `어깨 로켓 재장전 ${next ? `${now}초 → ${next}초` : `${now}초`}` },
     pilot: { name: '탈출 장비', desc: '조종사 체력 +25%, 재호출 시간 -15%' },
     walls: { name: '마을 방벽', desc: '방어 건물 내구도 +25%' },
   },

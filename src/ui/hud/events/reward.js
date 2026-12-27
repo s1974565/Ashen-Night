@@ -1,6 +1,6 @@
 // What the player got, in words.
 import { T } from '../../../text/index.js';
-import { isStoryNight } from '../util.js';
+import { keepsParts } from '../util.js';
 
 /** Reward as short text: a number, a string, or {name|label|text} / {kind, amount}. */
 export function rewardText(r) {
@@ -12,13 +12,13 @@ export function rewardText(r) {
 
 /** What breaking a base gave: parts, which buy something only between the nights of the story, or points in free play. */
 export const baseReward = (ev, world) => [
-  ev.salvage && isStoryNight(world) ? rewardText(ev.salvage) : '',
+  ev.salvage && keepsParts(world) ? rewardText(ev.salvage) : '',
   ev.score && world.endless ? T.hud.events.points(ev.score.toLocaleString()) : '',
 ].filter(Boolean).join(' · ');
 
 /** What a supply cache gave, by its kind: the amount of the cache event with its unit. */
 export const CACHE_GAIN = {
-  salvage: (n, w) => (isStoryNight(w) ? rewardText(n) : ''),
+  salvage: (n, w) => (keepsParts(w) ? rewardText(n) : ''),
   ammo: (n, w) => {
     if (w.player.mode !== 'mech') return T.hud.events.recall(Math.round(n * 100));
     return w.abilities.has('rockets') ? T.hud.events.rocketsLoaded : T.hud.events.overcharged(n);

@@ -466,6 +466,9 @@ export const SOUND = {
     wind: { sample: 'jetRoar', level: [0.05, 0.55], rate: [0.45, 1], cut: 2400, fade: 0.35 },
     release: [['podClang', 0, 0.5, 0.8], ['subThump', 0, 0.6, 0.9], ['hydraulic', 0.02, 0.35, 0.8]],
     brake: [['dashBurst', 0, 0.5, 0.7], ['seatRocket', 0, 0.55, 0.85]],
+    // the ship gathering itself, off, and in at its place, from its direction: s after the landing as in OPENING.jump
+    jump: [['podFall', 0.1, 0.3, 1.9], ['blastBody', 1.55, 0.4, 0.55], ['subThump', 1.55, 0.5, 0.6], ['jetRoar', 1.2, 0.3, 0.6, 1.6]],
+    arrive: [['blastBody', 2.3, 0.6, 0.45], ['subThump', 2.3, 0.7, 0.5], ['blastTail', 2.35, 0.3, 0.7]],
     land: [['subThump', 0, 1, 0.75], ['mechStep', 0, 0.8, 0.8], ['blastBody', 0, 0.35, 0.8], ['podClang', 0.02, 0.3, 0.75], ['hydraulic', 0.3, 0.3, 0.8]],
   },
   ambience: {

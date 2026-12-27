@@ -1,19 +1,21 @@
 // The opening drop from the seat: air rushing past, the flames of the brake and the dust they raise, and the landing.
-import { OPENING } from '../../config/index.js';
+import { OPENING, SHIP } from '../../config/index.js';
 import { OPENING_TIME } from '../../core/opening.js';
+import { shipAt } from '../../core/ship.js';
 import { count, rand, rgb } from './util.js';
 
-const { wind: W, thrust: T, landing: L } = OPENING;
-const BRAKE = OPENING_TIME - OPENING.brake;
+const { wind: W, thrust: T, landing: L, jump: J } = OPENING;
+const BRAKE = OPENING_TIME - OPENING.brake, STERN = SHIP.ends.engines * SHIP.scale;
 
 /** v wrapped into ±size / 2. */
 const wrap = (v, size) => v - size * Math.round(v / size);
 
 /** fx: the effect toolkit; ground: createGround's. */
 export function createOpening(fx, ground) {
-  const { streaks, dustRing, sparkBurst, transient, lights, camPos, em } = fx;
-  const C = { wind: rgb(W.color), flame: rgb(T.color), core: [1, 1, 1], spark: rgb(L.color, 1.6) };
+  const { streaks, tracers, dustRing, sparkBurst, transient, lights, camPos, em } = fx;
+  const C = { wind: rgb(W.color), flame: rgb(T.color), core: [1, 1, 1], spark: rgb(L.color, 1.6), jump: rgb(J.color) };
   const seeds = Float32Array.from({ length: W.lines * 3 }, Math.random);
+  const near = {}, far = {}; // scratch
   let gust = 0, lastY = 0; // s until the next dust, the eye's height a frame ago
 
   /** Streaks that stand in the air, in a box that goes along with the eye: it falls past them. */
@@ -43,6 +45,20 @@ export function createOpening(fx, ground) {
     dustRing(x, z, floor, T.dust[0], count(T.dust[1] * near * em, 2), fx.blastDust(fx.surface(x, z)));
   }
 
+  /** The ship off along its keel, or in: the glow of its engines and the streak it leaves in the air. */
+  function drawJump(ship) {
+    const { berth } = fx.env.ship, { over, ahead, trail, engines, seen } = berth, [width, gain] = J.trail;
+    if (engines * seen > 0.01) {
+      shipAt(ship, { ...berth, ahead: ahead + STERN * berth.stretch }, near);
+      tracers.glow(near.x, near.y + 30 * SHIP.scale, near.z, J.flare * (0.5 + 0.5 * engines), C.jump, engines * engines * seen);
+    }
+    if (trail <= 0) return;
+    shipAt(ship, { ...berth, ahead: over ? Math.max(0, ahead - J.reach) : -J.reach }, near);
+    shipAt(ship, { ...berth, ahead: over ? ahead : Math.min(0, ahead) }, far);
+    tracers.add(near.x, near.y, near.z, far.x, far.y, far.z, width, C.jump, gain * trail, over ? 0.1 : 0);
+    tracers.add(near.x, near.y, near.z, far.x, far.y, far.z, width * 0.3, C.core, gain * 0.6 * trail, over ? 0.1 : 0);
+  }
+
   return {
     handlers: {
       dropLand(ev) {
@@ -54,7 +70,8 @@ export function createOpening(fx, ground) {
         ground.footstep(ev, L.step);
       },
     },
-    draw({ opening: o, player }, dt) {
+    draw({ opening: o, player, ship }, dt) {
+      drawJump(ship);
       const fallen = lastY - camPos.y;
       lastY = camPos.y;
       if (!o || dt <= 0) return;

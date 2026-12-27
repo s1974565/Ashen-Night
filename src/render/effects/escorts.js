@@ -1,7 +1,7 @@
 // The light of the flying escorts (sim/wing.js) between the ship and the player: the glow under the duct and the way behind it, which show
 // through fog. Around the player only their lamps are left.
 import { FX, STRIKE_RULES } from '../../config/index.js';
-import { escortAt, shipOver } from '../../core/ship.js';
+import { escortAt } from '../../core/ship.js';
 import { colorOf } from './combat.js';
 
 const T = FX.strike.escort, { arrive: ARRIVE } = STRIKE_RULES.wing;
@@ -27,7 +27,7 @@ export function createEscorts({ tracers }, fromShip) {
   return {
     draw(world) {
       if (!world.wings.length) return;
-      const ship = shipOver(world.arena), color = colorOf('wing');
+      const { ship } = world, color = colorOf('wing');
       for (const wing of world.wings) for (const c of wing.craft) drawTrail(ship, c, color);
     },
   };

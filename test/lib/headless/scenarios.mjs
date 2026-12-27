@@ -1,14 +1,15 @@
 // What dev-headless.mjs plays: each scenario is one visit to the page, on its own. `page`: what openPage() gets; run(player, note) plays
 // it with the hands of player.mjs and throws where the game does not go on; note(text) goes into the report.
 import fs from 'node:fs';
-import { BASES, HORDE, MISSIONS, STRIKES } from '../../../src/config/index.js';
+import { BASES, FREE_PARTS, HORDE, MISSIONS, STRIKES } from '../../../src/config/index.js';
+import { partsSpent } from '../../../src/core/campaign.js';
 import { T, setLanguage } from '../../../src/text/index.js';
 import { codeInputs } from './player.mjs';
 
 setLanguage(process.env.GAME_LANGUAGE ?? 'ko');
 
 export const SETTINGS = 'ashen-night-settings-v2';
-const SAVE = 'ashen-night-save-v2', FINISHED = `${SAVE}:finished`;
+const SAVE = 'ashen-night-save-v2', FINISHED = `${SAVE}:finished`, REPLAYS = `${SAVE}:replay`;
 const ALL_MODES = { storage: { [FINISHED]: true } }; // the modes beside the story are open
 const fixture = (name) => JSON.parse(fs.readFileSync(new URL(`../../fixtures/${name}.json`, import.meta.url), 'utf8'));
 const COARSE = 1 / 12; // s a frame stands for where the time only has to pass
@@ -197,26 +198,41 @@ export const SCENARIOS = {
     },
   },
 
-  /** A night played again from the title, beside a save that must stay as it is. */
+  /** A night won twice from the title, begun with more parts than there are to have, beside a save that must stay as it is. */
   replay: {
-    page: { storage: { [FINISHED]: true, [SAVE]: fixture('save-v9') } },
+    page: { storage: { [FINISHED]: true, [SAVE]: fixture('save-v9'), [REPLAYS]: { 3: { campaign: { ...fixture('save-v9'), salvage: 9000 }, mods: {} } } } },
     async run(g, note) {
       await g.until('the title', () => g.button(T.screens.replay));
       const saved = () => localStorage.getItem(SAVE), before = saved();
       await g.press(T.screens.replay);
-      await g.press(MISSIONS[3].title);
-      await g.until('the shop', () => g.button(T.screens.drop));
+      const begin = async () => {
+        await g.press(MISSIONS[3].title);
+        await g.until('the shop', () => g.button(T.screens.drop));
+      };
+      const win = async () => {
+        await g.press(T.screens.drop);
+        await g.drop();
+        await toDawn(g, note);
+        check(!g.all('.results .gain').length, 'no parts promised that are not kept');
+        await g.press(T.screens.next);
+        await g.until('the nights', () => g.button(MISSIONS[7].title));
+      };
+      const total = () => g.app().campaign.salvage + partsSpent(g.app().campaign);
+      await begin();
+      check(total() === FREE_PARTS, `${FREE_PARTS} parts in all, not ${total()}`);
+      await g.press(T.screens.prep.reset);
       const { salvage } = g.app().campaign, bought = buyEverything(g), left = g.app().campaign.salvage;
       check(bought > 0 && left < salvage, 'something bought');
       await g.press(T.screens.prep.reset);
       check(g.app().campaign.salvage === salvage, `the ${salvage} parts back, not ${g.app().campaign.salvage}`);
       check(g.all('.stock b')[0].textContent === String(salvage), 'the parts in the bar at the top');
       note(`bought ${bought}, gave it back, bought ${buyEverything(g)}`);
-      await g.press(T.screens.drop);
-      await g.drop();
-      await toDawn(g, note);
-      await g.press(T.screens.next);
-      await g.until('the nights', () => g.button(MISSIONS[7].title));
+      const kept = g.app().campaign.salvage;
+      for (let wins = 1; wins <= 2; wins++) {
+        await win();
+        await begin();
+        check(g.app().campaign.salvage === kept && total() === FREE_PARTS, `${kept} parts left after win ${wins}, not ${g.app().campaign.salvage}`);
+      }
       check(saved() === before, 'the save of the story to stay as it was');
     },
   },
@@ -239,7 +255,8 @@ export const SCENARIOS = {
       await toDawn(g, note);
       await g.press(T.screens.next);
       await g.readTo(T.screens.drop);
-      note(`bought ${buyEverything(g)}`);
+      check(g.app().campaign.salvage > 0, 'the parts of the night');
+      note(`${g.app().campaign.salvage} parts, bought ${buyEverything(g)}`);
       await g.press(T.screens.drop);
       await g.drop();
       await g.play(4, { inputs: HANDS });

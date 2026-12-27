@@ -1,7 +1,7 @@
 // The flying escorts: the whirr of their ducted rotors, heard from the ship to the player and back. Their guns are in guns.js.
 import { Biquad } from './dsp.js';
 import { TAU, clamp } from '../core/math.js';
-import { escortAt, shipOver } from '../core/ship.js';
+import { escortAt } from '../core/ship.js';
 import { LOW } from './synth.js';
 
 /** Generated samples for this module. */
@@ -40,7 +40,7 @@ export function createEscorts({ E, S }) {
   return {
     update(world) {
       if (world.wings.length) {
-        const ship = shipOver(world.arena);
+        const { ship } = world;
         for (const wing of world.wings) for (const c of wing.craft) follow(ship, c);
       }
       for (const [c, h] of hums) if (!world.wings.some((w) => w.craft.includes(c))) { E.stopLoop(h, B.fade); hums.delete(c); }

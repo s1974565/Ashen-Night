@@ -2,7 +2,7 @@
 // Pure logic, no DOM, so it runs in tests. Rendering and audio read world state and drain world.events.
 import { MISSIONS, DIFFICULTY, PLAYER, ENEMY_AI, FIRST_LOADOUT, FIRST_WEAPON, UPGRADES, STRIKES, STORM, WEAPONS } from '../config/index.js';
 import { ALL_ABILITIES } from '../core/campaign.js';
-import { createArsenal } from '../core/arsenal.js';
+import { createArsenal, rocketReload } from '../core/arsenal.js';
 import { createRng } from '../core/rng.js';
 import { runNow } from '../core/tasks.js';
 import { SpatialGrid } from '../core/spatial.js';
@@ -10,6 +10,7 @@ import { EventQueue } from '../core/events.js';
 import { createPlayer, updateOpening, updatePlayer, updateRespawn } from './player.js';
 import { updateCaches, updateZones } from './finds.js';
 import { createCallState, updateCallInput, updateBeacons, updateStrikes, updateFields } from './calls.js';
+import { createGunShip, updateGunnery } from './gunnery.js';
 import { updateSentries } from './sentries.js';
 import { updateWings } from './wing.js';
 import { updateCarriers } from './carriers.js';
@@ -70,6 +71,7 @@ export const createWorld = (missionId, opts) => runNow(buildWorld(missionId, opt
  * @param {object} opts { seed, difficulty, loadout: string[], weapon (WEAPONS), abilities: string[] (ABILITIES; all without it),
  *   upgrades: {id: level}, strikeLevels: {strike id: level}, mods: {...story effects}, swarm (how many machines come, × the usual),
  *   map (a finalized map to play on), skirmish ({biome, settlement, size, weather, time} for 'skirmish'),
+ *   replay (a past night played again: its parts count for nothing),
  *   giant (true / false: the giant comes / stays away, whatever the campaign's seed says) }
  */
 export function* buildWorld(missionId, opts = {}) {
@@ -82,7 +84,7 @@ export function* buildWorld(missionId, opts = {}) {
   mission.arena = [w, h];
 
   const world = {
-    missionId, mission, mods, rng, map,
+    missionId, mission, mods, rng, map, replay: !!opts.replay,
     arena: { w, h },
     diff: DIFFICULTY[opts.difficulty || 'normal'],
     time: 0, status: 'running', nextId: 1,
@@ -119,6 +121,7 @@ export function* buildWorld(missionId, opts = {}) {
     mechMaxHp: PLAYER.mech.hp * (1 + UPGRADES.armor.per * lvl(up, 'armor')) * (mods.armorMult || 1),
     pilotMaxHp: PLAYER.pilot.hp * (1 + UPGRADES.pilot.per * lvl(up, 'pilot')) * (mods.pilotMult || 1),
     cannonMult: 1 + UPGRADES.cannon.per * lvl(up, 'cannon'),
+    rocketCooldown: rocketReload(lvl(up, 'rockets')),
     cooldownMult: (1 - UPGRADES.uplink.per * lvl(up, 'uplink')) * (mods.cooldownMult || 1) * DIFFICULTY[opts.difficulty || 'normal'].cooldown,
     recallTime: PLAYER.mechRecall.base * (1 - UPGRADES.pilot.recall * lvl(up, 'pilot')),
     wallMult: 1 + UPGRADES.walls.per * lvl(up, 'walls'),
@@ -139,6 +142,7 @@ export function* buildWorld(missionId, opts = {}) {
   const loadout = (opts.loadout || FIRST_LOADOUT).filter((id) => STRIKES[id]);
   world.call = createCallState(loadout);
   world.arsenal = createArsenal(opts.strikeLevels);
+  world.ship = createGunShip(world.arena);
   world.player = createPlayer(map.anchors.player[0], map.anchors.player[1], world);
   yield;
   world.nav = yield* buildNav(world);
@@ -160,6 +164,7 @@ export function stepWorld(world, input, dt) {
   updateCaches(world);
   updateZones(world, dt);
   updateRespawn(world, dt);
+  updateGunnery(world, dt);
   updateBeacons(world, dt);
   updateStrikes(world, dt);
   updateFields(world, dt, input);

@@ -68,7 +68,7 @@ export function createStatus(banner) {
     recall.update(w);
     const def = PLAYER[mech ? 'mech' : 'pilot'];
     dash.update(p.dashCd, def.dash.cooldown);
-    if (mech) rocket.update(p.rocketCd, def.rockets.cooldown);
+    if (mech) rocket.update(p.rocketCd, w.rocketCooldown);
     set('respawn', w.respawn ? Math.ceil(w.respawn.t) : -1, (v) => {
       if (v >= 0) banner(words.respawn(v), 'ally');
     });

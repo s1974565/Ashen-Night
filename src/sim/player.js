@@ -1,7 +1,7 @@
 // Player control: mech or ejected pilot. Input is an abstract per-step object (see world.js).
 import { PLAYER, FAIRNESS, SURFACE, DESTRUCTION, ENEMIES, OPENING } from '../config/index.js';
 import { clamp, norm, approach, dist2 } from '../core/math.js';
-import { OPENING_TIME, dropCue } from '../core/opening.js';
+import { OPENING_TIME, SHIP_THERE, dropCue } from '../core/opening.js';
 import { blowShell, explode, wreckObstacle } from './combat.js';
 import { feedMagazine, fillMagazine, fire, launchSalvo, loaded, queueSalvo } from './player/guns.js';
 import { isLow, moveFeet, reach, setDown, takeOff } from './player/jump.js';
@@ -150,6 +150,7 @@ export function updateOpening(world, input, dt) {
   world.opening = null;
   p.mode = 'mech';
   p.iframes = FAIRNESS.dropIFrames;
+  world.ship.there = world.time + SHIP_THERE;
   world.events.emit('dropLand', { x: p.x, y: p.y, mode: p.mode, surface: SURFACE[surfaceAt(world.map, p.x, p.y)] });
 }
 

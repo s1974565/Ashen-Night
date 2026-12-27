@@ -4,7 +4,8 @@ import { ENEMIES, STRIKES, FX, SHIP } from '../../config/index.js';
 import { clamp, lerp, norm, TAU } from '../../core/math.js';
 import { beaconSpot, throwPoint } from '../../sim/calls.js';
 import { fallsOn } from '../../sim/hull.js';
-import { jetRun, laneHalf, landsAt, opensAt, packedWith, passSpeed } from '../../sim/salvo.js';
+import { byGuns } from '../../sim/gunnery.js';
+import { jetRun, laneHalf, landsAt, opensAt, packedWith, passSpeed, salvoSpan } from '../../sim/salvo.js';
 import { shieldTop } from '../../sim/shields.js';
 import { rgb, rand, count, NO_FLOOR } from './util.js';
 import { createBeacons } from './beacons.js';
@@ -51,15 +52,16 @@ export function* buildStrikes(fx) {
     outline.ring(x, z, reachOf(def), c, k * beat, 1, fx.now * A.turn, def.spread ? A.posts : 0);
   }
 
-  /** The shells of a salvo on their way, t s into it: shell n lands on points[n]. */
-  function drawShells(id, def, points, from, t, c) {
-    if (def.split) return drawPacked(id, def, points, from, t, c);
+  /** The shells of a salvo around (x, z) on their way, t s into it: shell n lands on points[n]. */
+  function drawShells(id, def, points, from, t, c, x, z) {
     const { flight } = SHIP.falls.shell;
+    fromShip.guns.fire(points, x, ground(x, z), z, (def.split ? opensAt(def, 0) : 0) - t - flight, salvoSpan(def) - t > flight);
+    if (def.split) return drawPacked(id, def, points, from, t, c);
     for (let n = from; n < points.length; n++) {
       const left = landsAt(def, n) - t;
       if (left > flight) break;
       const [x, z] = points[n];
-      fromShip.shell(id, n, x, landing(x, z), z, left, c);
+      fromShip.shell(id, points, n, x, landing(x, z), z, left, c);
     }
   }
 
@@ -79,7 +81,7 @@ export function* buildStrikes(fx) {
           if (n === packedWith(def, n)) carrierOpens(ox, oy, oz, c);
         }
         eachPop(P, x, z, (i, px, pz) => drawBomblet(ox, oy, oz, px, landing(px, pz), pz, left + i * P.gap, left - open + i * P.gap, c));
-      } else if (n === packedWith(def, n)) fromShip.shell(id, n, ox, oy, oz, open, c);
+      } else if (n === packedWith(def, n)) fromShip.shell(id, points, n, ox, oy, oz, open, c);
     }
   }
 
@@ -130,6 +132,13 @@ export function* buildStrikes(fx) {
     }
   }
 
+  /** Turns the guns that will fire a strike toward (x, z) before it is there. */
+  function layGuns(def, x, z) {
+    if (!byGuns(def)) return;
+    if (def.kind === 'rail') fromShip.guns.fireRail(x, ground(x, z), z, Infinity);
+    else fromShip.guns.expect(x, ground(x, z), z);
+  }
+
   /** The ground a ready strike would cover if its beacon were thrown now. */
   function drawAim(w) {
     const id = w.call.ready, p = w.player;
@@ -137,6 +146,7 @@ export function* buildStrikes(fx) {
     const at = throwPoint(p, p.aim, fx.env.aimPoint());
     const spot = beaconSpot(w, at.x, at.y), [dirX, dirY] = norm(at.x - p.x, at.y - p.y);
     strikeArea(w.arsenal[id], spot.x, spot.y, dirX, dirY, colorOf(id), A.aim);
+    layGuns(w.arsenal[id], spot.x, spot.y);
   }
 
   function drawBeacons(w) {
@@ -144,9 +154,12 @@ export function* buildStrikes(fx) {
       const def = w.arsenal[b.id], c = colorOf(b.id);
       beacons.draw(b, def, c);
       strikeArea(def, b.tx, b.ty, b.dirX, b.dirY, c, b.landed ? A.alpha : A.ahead);
-      if (!b.landed) continue;
+      if (!b.landed) {
+        layGuns(def, b.tx, b.ty);
+        continue;
+      }
       const g = ground(b.x, b.y);
-      if (b.points && !def.jet) drawShells(b.id, def, b.points, 0, -b.timer, c);
+      if (b.points && !def.jet) drawShells(b.id, def, b.points, 0, -b.timer, c, b.x, b.y);
       if (def.kind === 'rail') drawRail(b, def, c);
       drawForerunner(b, def, g);
     }
@@ -155,13 +168,14 @@ export function* buildStrikes(fx) {
       const def = s.def, c = colorOf(s.id);
       strikeArea(def, s.x, s.y, s.dirX, s.dirY, c, A.alpha);
       if (def.kind === 'airstrike') drawBombs(s, def);
-      else if (!def.jet) drawShells(s.id, def, s.points, s.n, s.t, c);
+      else if (!def.jet) drawShells(s.id, def, s.points, s.n, s.t, c, s.x, s.y);
     }
   }
 
   /** The next shot of a rail gun: its beam charges, then the slug is there in an instant. */
   function drawRail(b, def, c) {
     const R = S.rail, at = b.prey ?? b.spot ?? b, left = b.timer + (b.fired ?? 0) * def.gap;
+    fromShip.guns.fireRail(at.x, ground(at.x, at.y), at.y, left);
     if (left >= R.charge) return;
     const { gx, g, gz } = railWay(at.x, at.y, b.prey ? ENEMIES[b.prey.type].height : b.spot?.h);
     if (left <= R.slug.flight) fromShip.slug(gx, g, gz, left, c, R.slug);
@@ -270,7 +284,7 @@ export function* buildStrikes(fx) {
   function shellTrail(ev) {
     const L = S.shellStreak, y = fx.ground(ev.x, ev.y) + (ev.lift ?? 0);
     if (!L.sources.includes(ev.source)) return;
-    const { x, y: h, z } = fromShip.port('guns', 0);
+    const { x, y: h, z } = fromShip.guns.muzzle();
     transient('shell', ev.x, ev.y, y, L.height, L.life, colorOf(ev.source), (x - ev.x) / h, (z - ev.y) / h);
   }
 
@@ -351,8 +365,9 @@ export function* buildStrikes(fx) {
       beacons.land(ev, def, colorOf(ev.id));
       if (def.jet && ev.free) jets.launch(ev, def, def.delay);
     },
-    throw({ id, tx, ty, dirX, dirY, flight }) {
-      if (arsenal[id].jet) jets.launch({ id, x: tx, y: ty, dirX, dirY }, arsenal[id], flight + arsenal[id].delay);
+    throw({ id, tx, ty, dirX, dirY, flight, late }) {
+      const def = arsenal[id], out = flight + def.delay;
+      if (def.jet) jets.launch({ id, x: tx, y: ty, dirX, dirY }, def, out, out + late);
     },
     jet: (ev) => jets.begin(ev, arsenal[ev.id]),
     strafe: strafeHit,

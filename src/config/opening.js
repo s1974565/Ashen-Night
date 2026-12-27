@@ -11,9 +11,14 @@ export const OPENING = {
   behind: { share: 0.3, bend: 1.5 }, // and this share of the height behind the start, which it makes up early (power of the height left)
   // radians the seat tips down while hanging and falling; seconds it takes to tip after the release and to level out for the landing
   tilt: { hold: -0.26, fall: -0.92, over: 0.9, level: 1.2 },
-  // the ship over the release point: the bay it hangs from, how far under it, seconds after the release until it leaves for its place
-  // outside the arena, hull clarity this close
-  berth: { bay: 1, gap: 60, leave: 1.05, clarity: 0.97 },
+  // the ship over the release point: the bay it hangs from, how far under it, hull clarity this close; light: how much more the ground lights its belly there; climb: units/s² ahead and up at which
+  // it gathers way from the release on
+  berth: { bay: 1, gap: 60, clarity: 0.97, light: 3.5, climb: [55, 80] },
+  // From there to its place outside the arena it jumps, too far to sail. Seconds: `wait` after the landing, its engines glowing brighter; `go`:
+  // off along its keel, drawn out into a streak; `gone`; `come`: in behind its place the same way; `settle`: the last `glide` units, slower and
+  // slower. reach: how far it is off when it can't be seen any more; stretch: how many times as long it looks by then.
+  // trail: the streak it leaves [half width, brightness], fading over `fade` s; flare: size of the glow at its engines
+  jump: { wait: 1.1, go: 0.5, gone: 0.45, come: 0.6, settle: 4, glide: 900, reach: 26000, stretch: 2.2, trail: [150, 1.1], fade: 0.45, flare: 620, color: '#9cc4ff' },
 
   fov: 10, // degrees wider at full speed
   shake: { fall: 0.17, brake: 0.3 }, // at full speed and at full thrust (as trauma²); the jolts are in RENDER.camera.shake

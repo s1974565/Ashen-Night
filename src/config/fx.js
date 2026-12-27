@@ -547,8 +547,8 @@ export const FX = {
     // back to the port, flash as it leaves × the muzzle's. least: thinnest half width in radians seen from the camera; segments per way
     fromShip: {
       max: 1200, least: 0.0017, leastHead: 0.005, // seen from the camera (radians): half width of a trail and size of a head never fall below
-      segments: 5, beamGlow: 90, lampFade: 0.8,
-      muzzle: { life: 0.14, size: 95, tongue: 420, gain: 3 },
+      segments: 5, beamGlow: 150, lampFade: 0.8,
+      muzzle: { life: 0.14, size: 120, tongue: 520, gain: 3 },
       // the shells of each salvo, as heavy as what they do; body: length of the white-hot hull of a heavy one
       salvo: {
         barrage: { width: 13, head: 52, gain: 1.7, thread: 0.1, flash: 1.3, body: 70 },
@@ -562,8 +562,8 @@ export const FX = {
     // altitude: over the highest ground under their lane, and `over` whatever machine of at least `tall` is on the field; looks: points at which they feel for it, and for mountains as far as they fly in
     // `beyond` s past its ends; pool: planes in the air at once, on their way in and off too; catchUp: 1/s at which they make up for frames
     // that took too long
-    jet: { altitude: 420, over: 150, tall: 250, looks: 20, beyond: 1, catchUp: 4, scale: 2.4, color: '#9ad8ff', engine: '#ffc070', contrail: '#9aa0a8', nav: ['#ff4040', '#40ff80'], navBlink: 1.4,
-      pool: 16, roughness: 0.5, metalness: 0.6, glowGain: 3,
+    jet: { altitude: 420, over: 150, tall: 250, looks: 20, beyond: 1, clear: 100, catchUp: 4, fade: 0.2, scale: 2.4, color: '#9ad8ff', engine: '#ffc070', contrail: '#9aa0a8', nav: ['#ff4040', '#40ff80'], navBlink: 1.4,
+      pool: 24, roughness: 0.5, metalness: 0.6, glowGain: 3,
       // every: s between two puffs of a plane's contrail (bombers come in numbers); where the engines (`out` to either side) and the wingtips sit on each model; these and the sizes below × scale
       craft: { fighter: { every: 0.006, tail: 16, out: [0], wing: { back: 6, half: 19.5 } }, bomber: { every: 0.014, tail: 22, out: [-13, 13], wing: { back: 10, half: 29 } } },
       flame: { len: 30, width: 2.2, gain: 2, glow: 5, glowGain: 2.5 },

@@ -10,6 +10,7 @@ import { jetRun, landsAt, passStarts, planSalvo, salvoCount, salvoSpan } from '.
 import { fallsOn, hullTop } from './hull.js';
 import { clearOfShields, shieldEntry, shieldMark, shieldOver, shieldTop, wearShields } from './shields.js';
 import { callWing } from './wing.js';
+import { byGuns, expectFire, orderFire } from './gunnery.js';
 import { heightAt, openGround } from './terrain.js';
 
 const B = PLAYER.beacon;
@@ -51,7 +52,11 @@ export function updateCallInput(world, input, dt) {
   c.entryT = Math.max(0, c.entryT - dt);
   if (!c.entryT) c.entered.length = 0;
   if (!c.ready) enterCodes(world, c, input.codes);
-  if (c.ready && input.throwPressed) throwBeacon(world, input.tx ?? input.ax, input.ty ?? input.ay);
+  if (c.ready) {
+    const ax = input.tx ?? input.ax, ay = input.ty ?? input.ay, spot = beaconSpot(world, ax, ay);
+    expectFire(world, world.arsenal[c.ready], spot.x, spot.y);
+    if (input.throwPressed) throwBeacon(world, ax, ay);
+  }
   if (input.cancel && (c.ready || c.entered.length)) {
     c.ready = null;
     c.entered.length = 0;
@@ -120,9 +125,22 @@ function flyBeacon(world, b) {
   b.x = lerp(b.sx, b.tx, s);
   b.y = lerp(b.sy, b.ty, s);
   b.z = Math.max(0, lerp(b.from, heightAt(map, b.tx, b.ty) + shieldTop(world, b.tx, b.ty), s) + 4 * b.apex * s * (1 - s) - heightAt(map, b.x, b.y));
-  if (s < 1) return;
+  expectFire(world, world.arsenal[b.id], b.tx, b.ty);
+  if (s >= 1) landBeacon(world, b);
+}
+
+/** A beacon is down and counts from now on; b.delay: the seconds from here to its strike, with those that the ship's guns need to bear on it or its hangar to open. */
+function landBeacon(world, b) {
+  const def = world.arsenal[b.id];
   b.landed = true;
-  world.events.emit('beacon', { id: b.id, x: b.x, y: b.y, dirX: b.dirX, dirY: b.dirY });
+  b.timer = b.delay = def.delay + (byGuns(def) ? orderFire(world, def, b.x, b.y, def.delay) : b.late ?? 0);
+  world.events.emit('beacon', { id: b.id, x: b.x, y: b.y, dirX: b.dirX, dirY: b.dirY, delay: b.delay, flight: b.flight ?? 0, ...(b.free && { free: true }) });
+}
+
+/** How much later than usual the craft of a strike can set out, thrown now: only from a ship that is there. Planes leave at once, escorts when it begins. */
+function hangarWait({ ship, time }, def, flight) {
+  if (!def.jet && def.kind !== 'wing') return 0;
+  return Math.max(0, ship.there - time - (def.jet ? 0 : flight + def.delay));
 }
 
 function throwBeacon(world, ax, ay) {
@@ -131,10 +149,11 @@ function throwBeacon(world, ax, ay) {
   const def = world.arsenal[id];
   const [nx, ny] = norm(ax - p.x, ay - p.y), { x: tx, y: ty, d } = beaconSpot(world, ax, ay);
   const way = { tx, ty, dirX: nx || 1, dirY: ny, flight: Math.max(B.minFlight, d / B.speed) };
+  way.late = hangarWait(world, def, way.flight);
   world.call.ready = null;
   world.call.cooldowns[id] = def.cooldown * world.cooldownMult;
   world.stats.strikesCalled++;
-  world.beacons.push({ id, x: p.x, y: p.y, z: p.z + PLAYER.muzzle[p.mode], ...way, landed: false, timer: def.delay, t: 0,
+  world.beacons.push({ id, x: p.x, y: p.y, z: p.z + PLAYER.muzzle[p.mode], ...way, landed: false, timer: def.delay, delay: def.delay, t: 0,
     sx: p.x, sy: p.y, from: heightAt(world.map, p.x, p.y) + p.z + PLAYER.muzzle[p.mode], apex: clamp(d * B.rise, ...B.apex) });
   if (id === 'mechdrop') world.mechPending = true;
   world.events.emit('throw', { id, x: p.x, y: p.y, ...way });
@@ -146,8 +165,9 @@ function throwBeacon(world, ax, ay) {
  * player's own {force, pods, mode (how its machines behave, sim/allies.js)}. Emits `beacon` with `free: true`.
  */
 export function launchStrike(world, id, x, y, dirX = 1, dirY = 0, brings = null) {
-  world.beacons.push({ id, x, y, tx: x, ty: y, dirX, dirY, landed: true, timer: world.arsenal[id].delay, t: 0, free: true, brings });
-  world.events.emit('beacon', { id, x, y, dirX, dirY, free: true });
+  const b = { id, x, y, tx: x, ty: y, dirX, dirY, landed: false, t: 0, free: true, brings };
+  world.beacons.push(b);
+  landBeacon(world, b);
 }
 
 /** Beacons fly, land, count down, then become strikes. */
