@@ -97,7 +97,7 @@ export const STRIKES = worded({
   // shares of its dps: allyFrac on allies, wreck on buildings, wear on a shield
   sunlance: {
     job: 'hunt', color: STRIKE_COLORS.sunlance, code: ['D', 'D', 'U', 'L', 'R'],
-    cooldown: 115, delay: 2.6, kind: 'lance', life: 14, radius: 90, seek: 600, least: 1000, follow: 220,
+    cooldown: 240, delay: 2.6, kind: 'lance', life: 14, radius: 90, seek: 600, least: 1000, follow: 220,
     dps: 2100, ap: 7, allyFrac: 0.11, wreck: 0.3, wear: 0.5,
     unlocked: false, story: true,
   },

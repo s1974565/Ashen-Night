@@ -4,6 +4,7 @@ import { PLAYER, SHIP, STRIKE_RULES } from '../../config/index.js';
 import { flightTime } from '../../core/ship.js';
 import { opensAt, packedWith, passStarts, salvoCount, salvoSpan } from '../../sim/salvo.js';
 import { motifOf } from '../motifs.js';
+import { playScore } from '../playback.js';
 
 /**
  * @param {{E: object, S: object, at: Function, ship: object, flyby: object, incoming: Function, defOf: Function}} ctx engine, SOUND, the voices of the strikes,
@@ -28,13 +29,19 @@ export function createArrivals({ E, S, at, ship, flyby, incoming, defOf }) {
     }
   }
 
-  /** The carriers of a salvo that comes packed, bursting open one by one, and in each pass the air torn by all that races down out of them. */
+  /** The carriers of a salvo that comes packed, bursting open one by one, and in each pass the air torn by all that races down out of them, and the blow of it all. */
   function packsOpen(ev, def, first) {
     const { peak, freq, sweep, over } = K.packRush, { fall } = def.split;
     for (const start of passStarts(def)) {
       later(first + start - fall, () => {
         const v = at(ev.x, ev.y, 'huge', 4, fall + over, { lag: true, er: 0.6 });
         if (v) E.noise(v, v.t, over, { color: 'pink', type: 'bandpass', q: 0.8, freq, peak, attack: fall, sweep });
+      });
+      // a voice of its own: single rounds are small, many of them go unheard, and none is louder than the guns
+      later(first + start, () => {
+        const v = at(ev.x, ev.y, 'huge', 9, 2, { lag: true, er: 1, wet: 1.2 }), { score, dip } = K.packBlow;
+        playScore(E, v, score);
+        if (v) for (const [bus, level] of Object.entries(dip.levels)) E.dip(bus, level, dip.hold, 'strikes');
       });
     }
     for (let n = 0, carrier = 0; n < salvoCount(def); n++) {
