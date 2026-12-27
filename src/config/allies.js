@@ -8,7 +8,7 @@
 // hunts: how much more a machine is worth to it by its hull (hp to this power). second: guns that aim for themselves (squad/weapon.js).
 // role: 'line' stands in the firing line, 'rocket' behind it, 'heavy' abreast of the player and never stepping back.
 // Movement and handling: aimRate / turnRate (rad/s, weapon and body), accel (units/s²), muzzleZ (shot height above the
-// ground), walkFrac and sprint (× speed; the sprint beats PLAYER.mech.speed, or they never catch up),
+// ground), walkFrac and sprint (× speed; the sprint beats PLAYER.mech.speed, or they never catch up; the tank does so once the others halt),
 // reaction ([lo, hi] s before the first shot at a fresh sighting).
 import { T, worded } from '../text/index.js';
 
@@ -38,14 +38,14 @@ export const ALLIES = worded({
     mag: 90, reload: [1.2, 1.6], burst: [12, 24], burstGap: [0.12, 0.3], reaction: [0.08, 0.2],
     aimRate: 4, turnRate: 3, accel: 600, muzzleZ: 27, walkFrac: 0.5, sprint: 1.55, strafe: 0.6,
   },
-  // Falls with every wall of the swarm's that is broken (BREACH.tank), one at a time. Its cannon goes for a giant whenever one is in reach (that of its body), else
+  // Comes to every gate of the swarm's that opens (BREACH.tank), one at a time. Its cannon goes for a giant whenever one is in reach (that of its body), else
   // for the biggest machine (`hunts`), through the small ones in the way, with half of what a railgun strike's shot does
   // and a burst of `blast` where it ends. The machine guns on its roof (second) keep the crowd off meanwhile, in any direction.
   tank: {
-    radius: 30, height: 50, hp: 5200, speed: 95, range: 1300, role: 'heavy', hunts: 0.6,
+    radius: 30, height: 50, hp: 5200, speed: 54, range: 1300, role: 'heavy', hunts: 0.6,
     rate: 1, damage: 1300, ap: 8, spread: 0.008, bulletSpeed: 2600, knock: 420, pierce: 40, splash: 95, blast: 220, color: '#8fd0ff',
     mag: 1, reload: [5, 5], burst: [1, 1], burstGap: [0, 0], reaction: [0.2, 0.4],
-    aimRate: 1.8, turnRate: 0.9, accel: 180, muzzleZ: 36, walkFrac: 0.6, sprint: 1.6, strafe: 0.12,
+    aimRate: 1.8, turnRate: 0.7, accel: 45, muzzleZ: 36, walkFrac: 0.6, sprint: 1.25, strafe: 0.12,
     second: { rate: 22, damage: 4.5, ap: 3, range: 720, spread: 0.06, bulletSpeed: 1250, knock: 28, pierce: 1, muzzleZ: 54, look: 0.2 }, // look: s between two targets
   },
 }, () => T.allies);

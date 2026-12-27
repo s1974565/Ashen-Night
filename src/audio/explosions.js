@@ -23,13 +23,16 @@ export const EXPLOSION_SAMPLES = {
     addModes(d, sr, 0.004, [[287 * k, 0.07, 0.22], [521 * k, 0.05, 0.18], [1130 * k, 0.03, 0.12]]);
     addBurst(d, sr, 0.02, { type: 'lp', f: 1500, f2: 260, attack: 0.004, decay: 0.07, gain: 0.8, gen: rnd, drive: 2 });
   } },
-  // the blow of a heavy shell or bomb itself, before anything rolls or rumbles: a dry crack and a dense slam in the low mids, over within a fifth of a second
-  blastSlam: { seconds: 0.4, variants: 4, make([d], sr, rnd) {
-    const low = rnd.range(104, 118);
-    addBurst(d, sr, 0, { type: 'hp', f: 1800, attack: 0.0002, decay: 0.006, gain: 1.3, gen: rnd, drive: 3 });
-    addBurst(d, sr, 0, { type: 'bp', f: rnd.range(1300, 1700), f2: 650, q: 0.6, attack: 0.0003, decay: 0.034, gain: 2.6, gen: rnd, drive: 3 });
-    addBurst(d, sr, 0.001, { type: 'bp', f: rnd.range(400, 480), f2: 210, q: 0.5, attack: 0.0006, decay: 0.085, gain: 6, gen: rnd, drive: 3 });
-    addThump(d, sr, 0, { f: low * 3.4, f2: low, glide: 0.016, attack: 0.0006, decay: 0.06, gain: 1, drive: 3 });
+  // the blow of a heavy shell or bomb itself, before anything rolls or rumbles: a deep, dense boom from the chest that opens within a few
+  // milliseconds instead of cracking; nothing of a gunshot in it, whose edge lies above 1 kHz
+  blastSlam: { seconds: 0.9, variants: 4, make([d], sr, rnd) {
+    const low = rnd.range(50, 57), k = rnd.range(0.92, 1.08), brown = brownGen(rnd), pink = pinkGen(rnd), dark = new Biquad(sr).set('lp', 2200, 0.6);
+    addThump(d, sr, 0, { f: low * 4, f2: low, glide: 0.035, attack: 0.0025, decay: 0.13, gain: 1.4, drive: 3 });
+    addThump(d, sr, 0.001, { f: 330 * k, f2: 128 * k, glide: 0.03, attack: 0.003, decay: 0.075, gain: 1, drive: 2.4 });
+    addBurst(d, sr, 0, { type: 'lp', f: 1500, f2: 260, q: 0.7, attack: 0.003, decay: 0.06, gain: 4.2, gen: pink, drive: 2.6 });
+    addBurst(d, sr, 0, { type: 'bp', f: 430 * k, f2: 190, q: 0.5, attack: 0.004, decay: 0.088, gain: 8, gen: pink, drive: 2.6 });
+    addBurst(d, sr, 0.004, { type: 'lp', f: 240, q: 0.7, attack: 0.008, decay: 0.16, gain: 1.1, gen: brown });
+    for (let i = 0; i < d.length; i++) d[i] = dark.run(d[i]);
     press(d, 2.4);
   } },
   // the fireball roar: darkening, rumbling, saturated

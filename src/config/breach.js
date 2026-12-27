@@ -71,8 +71,8 @@ export const BREACH = worded({
     ],
   },
   /**
-   * What the player's side sets up where it stands, by the walls that have fallen (the first where it starts, the others in the gate it broke
-   * through), [.., dx, dy] from the middle of that gate (dy < 0: toward the enemy): guns (DEFENCE.turrets), crew, and barricades [dx, dy, length].
+   * What the player's side sets up where it stands: the first where it starts, then one for each wall, in every gate of it that opens.
+   * [.., dx, dy] from the middle of that gate (dy < 0: toward the enemy): guns (DEFENCE.turrets), crew, and barricades [dx, dy, length].
    */
   camps: [
     {
@@ -99,9 +99,9 @@ export const BREACH = worded({
       barricades: [[-140, -250, 162], [140, -250, 162], [0, -340, 162]],
     },
   ],
-  tank: 'tank', // the heavy one: a carrier brings a single one for every wall that falls
+  tank: 'tank', // the heavy one: a carrier brings a single one to every gate that opens
   rally: 170, // the place reinforcements drop, this far behind the middle of a camp
-  station: { radius: 190, life: 60 }, // the supplies of a new camp, smaller than one that is called
+  station: { radius: 190, life: 60 }, // the supplies of a gate that has just opened, smaller than one that is called
   lull: 12, // s without new machines after a line has fallen, then the assault that answers it
   reward: { reinforce: 2, cooldownCut: 0.25, salvage: 8 }, // for each line
   touch: 0.5, // s between two sparks of a screen the player leans on

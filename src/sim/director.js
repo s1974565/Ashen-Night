@@ -7,7 +7,7 @@ import { spawnGroup, updateBurrows } from './director/ambush.js';
 import { startAssault, turnFront, updateAssault } from './director/assault.js';
 import { bookBases, setupBases, updateBases } from './director/bases.js';
 import { manEmplacements } from './director/emplacements.js';
-import { bosses, updateBosses } from './director/bosses.js';
+import { bosses, foeOf, updateBosses } from './director/bosses.js';
 import { updateConvoy } from './director/convoy.js';
 import { bookGarrisons } from './director/garrison.js';
 import { isRegrouping, stageOf, updateBreach } from './director/breach.js';
@@ -26,7 +26,7 @@ import { HORDE, TOWN_SENTRY } from '../config/index.js';
 import { earn } from './salvage.js';
 import { addSentry } from './sentries.js';
 
-export { bosses };
+export { bosses, foeOf };
 export { isLeft, lastBoss } from './director/dawn.js';
 export { dawnAt } from './director/horde.js';
 export { isLull, manStand, standOf } from './director/defence.js';

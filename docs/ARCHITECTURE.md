@@ -105,7 +105,7 @@ barriers [{kind 'gate', hostile true, name, line, x, y, half, radius, hp, maxHp 
 breach   {lines [{name, y, gates [barrier], bases}], index (the line that stands; lines.length: the base lies open), lull (s), base (the large one, of bases), assaultT, bigT, dropT (s to the next assault, big machines, allies)} | null
 frontier y | null     nobody on the player's side gets north of it, on the ground or in the air; nothing they call down stands there
 packs    {pool, strays, next, left, turn}     the stream saved up for the next pack     giant {state 'waiting'|'coming'|'here'|'gone', t, enemy, volleys, escort, more…} | null     its visits; while 'coming' the enemy and its escort are `abroad`, beyond the border: not among `bosses(world)` yet
-boss | null     the one of `bosses(world)` that the boss bar and the music follow: the giant before any other, the next one when it falls     bossNext {attack: time} keeps several bosses from firing at once
+boss | null     the one of `bosses(world)` that the music follows: the giant before any other, the next one when it falls; the boss bar shows the one the player fights (`foeOf`, by `foughtAt` of each)     bossNext {attack: time} keeps several bosses from firing at once
 structures [{kind, name, x, y, radius, half (gates), hp, maxHp, flash, sealed, walled, care? (how it is held: sim/director/care.js)}]
 defence   {stands [{name, sites, heads, rally}], index, phase 'hold'|'fallback', t, total} or null; heads [[x, y]], rally [x, y] or null
 trucks   [{x, y, radius, hp, maxHp, state, flash, n}]
@@ -187,7 +187,7 @@ so a payload must never have a field called `type` (hence `enemy`, `allyType`, `
 - Mission: `dawn{left}` `assault{x,y,a,n,t,phase 'warn'|'pour',pour,horde}` `wave{n | spawn,count}` `waveIncoming{n,t}` `breather{n,t}` `surge{n}` `structureHit{x,y,kind,name}` `structureDown{x,y,kind,name}` `truck` `truckLost` `truckSafe`
   `sideStart` `sideDone{…, reward}` (the reward as it turned out) `sideFail` `extractCall` `extractArrive` `extracted{score}` `extractFail` `picksOffer{options,t}` `picked{id,name,level}` `missionWon`
   `gateWarn{name,share,x,y}` `lineFall{line,name,next,x,y,t}` `lineReady{line,name}` (defence)
-  `lineBreak{index (lines broken by now),name,next (line or base),x,y (the gate that opened),left (gates of it still shut),last}` `gateOpen{name,x,y}` (a further gate of a broken line) `barrierTouch{x,y}` (the player leans on a screen) `allyDrop{x,y,n}` (pods at the rally point) (breach)
+  `lineBreak{index (lines broken by now),name,next (line or base),x,y (the gate that opened),left (gates of it still shut),last}` `gateOpen{name,x,y}` (a further gate of a broken line; at either a camp, `campUp{x,y,ids}`, and a tank, `allyTank{x,y}`) `barrierTouch{x,y}` (the player leans on a screen) `allyDrop{x,y,n}` (pods at the rally point) (breach)
 
 ## Render, audio and ui entry points
 - `createRenderer(canvas, {quality, checkShaders})` -> `prepare()`, `buildScene(world)` (see Loading), `frame(world, view, dt)`,

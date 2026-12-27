@@ -58,6 +58,7 @@ export function spawnEnemy(world, type, x, y, { emerge = 0, flank = 0, march = f
     flank, emerge, march, post, breed: 1, brood: null, screened: false, sheltered: false,
     // of the giant and who walks in with it: where it is, the site it stands at, slabs of its hull it has lost and armour levels gone with them
     abroad, siege: null, slabs: 0, shed: 0,
+    foughtAt: -Infinity, // when the player last hit it (engage, combat/damage.js)
     cover: def.cover ? rng.chance(def.cover.chance) : false, coverT: 0, covered: false, cx: x, cy: y,
   };
   if (e.emerge > 0) setState(e, 'emerge', e.emerge);

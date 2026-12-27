@@ -48,6 +48,3 @@ export const isBuried = (e) => !!ENEMIES[e.type].flat;
 /** Where the assault under way climbs out: at every one of world.heads, or at the middle of its line; and how many at each. */
 export const assaultSpots = (w) => w.heads ?? [[w.assault.x, w.assault.y]];
 export const assaultCounts = (w) => (w.heads ? headShares(w) : [1]).map((share) => Math.round(share * w.assault.n));
-
-/** The boss while it stands, or null. */
-export const liveBoss = (w) => (w.boss && !w.boss.dead ? w.boss : null);

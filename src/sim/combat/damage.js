@@ -1,12 +1,19 @@
 // Who loses how much: enemies, the player (with the fairness caps), allies and structures, and what their end sets off.
-import { ENEMIES, FAIRNESS, GIANT, KILL_PAY, PLAYER } from '../../config/index.js';
+import { BOSS_FOE, ENEMIES, FAIRNESS, GIANT, KILL_PAY, PLAYER } from '../../config/index.js';
 import { dist2, norm } from '../../core/math.js';
 import { earn } from '../salvage.js';
 import { armorOf, penetration } from './armor.js';
 
+/** The player goes for `e` with a weapon of theirs or a strike, whether it gets through or not. Fire that burns on by itself does not count. */
+export function engage(world, e, owner = 'strike') {
+  if (owner === 'player') e.foughtAt = world.time;
+  else if (owner === 'strike') e.foughtAt = Math.max(e.foughtAt, world.time - BOSS_FOE.strike);
+}
+
 /** A blow of penetration `ap` against the whole shell (a blast, a field, a shove); one that does not get through does nothing. */
 export function blowShell(world, e, ap, amount, kx, ky, knock, owner, from) {
   const share = penetration(ap, armorOf(e, ENEMIES[e.type].armor));
+  engage(world, e, owner);
   if (share) damageEnemy(world, e, amount * share, kx, ky, knock, owner, false, from);
 }
 

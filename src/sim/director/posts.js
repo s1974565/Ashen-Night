@@ -21,9 +21,10 @@ const post = (a, group, x, y) => Object.assign(a.ai, { group, postX: x, postY: y
 /**
  * Man the `crew` posts [[type, dx, dy]] at every site. Survivors of the line before walk to the posts nearest to them, new machines take what
  * is left, however full the field is. Survivors without a post wait in reserve behind the site nearest to them, as far back as the rally point.
+ * veterans: those survivors, every crew that lives when left out.
  */
-export function manPosts(world, { sites, crew, rally: [rx, ry] }) {
-  const old = world.allies.filter((a) => !a.dead && a.crew);
+export function manPosts(world, { sites, crew, rally: [rx, ry], veterans = world.allies.filter((a) => !a.dead && a.crew) }) {
+  const old = [...veterans];
   for (const s of sites) {
     const group = addGroup(world, s.x, s.y);
     for (const [type, dx, dy] of crew) {

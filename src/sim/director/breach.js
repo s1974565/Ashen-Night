@@ -2,6 +2,7 @@
 // A gate of theirs (world.barriers) is shut by a screen its furnaces feed; with its last furnace
 // that gate opens, and it alone. The first of a wall to open breaks the line; the others hold until their own furnaces are out.
 // Shots, strikes and the swarm itself pass a screen, nobody else does (world.frontier, sim/sites.js).
+// Every gate that opens becomes a camp of the player's: guns, a crew, supplies and a tank by carrier.
 // The field before each wall has bases of its own, and what comes grows with every wall (the mission's `stages`); fresh machines for the
 // player's side drop at the rally point all the while and push on toward world.breach.aims by themselves (sim/squad/push.js).
 // world.breach: {lines [{name, y, gates, bases}], index (the line that stands; past the last: the base lies open), lull (s without anything
@@ -109,17 +110,22 @@ function unseal(world) {
   }
 }
 
-/** The place around {x, y} is the player's: barricades come up, guns and a crew hold it, and the reinforcements drop behind it from now on. */
-function pitchCamp(world, { x, y }) {
-  const { turrets, crew } = B.camps[world.breach.index], up = raiseCamp(world.map, campAt(x, y));
-  world.rally = [x, y + B.rally];
+/** Where machines come down at the camp around {x, y}. */
+const rallyOf = ({ x, y }) => [x, y + B.rally];
+
+/** The place around {x, y} is the player's: barricades come up, guns and a crew hold it. kit: of BREACH.camps; veterans: who of the crews so far moves up to it. */
+function pitchCamp(world, { x, y }, { turrets, crew }, veterans) {
+  const up = raiseCamp(world.map, campAt(x, y));
   mountGuns(world, { x, y }, turrets);
-  manPosts(world, { sites: [{ x, y }], crew, rally: world.rally });
+  manPosts(world, { sites: [{ x, y }], crew, rally: rallyOf({ x, y }), veterans });
   world.events.emit('campUp', { x, y, ids: up.map((o) => o.id) });
 }
 
 /** The camp the push sets out from, once the world has its allies. */
-export const pitchFirstCamp = (world) => pitchCamp(world, B.start);
+export function pitchFirstCamp(world) {
+  world.rally = rallyOf(B.start);
+  pitchCamp(world, B.start, B.camps[0]);
+}
 
 /** What the machines on the push go for next: the bases of the field, then the gates of the wall, then the large base. */
 function aims(world) {
@@ -127,16 +133,21 @@ function aims(world) {
   return near.length ? near : wallOf(world)?.gates ?? [];
 }
 
-/** `gate` lies open: what guarded it dies (garrison.js). The first of the wall that stands breaks the line. */
+/**
+ * `gate` lies open: what guarded it dies (garrison.js), and the player's side sets up a camp of its line there, with supplies and a tank. The
+ * first of the wall that stands breaks the line, and the crews move up to it; at a further one a crew of its own comes.
+ */
 function openGate(world, gate) {
+  const first = gate.line === world.breach.index;
   Object.assign(gate, { dead: true, hp: 0 });
-  if (stillStands(world, gate)) breakLine(world, gate);
+  if (first) breakLine(world, gate);
   else world.events.emit('gateOpen', { name: gate.name, x: gate.x, y: gate.y });
+  pitchCamp(world, gate, B.camps[gate.line + 1], first ? undefined : []);
+  addStation(world, { ...STRIKES.resupply, ...B.station }, ...rallyOf(gate));
+  sendTank(world, rallyOf(gate));
 }
 
-const stillStands = (world, gate) => gate.line === world.breach.index;
-
-/** The way through the wall is free at `gate`: the fight moves on, and whatever was on its way is thrown into confusion. */
+/** The way through the wall is free at `gate`: the fight moves on, the reinforcements drop there from now on, and whatever was on its way is thrown into confusion. */
 function breakLine(world, gate) {
   const b = world.breach, wall = wallOf(world), R = B.reward;
   for (const base of wall.bases) base.raidT = Infinity; // the fight has moved on
@@ -148,9 +159,7 @@ function breakLine(world, gate) {
   }
   faceWall(world);
   openField(world);
-  pitchCamp(world, gate);
-  addStation(world, { ...STRIKES.resupply, ...B.station }, ...world.rally);
-  sendTank(world);
+  world.rally = rallyOf(gate);
   rouseGiant(world, b.index);
   if (!wallOf(world) && b.base.shield) b.base.shield.locked = false;
   gainReinforcement(world, R.reinforce);
@@ -195,9 +204,8 @@ function press(world, dt) {
   if (!ENEMIES[type].boss || bosses(world).length < most) spawnGroup(world, type, count);
 }
 
-/** A carrier with the tank that a broken wall brings. */
-function sendTank(world) {
-  const [x, y] = world.rally;
+/** A carrier with the tank that an open gate brings. */
+function sendTank(world, [x, y]) {
   sendCarrier(world, B.tank, x, y, -SOUTH, 'push');
   world.events.emit('allyTank', { x, y });
 }

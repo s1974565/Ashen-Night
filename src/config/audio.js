@@ -122,7 +122,7 @@ export const SOUND = {
         cut: 7600, er: 0.35, wet: 0.55, spark: 0.1,
       },
       scatter: {
-        score: [['scatterBoom', 0, 0.41, 0.93], ['subThump', 0, 0.165, 0.68], ['cannonTail', 0.03, 0.075, 0.85]],
+        score: [['scatterBoom', 0, 0.55, 0.93], ['subThump', 0, 0.22, 0.68], ['cannonTail', 0.03, 0.1, 0.85]],
         reload: [['cannonTail', 0, 0.4, 0.75], ['breechOpen', 0.16, 0.5, 1.12], ['casing', 0.34, 0.16, 0.7], ['casing', 0.46, 0.14, 0.78], ['casing', 0.58, 0.16, 0.66],
           ['breechHome', 0.84, 0.62, 1.1]],
         cut: 9000, er: 0.8, wet: 1, spark: 0.2,
@@ -207,7 +207,7 @@ export const SOUND = {
       walker: { range: 'large', level: 0.62, shot: 'walkerShot', rate: 1, farRate: 0.72, tail: 0.36, gap: 0.042 },
       wing: { range: 'medium', level: 0.34, shot: 'trooperShot', rate: 1.35, farRate: 1.3, tail: 0.16, gap: 0.03 },
       launcher: { range: 'large', level: 0.5, shot: 'launcherShot', rate: 1, farRate: 0.7, tail: 0.36, gap: 0.06, whoosh: 0.55 },
-      tank: { range: 'huge', level: 1.5, shot: 'tankShot', rate: 1, farRate: 0.45, tail: 0.8, gap: 0.08, big: true, dip: 1400 }, // big: the same shot however far; dip: this near the small arms make room for it
+      tank: { range: 'huge', level: 2.8, shot: 'tankShot', rate: 1, wet: 0.6, prio: 7, dip: 1400 }, // a cannon: prio of the voice each shot has to itself; dip: this near the small arms make room for it
       rocketSentry: { range: 'large', level: 0.55, shot: 'launcherShot', rate: 1.22, farRate: 0.8, tail: 0.36, gap: 0.06, whoosh: 0.55 },
       townGun: { range: 'medium', level: 0.55, shot: 'trooperShot', rate: 0.72, farRate: 0.9, tail: 0.32, gap: 0.05 },
     },
@@ -281,7 +281,7 @@ export const SOUND = {
   },
   explosions: {
     // by source: overall level, voice priority on top, pitch, crack, sub, `body` (the roar), `floor`: Hz below which the roar is
-    // left out, as hardly a speaker plays it and it only takes the room of the rest, the extra close punch, `slam` [level, pitch] (the blow itself, dry and first), `quake` (how hard the ground shudders, whatever the crowd), `after`: s that sub and quake
+    // left out, as hardly a speaker plays it and it only takes the room of the rest, the extra close punch, `slam` [level, pitch] (the blow itself, deep and first), `quake` (how hard the ground shudders, whatever the crowd), `after`: s that sub and quake
     // hold back, so that the blow is heard before the rumble, muffled hearing, own ringing `length` and level when
     // `dense` (see crowd),
     // own `layers` [sample, gain, rate] in place of the shrapnel; `support`: rockets of allies and turrets, `stomp`: the mech coming down on the swarm

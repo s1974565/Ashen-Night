@@ -3,7 +3,7 @@
 import { ENEMIES, WEAPON_RULES } from '../../config/index.js';
 import { dist2 } from '../../core/math.js';
 import { armorOf, penetration } from './armor.js';
-import { damageEnemy } from './damage.js';
+import { damageEnemy, engage } from './damage.js';
 
 const { burnTick: TICK, body: BODY, reach: REACH, leap: LEAP } = WEAPON_RULES;
 
@@ -26,7 +26,9 @@ function light(e, fire, leaps) {
 export function ignite(world, x, y, burn, mult, owner) {
   const fire = { burn, mult, owner };
   world.forEnemiesNear(x, y, burn.radius + REACH, (e) => {
-    if (!e.dead && within(e, x, y, burn.radius)) light(e, fire, LEAP.times);
+    if (e.dead || !within(e, x, y, burn.radius)) return;
+    engage(world, e, owner);
+    light(e, fire, LEAP.times);
   });
   world.events.emit('ignite', { x, y, r: burn.radius });
 }

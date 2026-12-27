@@ -5,7 +5,7 @@ import { shieldEntry, wearShield } from '../shields.js';
 import { shotBlocked, heightAt } from '../terrain.js';
 import { contactAt, hitFactor } from './armor.js';
 import { ignite } from './burning.js';
-import { damageEnemy } from './damage.js';
+import { damageEnemy, engage } from './damage.js';
 import { explode, hitObstacle } from './explosions.js';
 
 export function spawnBullet(world, b) {
@@ -36,6 +36,7 @@ function bulletHit(world, b, e, x, y, z, foot) {
   const def = ENEMIES[e.type];
   const [nx, ny] = norm(b.vx, b.vy);
   const { share, crit, part, bounce } = hitFactor(e, b.ap, nx, ny, z === undefined ? undefined : (z - foot) / def.height, b.owner === 'player');
+  engage(world, e, b.owner);
   if (bounce) glance(world, e);
   else damageEnemy(world, e, b.damage * share * sharper(world, crit), nx, ny, b.knock, b.owner, crit, b.from);
   world.events.emit('hit', { x, y, z, owner: b.owner, enemy: e.type, crit, part, bounce, shell: !bounce && !!def.strides && b.gun === 'cannon' });
@@ -46,6 +47,7 @@ function bulletHit(world, b, e, x, y, z, foot) {
 function rocketHit(world, b, e, z, frac) {
   const [nx, ny] = norm(b.vx, b.vy), { share, crit, bounce } = hitFactor(e, b.ap, nx, ny, frac, b.owner === 'player');
   b.met = e;
+  engage(world, e, b.owner);
   if (bounce) glance(world, e);
   else damageEnemy(world, e, b.blast * share * sharper(world, crit), nx, ny, b.knock, b.owner, crit, b.from);
   if (bounce || ENEMIES[e.type].boss) world.events.emit('hit', { x: b.x, y: b.y, z, owner: b.owner, enemy: e.type, crit, bounce, rocket: true });

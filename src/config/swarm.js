@@ -59,10 +59,15 @@ export const HORDE = {
 
 /** Bosses that walk in together (sim/director/bosses.js): each on a side of its own, far enough off to be seen coming. Fields as in ASSAULT. */
 export const BOSS_GROUP = {
-  type: 'colossus', // counted on the boss bar
   line: { dist: [1200, 1600], spread: 0.3, strict: 2, fan: 0.4 },
   headSpread: 200,
 };
+
+/**
+ * Which of several bosses the player fights, for the boss bar (foeOf, sim/director/bosses.js): the one hit last. strike: a strike's hit counts
+ * as one of the player's own weapons so many s ago; hold: s another has to be ahead by, so that a blast on two of them changes nothing.
+ */
+export const BOSS_FOE = { strike: 4, hold: 1 };
 
 export const HORDE_WAVE = { ...HORDE, warn: 4, pour: 4 };
 

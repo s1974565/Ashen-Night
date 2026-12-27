@@ -71,6 +71,40 @@ test('each gate opens by itself: the first breaks the wall, the others hold unti
   assert.deepEqual([second.dead, opened?.name, w.breach.index], [true, second.name, 1]);
 });
 
+test('every gate that opens gets a camp of its line, supplies and a tank; the reinforcements stay with the first of a wall', () => {
+  for (const later of [false, true]) { // the side gates right after the first, or once every wall is broken
+    const w = quiet(), { lines } = w.breach, seen = { campUp: [], allyTank: [] }, tanks = [];
+    const step = (s) => watch(w, s, (ev) => { seen[ev.type]?.push(ev.x); if (ev.type === 'allySpawn' && ev.allyType === 'tank') tanks.push(ev.x); });
+    w.events.drain(); // the first camp's own
+    const open = (gate, first) => {
+      const { turrets, crew } = BREACH.camps[gate.line + 1], crews = () => w.allies.filter((a) => a.crew), before = crews(), guns = w.sentries.length, { rally } = w;
+      const stations = w.pickups.length;
+      for (const f of gate.furnaces) killEnemy(w, f, 'player');
+      step(dt * 1.5);
+      const fresh = crews().filter((a) => !before.includes(a));
+      assert.equal(w.sentries.length - guns, turrets.length, gate.name);
+      assert.equal(w.pickups.length - stations, 1, gate.name);
+      if (first) assert.deepEqual(w.rally, [gate.x, gate.y + BREACH.rally]);
+      else {
+        assert.equal(w.rally, rally);
+        assert.deepEqual(fresh.map((a) => a.type), crew.map(([type]) => type), gate.name);
+        assert.ok(fresh.every((a) => Math.hypot(a.x - gate.x, a.y - gate.y) < 300), 'they come in at that gate');
+      }
+    };
+    for (const { gates } of lines) {
+      open(gates[0], true);
+      if (!later) gates.slice(1).forEach((g) => open(g, false));
+      step(BREACH.lull + 1);
+    }
+    if (later) for (const { gates } of lines) gates.slice(1).forEach((g) => open(g, false));
+    step(20);
+    const all = lines.flatMap((l) => l.gates.map((g) => g.x)).sort();
+    assert.equal(all.length, 6);
+    assert.deepEqual([seen.campUp.sort(), seen.allyTank.sort(), tanks.length], [all, all, 6]);
+    assert.equal(w.map.stowed.length, 0, 'every barricade is up');
+  }
+});
+
 test('allies in front of a gate that is still shut find the open one of its wall', () => {
   const w = quiet(), [first, second] = w.breach.lines[0].gates;
   for (const f of first.furnaces) killEnemy(w, f, 'player');
