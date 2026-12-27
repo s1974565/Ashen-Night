@@ -142,7 +142,10 @@ export function* buildStrikes(fx) {
   function drawForerunner(b, def, g) {
     if (SHIP.canisters.includes(def.kind)) fromShip.drop('canister', 0, b.x, g, b.y, b.timer, def.delay, colorOf(b.id));
     const G = S.fromShip.guide, q = 1 - b.timer / G.lead;
-    if (q > 0 && (def.kind === 'lance' || def.kind === 'resonance')) fromShip.beam('lamp', b.x, g, b.y, G.width, colorOf(b.id), G.gain * q);
+    if (q > 0 && (def.kind === 'lance' || def.kind === 'resonance')) {
+      const { x, y } = b.prey ?? b;
+      fromShip.beam('lamp', x, ground(x, y), y, G.width, colorOf(b.id), G.gain * q);
+    }
   }
 
   /** Bombs out of the bombers, falling under them for the last S.bomb.fall seconds before each impact. */

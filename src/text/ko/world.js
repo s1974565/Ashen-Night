@@ -62,7 +62,7 @@ export default {
     airstrike: { name: '폭격기', role: '장갑 파괴', desc: '던진 방향으로 날며 대형 폭탄을 줄지어 떨어뜨려요', weak: '흩어진 적' },
     railgun: { name: '레일포', role: '대형 저격', desc: '가장 큰 적을 자동으로 쫓아 세 발을 연달아 꽂아요', weak: '적 무리' },
     rocketSentry: { name: '로켓 포탑', role: '대장갑 포탑', desc: '중장갑 적부터 골라 로켓을 쏴요', weak: '작은 적' },
-    sunlance: { name: '태양창', role: '궤도 광선', desc: '조준점을 따라 움직이며 거상도 녹여요', weak: '흩어진 적' },
+    sunlance: { name: '태양창', role: '궤도 광선', desc: '거대한 적을 스스로 쫓아가며 녹여요. 없으면 조준점을 따라가요', weak: '흩어진 적' },
     emp: { name: '전자기탄', role: '장시간 마비', desc: '적과 가시탑을 오래 멈추고 날벌레를 떨어뜨려요', weak: '거상' },
     stasis: { name: '정지장', role: '장시간 둔화', desc: '안에 들어온 적이 아주 느려져요' },
     resonance: { name: '공명', role: '장갑 약화', desc: '적의 장갑이 얇아져 약한 무기도 뚫고 들어가요' },

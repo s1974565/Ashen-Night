@@ -62,7 +62,7 @@ export default {
     airstrike: { name: 'Bombers', role: 'Breaks armor', desc: 'Fly along your throw, dropping rows of big bombs', weak: 'scattered packs' },
     railgun: { name: 'Railgun', role: 'Giant killer', desc: 'Locks on to the biggest enemy nearby and drives three shots through it', weak: 'swarms' },
     rocketSentry: { name: 'Rocket turret', role: 'Anti-armor', desc: 'Fires rockets, heaviest armor first', weak: 'small swarms' },
-    sunlance: { name: 'Sunlance', role: 'Orbital beam', desc: 'Follows your aim and melts even a Colossus', weak: 'scattered packs' },
+    sunlance: { name: 'Sunlance', role: 'Orbital beam', desc: 'Tracks giants by itself and melts them, or follows your aim when there are none', weak: 'scattered packs' },
     emp: { name: 'EMP', role: 'Lasting stun', desc: 'Holds enemies and thorn towers still, drops Flyers', weak: 'the Colossus' },
     stasis: { name: 'Stasis field', role: 'Lasting slow', desc: 'Slows everything inside to a crawl' },
     resonance: { name: 'Resonance', role: 'Weakens armor', desc: 'Thins armor, so weaker weapons get through' },

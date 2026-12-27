@@ -154,3 +154,26 @@ test('napalm: every canister sets its own ground alight, together they leave no 
   stepWorld(w, emptyInput(), GAME.fixedDt);
   assert.ok(beetle.hp > 1e6 - def.dps * GAME.fixedDt * 1.5, 'overlapping fires burn like one');
 });
+
+test('the sunlance hunts giants by itself, sweeps on to the next one and follows the crosshair only without them', () => {
+  const w = createWorld(1, { seed: 9, loadout: [], giant: false }), p = w.player, def = STRIKES.sunlance, aim = { x: p.x, y: p.y - 400 };
+  w.allies.length = 0;
+  const giant = (dx, dy, hp) => Object.assign(spawnEnemy(w, 'colossus', p.x + dx, p.y + dy), { hp, cds: { slam: 999, beam: 999, summon: 999, barrage: 999 } });
+  const first = giant(500, 0, 12000), second = giant(500, 500, 9000), off = (e) => Math.hypot(e.x - w.fields[0].x, e.y - w.fields[0].y);
+  spawnEnemy(w, 'mite', p.x + 200, p.y);
+  launchStrike(w, 'sunlance', p.x + 300, p.y);
+  let last = null, fell = 0;
+  for (let t = 0; t < def.delay + def.life - 0.5; t += GAME.fixedDt) {
+    p.hp = p.maxHp;
+    stepWorld(w, { ...emptyInput(), ax: aim.x, ay: aim.y }, GAME.fixedDt);
+    w.events.drain();
+    const [f] = w.fields;
+    if (!f) continue;
+    if (!last) assert.ok(off(first) < 5, 'it comes down on the biggest');
+    else assert.ok(Math.hypot(f.x - last.x, f.y - last.y) <= def.follow * GAME.fixedDt + 1e-6, 'it never jumps');
+    last = { x: f.x, y: f.y };
+    fell ||= first.dead && second.dead ? off(aim) : 0;
+  }
+  assert.ok(first.dead && second.dead, `left: ${first.hp}, ${second.hp}`);
+  assert.ok(off(aim) < fell - 50, 'with none left it comes to the crosshair');
+});

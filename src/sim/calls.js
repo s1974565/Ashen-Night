@@ -200,11 +200,14 @@ function forEnemiesIn(world, x, y, r, fn) {
   });
 }
 
-/** The machine a railgun picks for itself: the one with the most hull around its beacon that no screen covers, or a shield. Null: none. */
-function biggestNear(world, b, def) {
+/** Out of reach under a base's shield, or behind the screen of its furnaces. */
+const covered = (e) => e.screened || e.sheltered;
+
+/** What a strike that aims for itself picks: the machine with the most hull within its `seek` of (x, y) that nothing covers, of the kinds with `least` hp or more, or a shield. Null: none. */
+function biggestNear(world, { x, y }, def) {
   let best = null;
-  forEnemiesIn(world, b.x, b.y, def.seek, (e) => { if (!e.screened && !e.sheltered && (!best || e.hp > best.hp)) best = e; });
-  const shield = shieldMark(world, b.x, b.y, def.seek, true);
+  forEnemiesIn(world, x, y, def.seek, (e) => { if (!covered(e) && !(ENEMIES[e.type].hp < def.least) && (!best || e.hp > best.hp)) best = e; });
+  const shield = shieldMark(world, x, y, def.seek, true);
   return shield?.hp > (best?.hp ?? 0) ? shield : best;
 }
 
@@ -220,6 +223,12 @@ function startField(world, b, def) {
   world.fields.push(field);
   world.events.emit('field', { id: b.id, x: b.x, y: b.y });
   return field;
+}
+
+/** The beam comes down on what its beacon has picked, on the beacon itself without that. */
+function startLance(world, b, def) {
+  const { x, y } = b.prey ?? b;
+  startField(world, { id: b.id, x, y }, def).prey = b.prey;
 }
 
 /** Canisters rain down, and the field they leave burns only where one has landed. */
@@ -266,7 +275,7 @@ const START = {
   airstrike: startSalvo,
   field: startField,
   fire: startFire,
-  lance: startField,
+  lance: startLance,
   resonance: startField,
   /** One shot after another, each at the machine it follows; with none left the rest goes where the last one stood. */
   rail(world, b, def) {
@@ -388,7 +397,7 @@ export function updateFields(world, dt, input) {
     if (def.kind === 'shield') shieldBlock(world, f, def, dt);
     const effect = FIELD_EFFECT[def.kind];
     if (effect) forEnemiesIn(world, f.x, f.y, def.radius, (e) => { if (!e.sheltered) effect(world, e, def, dt, f); });
-    if (def.dps) wearShields(world, f.x, f.y, def.radius, def.dps * dt);
+    if (def.dps) wearShields(world, f.x, f.y, def.radius, def.dps * dt * (def.wear ?? 1));
     if (def.dps && crossed(f.t, dt, STRIKE_RULES.allyTick)) {
       burnAllies(world, f, def);
       if (def.wreck) blastObstacles(world, f.x, f.y, def.radius, def.dps * STRIKE_RULES.allyTick * def.wreck, f.id);
@@ -399,10 +408,14 @@ export function updateFields(world, dt, input) {
   world.fields = keep;
 }
 
-/** The lance drifts toward the crosshair at a fixed speed (predictable, dodgeable) and scorches the ground. */
+/**
+ * The lance sweeps over the ground at a fixed speed and scorches it: it stays on the machine it has picked until that falls or is covered,
+ * then goes for the biggest within reach of where it stands; with none there it follows the crosshair.
+ */
 function moveLance(world, f, def, dt, input) {
-  if (input) {
-    const ax = input.tx ?? input.ax, ay = input.ty ?? input.ay;
+  if (!f.prey || f.prey.dead || covered(f.prey)) f.prey = biggestNear(world, f, def);
+  if (f.prey || input) {
+    const { x: ax, y: ay } = f.prey ?? { x: input.tx ?? input.ax, y: input.ty ?? input.ay };
     const d = Math.hypot(ax - f.x, ay - f.y);
     if (d > 1e-6) {
       const step = Math.min(d, def.follow * dt) / d;
@@ -415,7 +428,7 @@ function moveLance(world, f, def, dt, input) {
 
 /** Allies standing in friendly fire or under the lance take a share of its damage in ticks. */
 function burnAllies(world, f, def) {
-  const dmg = def.dps * STRIKE_RULES.allyTick * STRIKE_RULES.allyFieldFrac;
+  const dmg = def.dps * STRIKE_RULES.allyTick * (def.allyFrac ?? STRIKE_RULES.allyFieldFrac);
   for (const a of world.allies) {
     if (!a.dead && dist2(a.x, a.y, f.x, f.y) < (def.radius + a.radius) ** 2 && burns(f, a.x, a.y, a.radius)) damageAlly(world, a, dmg, { friendly: true });
   }

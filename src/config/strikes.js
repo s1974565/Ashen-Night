@@ -93,9 +93,12 @@ export const STRIKES = worded({
     cooldown: 85, delay: 2.2, kind: 'sentry', gun: 'rocket', ammo: 100, hp: 4500, rate: 1.4, damage: 280, splash: 80, ap: 5, prefers: 3,
     source: 'rocketSentry', rocketSpeed: 800, range: 1050, dropDamage: 250, dropRadius: 90, unlocked: false, cost: 55,
   },
+  // seek: how far from where it stands it looks for the biggest machine, of the kinds with `least` hp or more; follow: how fast it moves;
+  // shares of its dps: allyFrac on allies, wreck on buildings, wear on a shield
   sunlance: {
     job: 'hunt', color: STRIKE_COLORS.sunlance, code: ['D', 'D', 'U', 'L', 'R'],
-    cooldown: 115, delay: 2.6, kind: 'lance', life: 14, radius: 90, dps: 650, ap: 7, follow: 220, wreck: 1, // carves through buildings
+    cooldown: 115, delay: 2.6, kind: 'lance', life: 14, radius: 90, seek: 600, least: 1000, follow: 220,
+    dps: 2100, ap: 7, allyFrac: 0.11, wreck: 0.3, wear: 0.5,
     unlocked: false, story: true,
   },
   // ---- control: hardly a scratch, but the swarm stops, slows or opens up, long enough to be worth more than a bombardment on the same ground.
@@ -188,7 +191,7 @@ export const STRIKE_RULES = {
   podSearch: { step: 20, reach: 700 }, // a pod steers to the nearest open ground this far around its beacon
   mechPickupRadius: 70,
   allyTick: 0.25, // s between damage ticks on allies standing in friendly fire or the lance
-  allyFieldFrac: 0.35, // share of a field's dps that allies take
+  allyFieldFrac: 0.35, // share of a field's dps that allies take, where the strike has no allyFrac
   stunRefresh: 0.25, // stun kept on enemies while inside an EMP (a boss only for the strike's bossHold)
   bare: { levels: 3, time: 0.4 }, // inside a resonance area: armour levels lost; lasts `time` s after leaving
   scorchEvery: 0.1, // s between scorch decals under the lance
