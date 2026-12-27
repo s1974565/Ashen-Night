@@ -1,8 +1,6 @@
 // 등대, the watch ship that hangs over the battlefield: where it stands, its ports, how what it fires and drops comes down, its looks.
 // Ship space: units of `scale` sim units, +X the bow, +Y up, +Z the flank it shows the arena; the origin is the middle of its keel.
 
-const TURRETS = 6;
-
 export const SHIP = {
   // place, seen from the middle of the arena: azimuth (sim angle), elevation (radians), distance beyond the arena's edge on the ground.
   // turn: radians its flank is turned away from the arena, bow first, so that it shows its length and comes toward the viewer with its bow
@@ -11,13 +9,13 @@ export const SHIP = {
   ends: { bow: 1062, stern: -925, engines: -846 }, // along its keel
 
   ports: {
-    bays: Array.from({ length: 4 }, (_, i) => [-250 - i * 78, -120, 20]),
+    bays: Array.from({ length: 4 }, (_, i) => [-250 - i * 78, -120, 0]),
     hangar: [[-600, -36, 196]],
     lamp: [[-330, 520, 0]],
   },
 
   /**
-   * The guns under its belly, twins in turrets, and behind them the long rail gun. mounts: what each turns about; length: from there to the
+   * The guns under its belly, all on the line of its keel: twins in turrets and between them the long rail gun. mounts: what each turns about; length: from there to the
    * muzzle; apart: from the middle to either barrel of a twin; recoil: how far a shot throws a barrel back.
    * arc: the bearings they reach, radians from its flank toward its bow: the middle (straight at the arena, so -turn) and how far to either
    * side. Farther aft the bays and the hangar are in the way, farther forward one turret would hit the next. What lies outside is out of angle:
@@ -26,9 +24,9 @@ export const SHIP = {
    * slew: rad/s a turret turns, faster only when a shot is due; rest: [bearing, down] with nothing to fire at, the rail gun along the hull.
    */
   guns: {
-    // along the edge of the belly, which rises and narrows toward the bow; 36 m from mount to muzzle, the rail gun 96 m
-    mounts: Array.from({ length: TURRETS }, (_, i) => [62 + i * 82, -140 + i * 2.3, 46 - i * 3.4]), length: 48, apart: 5, recoil: 9,
-    rail: { mount: [-90, -146, 42], length: 130, rest: [1.55, 0.04] },
+    // three on either side of the middle of the ship, where the rail gun lies; 36 m from mount to muzzle, the rail gun 96 m
+    mounts: [-182, -120, -58, 188, 250, 312].map((x) => [x, -145 + Math.abs(x + 60) * 0.032, 0]), length: 48, apart: 5, recoil: 9,
+    rail: { mount: [4, -151, 0], length: 130, rest: [1.55, 0.04] },
     arc: { middle: 0.62, half: 0.125 }, margin: 0.055, settle: 0.25, slew: 1.1, rest: [0.62, 0.6],
   },
   /**

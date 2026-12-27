@@ -30,8 +30,8 @@ function listHull(k) {
   const tone = (a, b) => (n) => (n % 3 === 1 ? b : a);
   clad(k, BLADE, { ship: WORKS, cuts: [1050, 830, 520, 330, 120, -20, -210, -420, -640, -790], plate: { lift: 7, gap: 3, bevel: 7 },
     faces: [tone('plate', 'white'), null, (n) => (n === 4 ? null : n === 7 ? 'plate' : 'hull')] });
-  clad(k, JAW, { ship: WORKS, cuts: [745, 450, 240, -180, -400, -520, -650], plate: { lift: 6, gap: 3, bevel: 6 },
-    faces: [(n) => (n === 2 ? null : 'hull'), (n) => (n === 2 ? 'plate' : 'hull')] });
+  clad(k, JAW, { ship: WORKS, cuts: [745, 450, 240, -60, -180, -400, -520, -650], plate: { lift: 6, gap: 3, bevel: 6 },
+    faces: [(n) => (n === 2 || n === 3 ? null : 'hull'), (n) => (n === 2 || n === 3 ? 'plate' : 'hull')] });
   // the lit deck along the knife edge
   for (const [x0, x1] of [[560, 130], [60, -200], [-230, -520]]) {
     const a = frameAt(BLADE, x0), b = frameAt(BLADE, x1), at = (x, o, y, by) => [x, y, o[1][1] + by];
