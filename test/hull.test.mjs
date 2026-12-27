@@ -94,7 +94,7 @@ test('the carriers of a cluster salvo open one by one, each just before its roun
     assert.ok(Math.hypot(px - x, py - y) <= def.spread + 1e-6 && Math.hypot(px - ox, py - oy) < def.spread);
     assert.ok(fall >= def.split.fall - 1e-9 && fall < 1 && (!n || landsAt(def, n) >= landsAt(def, n - 1)));
   });
-  assert.ok([...packs.values()].every((rounds) => rounds.length >= 3 && rounds.length <= 5));
+  assert.ok([...packs.values()].every((rounds) => rounds.length <= 3));
   const starts = passStarts(def);
   for (const [i, start] of starts.entries()) {
     const pass = points.slice(i * def.count, (i + 1) * def.count), long = landsAt(def, (i + 1) * def.count - 1) - start;

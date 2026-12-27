@@ -18,7 +18,7 @@ export function createFields({ E, S, at }) {
           h = null;
           if (L) {
             const [name, level, range, rate = 1] = L;
-            h = E.loop(name, { x: f.x, y: f.y, range: S.ranges[range], prio: 3, level, er: 0.5 }, { rate, fadeIn: 0.6 });
+            h = E.loop(name, { x: f.x, y: f.y, range: S.ranges[range], prio: 3, bus: 'strikes', level, er: 0.5 }, { rate, fadeIn: 0.6 });
           }
           if (h || !L) loops.set(f, h); // a loop the pool refused is retried next frame
         }
@@ -45,7 +45,7 @@ export function createFields({ E, S, at }) {
           E.sample(v, 'subThump', v.t, { gain: K.napalm * 0.6, rate: 0.8 });
         } else if (def.kind === 'lance') {
           E.sample(v, 'railCrack', v.t, { gain: K.rail.gain * 0.6, rate: 0.7 });
-          E.duck(S.duck.rail, 0.5, 1.5);
+          E.duck(S.duck.rail, 0.5, 1.5, 'strikes');
         } else if (def.kind === 'resonance') {
           K.lullaby.forEach((f, i) => E.tone(v, v.t + i * 0.35, 0.9, { freq: f, peak: K.lullabyGain, attack: 0.05 }));
         } else if (def.kind === 'field') {

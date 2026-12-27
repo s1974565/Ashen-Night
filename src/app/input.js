@@ -12,6 +12,11 @@ const ALL_BOUND = new Set([...Object.values(CONTROLS.move).flat(), ...Object.key
 /** Perk card index (0..2) for a key code, or -1. */
 const pickOf = (code) => CONTROLS.pick.findIndex((keys) => keys.includes(code));
 
+/** All settings, from those that were kept (null: none). Weapons and strikes were once under the volume of the effects: they stay as loud as it was set. */
+export const settingsFrom = (kept) => ({
+  ...SETTINGS.defaults, ...SOUND.volume, ...(typeof kept?.sfx === 'number' && { weapons: kept.sfx, strikes: kept.sfx }), ...kept,
+});
+
 /** Fullscreen (optional) + pointer lock + keyboard lock. Must run inside a click handler. */
 function lockDisplay(canvas, fullscreen) {
   const lockKeys = () => navigator.keyboard?.lock?.(CONTROLS.lockKeys).catch(() => {});
@@ -27,7 +32,7 @@ export function createInput(canvas) {
   const keys = new Set();
   const btn = { left: false, right: false };
   const state = { yaw: 0, pitch: 0, locked: false };
-  const settings = { ...SETTINGS.defaults, ...SOUND.volume, ...load(SETTINGS.storageKey) };
+  const settings = settingsFrom(load(SETTINGS.storageKey));
   let codes = [], enabled = false, selfExit = false, lockAt = -1e9;
   let dashEdge = false, jumpEdge = false, leftEdge = false, cancelEdge = false, pauseEdge = false, extractEdge = false, anyEdge = false, pickEdge = -1;
 

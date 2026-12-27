@@ -35,7 +35,7 @@ export default {
     language: 'Language', play: 'Controls', sensitivity: 'Mouse sensitivity', invertY: 'Invert vertical look', fullscreen: 'Full screen on drop',
     screen: 'Display', fov: 'Field of view', quality: 'Graphics', qualities: { low: 'Low', medium: 'Medium', high: 'High' },
     swarm: 'Enemy numbers', swarmNote: 'If the game stutters, lower enemy numbers or graphics', reduceShake: 'Less shaking and flashing', perf: 'Show performance',
-    sound: 'Sound', master: 'Volume', music: 'Music', sfx: 'Effects', ambience: 'Ambience',
+    sound: 'Sound', master: 'Volume', music: 'Music', weapons: 'Your weapons', strikes: 'Strikes', sfx: 'Other effects', ambience: 'Ambience',
     game: 'Game', nextDifficulty: 'Difficulty from the next drop', allModes: 'Unlock all modes',
   },
 

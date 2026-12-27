@@ -10,10 +10,10 @@ export function createAttacks({ E, S, at, giants }) {
   const C = S.creatures;
 
   /** Incoming falling whistle with a doppler-like fall, ending as the shell lands at (x, y) after `t` s. */
-  function incoming(x, y, t, { f0 = 1900, f1 = 520, level = 1, color = 'sine' } = {}) {
+  function incoming(x, y, t, { f0 = 1900, f1 = 520, level = 1, color = 'sine', bus } = {}) {
     const gain = C.whistle * level;
     const len = Math.min(t, S.strikes.whistle);
-    const v = E.voice({ x, y, range: S.ranges.large, prio: 4, len: t + 0.2, at: E.ac.currentTime + t - len, er: 0.2, occlusion: false });
+    const v = E.voice({ x, y, range: S.ranges.large, prio: 4, bus, len: t + 0.2, at: E.ac.currentTime + t - len, er: 0.2, occlusion: false });
     if (!v) return;
     const end = v.t + len;
     const o = E.tone(v, v.t, 0.05, { freq: f0, type: color, peak: gain, attack: len });

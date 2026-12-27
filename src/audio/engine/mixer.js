@@ -38,24 +38,34 @@ export function createMixer({ ac, S, nodes }) {
   // everything outside the helmet, and what it sends to the reverb, passes a gain that hold() shuts
   const outside = gainNode(1), outsideSend = gainNode(1);
   outside.connect(pre);
-  const sfx = gainNode(S.volume.sfx);
-  sfx.connect(outside);
+  // the effects, in the groups the player sets: each has its fader, and its sends to the reverb and the reflections follow that
+  const erSend = gainNode(1);
+  const group = (key) => {
+    const [dry, wet, er] = [outside, outsideSend, erSend].map((to) => {
+      const fader = gainNode(S.volume[key]);
+      fader.connect(to);
+      return fader;
+    });
+    return { dry, wet, er };
+  };
+  const groups = { sfx: group('sfx'), weapons: group('weapons'), strikes: group('strikes') };
+  const trial = gainNode(1); // a sample for the settings, heard while the world is held
+  trial.connect(pre);
   const musicDuck = gainNode(1), music = gainNode(S.volume.music);
   music.connect(musicDuck).connect(pre);
-  // gunfire has its own buses under the sfx fader, so blasts and warnings can push it aside
+  // gunfire has its own buses under those faders, so blasts and warnings can push it aside: the allies' and the mech's
   const guns = gainNode(1), cannon = gainNode(1);
-  guns.connect(sfx);
-  cannon.connect(sfx);
+  guns.connect(groups.sfx.dry);
+  cannon.connect(groups.weapons.dry);
   const ambDuck = gainNode(1), ambCab = filterNode('lowpass', 20000, 0.5), amb = gainNode(S.volume.ambience);
   amb.connect(ambCab).connect(ambDuck).connect(outside);
   const ui = gainNode(S.volume.sfx * S.mix.ui);
   ui.connect(limiter); // HUD and UI sounds are "inside the helmet": never muffled or reverberated
-  // reverb and reflection sends follow the sfx fader
-  const sfxSend = gainNode(S.volume.sfx), erSend = gainNode(S.volume.sfx);
-  sfxSend.connect(outsideSend);
 
   return {
-    out, muffleLp, pre, outside, outsideSend, musicDuck, ambDuck, ambCab, sfxSend, erSend,
-    buses: { sfx, guns, cannon, music, amb, ui },
+    out, muffleLp, pre, outside, outsideSend, musicDuck, ambDuck, ambCab, erSend, groups,
+    buses: { sfx: groups.sfx.dry, weapons: groups.weapons.dry, strikes: groups.strikes.dry, guns, cannon, music, amb, ui, trial },
+    /** The sends {wet, er} of a voice on bus `name`; null for what has no place in the world. */
+    sendsOf: (name) => (name === 'ui' || name === 'trial' ? null : groups[name === 'cannon' ? 'weapons' : name] ?? groups.sfx),
   };
 }

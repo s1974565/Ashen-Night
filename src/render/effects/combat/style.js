@@ -16,7 +16,7 @@ export function resolveSource(source, own) {
   return {
     scale: o.scale ?? 1, glow: o.glow ?? 1, fire: o.fire ?? 1, column: o.column ?? 1,
     thin: o.thin ?? 1, linger: o.linger ?? 1, smoke: o.smoke ?? 1, dust: o.dust ?? 1, sparks: o.sparks ?? 1, debris: o.debris ?? 1,
-    ejecta: o.ejecta ?? 1, haze: o.haze ?? 1, crowd: o.crowd ?? 1,
+    ejecta: o.ejecta ?? 1, haze: o.haze ?? 1, crowd: o.crowd ?? 1, pops: !!o.pops,
     fire3: rgb(o.fireColor || X.fireColor, X.fire.gain),
     spark: rgb(tinted(o.sparkColor, X.sparkColor, K.spark), X.spark.gain),
     ember: rgb(tinted(o.emberColor, X.emberColor, K.ember), X.ember.gain),
@@ -27,6 +27,8 @@ export function resolveSource(source, own) {
   };
 }
 
+const GOLDEN = 0.618034; // of a turn between two bomblets: they spread evenly over the circle
+
 /**
  * Where the bomblets of a round that comes down at sim (x, z) go off (`pops` of its source: { n, reach }), the same whenever it is asked:
  * calls fn(i, x, z) for each.
@@ -34,8 +36,8 @@ export function resolveSource(source, own) {
 export function eachPop({ n, reach }, x, z, fn) {
   const turn = hash(x + z * 1.7);
   for (let i = 0; i < n; i++) {
-    const a = (turn + i / n) * TAU;
-    fn(i, x + Math.cos(a) * reach, z + Math.sin(a) * reach);
+    const a = (turn + i * GOLDEN) * TAU, r = reach * Math.sqrt((i + 0.5) / n);
+    fn(i, x + Math.cos(a) * r, z + Math.sin(a) * r);
   }
 }
 

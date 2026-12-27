@@ -20,16 +20,16 @@ export function createEngine(ac, bank, S) {
   const room = createRoom({ ac, bank, S, nodes, mixer });
   const { locate, side, setOcclusion } = createPlaces({ S, L, room });
   const buses = { ...mixer.buses, verbIn: room.verbIn };
-  const voices = createVoices({ ac, S, nodes, buses, sends: { wet: mixer.sfxSend, er: mixer.erSend }, room, locate });
+  const voices = createVoices({ ac, S, nodes, buses, sendsOf: mixer.sendsOf, room, locate });
   const { voice, release, clear, retrack } = voices;
   const playback = createPlayback({ ac, bank, S, gainNode: nodes.gainNode, filterNode: nodes.filterNode, voice, buses });
   const muffle = createMuffle({ ac, S, lowpass: mixer.muffleLp, voice, tone: playback.tone, reduced: () => faders.reduce });
-  const { duck, dip, hold, setCockpit, setVolume } = faders;
+  const { duck, dip, hold, setCockpit, setVolume, setTrial } = faders;
 
   return {
     ac, bank, L, buses,
     ...playback, voice, release, clear, retrack, locate, side, setOcclusion,
-    setEnv: room.setEnv, duck, dip, muffle, hold, setCockpit, setVolume,
+    setEnv: room.setEnv, duck, dip, muffle, hold, setCockpit, setVolume, setTrial,
     get env() { return room.env; },
     get volume() { return faders.volume; },
     /** Live (not stolen or stopping) voices. */

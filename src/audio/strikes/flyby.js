@@ -29,7 +29,7 @@ export function createFlyby({ E, S, at, ship, incoming, defOf }) {
 
   /** The engines of a pass over `run`, whose planes left the ship `out` s before it, from time `from` of it to `to`: doppler, propagation delay, pan and air absorption along the way. */
   function engines(id, run, out, from, to) {
-    const plane = K.planes[id] ?? K.planes.strafe, v = E.voice({ prio: 6, len: to - from + 2, er: 0.6, wet: 1.2 });
+    const plane = K.planes[id] ?? K.planes.strafe, v = E.voice({ prio: 6, bus: 'strikes', len: to - from + 2, er: 0.6, wet: 1.2 });
     if (!v) return;
     const { src } = E.sample(v, 'jetRoar', v.t, { loop: true, gain: K.jet * plane.gain, rate: plane.rate, dur: to - from + 2 });
     const g = v.spat.gain, p = v.pan.pan, f = v.lp.frequency, r = src.playbackRate;
@@ -52,7 +52,7 @@ export function createFlyby({ E, S, at, ship, incoming, defOf }) {
     const vx = (ev.x1 - ev.x0) / ev.dur, vy = (ev.y1 - ev.y0) / ev.dur, { lead } = ev, gx = ev.x0 + vx * lead, gy = ev.y0 + vy * lead;
     if (def.kind === 'airstrike') { // each bomb whistles down onto the point where it bursts
       for (let i = 0; i < def.count; i++) {
-        incoming(gx + vx * i * def.interval, gy + vy * i * def.interval, lead + i * def.interval, { f0: 1300, f1: 450 });
+        incoming(gx + vx * i * def.interval, gy + vy * i * def.interval, lead + i * def.interval, { f0: 1300, f1: 450, bus: 'strikes' });
       }
       return;
     }

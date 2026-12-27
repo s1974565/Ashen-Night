@@ -35,7 +35,7 @@ export default {
     language: '언어', play: '조작', sensitivity: '마우스 감도', invertY: '상하 반전', fullscreen: '출격 시 전체 화면',
     screen: '화면', fov: '시야각', quality: '화질', qualities: { low: '낮음', medium: '보통', high: '높음' },
     swarm: '적 물량', swarmNote: '렉이 걸리면 적 물량이나 화질을 낮춰 보세요', reduceShake: '흔들림·깜박임 줄이기', perf: '성능 표시',
-    sound: '소리', master: '전체 음량', music: '음악', sfx: '효과음', ambience: '환경음',
+    sound: '소리', master: '전체 음량', music: '음악', weapons: '내 무기', strikes: '폭격', sfx: '그 밖의 효과음', ambience: '환경음',
     game: '게임', nextDifficulty: '다음 출격 난이도', allModes: '모든 모드 열기',
   },
 

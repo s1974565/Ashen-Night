@@ -66,7 +66,7 @@ export function* buildStrikes(fx) {
     }
   }
 
-  const packed = new WeakMap(); // of a salvo that comes packed, by its points: { skies: the height each carrier opens at, by its first round, opened: the first round of the next one, waves: passes that have struck }
+  const packed = new WeakMap(); // of a salvo that comes packed, by its points: { skies: the height each carrier opens at, by its first round, spots: where the bomblets of each round land, opened: the first round of the next one, waves: passes that have struck }
 
   /** How high a carrier opens whose rounds are n.. of a salvo: over the ground, and well above whatever stands under it or where they land. */
   function skyOver(def, points, n) {
@@ -77,10 +77,17 @@ export function* buildStrikes(fx) {
     return Math.max(floor + height, top + clear);
   }
 
+  /** Where the bomblets of a round at (x, z) land: x, y, z of each. */
+  function spotsOf(pops, x, z) {
+    const spots = [];
+    eachPop(pops, x, z, (i, px, pz) => spots.push(px, landing(px, pz), pz));
+    return spots;
+  }
+
   /** A salvo that comes packed: its carriers on their way from the ship, and what has burst out of those that are open. */
   function drawPacked(id, def, points, from, t, c, x0, z0) {
     const { flight } = SHIP.falls.shell, P = X.sources[id].pops, late = P.gap * (P.n - 1) + S.split.bomblet.trail;
-    if (!packed.has(points)) packed.set(points, { skies: [], opened: 0, waves: 0 });
+    if (!packed.has(points)) packed.set(points, { skies: [], spots: [], opened: 0, waves: 0 });
     const salvo = packed.get(points), starts = passStarts(def);
     for (; salvo.waves < starts.length && t >= starts[salvo.waves]; salvo.waves++) waveStrikes(id, def, x0, z0, c);
     for (let n = Math.max(0, from - def.count); n < points.length; n++) {
@@ -93,7 +100,8 @@ export function* buildStrikes(fx) {
           salvo.opened = n + 1;
           if (n === first) carrierOpens(ox, oy, oz, c);
         }
-        eachPop(P, x, z, (i, px, pz) => drawBomblet(ox, oy, oz, px, landing(px, pz), pz, left + i * P.gap, left - open + i * P.gap, c));
+        const spots = salvo.spots[n] ??= spotsOf(P, x, z);
+        for (let i = 0; i < P.n; i++) drawBomblet(ox, oy, oz, spots[i * 3], spots[i * 3 + 1], spots[i * 3 + 2], left + i * P.gap, left - open + i * P.gap, c);
       } else if (n === first) fromShip.shell(id, points, n, ox, oy, oz, open, c);
     }
   }

@@ -108,6 +108,16 @@ export const FX = {
     tint: { flash: 0.2, light: 0.1, spark: 0.25, ember: 0 },
     light: { color: '#ff9a50', intensity: 1, distance: 2.8, life: 0.32 }, // level (≈ illuminance/4 at a quarter of distance); distance × radius
     /**
+     * One of hundreds of small blasts at once: hardly any fire, but earth thrown up by every one. Per blast: flash [size × R, gain, life], fire [count, size × R from and to,
+     * speed × R, life], sparks, dirt [jets, height × R, clod size × R], dust [count, size × R from and to, life, opacity]; vary: how much they differ in size; lit: one in so
+     * many lights its surroundings (level). Past `far` units from the camera only every other one is drawn, `more` × as large.
+     */
+    pop: {
+      flash: [0.75, 1.5, 0.06], fire: { count: 2.6, size: [0.4, 1.15], speed: [0.5, 1.6], life: [0.22, 0.5] }, sparks: 2,
+      dirt: { count: 3.2, height: [1, 2.9], size: [0.07, 0.17], life: [0.8, 1.5] }, dust: { count: 1, size: [0.5, 1.7], life: [1.3, 2.4], opacity: 0.5 },
+      vary: [0.75, 1.35], lit: 9, light: 0.5, far: 950, more: 1.35,
+    },
+    /**
      * Per-source overrides: scale (visual radius ×), fire/column/smoke/dust/sparks/debris (count ×, 0: none), glow (flash and light ×), pops (it goes off as several small ones),
      * thin and linger (opacity and life of the smoke ×), crowd (how much it counts toward the crowd below ×) and colours.
      */
@@ -119,8 +129,9 @@ export const FX = {
       pod: { fire: 0.35, dust: 2.2, debris: 1.6, smoke: 0.7, ejecta: 1.5 },
       railgun: { scale: 2.7, sparks: 2, debris: 2 },
       airstrike: { scale: 1.9, column: 2, sparks: 1.6, debris: 1.6, ejecta: 1.6, smoke: 0.8 }, // the heaviest there is: a wall of fire and earth
-      // every round goes off as `pops.n` bomblets (n, reach: from the spot it is aimed at, gap: s between them, size: × its radius), all of a pass at once
-      cluster: { crowd: 0.35, glow: 0.25, pops: { n: 3, reach: 62, gap: 0.03, size: 0.68 }, fire: 0.9, column: 0, sparks: 1.1, smoke: 0.12, dust: 0.5, ejecta: 0.6, debris: 0.3, haze: 0.05, thin: 0.6, linger: 0.35 },
+      // every round goes off as `pops.n` bomblets (n, reach: spread as far as this around the spot it is aimed at, gap: s between them, size: × its radius), each a small blast
+      // (FX.explosion.pop): a carpet of hundreds in a moment
+      cluster: { crowd: 0.06, pops: { n: 11, reach: 118, gap: 0.011, size: 0.4 } },
       // a canister of fuel: hardly a bang, but a ball of fire that rolls out and up, black smoke on top
       napalm: { scale: 1.5, glow: 1.2, fire: 2.2, column: 1.5, sparks: 1.3, smoke: 0.4, dust: 0.4, ejecta: 0.3, debris: 0.3, haze: 0.1, thin: 0.8, linger: 0.7, fireColor: '#ffc9a0', smokeColor: '#262220' },
       // several a second, or a dozen at once: a shell that cracks into splinters, not a bomb: no ball of fire as the rockets have, gone in a moment
@@ -576,9 +587,9 @@ export const FX = {
     // light [level, reach, life]; bomblet: its streak (trail: s of its way that glow behind it, least: thinnest half width in radians), throw: how hard it is flung
     // outward at first, drop: how late it falls (1 evenly); wave: what a whole pass strikes with: the ring over its area (life, gain), light [level, height, reach, life]
     split: {
-      open: { flash: [170, 2.2, 0.14], ring: [170, 0.32], sparks: [34, 900, 0.4, 2], smoke: [3, 50, 1.6], light: [0.4, 800, 0.16] },
+      open: { flash: [135, 2, 0.13], ring: [135, 0.3], sparks: [22, 900, 0.4, 2], smoke: [2, 45, 1.4], light: [0.3, 800, 0.16] },
       bomblet: { width: 1.1, head: 3.5, gain: 0.9, trail: 0.08, throw: 1.7, drop: 1.35, least: 0.001 },
-      wave: { life: 0.45, gain: 0.8, light: [0.35, 160, 1.6, 0.25] },
+      wave: { life: 0.45, gain: 0.4, light: [0.35, 160, 1.6, 0.25] },
     },
     // Flying escorts between the ship and the player: the light under them and the way of `seconds` behind it, dark within `fade` s of
     // their slot
@@ -604,7 +615,7 @@ export const FX = {
     emp: { life: 0.7, sparks: 50, flash: 0.3, light: 1.2, alpha: 0.4, rest: 0.45, arcs: 9, arcSegs: 6, arcWidth: 1.4, arcJitter: 0.16 },
     strafe: { life: 0.12, sparks: 10, sparkSpeed: 380, muzzle: 10, dust: 18, fallback: 200, guns: 9 }, // one round of a gun run; guns: how far out to either side of the plane they sit
     fieldFade: 0.4, // seconds to fade a field in and out
-    domeMax: 28, streakMax: 2600, markMax: 320, laterMax: 64,
+    domeMax: 28, streakMax: 3200, markMax: 320, laterMax: 512,
   },
 
   /** Supply station: its ring runs down with its life and blinks in the last `warn` s while a second ring closes in; glow and motes rise inside. */

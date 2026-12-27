@@ -37,7 +37,7 @@ async function whenDrawn() {
 const canvas = document.getElementById('game');
 const W = innerWidth, H = innerHeight;
 canvas.width = W; canvas.height = H;
-const audio = { play() {}, setVolume() {} };
+const audio = { play() {}, setVolume() {}, trial() {} };
 const perf = createPerf();
 const perfStats = () => ({ calls: 1184, triangles: 2412908, programs: 96, scale: 1, width: W, height: H, gpu: 'ANGLE (Example GPU, D3D11)', gpuMs: null });
 const perfText = () => perfReport(perf, perfStats(), { 품질: '높음', 장소: '개발 화면' });
@@ -79,7 +79,7 @@ const MENU = {
   title: () => screens.title({ night: arg === 'new' ? null : 3, modesOpen: arg === 'all' }),
   replay: () => screens.replay({}),
   prep: () => screens.prep(campaign(arg), 2, NEWS),
-  settings: () => screens.settings({ master: 0.7, music: 0.5, sfx: 0.8, sensitivity: 1.2, invertY: false, fov: 80, quality: 'medium', reduceShake: false, fullscreen: true, difficulty: 'normal' }),
+  settings: () => screens.settings({ master: 0.7, music: 0.5, weapons: 0.8, strikes: 0.8, sfx: 0.8, ambience: 0.7, sensitivity: 1.2, invertY: false, fov: 80, quality: 'medium', reduceShake: false, fullscreen: true, difficulty: 'normal' }),
   controls: () => screens.controls(),
   results: () => screens.results({ kills: 412, time: 205, strikes: 9, salvage: 145, parts: PARTS, structureAlive: true, structureHp: 0.62, ejects: 1, allyLosses: 12, killsBy: { player: 251, strike: 38, sentry: 74, ally: 49, env: 0 } }, 2),
   pause: () => screens.pause(),

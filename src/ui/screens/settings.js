@@ -23,21 +23,21 @@ export function createPerfCopy({ button, toast, copy }, perfText) {
   };
 }
 
-/** settings(current) resolves with the edited copy (volumes, mouse, video, and where it has them the language and the difficulty); volumes are heard at once. */
+/** settings(current) resolves with the edited copy (volumes, mouse, video, and where it has them the language and the difficulty); volumes are heard at once, those of weapons and strikes by a sample once let go. */
 export function createSettings({ audio, menu, button, segmented }, perfCopy) {
   return (current) => menu((done) => {
     const s = { ...current }, words = T.screens.options;
     const row = (tag, label, control, value = h('span')) => h(tag, { class: 'set-row' }, h('span', { class: 'muted' }, label), control, value);
-    const range = (key, label, limits, text, live) => {
+    const range = (key, label, limits, text, live, settled) => {
       const value = h('span', { class: 'v' }, text(s[key]));
       const slide = (e) => {
         s[key] = +e.target.value;
         value.textContent = text(s[key]);
         live?.(s[key]);
       };
-      return row('label', label, h('input', { type: 'range', ...limits, value: s[key], oninput: slide }), value);
+      return row('label', label, h('input', { type: 'range', ...limits, value: s[key], oninput: slide, onchange: settled }), value);
     };
-    const volume = (key, label) => range(key, label, SETTINGS.volume, percent, (v) => audio.setVolume({ [key]: v }));
+    const volume = (key, label, trial = false) => range(key, label, SETTINGS.volume, percent, (v) => audio.setVolume({ [key]: v }), trial && (() => audio.trial(key)));
     const check = (key, label) => row('label', label, h('input', { type: 'checkbox', checked: s[key], onchange: (e) => { s[key] = e.target.checked; } }));
     const pick = (key, label, options) => row('div', label, segmented(Object.entries(options), s[key], (id) => { s[key] = id; }));
 
@@ -57,7 +57,8 @@ export function createSettings({ audio, menu, button, segmented }, perfCopy) {
       check('perf', words.perf),
       perfCopy(),
       sectionHead(words.sound),
-      volume('master', words.master), volume('music', words.music), volume('sfx', words.sfx), volume('ambience', words.ambience),
+      volume('master', words.master), volume('music', words.music),
+      volume('weapons', words.weapons, true), volume('strikes', words.strikes, true), volume('sfx', words.sfx), volume('ambience', words.ambience),
       sectionHead(words.game),
       s.difficulty ? pick('difficulty', words.nextDifficulty, Object.fromEntries(Object.entries(DIFFICULTY).map(([id, d]) => [id, d.label]))) : null,
       check('allModes', words.allModes),

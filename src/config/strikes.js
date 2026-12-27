@@ -52,7 +52,7 @@ export const STRIKES = worded({
   cluster: {
     job: 'sweep', color: STRIKE_COLORS.cluster, code: ['D', 'R', 'R', 'U'],
     cooldown: 48, delay: 1.8, kind: 'carpet', count: 26, passes: { n: 4, gap: 1.05 }, spread: 470, interval: 0.012, stray: 0.5,
-    split: { n: 4, gap: 0.01, fall: 0.24, height: 520, clear: 200 },
+    split: { n: 2, gap: 0.01, fall: 0.24, height: 520, clear: 200 },
     damage: 100, ap: 3, splash: 125, friendlyFrac: 0.03, unlocked: false, cost: 45,
   },
   barrage: {

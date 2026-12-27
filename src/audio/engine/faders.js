@@ -10,12 +10,17 @@ export function createFaders({ ac, S, mixer }) {
   const dips = { guns: { until: 0, depth: 1 }, cannon: { until: 0, depth: 1 } };
   let duckUntil = 0, duckDepth = 1, held = false, cockpit = false, reduce = false;
 
+  const HOME = { guns: 'sfx', cannon: 'weapons' }; // whose fader a bus of gunfire is under
+
+  /** How much of its push a sound of group `by` keeps against what plays at volume `against`: turned down below that, it makes less room for itself. */
+  const push = (by, against) => (against > 0 && by in vol ? Math.min(1, vol[by] / against) : 1);
+
   const ambience = () => vol.ambience * (cockpit ? S.mix.cabGain : 1);
 
   return {
-    /** Gunfire (bus 'guns' or 'cannon') steps back to `depth` (remaining gain) for `hold` s, so a blast or a warning comes through. */
-    dip(name, depth, hold) {
-      const t = ac.currentTime, d = dips[name], p = buses[name].gain;
+    /** Gunfire (bus 'guns' or 'cannon') steps back to `least` (remaining gain) for `hold` s, so a blast or a warning of group `by` comes through. */
+    dip(name, least, hold, by = 'sfx') {
+      const t = ac.currentTime, d = dips[name], p = buses[name].gain, depth = lerp(1, least, push(by, vol[HOME[name]]));
       if (t < d.until && (depth > d.depth || t + hold <= d.until)) return;
       d.depth = depth;
       d.until = t + hold;
@@ -24,9 +29,9 @@ export function createFaders({ ac, S, mixer }) {
       p.setTargetAtTime(1, t + hold, S.duck.gunRelease);
     },
 
-    /** Sidechain: pull music and ambience down under a loud moment (depth = remaining gain). */
-    duck(depth, hold = S.duck.hold, rel = S.duck.release) {
-      const t = ac.currentTime;
+    /** Sidechain: pull music and ambience down under a loud moment of group `by` (least = remaining gain). */
+    duck(least, hold = S.duck.hold, rel = S.duck.release, by = 'sfx') {
+      const t = ac.currentTime, depth = lerp(1, least, push(by, Math.max(vol.sfx, vol.weapons, vol.strikes)));
       if (t < duckUntil && depth >= duckDepth) return;
       duckDepth = depth;
       duckUntil = t + hold;
@@ -59,18 +64,21 @@ export function createFaders({ ac, S, mixer }) {
       buses.amb.gain.setTargetAtTime(ambience(), t, 0.25);
     },
 
-    /** Any of {master, music, sfx, ambience} (0..1), and reduceShake. */
+    /** Any of {master, music, weapons, strikes, sfx, ambience} (0..1), and reduceShake. */
     setVolume(v) {
       for (const k in vol) if (typeof v[k] === 'number' && Number.isFinite(v[k])) vol[k] = clamp(v[k], 0, 1);
       if (typeof v.reduceShake === 'boolean') reduce = v.reduceShake;
       const t = ac.currentTime;
       const set = (node, gain) => node.gain.setTargetAtTime(gain, t, 0.02);
       set(mixer.out, vol.master);
-      for (const node of [buses.sfx, mixer.sfxSend, mixer.erSend]) set(node, vol.sfx);
+      for (const [key, group] of Object.entries(mixer.groups)) for (const node of Object.values(group)) set(node, vol[key]);
       set(buses.ui, vol.sfx * S.mix.ui);
       set(buses.music, vol.music);
       set(buses.amb, ambience());
     },
+
+    /** What is tried out next sounds at the volume of group `key`. */
+    setTrial(key) { buses.trial.gain.setValueAtTime(vol[key], ac.currentTime); },
 
     get volume() { return { ...vol }; },
     get reduce() { return reduce; },

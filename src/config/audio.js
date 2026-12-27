@@ -2,8 +2,11 @@
 // Sound-design recipes (frequencies, decays of each generated sample) live next to their code in src/audio/.
 
 export const SOUND = {
-  // default fader levels (settings keys master, music, sfx, ambience)
-  volume: { master: 0.8, music: 0.5, sfx: 0.85, ambience: 0.7 },
+  // default fader levels (settings keys). weapons: the mech's own guns and rockets, their reload and what they blow up; strikes: all that is
+  // called in, from the throw to the last echo; sfx: every other effect
+  volume: { master: 0.8, music: 0.5, weapons: 0.85, strikes: 0.85, sfx: 0.85, ambience: 0.7 },
+  // what a volume of the settings lets hear at its new level: a shot of this gun, a shell of this strike so far away (units) and with this radius
+  trial: { gun: 'autocannon', strike: 'barrage', away: 500, radius: 125 },
   mix: {
     // note: Web Audio compressors add their own makeup gain (about 0.6 × the full-scale reduction); makeup cancels it
     glue: { threshold: -16, knee: 10, ratio: 2, attack: 0.012, release: 0.25 },
@@ -119,7 +122,7 @@ export const SOUND = {
         cut: 7600, er: 0.35, wet: 0.55, spark: 0.1,
       },
       scatter: {
-        score: [['scatterBoom', 0, 0.9, 0.93], ['subThump', 0, 0.36, 0.68], ['cannonTail', 0.03, 0.14, 0.85]],
+        score: [['scatterBoom', 0, 0.41, 0.93], ['subThump', 0, 0.165, 0.68], ['cannonTail', 0.03, 0.075, 0.85]],
         reload: [['cannonTail', 0, 0.4, 0.75], ['breechOpen', 0.16, 0.5, 1.12], ['casing', 0.34, 0.16, 0.7], ['casing', 0.46, 0.14, 0.78], ['casing', 0.58, 0.16, 0.66],
           ['breechHome', 0.84, 0.62, 1.1]],
         cut: 9000, er: 0.8, wet: 1, spark: 0.2,
@@ -278,7 +281,8 @@ export const SOUND = {
   },
   explosions: {
     // by source: overall level, voice priority on top, pitch, crack, sub, `body` (the roar), `floor`: Hz below which the roar is
-    // left out, as hardly a speaker plays it and it only takes the room of the rest, the extra close punch, `quake` (how hard the ground shudders, whatever the crowd), muffled hearing, own ringing `length` and level when
+    // left out, as hardly a speaker plays it and it only takes the room of the rest, the extra close punch, `slam` [level, pitch] (the blow itself, dry and first), `quake` (how hard the ground shudders, whatever the crowd), `after`: s that sub and quake
+    // hold back, so that the blow is heard before the rumble, muffled hearing, own ringing `length` and level when
     // `dense` (see crowd),
     // own `layers` [sample, gain, rate] in place of the shrapnel; `support`: rockets of allies and turrets, `stomp`: the mech coming down on the swarm
     kinds: {
@@ -288,16 +292,17 @@ export const SOUND = {
       // what is called in, each as heavy as what it does: the bomblets of a cluster round crack, dry and short, but each wave of them is one blow that the ground feels; a bomb booms; under a heavy shell the ground shakes
       cluster: { level: 0.8, prio: 0, rate: 1.25, crack: 1.15, sub: 0.6, punch: 0.8, body: 1.15, quake: 1.2, muffle: 0.3, length: [1, 0.7], dense: 0.7 },
       rocketSentry: { level: 0.9, prio: 0, rate: 0.95, crack: 1, sub: 1.3, punch: 0.5, muffle: 0.4 },
-      barrage: { level: 1.4, prio: 3, rate: 0.8, crack: 0.8, sub: 0.45, punch: 1.2, body: 1.35, floor: 60, quake: 2.3, muffle: 0.7, length: [3.4, 1.3], dense: 0.34 },
-      napalm: { level: 1.4, prio: 2, rate: 0.8, crack: 0.4, sub: 0.6, punch: 0.6, body: 1.3, floor: 50, quake: 0.9, muffle: 0.4, length: [2.4, 1.4], layers: [], dense: 0.55 }, // and its ball of fire on top
+      barrage: { level: 1.4, prio: 3, rate: 0.8, crack: 0.8, slam: [3.4, 0.9], sub: 0.1, punch: 0.7, body: 0.6, floor: 60, quake: 2.6, after: 0.09, muffle: 0.7, length: [3.4, 1.3], dense: 0.34 },
+      napalm: { level: 1.4, prio: 2, rate: 0.8, crack: 0.5, slam: [1.9, 1], sub: 0.35, punch: 0.5, body: 1, floor: 50, quake: 0.9, after: 0.07, muffle: 0.4, length: [2.4, 1.4], layers: [], dense: 0.55 }, // and its ball of fire on top
       railgun: { level: 1.3, prio: 2, rate: 0.76, crack: 1.1, sub: 1.6, punch: 0.8, quake: 1, muffle: 0.8, length: [2.8, 2] },
-      airstrike: { level: 1.6, prio: 2, rate: 0.82, crack: 0.9, sub: 0.7, punch: 1.2, body: 1.35, floor: 60, quake: 2.5, muffle: 1, length: [3.2, 1.9], dense: 0.65 },
+      airstrike: { level: 1.6, prio: 2, rate: 0.82, crack: 0.9, slam: [3.6, 0.78], sub: 0.2, punch: 0.7, body: 0.7, floor: 60, quake: 3, after: 0.1, muffle: 1, length: [3.2, 1.9], dense: 0.65 },
       autocannon: { level: 0.62, prio: 0, rate: 1.1, crack: 0.8, sub: 1, punch: 0.6, muffle: 0.2, length: [0.8, 0.55] },
       mine: { level: 0.75, prio: 0, rate: 1.3, crack: 1.1, sub: 0.75, muffle: 0.5, length: [1.3, 0.7], layers: [['boltSplash', 0.5, 0.7]] },
       stomp: { level: 0.7, prio: 2, rate: 0.75, crack: 0.2, sub: 1.1, muffle: 0, length: [1.4, 1], layers: [['mechStep', 1, 0.65], ['hullHit', 0.55, 0.5]] },
     },
-    // bombardment: blasts of the last `window` s (`full` of them: a dense one), then the level of each and how long it rings alone and in the crowd
-    crowd: { window: 0.8, full: 4, level: 0.66, length: [2.6, 1.3] },
+    // bombardment: blasts of the last `window` s (`full` of them: a dense one), then the level of each and how long it rings alone and in the crowd;
+    // slam: how much more of its blow a blast keeps there
+    crowd: { window: 0.8, full: 4, level: 0.66, length: [2.6, 1.3], slam: 1.9 },
     guns: { from: 0.12, full: 0.6, allies: 0.4, cannon: 0.62, hold: 0.09 }, // loudness from which gunfire makes room, to which share
     ref: 120, bigFrom: 100, rateFrom: 1.2, rateK: 0.28,
     crack: 0.85, body: 1.15, sub: 1.05, debris: 0.42, tail: 0.75, shrapnel: 0.28, fire: 0.8,
@@ -401,6 +406,7 @@ export const SOUND = {
     flight: { range: 'huge', gain: 0.3, whine: 0.1, freq: 760, slide: 2.4, every: 0.11, rate: [0.75, 1.5] },
     beacon: { range: 'huge', land: 0.6, motif: 0.34, after: 0.3 },
     packOpen: [['blastCrack', 0.75, 0.7], ['boltSplash', 0.6, 1.1]], // a carrier of a salvo that comes packed bursts open: [sample, level, pitch]
+    packEvery: 2, // of the carriers that open almost together, one in so many is heard
     packRush: { peak: 0.5, freq: 2600, sweep: 0.3, over: 0.12 }, // the rounds of a pass racing down: level, Hz, how far it sinks, s it fades within
     carpetRoll: 0.8, railCharge: 0.35, empHum: 0.18, lanceCharge: 0.25,
     podFall: 0.5, podClang: 0.4, jet: 0.8, dopplerMin: 0.7, dopplerMax: 1.45, gatling: 0.75,
@@ -409,7 +415,7 @@ export const SOUND = {
     planes: { strafe: { gain: 1, rate: 1.1 }, airstrike: { gain: 1.35, rate: 0.62 } }, // × the jets' level and pitch, per strike: a bomber drones deep, a fighter whistles past
     strafeHit: 0.45, railMuffle: 500,
     // a shot of the rail gun: [sample, level, pitch], and how much lower each of the three is than the one before
-    rail: { gain: 0.95, deeper: 0.08, layers: [['railCrack', 1.1, 0.9], ['blastCrack', 0.9, 0.6], ['blastBody', 0.8, 0.6], ['blastSub', 1.1, 0.7], ['subThump', 0.9, 0.6]] },
+    rail: { gain: 0.95, deeper: 0.08, layers: [['railCrack', 1.1, 0.9], ['blastCrack', 0.9, 0.6], ['blastSlam', 1.8, 0.8], ['blastBody', 0.8, 0.6], ['blastSub', 1.1, 0.7], ['subThump', 0.9, 0.6]] },
     emp: 0.6, shield: 0.4, shieldHit: 0.35,
     napalm: 0.7, stasis: 0.25, lullaby: [523, 659, 784, 659], lullabyGain: 0.12,
     // persistent loop per active field kind: [sample, level, range class, rate]

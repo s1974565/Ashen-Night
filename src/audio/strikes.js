@@ -15,7 +15,7 @@ export function createStrikes({ E, S, blast, incoming }) {
   const K = S.strikes;
   let arsenal = STRIKES; // the player's own, upgrades and all, from the first update on
   const defOf = (id) => arsenal[id];
-  const at = placedVoices(E, S, { er: 0.4 });
+  const at = placedVoices(E, S, { er: 0.4, bus: 'strikes' });
   const ship = createShipSounds({ E, S, at });
   const flyby = createFlyby({ E, S, at, ship, incoming, defOf });
   const arrivals = createArrivals({ E, S, at, ship, flyby, incoming, defOf });
@@ -41,7 +41,7 @@ export function createStrikes({ E, S, blast, incoming }) {
       ...fields.on,
       jet: flyby.cross,
       throw() {
-        const v = E.voice({ prio: 4, len: 0.4 });
+        const v = E.voice({ prio: 4, bus: 'strikes', len: 0.4 });
         if (!v) return;
         const { arm, air } = K.throwing;
         E.noise(v, v.t, 0.16, { freq: 700, type: 'bandpass', q: 1.2, peak: arm, attack: 0.05, sweep: 3 }); // the arm swings round
@@ -60,7 +60,7 @@ export function createStrikes({ E, S, blast, incoming }) {
         if (!v) return;
         const { gain, deeper, layers } = K.rail, rate = 1 - (ev.n ?? 0) * deeper; // each shot lands heavier than the one before
         for (const [name, level, pitch] of layers) E.sample(v, name, v.t, { gain: gain * level, rate: pitch * rate });
-        E.duck(S.duck.rail, 0.3, 1);
+        E.duck(S.duck.rail, 0.3, 1, 'strikes');
         if (v.dist < K.railMuffle) E.muffle(1 - v.dist / K.railMuffle);
       },
       emp(ev) {
@@ -76,7 +76,7 @@ export function createStrikes({ E, S, blast, incoming }) {
         if (v) E.sample(v, 'shieldDeflect', v.t, { gain: K.shieldHit });
       },
       pod(ev) {
-        const v = blast(ev.x, ev.y, { radius: ev.big ? 140 : 75, big: !!ev.big, noDebris: !ev.big });
+        const v = blast(ev.x, ev.y, { radius: ev.big ? 140 : 75, big: !!ev.big, noDebris: !ev.big, bus: 'strikes' });
         if (!v) return;
         E.sample(v, 'podClang', v.t + 0.04, { gain: K.podClang });
         E.sample(v, 'hydraulic', v.t + 0.55, { gain: K.podClang * 0.6 });

@@ -4,11 +4,11 @@
 import { smoothstep } from '../../core/math.js';
 
 /**
- * buses: where a voice can go; sends {wet, er}: the inputs of the reverb and of the reflections; locate: the spatial model (places.js).
+ * buses: where a voice can go; sendsOf(bus): its inputs {wet, er} of the reverb and of the reflections, or null; locate: the spatial model (places.js).
  * @param {{ac: BaseAudioContext, S: object, nodes: ReturnType<import('../nodes.js').createNodes>, buses: Record<string, AudioNode>,
- *   sends: {wet: AudioNode, er: AudioNode}, room: object, locate: Function}} ctx S: SOUND
+ *   sendsOf: (bus: string) => {wet: AudioNode, er: AudioNode}, room: object, locate: Function}} ctx S: SOUND
  */
-export function createVoices({ ac, S, nodes, buses, sends, room, locate }) {
+export function createVoices({ ac, S, nodes, buses, sendsOf, room, locate }) {
   const { gainNode, filterNode } = nodes, SP = S.space;
   const pool = [];
 
@@ -75,13 +75,13 @@ export function createVoices({ ac, S, nodes, buses, sends, room, locate }) {
 
     const lag = !flat && spec.lag && s.d > SP.lagFrom ? Math.min(spec.lagMax ?? SP.maxLag, s.d / SP.speed) : 0;
     const t = Math.max(now, spec.at ?? now) + lag + S.voices.leadIn;
-    const inp = gainNode(1);
+    const inp = gainNode(1), bus = spec.bus ?? 'sfx', sends = sendsOf(bus);
     const spat = gainNode((spec.level ?? 1) * audible);
     const lp = filterNode('lowpass', flat ? 20000 : s.cut, 0.6);
     const pan = ac.createStereoPanner();
     pan.pan.value = flat ? (spec.pan ?? 0) : s.pan;
     inp.connect(spat).connect(lp).connect(pan);
-    pan.connect(buses[spec.bus ?? 'sfx']);
+    pan.connect(buses[bus]);
     const chain = [inp, spat, lp, pan];
     /** What the voice gives to the reverb or the reflections; null when nobody would hear it. */
     const send = (amount, to) => {
@@ -92,7 +92,7 @@ export function createVoices({ ac, S, nodes, buses, sends, room, locate }) {
       return g;
     };
     let wet = null, er = null;
-    if (spec.bus !== 'ui') {
+    if (sends) {
       wet = send((flat ? room.wet * SP.wet.flat : s.wet) * (spec.wet ?? 1), sends.wet);
       er = send((flat ? room.er : s.er * (1 - smoothstep(0, SP.erRange, s.d))) * (spec.er ?? 0), sends.er);
     }
@@ -100,7 +100,7 @@ export function createVoices({ ac, S, nodes, buses, sends, room, locate }) {
       t, end: t + (spec.len ?? 1), score, prio: spec.prio ?? 1, stream: false,
       srcs: [], nodes: chain, out: inp, spat, lp, pan, wet, er,
       x: spec.x, y: spec.y, h: spec.h || 0, occlusion: spec.occlusion !== false, range: spec.range || S.ranges.medium,
-      level: spec.level ?? 1, bus: spec.bus ?? 'sfx', track: !flat && (spec.track ?? spec.len > S.voices.trackFrom),
+      level: spec.level ?? 1, bus, track: !flat && (spec.track ?? spec.len > S.voices.trackFrom),
       wetMul: spec.wet ?? 1, dist: flat ? 0 : s.d, occ: flat ? false : s.occ, dead: false, onEnd: null,
     };
     pool.push(v);

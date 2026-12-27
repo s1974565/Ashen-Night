@@ -136,6 +136,37 @@ export function createBlast(fx, C) {
     }
   }
 
+  let turn = 0; // of the small blasts, one after another
+
+  /** One of hundreds of small blasts at once (X.pop): a spark of fire, and the earth it throws up. */
+  function pop(x, z, radius, o, lift) {
+    const K = X.pop, far = Math.hypot(x - fx.camPos.x, z - fx.camPos.z), distant = far > K.far;
+    turn++;
+    if (distant && turn % 2) return;
+    const R = radius * pick(K.vary) * (distant ? K.more : 1), y0 = ground(x, z), y = y0 + lift, { fire: F, dirt: E, dust: D } = K;
+    const dim = clamp(far / (R * X.crowd.near), X.crowd.floor, 1) / (1 + joinCrowd(R, far, o.crowd) * X.crowd.flash);
+    flash(x, y + R * 0.3, z, R * K.flash[0], o.flash, K.flash[1] * dim, K.flash[2]);
+    for (let i = emits(F.count * em); i > 0; i--) {
+      const a = Math.random() * TAU, sp = R * pick(F.speed);
+      fireball(x, y + R * 0.2, z, Math.cos(a) * sp * 0.6, sp, Math.sin(a) * sp * 0.6, o.fire3, rand(0.7, 1.1), R * F.size[0], R * F.size[1], pick(F.life), R * 0.5, 4, 0, y);
+    }
+    for (let i = emits(K.sparks * em); i > 0; i--) {
+      const a = Math.random() * TAU, sp = R * pick(X.spark.speed);
+      spark(x, y + 2, z, Math.cos(a) * sp * 0.7, sp * rand(0.4, 1), Math.sin(a) * sp * 0.7, o.spark, rand(0.6, 1.2), pick(X.spark.life), X.spark.width, 0.2, X.spark.gravity, X.spark.drag, X.spark.trail, y + 0.5, 0, o.hold);
+    }
+    if (turn % K.lit === 0) lights.pulse(x, y + VISUALS.lights.height, z, o.light, K.light, R * X.light.distance * 2, X.light.life);
+    if (lift > R) return; // up on a hull there is no earth to throw
+    const gl = groundLook(fx.surface(x, z));
+    for (let i = emits(E.count * em); i > 0; i--) {
+      const a = Math.random() * TAU, h = X.ejecta.cone * Math.random(), v = Math.sqrt(2 * X.ejecta.gravity * R * pick(E.height)), s = R * pick(E.size);
+      droplet(x, y0 + 2, z, Math.cos(a) * h * v, v, Math.sin(a) * h * v, varied(gl.eject, rand(0.7, 1.15)), s, s * 1.7, pick(E.life), 0, 0.3, 0, y0, 0, X.ejecta.gravity, 1, X.ejecta.stretch);
+    }
+    for (let i = emits(D.count * em); i > 0; i--) {
+      const a = Math.random() * TAU;
+      smokePuff(x, y0 + R * 0.4, z, Math.cos(a) * R * 0.7, R * rand(0.5, 1.3), Math.sin(a) * R * 0.7, gl.dust, R * D.size[0], R * D.size[1] * rand(0.8, 1.2), pick(D.life), 6, 1.6, rand(0, 0.05), y0, 0, null, D.opacity);
+    }
+  }
+
   /**
    * Layered blast at sim (x, z): a short white-hot flash and light, a fireball (+ stem) that burns out into soot, fast
    * fragments and embers, billowing lit smoke (+ column), a dirt crown and dust skirt in the ground's colours, clods,
@@ -144,6 +175,7 @@ export function createBlast(fx, C) {
   return function explosion(x, z, radius, big, source, lift = 0) {
     if (!Number.isFinite(x + z + radius + lift) || radius <= 0) return;
     const o = blastStyle(source);
+    if (o.pops) return pop(x, z, radius, o, lift);
     const R = radius * o.scale;
     const y0 = ground(x, z);
     const K = X.crowd, far = Math.hypot(x - fx.camPos.x, z - fx.camPos.z), crowded = joinCrowd(R, far, o.crowd);

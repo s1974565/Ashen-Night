@@ -139,7 +139,7 @@ export function createWeapons({ E, S, space }) {
   let mode = 'mech', tickAt = -1, critAt = -1, breakAt = -1; // when the last confirm, weak-point hit and weak-point kill were heard
 
   function pilotShot() {
-    const v = E.voice({ prio: W.prio, len: 0.3, er: 0.8, wet: 1 });
+    const v = E.voice({ prio: W.prio, bus: 'weapons', len: 0.3, er: 0.8, wet: 1 });
     if (!v) return;
     E.sample(v, 'pistolCrack', v.t, { gain: W.pilot.crack });
     E.sample(v, 'pistolBlast', v.t, { gain: W.pilot.body, rate: 1.9 });
@@ -147,7 +147,7 @@ export function createWeapons({ E, S, space }) {
   }
 
   function rocketSalvo(count, interval) {
-    const v = E.voice({ prio: W.prio, len: count * interval + 1.4, er: 0.8, wet: 1 });
+    const v = E.voice({ prio: W.prio, bus: 'weapons', len: count * interval + 1.4, er: 0.8, wet: 1 });
     if (!v) return;
     for (let i = 0; i < count; i++) {
       const at = v.t + i * interval, pan = (i % 2 ? 1 : -1) * W.rocketPan;
@@ -196,7 +196,7 @@ export function createWeapons({ E, S, space }) {
         rocketSalvo(ev.count ?? r.count, r.interval);
       },
       ignite(ev) {
-        const v = E.voice({ x: ev.x, y: ev.y, range: S.ranges.medium, prio: 1.5, len: 0.6, er: 0.3, yields: true });
+        const v = E.voice({ x: ev.x, y: ev.y, range: S.ranges.medium, prio: 1.5, bus: 'weapons', len: 0.6, er: 0.3, yields: true });
         if (v) E.sample(v, 'igniteWhoof', v.t, { gain: W.ignite });
       },
       hit(ev) {

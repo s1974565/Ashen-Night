@@ -1,7 +1,7 @@
 // Explosions and heavy impacts: crack + body + sub + debris rain + rolling tail, scaled by blast radius. Big ones
 // arrive late from far away, duck the music and the gunfire, and very close ones briefly muffle hearing. In a long bombardment the
 // blasts lean on one another: each is a little softer and shorter, and one roll of thunder carries on under them all.
-import { addBurst, addGrains, addThump, addModes, pinkGen, brownGen, Biquad, wander, ad, scatter, sat } from './dsp.js';
+import { addBurst, addGrains, addThump, addModes, pinkGen, brownGen, Biquad, wander, ad, press, scatter, sat } from './dsp.js';
 import { TAU, clamp, lerp } from '../core/math.js';
 import { STRIKES } from '../config/index.js';
 import { LOW } from './synth.js';
@@ -22,6 +22,15 @@ export const EXPLOSION_SAMPLES = {
     const k = rnd.range(0.88, 1.14);
     addModes(d, sr, 0.004, [[287 * k, 0.07, 0.22], [521 * k, 0.05, 0.18], [1130 * k, 0.03, 0.12]]);
     addBurst(d, sr, 0.02, { type: 'lp', f: 1500, f2: 260, attack: 0.004, decay: 0.07, gain: 0.8, gen: rnd, drive: 2 });
+  } },
+  // the blow of a heavy shell or bomb itself, before anything rolls or rumbles: a dry crack and a dense slam in the low mids, over within a fifth of a second
+  blastSlam: { seconds: 0.4, variants: 4, make([d], sr, rnd) {
+    const low = rnd.range(104, 118);
+    addBurst(d, sr, 0, { type: 'hp', f: 1800, attack: 0.0002, decay: 0.006, gain: 1.3, gen: rnd, drive: 3 });
+    addBurst(d, sr, 0, { type: 'bp', f: rnd.range(1300, 1700), f2: 650, q: 0.6, attack: 0.0003, decay: 0.034, gain: 2.6, gen: rnd, drive: 3 });
+    addBurst(d, sr, 0.001, { type: 'bp', f: rnd.range(400, 480), f2: 210, q: 0.5, attack: 0.0006, decay: 0.085, gain: 6, gen: rnd, drive: 3 });
+    addThump(d, sr, 0, { f: low * 3.4, f2: low, glide: 0.016, attack: 0.0006, decay: 0.06, gain: 1, drive: 3 });
+    press(d, 2.4);
   } },
   // the fireball roar: darkening, rumbling, saturated
   blastBody: { ...LOW, seconds: 2.4, variants: 4, make([d], sr, rnd) {
@@ -108,6 +117,9 @@ export const EXPLOSION_SAMPLES = {
   } },
 };
 
+/** Whose fader a blast is under: what the mech fires, what is called in, or the rest (its stomp and the ship that picks it up among them). */
+const busOf = ({ owner, source }) => (owner === 'player' && source !== 'stomp' ? 'weapons' : owner === 'strike' && source !== 'dropship' ? 'strikes' : 'sfx');
+
 /**
  * @param {{E: object, S: object}} ctx engine and SOUND
  */
@@ -125,22 +137,23 @@ export function createExplosions({ E, S }) {
   }
 
   /**
-   * One explosion at (x, y). o: {radius, big, gain, fire (fuel fireball), noDebris, kind (row of SOUND.explosions.kinds)}. Returns the voice or null.
+   * One explosion at (x, y). o: {radius, big, gain, fire (fuel fireball), noDebris, kind (row of SOUND.explosions.kinds), bus ('sfx')}. Returns the voice or null.
    */
   function blast(x, y, o) {
     const r = o.radius || 60, k = clamp(r / X.ref, 0.3, 2.4), big = o.big || r > X.bigFrom;
     const range = k > 1 ? S.ranges.huge : k > 0.55 ? S.ranges.large : S.ranges.medium;
-    const own = X.kinds[o.kind] ?? X.kinds.any, crowd = crowding(E.ac.currentTime), level = own.level * lerp(1, own.dense ?? X.crowd.level, crowd);
-    const v = E.voice({ x, y, range, prio: 3 + 2 * k + own.prio, len: 0.5, lag: true, er: 1, wet: 1.2, level: (o.gain ?? 1) * level });
+    const own = X.kinds[o.kind] ?? X.kinds.any, crowd = crowding(E.ac.currentTime), level = own.level * lerp(1, own.dense ?? X.crowd.level, crowd), bus = o.bus ?? 'sfx';
+    const v = E.voice({ x, y, range, prio: 3 + 2 * k + own.prio, bus, len: 0.5, lag: true, er: 1, wet: 1.2, level: (o.gain ?? 1) * level });
     if (!v) return null;
     const t = v.t, d = v.dist, rate = clamp(X.rateFrom - X.rateK * k, 0.55, 1.3) * own.rate;
     const [alone, dense] = own.length ?? X.crowd.length, len = lerp(alone, dense, crowd);
     const ring = (o2) => ({ ...o2, dur: len, fadeOut: len * 0.6 });
     E.sample(v, 'blastCrack', t, { gain: X.crack * own.crack * Math.min(1, k + 0.3), rate: own.rate });
+    if (own.slam) E.sample(v, 'blastSlam', t, { gain: own.slam[0] * lerp(1, X.crowd.slam, crowd), rate: own.slam[1] });
     E.sample(v, 'blastBody', t, ring({ gain: X.body * (own.body ?? 1), rate, hp: own.floor }));
-    E.sample(v, 'blastSub', t, ring({ gain: X.sub * own.sub * Math.min(1.3, k), rate: rate * 1.05 }));
+    E.sample(v, 'blastSub', t + (own.after ?? 0), ring({ gain: X.sub * own.sub * Math.min(1.3, k), rate: rate * 1.05 }));
     if (own.punch) E.sample(v, 'blastPunch', t, { gain: own.punch, rate: own.rate });
-    if (own.quake && t - quakeAt > X.quakeGap) quake(x, y, own, k, t);
+    if (own.quake && t - quakeAt > X.quakeGap) quake(x, y, own, k, t, bus);
     if (own.layers) for (const [name, gain, r2] of own.layers) E.sample(v, name, t, { gain, rate: r2 });
     const layered = t - tailAt > X.tailGap;
     if (layered) tailAt = t;
@@ -158,10 +171,10 @@ export function createExplosions({ E, S }) {
   }
 
   /** The ground shakes under a heavy blast. In a voice of its own: the blasts of a bombardment make room for one another, the shaking goes on under all of them. */
-  function quake(x, y, own, k, t) {
+  function quake(x, y, own, k, t, bus) {
     quakeAt = t;
-    const { range, prio, er, wet, vary } = X.quake, v = E.voice({ x, y, range: S.ranges[range], prio, len: 3, lag: true, er, wet, level: own.quake * Math.min(1.2, k) });
-    if (v) E.sample(v, 'blastQuake', v.t, { rate: 1 + (Math.random() - 0.5) * vary });
+    const { range, prio, er, wet, vary } = X.quake, v = E.voice({ x, y, range: S.ranges[range], prio, bus, len: 3, lag: true, er, wet, level: own.quake * Math.min(1.2, k) });
+    if (v) E.sample(v, 'blastQuake', v.t + (own.after ?? 0), { rate: 1 + (Math.random() - 0.5) * vary });
   }
 
   /** Loud moments feel loud: duck the score and ambience; at point-blank range, muffle. */
@@ -169,10 +182,10 @@ export function createExplosions({ E, S }) {
     const loud = v.spat.gain.value * k, G = X.guns;
     if (loud > G.from) {
       const k2 = clamp((loud - G.from) / G.full, 0, 1);
-      E.dip('guns', lerp(1, G.allies, k2), G.hold);
-      E.dip('cannon', lerp(1, G.cannon, k2), G.hold);
+      E.dip('guns', lerp(1, G.allies, k2), G.hold, v.bus);
+      E.dip('cannon', lerp(1, G.cannon, k2), G.hold, v.bus);
     }
-    if (loud > X.duckFrom) E.duck(lerp(S.duck.big, S.duck.huge, clamp((loud - X.duckFrom) / X.duckFull, 0, 1)));
+    if (loud > X.duckFrom) E.duck(lerp(S.duck.big, S.duck.huge, clamp((loud - X.duckFrom) / X.duckFull, 0, 1)), undefined, undefined, v.bus);
     if (big && v.dist < r * X.muffleReach) E.muffle((1 - v.dist / (r * X.muffleReach)) * Math.min(1, k) * own.muffle);
   }
 
@@ -214,7 +227,7 @@ export function createExplosions({ E, S }) {
       explosion(ev) {
         if (STRIKES[ev.source]?.kind === 'strafe') return; // gun-run rounds have their own impact (strafe event)
         const kind = ev.source === 'rocket' && ev.owner !== 'player' ? 'support' : ev.source;
-        blast(ev.x, ev.y, { radius: ev.radius, big: ev.big, fire: ev.source === 'napalm', kind });
+        blast(ev.x, ev.y, { radius: ev.radius, big: ev.big, fire: ev.source === 'napalm', kind, bus: busOf(ev) });
       },
       impact,
     },

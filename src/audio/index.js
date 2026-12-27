@@ -3,6 +3,7 @@
 // fields, convoy, ambience, adaptive score).
 import { SOUND } from '../config/audio.js';
 import { clamp } from '../core/math.js';
+import { playScore } from './playback.js';
 import { createBank } from './synth.js';
 import { createEngine } from './engine.js';
 import { SAMPLES } from './samples.js';
@@ -207,11 +208,24 @@ export function createAudio(opts = {}) {
     /** Steps that end once every sound is made, so none has to be made in a fight. */
     * prepare() { if (ensure()) yield* bank.finish(); },
     resume() { if (ensure() && ac.state === 'suspended' && !opts.context) ac.resume(); },
-    /** Set any of {master, music, sfx, ambience}; reduceShake also softens the close-blast muffle (other keys ignored). */
+    /** Set any of {master, music, weapons, strikes, sfx, ambience}; reduceShake also softens the close-blast muffle (other keys ignored). */
     setVolume(v) {
       for (const k in pendingVol) if (typeof v[k] === 'number') pendingVol[k] = v[k];
       if (typeof v.reduceShake === 'boolean') pendingReduce = v.reduceShake;
       E?.setVolume(v);
+    },
+    /** One sample of the volume `key` (weapons or strikes) as loud as it is now, also while the world is held. */
+    trial(key) {
+      if (!ensure() || !running()) return;
+      const { gun, strike, away, radius } = SOUND.trial, row = SOUND.weapons.guns[gun], { L } = E;
+      E.setTrial(key);
+      if (key === 'strikes') {
+        mods.explosions.blast(L.x + Math.cos(L.yaw) * away, L.y + Math.sin(L.yaw) * away, { radius, big: true, kind: strike, bus: 'trial' });
+        return;
+      }
+      const v = E.voice({ bus: 'trial', prio: 9, len: 2 });
+      if (v) v.lp.frequency.value = row.cut;
+      playScore(E, v, row.score);
     },
     get volume() { return E ? E.volume : { ...pendingVol }; },
     /** Debug/test view: context, engine, bank, space state, music intensity, active voices. */
