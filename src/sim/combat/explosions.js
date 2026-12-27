@@ -16,6 +16,7 @@ const fade = (d, rim) => 1 - X.falloff * Math.min(1, d / rim);
  * opts: {ap (penetration, a level less toward the rim; without one it goes through everything), friendly, friendlyFrac (this blast's cap
  * on the player), knock, source, noSelf, hitsStructures, owner and from (kill credit), rocket (it was one: ENEMIES[type].rockets)}.
  * wear: the share of its damage that it wears the shield of a base by (none of the swarm's own does); one that lies on a shield bursts up there.
+ * lift: how high above the ground it bursts otherwise, where it met a body (sim/hull.js). That is for the eye: it hurts the same around it.
  * Every other explosion also damages the map.
  */
 export function explode(world, x, y, radius, damage, opts = {}) {
@@ -52,11 +53,11 @@ export function explode(world, x, y, radius, damage, opts = {}) {
       if (s.hp > 0 && dist2(nearestX(s, x), s.y, x, y) < (radius + s.radius) ** 2) damageStructure(world, s, damage * X.structureFrac);
     }
   }
-  const ours = opts.owner !== DESTRUCTION.envOwner, lift = ours ? shieldTop(world, x, y) : 0; // lift: how high above the ground it bursts
+  const ours = opts.owner !== DESTRUCTION.envOwner, shield = ours ? shieldTop(world, x, y) : 0, lift = Math.max(shield, opts.lift ?? 0);
   world.events.emit('explosion', { x, y, radius, big: radius > X.bigFrom, source: opts.source || 'strike', owner: opts.owner || 'strike', lift });
   if (ours) wearShields(world, x, y, radius, damage * (opts.wear ?? BASES.shield.blast), opts.owner);
-  if (lift) return;
-  if (radius > X.scorch.from) world.decals.push({ x, y, r: radius * X.scorch.size });
+  if (shield) return;
+  if (radius > X.scorch.from && lift < radius * X.scorch.near) world.decals.push({ x, y, r: radius * X.scorch.size });
   blastObstacles(world, x, y, radius, damage, opts.source || 'strike');
 }
 

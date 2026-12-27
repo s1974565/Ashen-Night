@@ -4,7 +4,7 @@ import { LANGUAGES, T, language } from '../../text/index.js';
 import { esc, h, keyLabel } from '../dom.js';
 import { lockIcon } from '../icons.js';
 import { panel } from './kit.js';
-import { difficultyRow } from './sortie.js';
+import { difficultyRow } from './options.js';
 
 const kbds = (codes) => codes.map((c) => `<kbd>${keyLabel(c)}</kbd>`).join('');
 

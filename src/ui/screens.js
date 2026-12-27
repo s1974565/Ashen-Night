@@ -14,16 +14,17 @@ import { createWalledSetup } from './screens/walled.js';
 /** perfText() -> the performance record that the copy buttons offer (no buttons without it); calm(): the player wants less motion. */
 export function createScreens(root, audio, { perfText = null, calm = () => false } = {}) {
   const kit = createKit(root, audio), perfCopy = createPerfCopy(kit, perfText);
+  const menus = createMenus(kit, perfCopy), prep = createPrep(kit, menus.controls);
   return {
-    ...createMenus(kit, perfCopy),
+    ...menus,
     ...createStoryScreens(kit),
     ...createResults(kit, calm),
     ...createLockPrompt(root),
     settings: createSettings(kit, perfCopy),
-    prep: createPrep(kit),
-    skirmish: createFreePlay(kit),
-    defence: createWalledSetup(kit, 'defence'),
-    breach: createWalledSetup(kit, 'breach'),
+    prep,
+    skirmish: createFreePlay(kit, prep),
+    defence: createWalledSetup(kit, prep, 'defence'),
+    breach: createWalledSetup(kit, prep, 'breach'),
     toast: kit.toast,
     loading: (info) => createLoadingScreen(root, audio, info),
     /** Page layout: menus over the 2D backdrop, or a mission's canvas. */

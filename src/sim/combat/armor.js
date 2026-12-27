@@ -14,13 +14,19 @@ export const armorOf = (e, armor) => (e.screened || e.sheltered ? Infinity : Mat
 
 /** By type, for shooters who aim: the softest level a shot from any side can find, and where it is (share of the height). */
 const SOFT = Object.fromEntries(Object.entries(ENEMIES).map(([type, { armor, plate, soft, weak }]) => {
-  if (plate) return [type, { armor: soft, at: plate.band[0] / 2 }];
+  if (plate) return [type, { armor: soft, at: plate.band[0] > 0 ? plate.band[0] / 2 : 0.5 }];
   if (weak?.side === 'any' && weak.armor < armor) return [type, { armor: weak.armor, at: (weak.band[0] + weak.band[1]) / 2 }];
   return [type, { armor, at: 0.5 }];
 }));
 
 /** Where to aim at a machine of this type with a gun: a share of its height. */
 export const softSpot = (type) => SOFT[type].at;
+
+/** Can a round of level `ap` aimed at the soft spot of e from (x, y) do anything to it as it stands now? */
+export function getsThrough(ap, e, x, y) {
+  const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy) || 1;
+  return !hitFactor(e, ap, dx / d, dy / d, SOFT[e.type].at, false).bounce;
+}
 
 /** Can level `ap` do anything to e: a well aimed gun, or with `blast` an explosion or a field, which meets the whole shell? */
 export const canHurt = (ap, e, blast = false) => ap >= armorOf(e, blast ? ENEMIES[e.type].armor : SOFT[e.type].armor);

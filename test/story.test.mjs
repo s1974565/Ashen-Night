@@ -5,8 +5,9 @@ import { Compiler } from 'inkjs/compiler/Compiler';
 import { createStory } from '../src/story/story.js';
 import { missionModsFromStory, applyMissionResult } from '../src/story/consequences.js';
 import { TABLES } from '../src/text/index.js';
-import { ALLY_CALLOUTS, STRIKES } from '../src/config/index.js';
+import { ALLY_CALLOUTS, FREE_PARTS, STRIKES, UPGRADES, WEAPONS } from '../src/config/index.js';
 import { keepNight, nightAgain } from '../src/app/replays.js';
+import { freeCampaign, kitFor, newCampaign, partsSpent, sellAll, unlockAbility, unlockStrike, unlockWeapon } from '../src/core/campaign.js';
 import { defenceOf, skipTo, skirmishOf } from '../src/app/shortcuts.js';
 
 const json = new Compiler(fs.readFileSync(new URL('../src/text/ko/story.ink', import.meta.url), 'utf8')).Compile().ToJson();
@@ -80,4 +81,35 @@ test('a night played again has what it was begun with, or what is usual by then'
   } finally {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: before });
   }
+});
+
+test('giving everything back returns all parts and keeps what the story gave', () => {
+  const campaign = newCampaign('normal'), fresh = structuredClone(campaign);
+  unlockStrike(campaign, 'sunlance');
+  unlockStrike(campaign, 'cluster');
+  unlockWeapon(campaign, Object.keys(WEAPONS).find((id) => WEAPONS[id].cost));
+  unlockAbility(campaign, 'dash');
+  campaign.upgrades.armor = 2;
+  campaign.strikeLevels.cluster = 3;
+  const bought = campaign.weapons[1], spent = 45 + WEAPONS[bought].cost + 35 + (35 + 70) + (15 + 25 + 40);
+  assert.equal(partsSpent(campaign), spent);
+  campaign.salvage = 7;
+  sellAll(campaign);
+  assert.deepEqual(campaign, { ...fresh, salvage: 7 + spent, unlocked: [...fresh.unlocked, 'sunlance'] });
+  assert.equal(partsSpent(campaign), 0);
+});
+
+test('a free mode starts as a new campaign with parts, and keeps what they pay for', () => {
+  const fresh = freeCampaign({}, 'hard'), start = newCampaign('hard');
+  assert.deepEqual({ ...fresh, seed: 0 }, { ...start, seed: 0, salvage: FREE_PARTS, unlocked: fresh.unlocked });
+  assert.deepEqual(new Set(fresh.unlocked), new Set([...start.unlocked, 'sunlance', 'resonance']));
+  assert.deepEqual(kitFor(fresh, 'defence').abilities, ['rockets']);
+  // from before 0.17.0: the gun and the strikes were free, and are bought now
+  const old = freeCampaign({ difficulty: 'normal', weapon: 'autocannon', loadout: ['cluster', 'barrage', 'gone'], strikeLevels: { cluster: 3, sentry: 1 } }, 'hard');
+  assert.deepEqual([old.difficulty, old.weapon, old.loadout, old.strikeLevels], ['normal', 'autocannon', ['cluster', 'barrage'], { cluster: 3, sentry: 1 }]);
+  assert.equal(old.salvage, FREE_PARTS - WEAPONS.autocannon.cost - STRIKES.cluster.cost - 80 - 15);
+  assert.deepEqual({ ...freeCampaign(old, 'hard'), seed: 0 }, { ...old, seed: 0 });
+  const all = (defs, value) => Object.fromEntries(Object.keys(defs).map((id) => [id, value]));
+  const greedy = freeCampaign({ upgrades: { ...all(UPGRADES, 9), gone: 1 }, strikeLevels: all(STRIKES, 3) }, 'hard');
+  assert.deepEqual({ ...greedy, seed: 0 }, { ...fresh, seed: 0 });
 });

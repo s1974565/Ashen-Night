@@ -1,6 +1,6 @@
 // The machines that fight beside the player, in metres (+X forward, ground at y = 0): 경기갑 (trooper), 포격 기갑 (launcher),
 // 다라's remote mech (proxy) and 파수꾼 (walker), which walk on two reverse-jointed legs, and 대장갑 전차 (tank) on tracks; everything above the hips turns with
-// the aim ({ torso } joint) and the guns kick back in their cradles (recoil: metres). Lamps sit front and back, so that a
+// the aim ({ torso } joint) and the guns kick back (recoil: metres) and go up and down about their `cradle`. Lamps sit front and back, so that a
 // machine reads as a friend from behind as well.
 import { ball, box, collect, cone, cyl, dome, ring } from './kit.js';
 import { ALLY, HAZARD, friendly } from './paint.js';
@@ -61,7 +61,7 @@ function listTrooper(k) {
     k.body(ball(0.12, 1), { at: [-0.02, 1.84, 0.4], m: 'accent' });
     k.strut('body', [-0.04, 1.8, 0.46], [-0.1, 1.52, 0.5], 0.06, { taper: 0.9, seg: 6, m: 'steel' });
     k.strut('body', [-0.1, 1.52, 0.5], [0.16, 1.66, 0.5], 0.06, { taper: 0.9, seg: 6, m: 'steel' });
-    k.on({ torso: { recoil: 0.07 } }, () => {
+    k.on({ torso: { recoil: 0.07, cradle: [0.02, 1.76, 0.5] } }, () => {
       k.body(box(0.46, 0.2, 0.19), { at: [0.2, 1.76, 0.5], m: 'gun' });
       k.body(box(0.3, 0.06, 0.22), { at: [0.22, 1.88, 0.5], m: 'accent' });
       k.body(cyl(0.13, 0.13, 0.15, 10), { at: [0.12, 1.62, 0.6], rot: ACROSS, m: 'plate' }); // drum
@@ -97,7 +97,7 @@ function listLauncher(k) {
       k.glow(box(0.03, 0.1, 0.2), { at: [-0.46, 1.7, 0.26 * s] }); // tail lamps
       k.body(cyl(0.07, 0.08, 0.3, 8), { at: [-0.5, 1.5, 0.3 * s], rot: [0, 0, 1.1], m: 'joint' }); // exhausts
     });
-    k.on({ torso: { recoil: 0.14 } }, () => rocketBox(k, [-0.06, 2.5, 0], 1.04, 0.5, 1.02));
+    k.on({ torso: { recoil: 0.14, cradle: [-0.02, 2.24, 0] } }, () => rocketBox(k, [-0.06, 2.5, 0], 1.04, 0.5, 1.02));
   });
 }
 
@@ -154,7 +154,7 @@ function listProxy(k) {
     // right: the long gun
     k.strut('body', [-0.02, 2.46, 0.62], [-0.12, 2.12, 0.66], 0.085, { taper: 0.85, seg: 7, m: 'steel' });
     k.strut('body', [-0.12, 2.12, 0.66], [0.3, 2.36, 0.64], 0.085, { taper: 0.85, seg: 7, m: 'paint' });
-    k.on({ torso: { recoil: 0.1 } }, () => {
+    k.on({ torso: { recoil: 0.1, cradle: [0.02, 2.5, 0.64] } }, () => {
       k.body(box(0.76, 0.24, 0.2), { at: [0.32, 2.5, 0.64], m: 'gun' });
       k.body(box(0.5, 0.07, 0.23), { at: [0.36, 2.65, 0.64], m: 'accent' });
       k.body(box(0.24, 0.26, 0.16), { at: [0.18, 2.3, 0.64], rot: [0, 0, 0.15], m: 'plate' }); // magazine
@@ -180,7 +180,7 @@ function listWalker(k) {
   k.body(cyl(0.22, 0.22, 1.1, 10), { at: [0, 1.9, 0], rot: ACROSS, m: 'gun' }); // hip axle
   k.on({ torso: {} }, () => {
     k.mirror((s) => {
-      k.on({ torso: { recoil: 0.1 } }, () => {
+      k.on({ torso: { recoil: 0.1, cradle: [0.1, 2.35, 0.82 * s] } }, () => {
         k.body(box(0.6, 0.38, 0.34), { at: [0.3, 2.35, 0.82 * s], m: 'paint' });
         k.body(box(0.5, 0.12, 0.38), { at: [0.25, 2.57, 0.82 * s], m: 'accent' });
         for (const dy of [0.08, -0.08]) {
@@ -254,7 +254,7 @@ function listTank(k) {
       k.strut('body', [-0.25 + c * 0.3, 2.94, z * 0.3], [-0.25 + c * 0.95, 2.98, z * 0.95], 0.045, { m: 'gun' });
     }
     k.strut('body', [-1.5, 2.4, 0.6], [-1.55, 4.0, 0.62], 0.018, { m: 'joint' });
-    k.on({ torso: { recoil: 0.7 } }, () => {
+    k.on({ torso: { recoil: 0.7, cradle: [0.95, 2.14, 0] } }, () => {
       k.body(cyl(0.3, 0.36, 0.7, 14), { at: [1.45, 2.14, 0], rot: ALONG, m: 'steel' }); // mantlet
       k.body(cyl(0.14, 0.18, 3.0, 14), { at: [3.1, 2.14, 0], rot: ALONG, m: 'gun' });
       k.body(cyl(0.21, 0.21, 0.6, 14), { at: [3.0, 2.14, 0], rot: ALONG, m: 'plate' }); // fume extractor

@@ -51,6 +51,7 @@ export default {
   prep: {
     title: '출격 준비', ground: '전장', parts: '부품', price: (n) => `부품 ${n}`, short: (n) => `${n} 부족`, max: '최고 단계',
     shop: '정비소', abilities: '기체 능력', upgrades: '기체 보강', unlock: '폭격 해금',
+    reset: '구매 초기화', refund: (n) => `부품 ${n} 돌려받기`, nothingBought: '산 것이 없어요',
   },
   cards: {
     damage: '피해', area: '범위', ap: '관통', stay: '지속', wait: '대기', rate: '연사', hit: '한 발 피해', range: '사거리',
@@ -59,7 +60,6 @@ export default {
     unlocked: '신규', equipped: '장착됨', opensAt: (night) => `${night}에 열려요`, needs: (ability) => `${ability} 필요`,
     armor: '적 장갑', armorRule: (percent) => `관통이 장갑과 같으면 피해 ${percent}%, 낮으면 튕겨 나가요`,
   },
-  sortie: { title: '무엇을 가져갈까요?', less: '강화 빼기', more: '강화' },
   free: {
     options: { biome: '지역', settlement: '정착지', size: '크기', weather: '날씨', time: '시간' },
     seed: '시드', newSeed: '새 시드', reroll: '새로 뽑기', code: '시드 코드', copyCode: '코드 복사', copied: '시드 코드를 복사했어요',

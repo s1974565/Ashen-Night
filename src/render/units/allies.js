@@ -20,7 +20,7 @@ function walkLegs(o, t, x, y, gait, scale, dt, dir) {
   return speed;
 }
 
-/** Eases the legs toward the way the machine moves, the torso toward its aim. Returns 1 walking forward, −1 backing away. */
+/** Eases the legs toward the way the machine moves, the torso toward its aim and the guns up or down with it. Returns 1 walking forward, −1 backing away. */
 function turnToAim(t, a, speed, aiming, dt, time) {
   const aim = (aiming ? a.aim ?? a.facing : a.facing) || 0;
   let legs = speed > ANIM.still ? Math.atan2(t.vy, t.vx) : aim, dir = 1;
@@ -30,6 +30,7 @@ function turnToAim(t, a, speed, aiming, dt, time) {
   const scan = aiming || speed > ANIM.still ? 0 : Math.sin(time * rate * TAU + t.seed * TAU) * look;
   const twist = clamp(angleDiff(t.yaw, aim) + scan, -ANIM.twistMax, ANIM.twistMax);
   t.twist += (twist - t.twist) * approach(ANIM.twistRate, dt);
+  t.tilt += ((aiming ? a.pitch || 0 : 0) - t.tilt) * approach(ANIM.tiltRate, dt);
   return dir;
 }
 
@@ -37,12 +38,13 @@ function turnToAim(t, a, speed, aiming, dt, time) {
 export function poseAlly(o, a, t, site, dt, time) {
   const vis = LOOK[a.type], def = ALLIES[a.type];
   const sinceShot = a.fireT ?? Infinity;
-  const aiming = sinceShot < ANIM.aimHold || a.pose === 'shoot';
+  const aiming = sinceShot < (vis.aimHold ?? ANIM.aimHold) || a.pose === 'shoot';
   walkLegs(o, t, a.x, a.y, vis, def.height / t.batch.height, dt, (speed) => turnToAim(t, a, speed, aiming, dt, time));
   const bob = Math.abs(Math.sin(t.phase)) * vis.bob * def.height * Math.min(1, o.amp / vis.legAmp);
   o.y = wadeBase(site.map, t, a.x, a.y, site.heightAt(a.x, a.y), def.height, dt) + bob;
   o.yaw = -t.yaw;
   o.twist = -t.twist;
+  o.tilt = t.tilt;
   o.atk = Math.exp(-sinceShot * ANIM.recoil);
   o.flash = hitFlash(a, t, dt, a.radius);
   o.glow = vis.glow * (sinceShot < ANIM.muzzleTime ? ANIM.muzzleGlow : 1);

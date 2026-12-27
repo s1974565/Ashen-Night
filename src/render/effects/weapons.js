@@ -125,14 +125,14 @@ export function createWeapons(fx) {
   const near = (x, z, range) => (x - fx.camPos.x) ** 2 + (z - fx.camPos.z) ** 2 < range ** 2;
 
   /**
-   * Muzzle flash at sim (x, z), height h, firing along angle a: a brief flame tongue of random length and a round flash; near the
+   * Muzzle flash at sim (x, z), height h, firing along angle a and `up` radians above the level: a brief flame tongue of random length and a round flash; near the
    * camera, for as many as the budget allows, also side prongs, a stray spark, and a wisp of gun smoke left hanging.
    */
-  function muzzle(x, z, h, a, scale, c) {
+  function muzzle(x, z, h, a, scale, c, up = 0) {
     const g = ground(x, z), y = g + h;
     const life = pick(M.life), size = pick(M.size) * scale, L = size * pick(M.length);
-    const ux = Math.cos(a), uz = Math.sin(a);
-    spark(x, y, z, (ux * L) / life, 0, (uz * L) / life, c, M.gain, life, size * 0.32, size * 0.1, 0, 0, life, NO_FLOOR);
+    const ux = Math.cos(a) * Math.cos(up), uz = Math.sin(a) * Math.cos(up);
+    spark(x, y, z, (ux * L) / life, (Math.sin(up) * L) / life, (uz * L) / life, c, M.gain, life, size * 0.32, size * 0.1, 0, 0, life, NO_FLOOR);
     flash(x, y, z, size * rand(0.6, 1), c, M.gain * 0.8, life);
     if (!near(x, z, M.range) || !rich(fx.now)) return;
     if (Math.random() < M.prongs) {
@@ -176,8 +176,8 @@ export function createWeapons(fx) {
       const h = clamp((heat.get(s) || 0) + (s.firing ? dt / G.heat : -dt / G.cool), 0, 1);
       heat.set(s, h);
       if (h <= 0) continue;
-      const a = s.aim || 0, ux = Math.cos(a), uz = Math.sin(a), g = ground(s.x, s.y);
-      const x = s.x + ux * TIP.gun[0], y = g + TIP.gun[1], z = s.y + uz * TIP.gun[0];
+      const a = s.aim || 0, p = s.pitch || 0, flat = Math.cos(p), uy = Math.sin(p), ux = Math.cos(a) * flat, uz = Math.sin(a) * flat, g = ground(s.x, s.y);
+      const x = s.x + ux * TIP.gun[0], y = g + TIP.gun[1] + uy * TIP.gun[0], z = s.y + uz * TIP.gun[0];
       const S = G.smoke;
       if (near(x, z, M.range)) {
         for (let i = 0, n = emits((s.firing ? S.hot : S.after * h) * dt); i < n; i++) {
@@ -187,8 +187,8 @@ export function createWeapons(fx) {
       }
       if (!s.firing) continue;
       const k = pick(G.gain), L = G.size * pick(G.length);
-      streaks.add(x + ux * L, y, z + uz * L, x, y, z, G.size * G.width, C.sentry, k, 1);
-      streaks.glow(x + ux * 2, y, z + uz * 2, G.size * G.glow * rand(0.7, 1.15), C.sentry, k * 0.6);
+      streaks.add(x + ux * L, y + uy * L, z + uz * L, x, y, z, G.size * G.width, C.sentry, k, 1);
+      streaks.glow(x + ux * 2, y + uy * 2, z + uz * 2, G.size * G.glow * rand(0.7, 1.15), C.sentry, k * 0.6);
       for (let i = 0, turn = Math.random() * TAU; i < G.arms; i++) { // a star of short flames around the barrels
         const b = turn + (i / G.arms) * TAU, r = G.size * pick(G.arm), side = Math.cos(b) * r;
         streaks.add(x - uz * side + ux * r * 0.6, y + Math.sin(b) * r, z + ux * side + uz * r * 0.6, x, y, z, G.size * G.width * 0.5, C.sentry, k * 0.7, 1);
@@ -202,7 +202,7 @@ export function createWeapons(fx) {
   const handlers = {
     ignite: guns.ignite,
     explosion: (ev) => ev.source === 'autocannon' && guns.crack(ev),
-    hit: guns.hit,
+    hit: (ev) => { if (ev.shell) guns.slam(ev.x, ev.z, ev.y); else guns.hit(ev); },
     reload: guns.vent,
     /** The player's own flash belongs to the view model; what else leaves the gun and the brass fly past the cockpit. */
     shot: (ev) => {
@@ -221,21 +221,23 @@ export function createWeapons(fx) {
         return;
       }
       // the queue overwrites a payload field named `type` with the event name, so the shooter's type comes as allyType
-      const { muzzle: [ahead, up, right], twin: both } = VISUALS.allies[ev.allyType], def = ALLIES[ev.allyType];
+      const { muzzle: [reach, high, right], hinge = 0, twin: both } = VISUALS.allies[ev.allyType], def = ALLIES[ev.allyType];
+      const p = ev.pitch ?? 0, ahead = hinge + (reach - hinge) * Math.cos(p), up = high + (reach - hinge) * Math.sin(p);
       const a = ev.aim ?? 0, side = both ? right * (twin = -twin) : right, d = ahead - def.radius; // the event stands a radius ahead already
       const x = ev.x + Math.cos(a) * d - Math.sin(a) * side, z = ev.y + Math.sin(a) * d + Math.cos(a) * side;
-      muzzle(x, z, up, a, M.ally[ev.allyType], def.rocket ? C.rocket : C.ally);
+      muzzle(x, z, up, a, M.ally[ev.allyType], def.rocket ? C.rocket : C.ally, p);
+      if (def.bossMult) guns.cannonade(x, ground(x, z) + up, z, a);
       if (def.rocket) backblast(x - Math.cos(a) * ahead, ground(x, z) + up, z - Math.sin(a) * ahead, a);
     },
     sentryShot: (ev) => {
-      const a = ev.aim ?? 0, y = ground(ev.x, ev.y), [d, up] = TIP[ev.kind], rocket = ev.kind === 'rocket';
-      if (ev.kind !== 'gun') muzzle(ev.x + Math.cos(a) * d, ev.y + Math.sin(a) * d, up, a, rocket ? M.rocket : M.town, rocket ? C.rocket : C.sentry);
-      if (rocket) backblast(ev.x, y + up, ev.y, a);
-      else if (near(ev.x, ev.y, B.range)) casing(ev.x, y + up, ev.y, a, -1);
+      const a = ev.aim ?? 0, p = ev.pitch ?? 0, y = ground(ev.x, ev.y), [reach, high] = TIP[ev.kind], d = reach * Math.cos(p), up = high + reach * Math.sin(p), rocket = ev.kind === 'rocket';
+      if (ev.kind !== 'gun') muzzle(ev.x + Math.cos(a) * d, ev.y + Math.sin(a) * d, up, a, rocket ? M.rocket : M.town, rocket ? C.rocket : C.sentry, p);
+      if (rocket) backblast(ev.x, y + high, ev.y, a);
+      else if (near(ev.x, ev.y, B.range)) casing(ev.x, y + high, ev.y, a, -1);
     },
     wingShot: (ev) => {
       const { x, y: z, z: y, aim: a } = ev;
-      muzzle(x, z, y - ground(x, z), a, M.wing, C.ally);
+      muzzle(x, z, y - ground(x, z), a, M.wing, C.ally, ev.pitch);
       if (near(x, z, B.range)) casing(x, y, z, a, 1);
     },
     enemyShot: (ev) => {

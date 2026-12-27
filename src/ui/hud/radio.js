@@ -20,24 +20,36 @@ export function createRadio(world) {
   const feed = createFeed(el, HUD.radioMax, HUD.radioLife);
   const timed = timedLines(world.missionId), isDue = ({ t, before }) => world.time >= (t ?? dawnAt(world) - before);
   const said = new Set(), seen = new Set(); // event types and enemy types that had their line
-  const next = {}, turn = {}; // by reaction: time it may speak again, index of its last line
-  let last = -Infinity; // time of the latest line: reactions keep a gap from any other
+  const again = {}, turn = {}; // by reaction: time it may speak again, index of its last line
+  const waiting = []; // lines until the one before them has been read: {who, name, text, since, forget: it may be given up, after which this is called}
+  let last = -Infinity, free = -Infinity; // time of the latest line (reactions keep a gap from any other), and when it has been read
 
   /** Say a line of T.radio: [speaker id, words with {vars}]; the speaker null is the ally named in vars. */
-  function say([who, words], vars = {}) {
-    last = world.time;
-    const text = words.replace(/\{(\w+)\}/g, (_, key) => vars[key] ?? '');
-    feed.push(h('div', { class: 'msg', style: `--c:${who ? SPEAKERS[who] : SPEAKER_ALLY}` }, h('b', {}, who ? T.speakers[who] : vars.ally), text), world.time);
+  function say([who, words], vars = {}, forget = null) {
+    waiting.push({ who, name: who ? T.speakers[who] : vars.ally, text: words.replace(/\{(\w+)\}/g, (_, key) => vars[key] ?? ''), since: world.time, forget });
+    next();
+  }
+
+  /** The next line that waits, once the one before it has been read. */
+  function next() {
+    const now = world.time, { least, letter, patience } = RADIO_RATE.read;
+    while (now >= free && waiting.length) {
+      const { who, name, text, since, forget } = waiting.shift();
+      if (forget && now - since > patience) { forget(); continue; }
+      last = now;
+      free = now + least + letter * (text.length + (text.match(/[가-힣]/g)?.length ?? 0));
+      feed.push(h('div', { class: 'msg', style: `--c:${who ? SPEAKERS[who] : SPEAKER_ALLY}` }, h('b', {}, name), text), now);
+    }
   }
 
   /** Say the next line of a reaction unless the radio spoke recently, the reaction is cooling down or it is too far away; true if said. */
   function react(type, ev, { lines = T.radio.react[type], rate = RADIO_RATE[type], vars = {} } = {}) {
-    const now = world.time, p = world.player;
-    if (!lines?.length || now - last < (rate.gap ?? RADIO_RATE.gap) || now < (next[type] ?? 0) || (rate.once && type in turn)) return false;
+    const now = world.time, p = world.player, gap = rate.gap ?? RADIO_RATE.gap;
+    if (!lines?.length || (gap > 1 && (waiting.length || now < free)) || now - last < gap || now < (again[type] ?? 0) || (rate.once && type in turn)) return false;
     if (rate.near !== undefined && ev.x !== undefined && dist(p.x, p.y, ev.x, ev.y) > rate.near) return false;
     turn[type] = (turn[type] ?? -1) + 1;
-    say(lines[turn[type] % lines.length], vars);
-    next[type] = now + rate.cooldown;
+    say(lines[turn[type] % lines.length], vars, () => {});
+    again[type] = now + rate.cooldown;
     return true;
   }
 
@@ -47,8 +59,7 @@ export function createRadio(world) {
     if (!line || said.has(key)) return;
     said.add(key);
     const lines = Array.isArray(line[0]) ? line : [line];
-    say(lines[0]);
-    lines.slice(1).forEach((next, i) => timed.push({ t: world.time + (i + 1) * RADIO_RATE.answer, line: next }));
+    for (const each of lines) say(each, {}, lines.length > 1 ? null : () => said.delete(key));
   }
 
   /** A type of machine turns up for the first time; what stands there from the start is met later (meetGarrison). */
@@ -56,12 +67,12 @@ export function createRadio(world) {
     if (!type || seen.has(type) || world.time <= 1) return;
     seen.add(type);
     const line = firstSeenLine(type), name = ENEMIES[type]?.name;
-    if (line && name) say(line, { name });
+    if (line && name) say(line, { name }, () => seen.delete(type));
   }
 
   /** The line for what is dug in around a nest comes once its name stands in the world (targets.js) and the radio is quiet. */
   function meetGarrison(targets) {
-    if (world.time - last < RADIO_RATE.gap) return;
+    if (waiting.length || world.time < free || world.time - last < RADIO_RATE.gap) return;
     const met = targets.find((t) => t.marker && t.label && T.radio.firstSeen[t.kind] && !seen.has(t.kind));
     if (met) firstSeen(met.kind);
   }
@@ -79,6 +90,7 @@ export function createRadio(world) {
       if (world.dawn) timed.length = 0;
       const due = timed.findIndex(isDue);
       if (due >= 0) say(timed.splice(due, 1)[0].line);
+      next();
       meetGarrison(targets);
       feed.update(world.time);
     },

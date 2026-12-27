@@ -122,6 +122,8 @@ const FIGHTS = {
   'turret @1800': [6, 0.5, 4, [turret(1, 1800, 0)]],
   '12 troopers + walker': [7, 0.5, 6, [squad('trooper', 12, 80, 18, 1), squad('walker', 1, 140, 0, 2)]],
   'whole army': [7, 0.5, 6, ARMY],
+  'tank @100': [7, 0.5, 6, [squad('tank', 1, 100, 0, 5)]],
+  'tank @900 + army': [7, 0.5, 6, [squad('tank', 1, 900, 0, 5), ...ARMY]],
   'rocket salvo': [6, 0.5, 5, [salvo(350, 0)]],
   'barrage': [4 + shells, 0.5, shells, [barrage(420, 80)]],
   'barrage + cannon': [4 + shells, 0.5, shells, [barrage(420, 80), cannon()]],

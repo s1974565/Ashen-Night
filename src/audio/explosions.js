@@ -41,6 +41,15 @@ export const EXPLOSION_SAMPLES = {
     addThump(d, sr, 0, { f: rnd.range(58, 66), f2: 26, glide: 0.12, attack: 0.004, decay: 0.34, gain: 1, drive: 1.8 });
     for (let i = 0; i < d.length; i++) d[i] += lp.run(brown()) * ad(i / sr, 0.01, 0.5) * 1.4;
   } },
+  // the ground heaving under a heavy hit: a deep blow and the shudder after it, driven hard enough that small speakers still give its overtones
+  blastQuake: { ...LOW, seconds: 2.6, variants: 3, make([d], sr, rnd) {
+    const brown = brownGen(rnd), pink = pinkGen(rnd), deep = new Biquad(sr).set('lp', 130, 0.8), earth = new Biquad(sr).set('bp', rnd.range(170, 230), 0.9), shudder = wander(rnd, sr, 9);
+    addThump(d, sr, 0, { f: rnd.range(88, 98), f2: 36, glide: 0.11, attack: 0.003, decay: 0.42, gain: 1.3, drive: 3 });
+    for (let i = 0; i < d.length; i++) {
+      const t = i / sr, am = 0.35 + 1.3 * shudder();
+      d[i] = sat(d[i] + deep.run(brown()) * ad(t, 0.03, 0.75) * am * 1.5 + earth.run(pink()) * ad(t, 0.012, 0.4) * am * 2.6, 2);
+    }
+  } },
   // the long roll after a big blast (also carpet bombing and far artillery)
   blastTail: { ...LOW, seconds: 5, variants: 3, make([d], sr, rnd) {
     const brown = brownGen(rnd), lp = new Biquad(sr).set('lp', 340, 0.6), swell = wander(rnd, sr, 1.1), grit = new Biquad(sr).set('bp', 900, 0.8);
@@ -100,6 +109,7 @@ export const EXPLOSION_SAMPLES = {
 export function createExplosions({ E, S }) {
   const X = S.explosions;
   let tailAt = -1; // salvos: blasts close together share one debris/tail layer
+  let quakeAt = -1; // and one shudder of the ground
   let busy = 0, busyAt = 0; // blasts of the last moments, fading
 
   /** 0 for a blast on its own .. 1 in the middle of a bombardment. */
@@ -115,7 +125,7 @@ export function createExplosions({ E, S }) {
   function blast(x, y, o) {
     const r = o.radius || 60, k = clamp(r / X.ref, 0.3, 2.4), big = o.big || r > X.bigFrom;
     const range = k > 1 ? S.ranges.huge : k > 0.55 ? S.ranges.large : S.ranges.medium;
-    const own = X.kinds[o.kind] ?? X.kinds.any, crowd = crowding(E.ac.currentTime), level = own.level * lerp(1, X.crowd.level, crowd);
+    const own = X.kinds[o.kind] ?? X.kinds.any, crowd = crowding(E.ac.currentTime), level = own.level * lerp(1, own.dense ?? X.crowd.level, crowd);
     const v = E.voice({ x, y, range, prio: 3 + 2 * k + own.prio, len: 0.5, lag: true, er: 1, wet: 1.2, level: (o.gain ?? 1) * level });
     if (!v) return null;
     const t = v.t, d = v.dist, rate = clamp(X.rateFrom - X.rateK * k, 0.55, 1.3) * own.rate;
@@ -125,6 +135,10 @@ export function createExplosions({ E, S }) {
     E.sample(v, 'blastBody', t, ring({ gain: X.body, rate }));
     E.sample(v, 'blastSub', t, ring({ gain: X.sub * own.sub * Math.min(1.3, k), rate: rate * 1.05 }));
     if (own.punch) E.sample(v, 'blastPunch', t, { gain: own.punch, rate: own.rate });
+    if (own.quake && t - quakeAt > X.quakeGap) {
+      quakeAt = t;
+      E.sample(v, 'blastQuake', t, { gain: own.quake * Math.min(1.2, k), rate: 0.94 + Math.random() * 0.12 });
+    }
     if (own.layers) for (const [name, gain, r2] of own.layers) E.sample(v, name, t, { gain, rate: r2 });
     const layered = t - tailAt > X.tailGap;
     if (layered) tailAt = t;

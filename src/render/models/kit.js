@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { VISUALS } from '../../config/index.js';
 import { smoothstep } from '../../core/math.js';
 
-/** Vertex animation modes (must match the unit shader in units/shader.js); 6 is the torso of the player's side and the sway of the swarm. */
-const MODE = { body: 0, leg: 1, wing: 2, head: 3, jaw: 4, pulse: 5, torso: 6, sway: 6, petal: 7 };
+/** Vertex animation modes (must match the unit shader in units/shader.js); 6 is the torso of the player's side and the sway of the swarm;
+ * a torso part with a `cradle` also goes up and down with the aim about that point, and `cradle` alone does only that. */
+const MODE = { body: 0, leg: 1, wing: 2, head: 3, jaw: 4, pulse: 5, torso: 6, sway: 6, petal: 7, cradle: 8 };
 const PI = Math.PI;
 const ORIGIN = [0, 0, 0], UNIT = [1, 1, 1];
 const X_AXIS = new THREE.Vector3(1, 0, 0), UP = new THREE.Vector3(0, 1, 0);
@@ -91,7 +92,8 @@ export const around = (n, fn, from = 0) => { for (let i = 0; i < n; i++) fn(from
 function jointOf(o) {
   if (o.leg) return { leg: [o.leg.phase, o.leg.w ?? 1, MODE.leg, o.leg.raise || 0], pivot: o.leg.hip, seg: o.leg.seg };
   if (o.wing) return { leg: [o.wing.phase, 0, MODE.wing, 1], pivot: ORIGIN, wing: o.wing };
-  if (o.torso) return { leg: [0, o.torso.recoil || 0, MODE.torso, 0], pivot: o.pivot || o.at || ORIGIN };
+  if (o.torso) return { leg: [0, o.torso.recoil || 0, MODE.torso, o.torso.cradle ? 1 : 0], pivot: o.torso.cradle || o.pivot || o.at || ORIGIN };
+  if (o.cradle) return { leg: [0, 0, MODE.cradle, 1], pivot: o.cradle };
   if (o.sway) return { leg: [o.sway.phase || 0, o.sway.k || 0, MODE.sway, 0], pivot: o.pivot || o.at, seg: o.sway.seg };
   if (o.petal) return { leg: [0, 1, MODE.petal, o.petal.k || 0], pivot: o.petal.pivot };
   for (const kind of ['head', 'jaw', 'pulse']) {

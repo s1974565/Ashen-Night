@@ -2,6 +2,7 @@
 import { ALLY_AI } from '../../config/index.js';
 import { clamp } from '../../core/math.js';
 import { laneHalf } from '../salvo.js';
+import { overlapsObstacle } from '../terrain.js';
 
 // segments (a point when x0 === x1) with a clearance radius, pooled across steps
 const zones = [];
@@ -57,4 +58,35 @@ export function dangerPush(x, y, radius, out) {
   out[0] = px;
   out[1] = py;
   return px !== 0 || py !== 0;
+}
+
+const NEAREST = 0.15; // walking along the edge brings it no closer than this share of the way: it is there
+const PUSH = [0, 0], GOAL = [0, 0];
+
+/**
+ * Where a machine that wants to go to (gx, gy) goes next: there, or along the edge of the danger right ahead (ai.round: which way around,
+ * 0 none), or nowhere while the way around is shut or its goal lies inside.
+ */
+export function aroundDanger(world, a, gx, gy) {
+  const { ai } = a, dx = gx - a.x, dy = gy - a.y, d = Math.hypot(dx, dy), look = Math.min(d, ALLY_AI.dangerAhead);
+  GOAL[0] = gx; GOAL[1] = gy;
+  if (d < 1) { ai.round = 0; return GOAL; }
+  let ux = dx / d, uy = dy / d;
+  if (ai.useNav) {
+    const n = (ai.way ?? world.nav).dir(a.x, a.y);
+    if (n[0] || n[1]) [ux, uy] = n;
+  }
+  if (!dangerPush(a.x + ux * look, a.y + uy * look, a.radius, PUSH)) { ai.round = 0; return GOAL; }
+  const l = Math.hypot(PUSH[0], PUSH[1]) || 1, tx = -PUSH[1] / l, ty = PUSH[0] / l, along = tx * ux + ty * uy;
+  GOAL[0] = a.x; GOAL[1] = a.y;
+  if (Math.abs(along) < NEAREST && dangerPush(gx, gy, a.radius, PUSH)) { ai.round = 0; return GOAL; }
+  if (!ai.round || along * ai.round < -0.5) ai.round = along < 0 ? -1 : 1;
+  for (const side of [ai.round, -ai.round]) {
+    const x = a.x + tx * side * ALLY_AI.dangerAhead, y = a.y + ty * side * ALLY_AI.dangerAhead;
+    if (overlapsObstacle(world.map, x, y, a.radius) || dangerPush(x, y, a.radius, PUSH)) continue;
+    ai.round = side;
+    GOAL[0] = x; GOAL[1] = y;
+    break;
+  }
+  return GOAL;
 }

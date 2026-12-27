@@ -41,13 +41,17 @@ export function createFromShip(fx) {
       tracers.add(a.x, a.y, a.z, b.x, b.y, b.z, wide(L.width * (0.4 + 0.6 * k), b), c, L.gain * k * k, (i / (i + 1)) ** 2);
       Object.assign(a, b);
     }
+    if (L.body) { // the white-hot hull of a heavy one
+      const back = L.body / (Math.hypot(b.dx, b.dy, b.dz) || 1);
+      tracers.add(b.x - b.dx * back, b.y - b.dy * back, b.z - b.dz * back, b.x, b.y, b.z, wide(L.width * 0.7, b), WHITE, L.gain, 0.5);
+    }
     tracers.glow(b.x, b.y, b.z, wide(L.head, b, F.leastHead), c, L.gain);
     tracers.glow(b.x, b.y, b.z, wide(L.head * 0.3, b, F.leastHead * 0.3), WHITE, L.gain);
   }
 
-  /** Draws a thing of a kind (SHIP.falls) that lands at (x, y, z) in `left` s of its `flight` s; returns where it is, or null when still aboard. */
-  function falling(kind, from, x, y, z, left, flight, c) {
-    const u = progress(kind, left, flight), L = F[kind];
+  /** Draws a thing of a kind (SHIP.falls), of the look L, that lands at (x, y, z) in `left` s of its `flight` s; returns where it is, or null when still aboard. */
+  function falling(kind, from, x, y, z, left, flight, c, L = F[kind]) {
+    const u = progress(kind, left, flight);
     if (u < 0) return null;
     trail(kind, from, x, y, z, u, c, L);
     const k = 1 - (flight - left) / F.muzzle.life;
@@ -62,11 +66,11 @@ export function createFromShip(fx) {
       live.fire = Math.max(0, live.fire - dt / F.muzzle.life);
       live.charge = Math.max(0, live.charge - dt / F.lampFade);
     },
-    /** Shell n of a salvo, landing at (x, y, z) in `left` s. */
-    shell(n, x, y, z, left, c) {
+    /** Shell n of a salvo of the strike `id`, or a carrier of it: at (x, y, z) in `left` s. */
+    shell(id, n, x, y, z, left, c) {
       const flight = flightTime('shell');
       if (left > flight - F.muzzle.life && left <= flight) live.fire = 1;
-      falling('shell', port('guns', n), x, y, z, left, flight, c);
+      falling('shell', port('guns', n), x, y, z, left, flight, c, F.salvo[id]);
     },
     /** Drop pod n or a canister; `delay`: the strike's, which its flight never exceeds. Returns the point it has reached, or null. */
     drop: (kind, n, x, y, z, left, delay, c) => falling(kind, port('bays', n), x, y, z, left, flightTime(kind, delay), c),

@@ -3,13 +3,14 @@
 // radio call.
 import { ALLY_AI, ALLY_CALLOUTS, ENEMIES } from '../../config/index.js';
 import { dist2, lerp } from '../../core/math.js';
-import { canHurt, penetration, softSpot } from '../combat.js';
+import { canHurt, getsThrough, penetration, softSpot } from '../combat.js';
 import { shieldMark } from '../shields.js';
 import { lineOfSight, shotBlocked } from '../terrain.js';
 import { callout } from './callouts.js';
 import { roll, setTarget, squadState } from './state.js';
 
 const K = ALLY_AI.kite, BIG = ALLY_AI.bigThreat, TG = ALLY_AI.target, BL = ALLY_AI.blast;
+const GIANT_FIRST = 1e6; // a hunter's score for a giant is this much better than any other
 const OVER_STEP = 8; // sample spacing when checking a shot over low cover
 
 /** Per enemy type: melee (no shots of its own: the kind that swarms a position), big, and the height share to aim at. */
@@ -24,17 +25,18 @@ export const targetZ = (e) => (e.z || 0) + TRAITS[e.type].aimZ;
 
 /**
  * Can a shot from (x, y) at height z0 above the ground reach (tx, ty) at height z1? Low obstacles right in front of the
- * shooter are cleared if the shot passes over them (bullets fly in 3D); anything beyond that must leave a clear line.
+ * shooter are cleared if the shot passes over them (bullets fly in 3D); anything beyond that must leave a clear line,
+ * unless the target is `big`: a shot at one that stands above the houses clears whatever it passes over on the way.
  */
-function clearShot(map, x, y, z0, tx, ty, z1) {
+function clearShot(map, x, y, z0, tx, ty, z1, big) {
   if (lineOfSight(map, x, y, tx, ty)) return true;
   const d = Math.hypot(tx - x, ty - y);
   if (d < 1e-6) return true;
-  const reach = Math.min(ALLY_AI.overReach, d * 0.5), ux = (tx - x) / d, uy = (ty - y) / d;
+  const reach = big ? d : Math.min(ALLY_AI.overReach, d * 0.5), ux = (tx - x) / d, uy = (ty - y) / d;
   for (let s = OVER_STEP; s <= reach; s += OVER_STEP) {
     if (shotBlocked(map, x + ux * s, y + uy * s, lerp(z0, z1, s / d))) return false;
   }
-  return lineOfSight(map, x + ux * reach, y + uy * reach, tx, ty);
+  return big || lineOfSight(map, x + ux * reach, y + uy * reach, tx, ty);
 }
 
 // scan scratch (one scan at a time, no closure per call)
@@ -44,7 +46,7 @@ const Q = {
 };
 const PICKS = new Array(BL.samples).fill(null); // enemies a rocket unit considers
 
-const canHit = (e) => clearShot(Q.world.map, Q.x, Q.y, Q.def.muzzleZ, e.x, e.y, targetZ(e));
+const canHit = (e) => clearShot(Q.world.map, Q.x, Q.y, Q.def.muzzleZ, e.x, e.y, targetZ(e), TRAITS[e.type].big);
 
 function scanOne(e) {
   if (e.dead) return;
@@ -56,15 +58,16 @@ function scanOne(e) {
     q.awayX -= dx * w;
     q.awayY -= dy * w;
   }
-  if (d2 > q.range2) return;
+  const giant = q.def.hunts && ENEMIES[e.type].strides, reach = giant ? q.def.range + ENEMIES[e.type].radius : 0;
+  if (d2 > Math.max(q.range2, reach * reach)) return;
   if (tr.big && !q.bigSeen && canHit(e)) q.bigSeen = e;
-  if (!canHurt(q.def.ap, e, q.def.rocket)) return;
-  if (q.def.rocket) { sample(e, d2); return; }
+  if (q.def.rocket) { if (canHurt(q.def.ap, e, true)) sample(e, d2); return; }
+  if (!getsThrough(q.def.ap, e, q.x, q.y)) return;
   const d = Math.sqrt(d2) + 1e-6, off = 1 - (dx * q.ux + dy * q.uy) / d;
   const claims = q.claims.get(e.id);
   let score = d * (1 + TG.sector * off);
   if (claims) score *= 1 + TG.claim * claims * Math.min(1, (TG.salvo * q.damage) / e.hp);
-  if (q.def.hunts) score /= e.maxHp ** q.def.hunts;
+  if (q.def.hunts) score /= e.maxHp ** q.def.hunts * (giant ? GIANT_FIRST : 1);
   if (score < q.score && canHit(e)) { q.score = score; q.target = e; }
 }
 
@@ -103,7 +106,7 @@ export function nearestTo(world, a, gun) {
   Q.world = world; Q.x = a.x; Q.y = a.y; Q.def = gun;
   world.forEnemiesNear(a.x, a.y, gun.range, (e) => {
     const d = dist2(e.x, e.y, a.x, a.y);
-    if (d < bd && !e.dead && canHurt(gun.ap, e) && canHit(e)) { bd = d; best = e; }
+    if (d < bd && !e.dead && getsThrough(gun.ap, e, a.x, a.y) && canHit(e)) { bd = d; best = e; }
   });
   Q.world = Q.def = null;
   return best;

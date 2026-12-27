@@ -2,6 +2,7 @@
 // ?breach[=difficulty] (with &seed= and &weapon=).
 import { DIFFICULTY, FIRST_LOADOUT, FIRST_WEAPON, MISSIONS, WEAPONS } from '../config/index.js';
 import { SKIRMISH_UI, WALLED_SETUP } from '../config/ui.js';
+import { ALL_ABILITIES } from '../core/campaign.js';
 import { applyMissionResult } from '../story/consequences.js';
 
 /** Salvage in hand after ?night=N, for each night before it. */
@@ -32,10 +33,11 @@ export function skipTo(story, night, onUnlock) {
   return false;
 }
 
-/** What the free modes read from the address: the ground, and the main gun taken along. */
+/** What the free modes read from the address: the ground, and the main gun taken along. The mech knows everything and has no upgrades. */
 function kitOf(params) {
   const weapon = params.get('weapon');
-  return { seed: +params.get('seed') || 1, weapon: WEAPONS[weapon] ? weapon : FIRST_WEAPON, loadout: FIRST_LOADOUT };
+  return { seed: +params.get('seed') || 1, weapon: WEAPONS[weapon] ? weapon : FIRST_WEAPON, loadout: FIRST_LOADOUT, upgrades: {}, strikeLevels: {},
+    abilities: ALL_ABILITIES };
 }
 
 /** The free-play setup the address describes, or null. */

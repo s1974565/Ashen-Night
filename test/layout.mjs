@@ -6,7 +6,7 @@ import { launch, openTab, finish } from './lib/browser.mjs';
 import { buildUiPage } from './lib/ui-page.mjs';
 
 const USUAL = ['title', 'replay', 'settings', 'controls', 'pause', 'results', 'endless', 'skirmish', 'loadout', 'defence', 'defenceloadout', 'defenceresults', 'defenceresults:lost', 'prep:poor', 'prep:all', 'prepmap:2:poor', 'prepmap:2:broke', 'prepmap:2:rich', 'prepmap:2:some',
-  'prepmap:2:all', 'prepmap:2:long', 'mech+support', 'armed+support', 'pilot+support', 'hudmap+support+side+picks+extract', 'hudmap+bases+dawn+giant', 'hudmap+titan', 'hold+gates+heads+fallback+ready'];
+  'prepmap:2:all', 'prepagain:4:all', 'prepmap:2:long', 'mech+support', 'armed+support', 'pilot+support', 'hudmap+support+side+picks+extract', 'hudmap+bases+dawn+giant', 'hudmap+titan', 'hold+gates+heads+fallback+ready'];
 const SIZES = process.env.SIZES?.split(',') ?? ['800x900', '1024x768', '1280x720', '1366x768', '1536x864', '1920x1080', '2560x1080'];
 const MIN_CHARS = 4; // a text at least this long gets lines at least this wide
 

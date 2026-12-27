@@ -2,7 +2,7 @@
 // body, mechanism, first slap off the ground). Guns of a kind that stand near each other share one lasting voice and one stream of
 // shots, so forty machines cost a handful of voices: a crowd sounds denser and wider, not louder and louder. With distance the
 // shots give way to dull thuds of body and echo, and one rolling tail per burst fills the air between them.
-import { addBurst, addGrains, addThump, addModes, pinkGen, Biquad, onePole, ad, press } from './dsp.js';
+import { addBurst, addGrains, addThump, addModes, brownGen, pinkGen, Biquad, onePole, ad, press } from './dsp.js';
 import { smoothstep, TAU } from '../core/math.js';
 import { LOW, mono } from './synth.js';
 
@@ -63,6 +63,19 @@ export const GUN_SAMPLES = {
     addBurst(d, sr, 0.05, { type: 'bp', f: 2600, f2: 1100, q: 0.8, attack: 0.02, decay: 0.12, gain: 0.55, gen: rnd, drive: 1.5 });
     addGrains(d, sr, rnd, 16, 0.05, 0.32, 1.4, (u) => ({ type: 'hp', f: 3200, attack: 0.0002, decay: 0.003, gain: (1 - u) * 0.35 }));
     slap(d, sr, rnd, 0.17, 420, 0.1, 0.3);
+  }, LOW),
+  // a tank's cannon: a crack like a door of iron, then a blast that rolls through the ground, its hull ringing after it
+  tankShot: mono(1.8, 3, (d, sr, rnd) => {
+    const low = rnd.range(36, 41), k = rnd.range(0.95, 1.05), brown = brownGen(rnd), lp = new Biquad(sr).set('lp', 210, 0.7);
+    addBurst(d, sr, 0, { type: 'hp', f: 1900, attack: 0.0002, decay: 0.008, gain: 1.5, gen: rnd, drive: 3 });
+    addBurst(d, sr, 0.0005, { type: 'bp', f: 760 * k, f2: 260, q: 0.6, attack: 0.0008, decay: 0.1, gain: 4.2, gen: rnd, drive: 3 });
+    addBurst(d, sr, 0.004, { type: 'lp', f: 620, f2: 130, q: 0.7, attack: 0.004, decay: 0.26, gain: 2.6, gen: rnd, drive: 2 });
+    addThump(d, sr, 0, { f: low * 4, f2: low, glide: 0.04, attack: 0.001, decay: 0.26, gain: 1.1, drive: 2 });
+    for (let i = 0; i < d.length; i++) d[i] += lp.run(brown()) * ad(i / sr, 0.02, 0.42) * 0.8;
+    addModes(d, sr, 0.004, [[131 * k, 0.16, 0.35], [287 * k, 0.12, 0.25], [604 * k, 0.06, 0.14]]);
+    slap(d, sr, rnd, 0.19, 360, 0.14, 0.7);
+    slap(d, sr, rnd, 0.42, 280, 0.2, 0.45);
+    press(d, 2.6);
   }, LOW),
   // any of them far off: no snap left, a dull knock and its first echoes
   gunFar: mono(0.5, 4, (d, sr, rnd) => {
@@ -137,7 +150,7 @@ export function createGuns({ E, S }) {
     }
     if (reach < G.groups.join || same >= G.groups.perKind || groups.length >= G.groups.max) return best;
     const row = S.squad.guns[kind];
-    const h = E.stream({ x, y, range: S.ranges[row.range], prio: G.prio, yields: true, bus: 'guns', er: G.er });
+    const h = E.stream({ x, y, range: S.ranges[row.range], prio: G.prio, yields: true, bus: row.big ? 'sfx' : 'guns', er: G.er });
     if (!h) return best;
     best = { kind, x, y, h, shotAt: 0, next: 0, tailAt: -1, flyAt: -1 };
     groups.push(best);
@@ -159,7 +172,8 @@ export function createGuns({ E, S }) {
     g.next = now + gap * (0.7 + 0.6 * Math.random());
     const at = now + S.voices.leadIn + Math.random() * gap * G.jitter, far = smoothstep(G.far.from, G.far.full, d);
     const level = row.level * ease(now, v.spat.gain.value * row.level);
-    if (Math.random() < far) E.sample(v, 'gunFar', at, { gain: level * G.far.gain, rate: row.farRate });
+    if (row.dip && d < row.dip) E.dip('guns', G.dip.level, G.dip.hold);
+    if (!row.big && Math.random() < far) E.sample(v, 'gunFar', at, { gain: level * G.far.gain, rate: row.farRate });
     else E.sample(v, row.shot, at, { gain: level, rate: row.rate, vary: G.vary });
     if (row.whoosh && now - g.flyAt > G.whoosh.gap) {
       g.flyAt = now;

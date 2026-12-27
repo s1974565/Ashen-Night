@@ -2,15 +2,17 @@
 // data-driven small bursts (FX.bursts), one file each in combat/. Bullets, tracers and muzzle flashes live in weapons.js; shots into
 // the ground in ground.js.
 import { ENEMIES, FX } from '../../config/index.js';
+import { fallsOn } from '../../sim/hull.js';
 import { rgb, rand } from './util.js';
 import { createBlast } from './combat/blast.js';
 import { createBursts } from './combat/bursts.js';
 import { createHits } from './combat/hits.js';
 import { createIchor } from './combat/ichor.js';
 import { createKills } from './combat/kills.js';
+import { eachPop } from './combat/style.js';
 import { createTelegraphs } from './combat/telegraphs.js';
 
-export { colorOf, namedColor } from './combat/style.js';
+export { colorOf, eachPop, namedColor } from './combat/style.js';
 
 const X = FX.explosion;
 const TG = FX.telegraph;
@@ -38,6 +40,13 @@ export function createCombat(fx) {
   const { burst, enemyBurst, impact } = createBursts(fx, C);
   const drawHazards = createTelegraphs(fx, C);
 
+  /** An 'explosion' event: one blast, or the bomblets of a round, each where it comes down. */
+  function blast({ x, y, radius = 60, big, source, lift }) {
+    const pops = X.sources[source]?.pops;
+    if (!pops) return explosion(x, y, radius, big, source, lift);
+    eachPop(pops, x, y, (i, px, pz) => kills.laterBoom(i * pops.gap, px, pz, radius * pops.size, fallsOn(fx.world, px, pz), false, source));
+  }
+
   function allyDown(ev) {
     burst('allyDown', ev.x, ev.y);
     const y = ground(ev.x, ev.y);
@@ -45,7 +54,7 @@ export function createCombat(fx) {
   }
 
   const handlers = {
-    explosion: (ev) => explosion(ev.x, ev.y, ev.radius || 60, ev.big, ev.source, ev.lift),
+    explosion: blast,
     impact,
     kill: kills.kill,
     hit: createHits(fx, C, wound),

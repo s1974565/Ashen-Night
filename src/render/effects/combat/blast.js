@@ -119,12 +119,12 @@ export function createBlast(fx, C) {
   }
 
   /** Thin haze left hanging over a blast site, drifting downwind (n may be fractional). */
-  function haze(x, z, y0, R, n, c) {
+  function haze(x, z, yc, R, n, c) {
     const HZ = X.haze, [wx, wz] = fx.wind();
     for (let i = 0, m = emits(n); i < m; i++) {
       const a = Math.random() * TAU, d = rand(0, 0.5) * R, s = R * pick(HZ.size);
-      smokePuff(x + Math.cos(a) * d, y0 + s * 0.35, z + Math.sin(a) * d, wx * HZ.wind, HZ.rise, wz * HZ.wind, c, s * 0.6, s,
-        pick(HZ.life), HZ.rise, 0.05, pick(HZ.delay), y0, 0, null, HZ.opacity);
+      smokePuff(x + Math.cos(a) * d, yc + s * 0.35, z + Math.sin(a) * d, wx * HZ.wind, HZ.rise, wz * HZ.wind, c, s * 0.6, s,
+        pick(HZ.life), HZ.rise, 0.05, pick(HZ.delay), yc, 0, null, HZ.opacity);
     }
   }
 
@@ -162,7 +162,7 @@ export function createBlast(fx, C) {
     if (!gl.wet && lift < R * 0.3) ejecta(x, z, y0, R, k * o.ejecta, gl);
     if (lift < R) dustRing(x, z, y0, R * 0.6, count(X.counts.dust * Math.sqrt(k) * o.dust, 3), fx.blastDust(gl.name));
     if (lift < R) clods(B);
-    haze(x, z, y0, R, (X.counts.haze * fx.Q.haze * o.haze * em) / (1 + crowded * K.smoke), gl.dust);
+    haze(x, z, B.yc, R, (X.counts.haze * fx.Q.haze * o.haze * em) / (1 + crowded * K.smoke), gl.dust);
     if (huge && lift < R) transient('shock', x, z, y0, radius, X.shock.life, C.ring, X.shock.blast / X.shock.gain);
   };
 }

@@ -15,6 +15,8 @@
 //   scatters to the sides.
 // stray: how far an impact strays from its place along the lane (steps); in a circle without it they fall anywhere, with it from the middle outward.
 // passes: { n, gap }: how often they go over it, and the seconds between two passes.
+// split: { n, gap, fall, height, fan }: the rounds come packed, about `n` to a carrier, which opens `height` units above what it comes down on,
+//   `fall` s before the first of its rounds lands; the others follow every `gap` s, in a ring around the spot under it, `fan` units off (least and most).
 import { T, worded } from '../text/index.js';
 
 /** What a strike is for. The colour is that of its heading and its pill. */
@@ -37,6 +39,7 @@ export const STRIKES = worded({
   cluster: {
     job: 'sweep', color: '#5cff1f', code: ['D', 'R', 'R', 'U'],
     cooldown: 48, delay: 1.8, kind: 'carpet', count: 26, passes: { n: 4, gap: 0.6 }, spread: 470, interval: 0.055, stray: 0.8,
+    split: { n: 4, gap: 0.04, fall: 0.34, height: 200, fan: [65, 120] },
     damage: 100, ap: 3, splash: 125, friendlyFrac: 0.03, unlocked: false, cost: 45,
   },
   barrage: {
@@ -74,7 +77,7 @@ export const STRIKES = worded({
   rocketSentry: {
     job: 'hunt', color: '#9db0ff', code: ['D', 'U', 'R', 'L'],
     cooldown: 85, delay: 2.2, kind: 'sentry', gun: 'rocket', ammo: 100, hp: 4500, rate: 1.4, damage: 280, splash: 80, ap: 5, prefers: 3,
-    rocketSpeed: 800, range: 1050, dropDamage: 250, dropRadius: 90, unlocked: false, cost: 55,
+    source: 'rocketSentry', rocketSpeed: 800, range: 1050, dropDamage: 250, dropRadius: 90, unlocked: false, cost: 55,
   },
   sunlance: {
     job: 'hunt', color: '#ffe9a8', code: ['D', 'D', 'U', 'L', 'R'],
@@ -120,8 +123,8 @@ export const STRIKES = worded({
   },
 }, () => T.strikes);
 
-/** What a level of an upgrade costs (parts), and how many levels the modes beside the story hand out for free. */
-export const STRIKE_LEVELS = { costs: [15, 25, 40], free: 4 };
+/** What a level of an upgrade costs (parts). */
+export const STRIKE_LEVELS = { costs: [15, 25, 40] };
 
 const percent = (per) => `${per > 0 ? '+' : ''}${Math.round(per * 100)}%`;
 /** Each level adds the share `per` of the starting value; at(def, k) gives the fields that change at k times that value. */
@@ -178,10 +181,10 @@ export const STRIKE_RULES = {
   // Turrets: barrels take spinUp / spinDown s, fire once past fireAt of full speed and reach the full rate with it. They swing at
   // turnRate rad/s and shoot at what is within aimTol of the barrels; the next target is the nearest, one behind them counting
   // `swing` × farther, one with less armour than a turret `prefers` `beneath` × farther. muzzle: how far ahead and how high the rounds leave; cover lower than `over` is no cover. radius: how near a machine
-  // comes to hit it. maxCalled: turrets of the player's that stand at once, the oldest makes room. idle: s between looks of a town's gun.
+  // comes to hit it. maxCalled: turrets of the player's that stand at once, the oldest makes room. idle: s between looks of a town's gun. tilt: how far down and up a gun goes (radians).
   sentry: {
     spinUp: 0.7, spinDown: 1.8, fireAt: 0.35, turnRate: 5, aimTol: 0.14, swing: 0.9, beneath: 4, retarget: 0.35, look: 0.1, idle: 0.4, over: 18,
-    radius: 16, maxCalled: 4,
+    radius: 16, maxCalled: 4, tilt: [-0.6, 1.1],
     gun: { ahead: 36, height: 25, bulletSpeed: 1500, spread: 0.05, knock: 30, radius: 4 },
     rocket: { ahead: 11, height: 24, spread: 0.05, knock: 200, radius: 6 },
     light: { ahead: 25, height: 22, bulletSpeed: 1400, spread: 0.07, knock: 20, radius: 4 }, // the town's

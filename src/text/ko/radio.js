@@ -57,7 +57,7 @@ export default {
   },
   // by event type or a key the HUD gives
   events: {
-    bounce: ['crane', '탄이 튕겨요. 다리나 등처럼 약한 곳을 노려요.'],
+    bounce: ['crane', '탄이 튕겨요. 등처럼 약한 곳을 노리거나 로켓을 써요.'],
     rocketBounce: ['crane', '로켓도 튕겨요. 더 센 폭격을 부르거나 빛나는 약점을 쏴요.'],
     eject: ['moru', '사출 확인. 게이지가 차면 기갑 낙하 코드를 입력하십시오.'],
     embark: ['moru', '다시 함께입니다. 반갑습니다, 솔.'],

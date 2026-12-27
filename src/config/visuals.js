@@ -340,7 +340,7 @@ export const VISUALS = {
   },
 
   /**
-   * Allied machines. glow: lamp level; muzzle [ahead, up, right] of the gun (effects reads it); legAmp: foot sweep (metres) at
+   * Allied machines. glow: lamp level; muzzle [ahead, up, right] of the gun (effects reads it), which goes up and down about a point `hinge` ahead (else the middle); legAmp: foot sweep (metres) at
    * walkSpeed, at most × overstride; maxGait: steps/s cap; bob: body bob (fraction of height); wreck: see enemies.corpse.
    */
   allies: {
@@ -362,18 +362,18 @@ export const VISUALS = {
       wreck: { drop: 0.3, tilt: 0.3, breaks: 0.4 },
     },
     tank: { // on tracks: nothing swings
-      glow: 1, muzzle: [56, 36, 0], second: { ahead: 9, up: 54 }, // second: the machine guns on its roof
+      glow: 1, muzzle: [56, 36, 0], hinge: 15, aimHold: 4.5, second: { ahead: 9, up: 54 }, // second: the machine guns on its roof
       legAmp: 0.1, maxGait: 1, walkSpeed: 60, overstride: 1, bob: 0,
       wreck: { drop: 0.12, tilt: 0.12, breaks: 0.5 },
     },
   },
   /**
    * How they move: the legs walk the way they go (backwards when the aim is behind by more than `backpedal`), the torso turns to the
-   * aim. Rates are 1/s, angles radians. aimHold: s after a shot that the aim is still held; look: idle scan [angle, turns/s];
+   * aim. Rates are 1/s, angles radians. aimHold: s after a shot that the aim is still held (a type may have its own); look: idle scan [angle, turns/s];
    * recoil: how fast a kick settles; muzzleGlow: lamps flare to this for muzzleTime after a shot; still: slower than this stands.
    */
   allyAnim: {
-    aimHold: 0.8, turnRate: 8, backpedal: 1.9, twistMax: 1.35, twistRate: 11, look: [0.45, 0.13], recoil: 22, still: 4, muzzleTime: 0.07,
+    aimHold: 0.8, turnRate: 8, backpedal: 1.9, twistMax: 1.35, twistRate: 11, tiltRate: 7, look: [0.45, 0.13], recoil: 22, still: 4, muzzleTime: 0.07,
     muzzleGlow: 1.35,
   },
 
@@ -382,21 +382,22 @@ export const VISUALS = {
 
   /**
    * Turrets: scale is sim units per model metre. barrel: the gun's six barrels in metres (from: start ahead of the head's axis, spread:
-   * their distance from it, hot: their glow at full heat) around `axis` metres above the ground. spin: rad/s at world spin 1; heat:
+   * their distance from it, hot: their glow at full heat) around `axis` metres above the ground. spin: rad/s at world spin 1; raise: how fast the gun goes up and down to its aim (1/s); heat:
    * share gained per second of fire and lost per second of rest; jolt: shake of a firing head (units);
    * lowAmmo: share of its rounds from which its light blinks. town: the guns people set up themselves (tip: how far the muzzles reach,
    * kick: how far a shot pushes it back, units).
    */
   sentries: {
     scale: { gun: 11.5, rocket: 11 }, axis: 2.2, barrel: { count: 6, from: 0.8, length: 2.3, spread: 0.2, r: 0.062, hot: '#ff5a1a' },
-    spin: 34, ease: 6, heat: { up: 0.45, down: 0.3, glow: 3.2 }, jolt: 0.22, glow: 1.5, lowAmmo: 0.1, blinkRate: 4, blinkGlow: 0.15,
+    spin: 34, ease: 6, raise: 8, heat: { up: 0.45, down: 0.3, glow: 3.2 }, jolt: 0.22, glow: 1.5, lowAmmo: 0.1, blinkRate: 4, blinkGlow: 0.15,
     town: { scale: 10.5, axis: 2.1, tip: 2.35, kick: 0.5 },
   },
   /**
    * Flying escorts: scale (units per metre), rotor (radians/s), lean (radians at `full` units/s, at most most), bob [units, times per second] in the
-   * air, share of the way in from which they turn from their course to their aim, jolt of a firing one (units), glow of their lamps.
+   * air, share of the way in from which they turn from their course to their aim, jolt of a firing one (units), raise: how fast the
+   * gun goes up and down (1/s), glow of their lamps.
    */
-  escorts: { scale: 11, rotor: 23, lean: 0.32, full: 320, most: 0.6, bob: [1.6, 0.7], turnIn: 0.55, jolt: 0.35, glow: 1.4 },
+  escorts: { scale: 11, rotor: 23, lean: 0.32, full: 320, most: 0.6, bob: [1.6, 0.7], turnIn: 0.55, jolt: 0.35, raise: 8, glow: 1.4 },
   /** Carriers (config/carrier.js): scale (units per metre, that of the tank they bring), nozzle [ahead, up, out] of their engines (metres), glow of their lamps. */
   carrier: { scale: 15.4, nozzle: [2.9, 4.3, 5.4], glow: 1.3 },
   pickups: { mechHeight: 58, pulseRate: 0.6, pulse: [0.75, 0.25], glow: 1.5 }, // pulse: glow = [mean, swing]
@@ -465,8 +466,8 @@ export const VISUALS = {
         glow: { rest: 0, perShot: 0.3, decay: 0.7, max: 0.6, color: '#ff6a1a', hot: '#ffd890' },
       },
       piercing: { // the blue line flares with the shot
-        kick: 26, spring: 320, damp: 26, slide: 1.6, back: 3, jolt: 8, thump: 0.16, flash: { size: 1.5, time: 0.05, color: '#a8e4ff', light: 1.8 },
-        glow: { rest: 0.4, perShot: 0.8, decay: 5, max: 0.9, charge: true, color: '#2f8fe0', hot: '#d8f2ff' },
+        kick: 26, spring: 320, damp: 26, slide: 1.6, back: 3, jolt: 8, thump: 0.16, flash: { size: 1.15, time: 0.045, color: '#6fb8ea', light: 0.9 },
+        glow: { rest: 0.3, perShot: 0.5, decay: 5, max: 0.6, charge: true, color: '#2f8fe0', hot: '#a8d8f4' },
       },
       autocannon: {
         kick: 24, spring: 170, damp: 18, slide: 3.4, back: 3.6, jolt: 12, thump: 0.26, flash: { size: 2.2, time: 0.06, color: '#ffc078', light: 2 },

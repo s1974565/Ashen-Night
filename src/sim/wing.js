@@ -7,7 +7,7 @@
 // wingLeave {id, name, kills} as they turn for home.
 import { ENEMIES, PLAYER, STRIKE_RULES } from '../config/index.js';
 import { angleDiff, approach, clamp } from '../core/math.js';
-import { canHurt, spawnBullet } from './combat.js';
+import { canHurt, getsThrough, spawnBullet } from './combat.js';
 import { targetZ } from './squad/perceive.js';
 import { heldAtShield, shieldMark } from './shields.js';
 import { heldAtFrontier } from './sites.js';
@@ -97,7 +97,7 @@ function pickTarget(world, wing, c) {
   let best = null, score = Infinity;
   world.forEnemiesNear(c.x, c.y, range, (e) => {
     const d = Math.hypot(e.x - c.x, e.y - c.y);
-    if (e.dead || d > range || !canHurt(ap, e, false) || wing.craft.some((o) => o.passed === e)) return;
+    if (e.dead || d > range || !getsThrough(ap, e, c.x, c.y) || wing.craft.some((o) => o.passed === e)) return;
     const taken = wing.craft.some((o) => o !== c && o.target === e);
     const v = Math.hypot(e.x - wing.x, e.y - wing.y) * (e.z > 0 ? R.airborne : 1) * (taken ? R.taken : 1)
       * (d < ENEMIES[e.type].radius + R.steep && !canHurt(ap, e, true) ? R.plated : 1);
@@ -116,7 +116,7 @@ function shoot(world, wing, c, dist) {
     x, y, z, vx: cx * flat, vy: cy * flat, vz: (G.bulletSpeed * drop) / way, damage: def.damage, knock: G.knock, radius: G.radius,
     owner: 'wing', from: wing, pierce: def.pierce, ap: def.ap, life: def.range / flat,
   });
-  world.events.emit('wingShot', { id: c.id, x, y, z, aim: a });
+  world.events.emit('wingShot', { id: c.id, x, y, z, aim: a, pitch: c.pitch });
 }
 
 function fight(world, wing, c, dt) {
@@ -134,6 +134,7 @@ function fight(world, wing, c, dt) {
   const x = t ? t.x + t.vx * flight : 0, y = t ? t.y + t.vy * flight : 0;
   const off = angleDiff(c.aim, t ? Math.atan2(y - c.y, x - c.x) : wing.yaw), turn = clamp(off, -R.turnRate * dt, R.turnRate * dt);
   c.aim += turn;
+  if (t) c.pitch = Math.atan2(heightAt(world.map, t.x, t.y) + targetZ(t) - c.z + G.below, Math.max(Math.hypot(x - c.x, y - c.y), 1));
   c.firing = !!t && Math.abs(off - turn) < R.aimTol;
   if (!c.firing || c.cd > 0) return;
   c.cd += 1 / wing.def.rate;

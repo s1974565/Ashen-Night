@@ -32,7 +32,7 @@ export function createBursts(fx, C) {
   /** An enemy glob or charge landing: sparks, a splash of fire, smoke and a ring, tinted by source. */
   function impact(ev) {
     const I = FX.impact;
-    const y = ground(ev.x, ev.y);
+    const y = ground(ev.x, ev.y) + (ev.lift ?? 0); // on the body it came down on
     const r = ev.r || I.radius;
     const o = impactStyle(ev.source);
     sparkBurst(ev.x, y + 3, ev.y, count(I.sparks * em, 4), r * I.sparkSpeed, o.spark, I.sparkLife, 1.2, 700, 0.05, y + 0.5);

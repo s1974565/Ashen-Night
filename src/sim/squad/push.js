@@ -4,10 +4,12 @@
 // from its post. A new drop joins the company that is still at the rally point; two that meet before the same goal become one.
 import { ALLY_AI } from '../../config/index.js';
 import { dist, lerp, norm } from '../../core/math.js';
-import { overlapsObstacle } from '../terrain.js';
+import { lineOfSight, overlapsObstacle } from '../terrain.js';
+import { giantNear } from './giants.js';
 import { addGroup, squadState } from './state.js';
 
 const P = ALLY_AI.push;
+const FITS = [1, 0.6, 0.25, 0]; // shares of its way out to the side that a machine tries for its place
 
 /** How many machines are on the push. */
 export const pushing = (world) => world.allies.reduce((n, a) => n + (a.mode === 'push' && !a.dead), 0);
@@ -79,22 +81,31 @@ function march(world, sq, g, lag, dt) {
   if (!c.going) return;
   const n = c.way.dir(g.cx, g.cy), turn = Math.min(1, P.turn * dt), [hx, hy] = norm(lerp(c.hx, n[0], turn), lerp(c.hy, n[1], turn));
   if (hx || hy) { c.hx = hx; c.hy = hy; }
-  if (lag > P.lag || dist(g.cx, g.cy, c.goal.x, c.goal.y) <= haltOf(sq, g)) return;
+  if (lag > P.lag || dist(g.cx, g.cy, c.goal.x, c.goal.y) <= haltOf(sq, g) || giantNear(g.cx, g.cy, ALLY_AI.giants.halt)) return;
   const step = (g.engaged ? P.fight : P.calm) * dt;
   g.cx += n[0] * step;
   g.cy += n[1] * step;
 }
 
-/** The place of machine a in its company becomes its post; where something stands in the way, it moves in toward the middle. */
-function post(world, a, g) {
+/**
+ * The place of machine a in its company becomes its post. Where something stands there, or between there and the middle (they go through a
+ * gate), it moves in toward the middle, so the ranks file through a narrow place behind each other.
+ */
+function post(world, a, g, dt) {
   const { ai } = a, { hx, hy } = g.company, { wide, gap, rank, ahead } = P.places[ai.role];
   const row = Math.floor(ai.slot / wide), col = ai.slot % wide;
   const side = (col % 2 ? 1 : -1) * Math.ceil(col / 2) * gap + (row % 2 ? gap / 2 : 0), dep = ahead - row * rank + ai.offDep; // from the middle outward
-  for (const k of [1, 0.6, 0.25, 0]) {
-    const lat = side * k + ai.offLat;
+  const stand = (k) => {
+    const lat = (side + ai.offLat) * k;
     ai.postX = g.cx + hx * dep - hy * lat;
     ai.postY = g.cy + hy * dep + hx * lat;
-    if (!overlapsObstacle(world.map, ai.postX, ai.postY, a.radius)) return;
+  };
+  if ((ai.fitT -= dt) > 0) { stand(ai.fit); return; }
+  ai.fitT = P.fit;
+  for (const k of FITS) {
+    ai.fit = k;
+    stand(k);
+    if (!overlapsObstacle(world.map, ai.postX, ai.postY, a.radius) && lineOfSight(world.map, g.cx, g.cy, ai.postX, ai.postY)) return;
   }
 }
 
@@ -113,6 +124,6 @@ export function updatePush(world, sq, list, dt) {
     if (a.mode !== 'push') continue;
     const g = sq.groups.get(a.ai.group);
     a.ai.way = g.company.way;
-    post(world, a, g);
+    post(world, a, g, dt);
   }
 }

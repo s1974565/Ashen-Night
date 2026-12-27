@@ -4,7 +4,7 @@
 // are spent or the swarm has broken it; cause: 'spent' | 'lost' | 'replaced' (a newer one took its place) | 'left' (given up with its line).
 import { ENEMIES, STRIKE_RULES } from '../config/index.js';
 import { angleDiff, clamp, dist2 } from '../core/math.js';
-import { canHurt, spawnBullet } from './combat.js';
+import { canHurt, getsThrough, spawnBullet } from './combat.js';
 import { shieldMark } from './shields.js';
 import { targetZ } from './squad/perceive.js';
 import { heightAt, lineOfSight } from './terrain.js';
@@ -45,7 +45,7 @@ export function damageSentry(world, s, amount) {
 }
 
 /**
- * The nearest enemy it can see and hurt; one off to the side of the barrels counts as farther, so it sweeps the crowd instead of
+ * The nearest enemy it can see and hurt from where it stands; one off to the side of the barrels counts as farther, so it sweeps the crowd instead of
  * jumping about, and one with less armour than the turret `prefers` much farther. The town's guns leave what is dug in alone.
  */
 function pickTarget(world, s) {
@@ -54,7 +54,7 @@ function pickTarget(world, s) {
   let best = null, score = Infinity;
   world.forEnemiesNear(s.x, s.y, s.def.range, (e) => {
     const d2 = dist2(e.x, e.y, s.x, s.y);
-    if (e.dead || d2 > range2 || !canHurt(ap, e, blast)) return;
+    if (e.dead || d2 > range2 || !(blast ? canHurt(ap, e, true) : getsThrough(ap, e, s.x, s.y))) return;
     const { armor, static: dugIn } = ENEMIES[e.type];
     if (s.town && dugIn) return;
     const d = Math.sqrt(d2) + 1e-6;
@@ -74,13 +74,15 @@ function updateTarget(world, s, dt) {
 }
 
 /** Swing toward where the target will be; returns how far off the barrels still are (rad) and its distance. */
-function aimAt(s, dt) {
+function aimAt(world, s, dt) {
   const t = s.target, speed = s.def.rocketSpeed ?? R[s.kind].bulletSpeed;
   const flight = Math.hypot(t.x - s.x, t.y - s.y) / speed;
   const x = t.x + t.vx * flight, y = t.y + t.vy * flight;
   const off = angleDiff(s.aim, Math.atan2(y - s.y, x - s.x)), turn = clamp(off, -R.turnRate * dt, R.turnRate * dt);
   s.aim += turn;
-  return [Math.abs(off - turn), Math.hypot(x - s.x, y - s.y)];
+  const dist = Math.hypot(x - s.x, y - s.y), rise = heightAt(world.map, t.x, t.y) + targetZ(t) - heightAt(world.map, s.x, s.y) - R[s.kind].height;
+  s.pitch = clamp(Math.atan2(rise, Math.max(dist - ENEMIES[t.type].radius, 1)), ...R.tilt);
+  return [Math.abs(off - turn), dist];
 }
 
 function fire(world, s, dist) {
@@ -88,14 +90,14 @@ function fire(world, s, dist) {
   const ahead = clamp(dist - body - 1, 0, G.ahead), close = ahead < G.ahead; // up against the barrels: the round starts beside it, at the height it aims for
   const a = s.aim + (world.rng.next() - 0.5) * G.spread, cx = Math.cos(a), cy = Math.sin(a);
   const x = s.x + cx * ahead, y = s.y + cy * ahead, d = Math.max(dist - ahead, 1);
-  const tz = heightAt(world.map, target.x, target.y) + targetZ(target), z = close ? tz : heightAt(world.map, s.x, s.y) + G.height;
+  const tz = heightAt(world.map, target.x, target.y) + targetZ(target), z = close ? tz : heightAt(world.map, s.x, s.y) + G.height + Math.tan(s.pitch) * ahead;
   const rise = kind === 'rocket' ? d : Math.max(d - body, 1); // a round is at that height where it meets the body
   const shot = { x, y, z, vx: cx * speed, vy: cy * speed, vz: ((tz - z) * speed) / rise, damage: def.damage, knock: G.knock, radius: G.radius,
     owner: 'sentry', from: s, pierce: def.pierce, ap: def.ap, life: def.range / speed };
-  if (kind === 'rocket') Object.assign(shot, { rocket: true, splash: def.splash, life: d / speed, tx: x + cx * d, ty: y + cy * d });
+  if (kind === 'rocket') Object.assign(shot, { rocket: true, splash: def.splash, source: def.source, life: d / speed, tx: x + cx * d, ty: y + cy * d });
   spawnBullet(world, shot);
   s.ammo--;
-  world.events.emit('sentryShot', { id: s.id, x: s.x, y: s.y, aim: a, kind, spin: s.spin, town: s.town });
+  world.events.emit('sentryShot', { id: s.id, x: s.x, y: s.y, aim: a, pitch: s.pitch, kind, spin: s.spin, town: s.town });
 }
 
 function updateSentry(world, s, dt) {
@@ -104,7 +106,7 @@ function updateSentry(world, s, dt) {
   s.cd = Math.max(s.cd - dt, -dt); // the part of a step a round came late counts toward the next one
   s.firing = false;
   if (!s.target) return;
-  const [off, dist] = aimAt(s, dt), pace = s.kind === 'gun' ? s.spin : 1;
+  const [off, dist] = aimAt(world, s, dt), pace = s.kind === 'gun' ? s.spin : 1;
   s.firing = off < R.aimTol && pace >= R.fireAt;
   if (!s.firing || s.cd > 0) return;
   s.cd += 1 / (s.def.rate * pace);

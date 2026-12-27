@@ -49,7 +49,7 @@ test('strike planes fly in and off in wide banked turns, without a jump, and str
   for (const def of Object.values(STRIKES).filter((d) => d.jet)) {
     for (let k = 0; k < 12; k++) {
       const a = (k / 12) * 2 * Math.PI, run = jetRun({ x: 2000, y: 3000, dirX: Math.cos(a), dirY: Math.sin(a) }, def);
-      const way = planFlight(run, k % 2, shipOver(ARENAS[1]), 300), speed = passSpeed(def), last = {}, at = {};
+      const way = planFlight(run, shipOver(ARENAS[1]), 300), speed = passSpeed(def), last = {}, at = {};
       way(-seen.before, 0, last);
       for (let t = -seen.before + dt; t < run.dur + seen.after; t += dt) {
         way(t, 0, at);

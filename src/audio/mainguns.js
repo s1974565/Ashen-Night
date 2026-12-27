@@ -1,5 +1,5 @@
 // The mech's slower main guns, each known by its shape alone: the incendiary's hollow fwoomp and hiss, the scatter gun's wide boom and
-// pump, the piercing round's crack and whistle, the autocannon's thunk-boom and falling case. Every shot is a score of samples
+// pump, the piercing round's slam and falling discharge, the autocannon's thunk-boom and falling case. Every shot is a score of samples
 // (SOUND.weapons.guns) dropped into one lasting voice, and so is the reload of those with a magazine. The gatling, too fast for that, is cannon.js.
 import { addBurst, addGrains, addThump, addModes, pinkGen, brownGen, Biquad, ad, press } from './dsp.js';
 import { WEAPONS } from '../config/index.js';
@@ -45,26 +45,28 @@ export const MAIN_GUN_SAMPLES = {
       addThump(d, sr, t, { f: 230 * f, f2: 130, glide: 0.01, decay: 0.022, gain: 0.6 * g });
     }
   }),
-  // a round faster than its own noise: nothing but edge, then a short hard knock of the breech
-  pierceCrack: mono(0.35, 5, (d, sr, rnd) => {
-    addBurst(d, sr, 0, { type: 'hp', f: rnd.range(2200, 2800), attack: 0.0001, decay: 0.006, gain: 1.1, gen: rnd, drive: 4 });
-    addBurst(d, sr, 0.0006, { type: 'bp', f: rnd.range(1500, 1900), q: 0.9, attack: 0.0003, decay: 0.026, gain: 2.6, gen: rnd, drive: 3 });
-    addBurst(d, sr, 0, { type: 'bp', f: 800, f2: 380, q: 0.7, attack: 0.0006, decay: 0.03, gain: 2.4, gen: rnd, drive: 2 });
-    addThump(d, sr, 0, { f: 280, f2: 88, glide: 0.012, attack: 0.0006, decay: 0.035, gain: 0.6, drive: 1.6 });
-    press(d, 2);
-  }),
-  // the air it leaves behind: a thin whistle falling away over a ringing barrel
+  // a bolt slung out of its rails: a short edge, then all weight, a slam with torn air on it that sinks into the chest
+  pierceCrack: mono(0.6, 5, (d, sr, rnd) => {
+    const low = rnd.range(46, 52), k = rnd.range(0.96, 1.04);
+    addBurst(d, sr, 0, { type: 'bp', f: 2100 * k, q: 0.7, attack: 0.0002, decay: 0.006, gain: 1.3, gen: rnd, drive: 3 });
+    addBurst(d, sr, 0.0005, { type: 'bp', f: 880 * k, f2: 330, q: 0.7, attack: 0.0006, decay: 0.045, gain: 3.4, gen: rnd, drive: 3 });
+    addBurst(d, sr, 0.001, { type: 'lp', f: 520, f2: 170, q: 0.7, attack: 0.002, decay: 0.09, gain: 1.8, gen: rnd, drive: 2 });
+    addThump(d, sr, 0, { f: low * 4, f2: low, glide: 0.022, attack: 0.0008, decay: 0.09, gain: 1, drive: 2 });
+    addModes(d, sr, 0.002, [[218 * k, 0.06, 0.4], [467 * k, 0.045, 0.3], [913 * k, 0.025, 0.16]]);
+    press(d, 2.6);
+  }, LOW),
+  // the rails letting go of their charge: a growling note that drops through the floor, over a barrel that rings low
   pierceRing: mono(0.6, 4, (d, sr, rnd) => {
-    const f0 = rnd.range(3500, 3900), air = new Biquad(sr);
+    const f0 = rnd.range(860, 980), air = new Biquad(sr);
     let ph = 0;
     for (let i = 0; i < d.length; i++) {
-      const t = i / sr, f = f0 * (0.42 + 0.58 * Math.exp(-t * 5.5));
-      if ((i & 31) === 0) air.set('bp', f, 9);
+      const t = i / sr, f = f0 * (0.14 + 0.86 * Math.exp(-t * 11));
+      if ((i & 31) === 0) air.set('bp', f * 1.6, 2.5);
       ph += TAU * f / sr;
-      d[i] = (Math.sin(ph) * 0.4 + air.run(rnd()) * 1.6) * ad(t, 0.018, 0.11);
+      d[i] = (Math.sin(ph + 1.8 * Math.sin(ph * 0.5)) * 0.5 + air.run(rnd()) * 0.8) * (0.75 + 0.25 * Math.sin(TAU * 62 * t)) * ad(t, 0.004, 0.13);
     }
     const k = rnd.range(0.985, 1.015);
-    addModes(d, sr, 0.001, [[1244 * k, 0.14, 0.3], [1871 * k, 0.1, 0.2], [2989 * k, 0.06, 0.1]]);
+    addModes(d, sr, 0.001, [[311 * k, 0.15, 0.3], [522 * k, 0.11, 0.2], [986 * k, 0.05, 0.07]]);
   }),
   // a shell as thick as a post leaving a short heavy barrel: the breech's thunk first, the boom right behind it
   autoThunk: mono(1, 4, (d, sr, rnd) => {

@@ -2,7 +2,7 @@
 // the capacitors and the beam charging.
 import { PLAYER, SHIP, STRIKE_RULES } from '../../config/index.js';
 import { flightTime } from '../../core/ship.js';
-import { passStarts, salvoSpan } from '../../sim/salvo.js';
+import { opensAt, packedWith, passStarts, salvoCount, salvoSpan } from '../../sim/salvo.js';
 import { motifOf } from '../motifs.js';
 
 /**
@@ -25,6 +25,17 @@ export function createArrivals({ E, S, at, ship, flyby, incoming, defOf }) {
     }
     for (let t = 0; t < span; t += K.ship.gunEvery) {
       later(first + t - flight, () => ship.thump(K.ship.guns, 0.9 + Math.random() * 0.2));
+    }
+  }
+
+  /** The carriers of a salvo that comes packed, bursting open one by one. */
+  function packsOpen(ev, def, first) {
+    for (let n = 0; n < salvoCount(def); n++) {
+      if (n !== packedWith(def, n)) continue;
+      later(first + opensAt(def, n), () => {
+        const v = at(ev.x, ev.y, 'large', 3, 0.5, { lag: true, er: 0.6 });
+        if (v) for (const [sample, gain, rate] of K.packOpen) E.sample(v, sample, v.t, { gain, rate });
+      });
     }
   }
 
@@ -52,6 +63,7 @@ export function createArrivals({ E, S, at, ship, flyby, incoming, defOf }) {
     carpet(ev, def, T) {
       const first = E.ac.currentTime + T;
       salvo(ev, def, first);
+      if (def.split) packsOpen(ev, def, first);
       carpetRoll(ev, def, first);
     },
     rail(ev, def, T) {
@@ -85,7 +97,7 @@ export function createArrivals({ E, S, at, ship, flyby, incoming, defOf }) {
     if (!def) return;
     const T = def.delay, now = E.ac.currentTime;
     if (def.jet) {
-      passStarts(def).forEach((after, pass) => later(now + after, () => flyby.comeIn(ev, def, pass, T)));
+      passStarts(def).forEach((after) => later(now + after, () => flyby.comeIn(ev, def, T)));
       return;
     }
     if (SHIP.canisters.includes(def.kind)) later(now + T - flightTime('canister', T), () => ship.thump(K.ship.release, 1.5));

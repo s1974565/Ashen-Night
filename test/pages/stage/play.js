@@ -90,6 +90,22 @@ export const PLAY = {
       else S.watch(number('up', 0.12));
     },
   },
+  /** Machines and turrets raising their guns at one ?enemy= ?far= ahead, seen from the side: ?ally=, ?turret=gun|rocket|light, ?near=. */
+  gunnery: {
+    map: '1', seconds: 5,
+    run(S) {
+      const { world, ahead } = S, ally = query.get('ally') || 'tank', kind = query.get('turret');
+      Object.assign(S, { live: true, fire: false });
+      const [x, y] = ahead(160, 0), e = S.enemy(query.get('enemy') || 'colossus', ahead(160 + number('far', 620), 40));
+      if (kind) {
+        const def = STRIKES[kind === 'rocket' ? 'rocketSentry' : 'sentry'];
+        world.sentries.push({ id: 900, x, y, kind, town: kind === 'light', aim: NORTH, life: 99, maxLife: 99, ammo: 900, maxAmmo: 900, look: 0, cd: 0, spin: 0, firing: false, kills: 0, target: null, def });
+      } else Object.assign(S.ally(ally, [x, y]), { mode: 'hold' });
+      S.each(() => { S.p.hp = S.p.maxHp; if (e) e.hp = e.maxHp; });
+      const near = number('near', 150);
+      S.look([x + near, number('high', 60), y + near * 0.5], [x, number('at', 50), y - near * 0.4]);
+    },
+  },
   horde: {
     map: '1', seconds: 1,
     run(S) {

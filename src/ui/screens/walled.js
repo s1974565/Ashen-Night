@@ -1,7 +1,8 @@
 // Setup of a walled battle (the three-line defence or the breakthrough): what it is about, the difficulty and the pass from above, then the
-// main gun and loadout.
+// preparation.
 import { LOADING } from '../../config/loading.js';
 import { WALLED_SETUP } from '../../config/ui.js';
+import { freeCampaign } from '../../core/campaign.js';
 import { runSliced } from '../../core/tasks.js';
 import { buildMissionMap } from '../../sim/world.js';
 import { T } from '../../text/index.js';
@@ -10,14 +11,15 @@ import { randomSeed } from '../skirmish.js';
 import { walledBattle } from '../walled.js';
 import { panel } from './kit.js';
 import { createMapPreview, placeTags } from './mappreview.js';
-import { difficultyRow, knownSetup, showLoadoutStep } from './sortie.js';
+import { difficultyRow } from './options.js';
 
-/** id: 'defence' or 'breach'. The screen resolves {seed, difficulty, weapon, loadout, map (undefined while it was not ready)}, or null (back). */
-export const createWalledSetup = (kit, id) => () => new Promise((resolve) => {
+/** id: 'defence' or 'breach'. The screen resolves the campaign to play with and its map (undefined while it was not ready), or null (back). */
+export const createWalledSetup = (kit, prep, id) => () => new Promise((resolve) => {
   const { title, brief, setups, best: bestOf, nameOf } = walledBattle(id);
-  const { show, button } = kit, seed = randomSeed(), setup = knownSetup(setups.last() ?? {}, WALLED_SETUP.difficulty);
+  const { show, button } = kit, seed = randomSeed(), setup = { ...freeCampaign(setups.last() ?? {}, WALLED_SETUP.difficulty), seed };
   const preview = createMapPreview(WALLED_SETUP.previewPx), tags = h('div'), best = bestOf();
   let map, drawn = false, left = false;
+  const building = runSliced(buildMissionMap(id, { seed }), { budget: LOADING.idleBudget, cancelled: () => left });
 
   async function drawMap() {
     if (!map || drawn) return;
@@ -25,9 +27,9 @@ export const createWalledSetup = (kit, id) => () => new Promise((resolve) => {
     drawn = await preview.draw(map);
   }
 
-  async function buildMap() {
+  async function showMap() {
     try {
-      map = await runSliced(buildMissionMap(id, { seed }), { budget: LOADING.idleBudget, cancelled: () => left }) ?? undefined;
+      map = await building ?? undefined;
       await drawMap();
     } catch (err) {
       console.error(err);
@@ -40,12 +42,11 @@ export const createWalledSetup = (kit, id) => () => new Promise((resolve) => {
     resolve(pick);
   }
 
-  function drop() {
+  async function prepStep() {
+    if (await prep(setup, id, [], building, true) === 'back') return placeStep();
     setups.save(setup);
-    leave({ seed, ...setup, map });
+    return leave({ ...setup, map });
   }
-
-  const loadoutStep = () => showLoadoutStep(kit, setup, { eyebrow: title, tags: map && placeTags(map), onBack: placeStep, onGo: drop });
 
   function placeStep() {
     show(panel({ width: 860, share: 96 },
@@ -56,11 +57,11 @@ export const createWalledSetup = (kit, id) => () => new Promise((resolve) => {
           difficultyRow(kit, setup),
           best && h('div', { class: 'note small' }, `${T.screens.results.best} ${T.screens.points(best.score.toLocaleString())} · ${nameOf(best)}`)),
         h('div', { class: 'map-col' }, preview.el, tags)),
-      h('div', { class: 'row actions' }, button(T.screens.back, () => leave(null)), button(T.screens.pickLoadout, loadoutStep, { primary: true }))));
+      h('div', { class: 'row actions' }, button(T.screens.back, () => leave(null)), button(T.screens.pickLoadout, prepStep, { primary: true }))));
     drawMap();
   }
 
   preview.setBusy(true);
   placeStep();
-  buildMap();
+  showMap();
 });

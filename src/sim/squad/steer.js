@@ -6,6 +6,7 @@ import { angleDiff, clamp } from '../../core/math.js';
 import { heldAtShield } from '../shields.js';
 import { heldAtFrontier } from '../sites.js';
 import { overlapsObstacle, resolveObstacles } from '../terrain.js';
+import { giantPush } from './giants.js';
 
 const T = ALLY_AI.steer, L = T.lane, LANE_SLOPE = Math.tan(L.half);
 const DESIRED = [0, 0];
@@ -41,6 +42,7 @@ function avoidance(world, a, speed, out) {
     px += (dx / d) * w;
     py += (dy / d) * w;
   }
+  [px, py] = giantPush(a, px, py);
   const p = world.player;
   if (p.mode !== 'dropping') {
     const R = p.radius + a.radius + T.playerGap + T.avoid;
@@ -86,7 +88,7 @@ export function steer(world, a, def, gx, gy, maxSpeed, dt) {
     let ux = dx / d, uy = dy / d;
     // a defender on a long way that is stuck for the second time lets the flow field lead it out of the corner
     const lost = a.mode !== 'follow' && ai.detourT > 0 && ai.stuckN > 1 && d > ALLY_AI.hold.leash;
-    if (ai.useNav || lost) {
+    if (!ai.round && (ai.useNav || lost)) {
       const n = (ai.way ?? world.nav).dir(a.x, a.y); // a company's own way, or the one to the player
       if (n[0] || n[1]) { ux = n[0]; uy = n[1]; }
     }

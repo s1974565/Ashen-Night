@@ -51,6 +51,7 @@ export default {
   prep: {
     title: 'Preparation', ground: 'Ground', parts: 'Parts', price: (n) => `${n} parts`, short: (n) => `${n} short`, max: 'Maxed',
     shop: 'Workshop', abilities: 'Mech abilities', upgrades: 'Mech upgrades', unlock: 'New strikes',
+    reset: 'Reset purchases', refund: (n) => `Get ${n} parts back`, nothingBought: 'Nothing bought yet',
   },
   cards: {
     damage: 'Damage', area: 'Area', ap: 'Pierce', stay: 'Duration', wait: 'Cooldown', rate: 'Rate', hit: 'Per shot', range: 'Range',
@@ -59,7 +60,6 @@ export default {
     unlocked: 'New', equipped: 'Equipped', opensAt: (night) => `Opens on the ${night.toLowerCase()}`, needs: (ability) => `Needs ${ability}`,
     armor: 'Enemy armor', armorRule: (percent) => `Pierce equal to armor does ${percent}% damage; anything lower bounces off`,
   },
-  sortie: { title: 'What will you take?', less: 'Remove upgrade', more: 'Upgrade' },
   free: {
     options: { biome: 'Region', settlement: 'Settlement', size: 'Size', weather: 'Weather', time: 'Time' },
     seed: 'Seed', newSeed: 'New seed', reroll: 'Reroll', code: 'Seed code', copyCode: 'Copy code', copied: 'Seed code copied',

@@ -11,6 +11,9 @@ attribute vec4 aLeg;
 attribute vec3 aPivot;
 attribute vec4 aAnim;
 attribute vec4 aPose;
+#ifdef UNIT_ALLY
+attribute float aTilt; // how far the guns are raised (radians)
+#endif
 uniform float uTime;
 // foot path along one gait cycle: planted and moving linearly backward for the first half (exactly the ground speed,
 // so feet do not slide), then an eased swing forward with a lift
@@ -30,6 +33,11 @@ vec3 petalTurn(vec3 v, float angle) { // outward about the hinge on the rim (a p
 vec3 torsoTurn(vec3 v) { // about the model's own vertical axis
   float c = cos(aAnim.w), s = sin(aAnim.w);
   return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
+}
+vec3 gunTurn(vec3 v) { // up and down in its cradle: a part of the torso marked so, or one that hangs under a craft
+  if (aLeg.z < 5.5 || aLeg.w < 0.5) return v;
+  float c = cos(aTilt), s = sin(aTilt);
+  return vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z);
 }
 #endif
 vec3 unitAnim(vec3 p) {
@@ -67,7 +75,8 @@ vec3 unitAnim(vec3 p) {
   }
 #ifdef UNIT_ALLY
   if (aLeg.z > 5.5 && aLeg.z < 6.5) p.x -= max(atk, 0.0) * w; // the gun kicks back in its cradle
-  else if (aLeg.z > 6.5) p = aPivot + petalTurn(d, atk);
+  else if (aLeg.z > 6.5 && aLeg.z < 7.5) p = aPivot + petalTurn(d, atk);
+  p = aPivot + gunTurn(p - aPivot);
 #else
   if (aLeg.z > 6.5) p = aPivot + petalTurn(d, gate * aLeg.w);
   else if (aLeg.z > 5.5) p.z += sin(ph) * aAnim.y * w; // tail, segment of a long body: sways as it walks
@@ -81,7 +90,7 @@ vec3 unitAnim(vec3 p) {
   return p;
 }
 #ifdef UNIT_ALLY
-vec3 unitNormal(vec3 n) { return aLeg.z < 5.5 ? n : aLeg.z < 6.5 ? torsoTurn(n) : petalTurn(n, aPose.x); }
+vec3 unitNormal(vec3 n) { return aLeg.z < 5.5 ? n : aLeg.z < 6.5 ? torsoTurn(gunTurn(n)) : aLeg.z < 7.5 ? petalTurn(n, aPose.x) : gunTurn(n); }
 #endif
 `;
 

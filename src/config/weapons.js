@@ -4,7 +4,7 @@
 // only wounds);
 // pellets?: rounds per shot; splash?: the round also bursts that wide for `blast`, with the look and sound `source` of an explosion;
 // burn?: the round bursts into flame: whatever stands within `radius` burns for `time` s at `dps`, met by its shell like any blast.
-// role, desc: what a player chooses by. cost: parts it is bought for in the campaign; free play has them all.
+// role, desc: what a player chooses by. cost: parts it is bought for.
 import { T, worded } from '../text/index.js';
 
 export const WEAPONS = worded({

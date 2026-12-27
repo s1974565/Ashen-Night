@@ -13,7 +13,7 @@ const WHITE = new THREE.Color(1, 1, 1);
 
 /**
  * Body + glow InstancedMesh pair sharing one matrix buffer and the animation buffers, with room for `cap` instances.
- * aAnim and aPose are laid out as VERT_ANIM_PARS in shader.js says; o.ally: aAnim.w holds the torso's twist, not stun and mark.
+ * aAnim and aPose are laid out as VERT_ANIM_PARS in shader.js says; o.ally: aAnim.w holds the torso's twist, not stun and mark, and aTilt how far the guns are raised.
  * Hidden while empty.
  */
 function createBatch(scene, model, mats, cap, { castShadow = false, ally = false } = {}) {
@@ -22,7 +22,7 @@ function createBatch(scene, model, mats, cap, { castShadow = false, ally = false
   body.customDepthMaterial = mats.depth;
   const glow = mats.glow && model.glow ? new THREE.InstancedMesh(model.glow, mats.glow, 0) : null;
   const meshes = glow ? [body, glow] : [body];
-  const layout = { matrix: 16, anim: 4, pose: 4, ...(glow && { glow: 3 }) };
+  const layout = { matrix: 16, anim: 4, pose: 4, ...(ally && { tilt: 1 }), ...(glow && { glow: 3 }) };
   let count = 0, capacity = 0, buf = null, upload = null;
 
   /** Makes the instance buffers with room for n, keeping what they hold; the meshes, materials and programs stay. */
@@ -38,6 +38,7 @@ function createBatch(scene, model, mats, cap, { castShadow = false, ally = false
       m.instanceMatrix = buf.matrix;
       m.geometry.setAttribute('aAnim', buf.anim);
       m.geometry.setAttribute('aPose', buf.pose);
+      if (ally) m.geometry.setAttribute('aTilt', buf.tilt);
     }
     if (glow) glow.instanceColor = buf.glow;
     upload = prefixUploader(Object.values(buf));
@@ -65,6 +66,7 @@ function createBatch(scene, model, mats, cap, { castShadow = false, ally = false
       const a = buf.anim.array, o = buf.pose.array, j = i * 4;
       a[j] = p.phase; a[j + 1] = p.amp; a[j + 2] = p.flash; a[j + 3] = ally ? p.twist : p.stun * 4 + p.mark;
       o[j] = p.atk; o[j + 1] = p.fold; o[j + 2] = p.brk; o[j + 3] = p.char;
+      if (ally) buf.tilt.array[i] = p.tilt;
       if (glow) {
         const g = buf.glow.array, k = i * 3;
         const tint = p.tint || WHITE;

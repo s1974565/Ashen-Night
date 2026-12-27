@@ -1,4 +1,4 @@
-// What every screen is made of: panels, headlines, buttons that click, menus that resolve with a pick, toasts.
+// What every screen is made of: panels, section heads, buttons that click, menus that resolve with a pick, toasts.
 import { SCREENS } from '../../config/ui.js';
 import { h } from '../dom.js';
 
@@ -7,11 +7,12 @@ export function panel({ width, share = 94, cls = '' }, ...children) {
   return h('div', { class: 'overlay' }, h('div', { class: `panel ${cls}`, style: `width:min(${width}px,${share}vw)` }, ...children));
 }
 
-/** Heading of a panel with something at the right end of its line. */
-export const headline = (text, ...right) => h('div', { class: 'headline' }, h('h2', {}, text), h('div', {}, ...right));
-
 /** Heading of a section of a panel. aside: what stands quietly behind it, text or a node: how many are picked, the name of a place. */
 export const sectionHead = (title, aside = null) => h('h3', { class: 'sec' }, title, aside !== null && h('span', { class: 'aside' }, aside));
+
+/** A bar that stays at the top of a panel while the rest scrolls. counts: [[label, value], ...], the first one large; end: node at its right end. */
+export const stockBar = (counts, end = null) => h('div', { class: 'stock' },
+  counts.map(([label, value], i) => h('span', { class: i ? 'count' : 'count main' }, `${label} `, h('b', {}, value))), end);
 
 export function createKit(root, audio) {
   const click = () => audio.play({ type: 'ui' });

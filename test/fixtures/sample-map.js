@@ -114,7 +114,7 @@ export function makeSampleMap({ w = 3000, h = 3000, biome = 'township', seed = 7
     obstacles, decor,
     rubble: [{ kind: 'house', style: 'brick', x: w * 0.4, y: h * 0.7, rot: 0.3, hw: 60, hh: 45, height: 70 }],
     caches: CACHE_KINDS.map((kind, n) => ({ id: n, kind, x: w * 0.4 + n * 80, y: h * 0.75, taken: false })),
-    anchors: { player: [w * 0.5, h * 0.55], allies: [[w * 0.47, h * 0.53], [w * 0.53, h * 0.53]], road: { y: roadY, x0: 0, x1: w } },
+    anchors: { player: [w * 0.5, h * 0.55], allies: [[w * 0.47, h * 0.53], [w * 0.53, h * 0.53]], bases: [], road: { y: roadY, x0: 0, x1: w } },
     rev: 0,
   };
 }

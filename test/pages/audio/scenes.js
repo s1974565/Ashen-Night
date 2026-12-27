@@ -3,7 +3,8 @@ import { makeSampleMap } from '../../fixtures/sample-map.js';
 import { finalizeMap } from '../../../src/sim/terrain.js';
 import { createWorld, stepWorld, emptyInput } from '../../../src/sim/world.js';
 import { SR, analyse, sheet, wav } from './analysis.js';
-import { WEAPONS } from '../../../src/config/index.js';
+import { landsAt, salvoCount } from '../../../src/sim/salvo.js';
+import { STRIKES, WEAPONS } from '../../../src/config/index.js';
 import { FRAME, at, fakeWorld, scene, trigger } from './stage.js';
 
 export const sceneReport = async (which, mute) => {
@@ -164,6 +165,16 @@ export const sceneReport = async (which, mute) => {
     await run('pause', 13, world, (t, w, a, l) => {
       if (at(t, 1)) a.play({ type: 'titanWarn', x: w.player.x + 2600, y: w.player.y, a: 0, t: 11 }, l);
     }, { music: false, paused: (t) => t > 4 && t < 9 });
+  }
+  // h: the shells or bombs of a salvo alone, all as far away, to hold one strike against another
+  for (const id of ['cluster', 'barrage', 'airstrike']) {
+    const def = STRIKES[id];
+    let n = 0;
+    await run(`salvo-${id}`, 3.5, fakeWorld({ arena: map.arena }), (t, w, a, l) => {
+      for (; n < salvoCount(def) && landsAt(def, n) < Math.min(t - 0.5, 2.3); n++) {
+        a.play({ type: 'explosion', x: w.player.x + 500, y: w.player.y + ((n * 97) % 400) - 200, radius: def.splash, big: def.splash > 100, source: id, owner: 'strike' }, l);
+      }
+    }, { music: false });
   }
   return { res, png: specs.length ? sheet(specs) : null, wavs };
 };

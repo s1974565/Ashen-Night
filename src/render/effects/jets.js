@@ -64,7 +64,7 @@ export function* buildJets(fx, fromShip) {
 
   /** Pass `pass` of strike `id`: a plane over each row, the first of them on its run in `wait` s. */
   function launchPass(id, def, mid, pass, wait) {
-    const top = level(mid), way = planFlight(mid, pass, fromShip.place(), top, ground);
+    const top = level(mid), way = planFlight(mid, fromShip.place(), top, ground);
     for (const run of rowRuns(def, mid)) {
       const j = pool.find((p) => !p.on) ?? pool.reduce((a, b) => (b.to - b.t < a.to - a.t ? b : a)), t = -wait - run.after;
       fit(j, def.jet.craft);

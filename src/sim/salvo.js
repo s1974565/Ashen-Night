@@ -1,6 +1,6 @@
 // Where and when every impact of a salvo strike comes down, and the ways of the planes that drop it: the plan that the simulation, the pictures, the sound
 // and the cards share. In terms of config/strikes.js: `passes` go over the place one after another, on each a plane for every one of its `rows` drops `count` rounds.
-import { TAU } from '../core/math.js';
+import { TAU, lerp } from '../core/math.js';
 
 const ONCE = { n: 1, gap: 0 }, ONE = { n: 1, gap: 0, lag: 0 };
 const GOLDEN = 0.618034; // steps of this share of a width or a turn never fall on the same place and leave no wide gap
@@ -18,11 +18,35 @@ const sideOf = (rows, k) => (k % 2 ? 1 : -1) * (rankOf(rows, k) + (rows.n % 2 ? 
 /** Impacts of a salvo over all its passes; 0 for other strikes. */
 export const salvoCount = (def) => (def.count ? perPass(def) * passesOf(def).n : 0);
 
+/** Carriers of a pass whose rounds come packed (`split`). */
+const carriersOf = (def) => Math.max(1, Math.round(def.count / def.split.n));
+/** The first round of carrier k of a pass. */
+const firstOf = (def, k) => Math.ceil((k * def.count) / carriersOf(def));
+/** The carrier that round m of a pass is in. */
+const carrierOf = (def, m) => Math.floor((m * carriersOf(def)) / def.count);
+
+/** When round m of a pass lands, in seconds after its first: packed ones close together, one carrier evenly after the other. */
+function inPass(def, m) {
+  const rows = rowsOf(def);
+  if (!def.split) return Math.floor(m / rows.n) * def.interval + rankOf(rows, m % rows.n) * rows.lag;
+  const k = carrierOf(def, m), every = (def.count * def.interval) / carriersOf(def);
+  return k * every + (m - firstOf(def, k)) * Math.min(def.split.gap, every / (def.split.n + 1));
+}
+
 /** Seconds from the first impact of a salvo to its nth. */
 export function landsAt(def, n) {
-  const rows = rowsOf(def), per = perPass(def), m = n % per;
-  return Math.floor(n / per) * passPeriod(def) + Math.floor(m / rows.n) * def.interval + rankOf(rows, m % rows.n) * rows.lag;
+  const per = perPass(def);
+  return Math.floor(n / per) * passPeriod(def) + inPass(def, n % per);
 }
+
+/** Of a round that comes packed: the number of the first in its carrier. */
+export function packedWith(def, n) {
+  const m = n % def.count;
+  return n - m + firstOf(def, carrierOf(def, m));
+}
+
+/** Seconds from the first impact of a salvo until the carrier of round n opens. */
+export const opensAt = (def, n) => landsAt(def, packedWith(def, n)) - def.split.fall;
 
 /** Seconds from the first impact of a salvo to its last. */
 export const salvoSpan = (def) => landsAt(def, salvoCount(def) - 1);
@@ -61,8 +85,26 @@ const inCircle = ({ x, y }, { spread }, out, turn) => {
   return [x + Math.cos(a) * r, y + Math.sin(a) * r];
 };
 
-/** Where every round of a salvo will land, [x, y] each. Known before the first is fired, so that all can be seen falling. */
+/** The rounds of the carriers, each with the spot its carrier opens over: the carriers from the middle outward, the rounds in a ring around that spot. */
+function planPacked(rng, b, def) {
+  const { spread, stray, split: { fan } } = def, carriers = carriersOf(def);
+  let first = 0, open = null, turn = 0;
+  return Array.from({ length: salvoCount(def) }, (_, n) => {
+    const m = n % def.count, k = carrierOf(def, m), i = m - firstOf(def, k);
+    if (!m) first = rng.next();
+    if (!i) {
+      open = inCircle(b, def, (k + 0.5 + (rng.next() - 0.5) * stray) / carriers, (first + k * GOLDEN) % 1);
+      turn = rng.next();
+    }
+    const a = (turn + i / (firstOf(def, k + 1) - firstOf(def, k))) * TAU, r = lerp(...fan, rng.next());
+    const dx = open[0] + Math.cos(a) * r - b.x, dy = open[1] + Math.sin(a) * r - b.y, keep = Math.min(1, spread / Math.hypot(dx, dy)); // none leaves the area
+    return [b.x + dx * keep, b.y + dy * keep, ...open];
+  });
+}
+
+/** Where every round of a salvo will land, [x, y] each, and of those that come packed also the spot their carrier opens over: [x, y, ox, oy]. Known before the first is fired, so that all can be seen falling. */
 export function planSalvo(rng, b, def) {
+  if (def.split) return planPacked(rng, b, def);
   const { jet, length, width = 0, stray } = def, rows = rowsOf(def), per = perPass(def);
   let first = 0;
   return Array.from({ length: salvoCount(def) }, (_, n) => {

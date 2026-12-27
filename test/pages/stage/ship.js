@@ -1,6 +1,8 @@
 // Scenarios that look at 등대 and at what comes down from it, from the player's own cockpit.
-import { PLAYER } from '../../../src/config/index.js';
+import { ENEMIES, PLAYER } from '../../../src/config/index.js';
 import { launchStrike, updateCallInput } from '../../../src/sim/calls.js';
+import { spawnBullet } from '../../../src/sim/combat.js';
+import { heightAt } from '../../../src/sim/terrain.js';
 import { emptyInput } from '../../../src/sim/world.js';
 import { shipOver } from '../../../src/core/ship.js';
 import { query, number } from '../../lib/scene.js';
@@ -27,6 +29,27 @@ export const SHIP_VIEWS = {
         if (id !== 'reinforce') { launchStrike(world, id, x, y, -sy, cx); return; }
         p.mode = 'dropping';
         world.respawn = { x, y, t: PLAYER.reinforce.delay, total: PLAYER.reinforce.delay };
+      });
+    },
+  },
+  /**
+   * ?strike= (or rockets: a salvo of the player's) comes down ?dist= ahead on flat ground, seen from the mech at play distance: on nothing, or on
+   * a machine that stands there still (?on= its type). ?at= the height looked at.
+   */
+  salvo: {
+    seconds: 3.2,
+    run(S) {
+      const { world, p } = S, id = query.get('strike') || 'barrage', dist = number('dist', 700), type = query.get('on'), [x, y] = S.ahead(dist);
+      S.live = true;
+      const e = type && S.enemy(type, [x, y], { stun: 60, hp: 1e7, maxHp: 1e7 }), eye = heightAt(world.map, p.x, p.y) + 58;
+      S.look([p.x, eye, p.y], [p.x, eye + number('at', 60) - 58, p.y - dist]);
+      p.mode = 'mech';
+      if (id !== 'rockets') { S.at(0, () => launchStrike(world, id, x, y, number('dirx', 1), number('diry', 0))); return; }
+      const { rockets: R } = PLAYER.mech, up = heightAt(world.map, x, y) + (e ? ENEMIES[type].height * number('high', 0.5) : 0);
+      for (let i = 0; i < R.count; i++) S.at(0.2 + i * R.interval, () => {
+        const [tx, ty] = S.ahead(dist, (i - R.count / 2) * 24), dx = tx - p.x, dy = ty - p.y, dz = up - eye, len = Math.hypot(dx, dy, dz), v = R.speed / len;
+        spawnBullet(world, { x: p.x, y: p.y, z: eye, vx: dx * v, vy: dy * v, vz: dz * v, damage: R.damage, ap: R.ap, radius: R.radius, life: (len / R.speed) * 1.15,
+          knock: R.knock, splash: R.splash, rocket: true, tx, ty });
       });
     },
   },

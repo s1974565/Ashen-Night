@@ -78,7 +78,8 @@ const EVENTS = [
   { type: 'allyShot', x: 1500, y: 0, allyType: 'trooper', kind: 'far' }, { type: 'allyHit', x: 80, y: 0 },
   // supplies, assaults and the extraction
   { type: 'pod', id: 'resupply', x: 200, y: 0 }, { type: 'resupplied', x: 100, y: 0 }, { type: 'supplyEnd', x: 100, y: 0 }, { type: 'sentryEnd', x: 100, y: 0 },
-  { type: 'explosion', x: 350, y: 0, radius: 125, big: true, source: 'rocket', owner: 'player' }, { type: 'explosion', x: 350, y: 0, radius: 95, source: 'barrage', owner: 'strike' },
+  { type: 'explosion', x: 350, y: 0, radius: 125, big: true, source: 'rocket', owner: 'player' }, ...[['cluster', 125], ['rocketSentry', 80], ['barrage', 125], ['railgun', 70], ['airstrike', 190]].map(([source, radius]) => ({ type: 'explosion', x: 350, y: 0, radius, big: radius > 100, source, owner: 'strike' })),
+  { type: 'beacon', id: 'cluster', x: 400, y: 0 },
   { type: 'assault', phase: 'warn', x: 850, y: 0, a: 0, n: 150, t: 5, pour: 6 }, { type: 'assault', phase: 'pour', x: 850, y: 0, a: 0, n: 150, t: 6, pour: 6 },
   { type: 'assault', phase: 'warn', x: 1250, y: 0, a: 0, n: 1600, t: 15, pour: 9, horde: true },
   { type: 'extractCall', x: 0, y: 0, t: 20 }, { type: 'extractArrive', x: 0, y: 0 }, { type: 'extractFail' },

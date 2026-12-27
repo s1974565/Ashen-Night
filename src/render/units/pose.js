@@ -3,18 +3,18 @@ import { VISUALS } from '../../config/index.js';
 import { approach, clamp } from '../../core/math.js';
 
 /** A reusable per-instance pose; positions are three.js world coordinates. `mark` is how much
- * a swarm unit burns (0..1) or, below zero, how much it is stripped of its armour (0..-1); `twist` turns an ally's torso, `tint` colours its glow (or null). */
+ * a swarm unit burns (0..1) or, below zero, how much it is stripped of its armour (0..-1); `twist` turns an ally's torso, `tilt` raises its guns, `tint` colours its glow (or null). */
 export function newPose() {
   return {
     x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, sx: 1, sy: 1, sz: 1, phase: 0, amp: 0, flash: 0, stun: 0, mark: 0, glow: 1, atk: 0, fold: 0, brk: 0, char: 0,
-    twist: 0, tint: null,
+    twist: 0, tilt: 0, tint: null,
   };
 }
 
 /** Back to standing still and unhurt; place, size and facing are the caller's to write. */
 export function resetPose(o) {
   o.pitch = o.roll = o.phase = o.amp = o.flash = o.stun = o.mark = o.atk = o.fold = o.brk = o.char = 0;
-  o.twist = 0;
+  o.twist = o.tilt = 0;
   o.tint = null;
   return o;
 }

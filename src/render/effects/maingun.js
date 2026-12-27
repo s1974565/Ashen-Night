@@ -13,7 +13,7 @@ export function createMainGuns(fx) {
   const { fireball, droplet, spark, sparkBurst, flash, streaks, lights, transient, ground, C: { white, trailSmoke } } = fx;
   const colors = Object.fromEntries(Object.keys(WEAPONS).map((id) => [id, rgb(WEAPONS[id].color)]));
   const cores = { incendiary: rgb(G.incendiary.round.coreColor) };
-  const shellColor = rgb(FX.cannon.color);
+  const shellColor = rgb(FX.cannon.color), lineColor = rgb(LINE.color);
   const smokes = { incendiary: rgb(G.incendiary.round.smoke.color) };
 
   /** A glowing glob at (b.x, y, b.y) with its tail, leaving wisps along its way. */
@@ -34,8 +34,8 @@ export function createMainGuns(fx) {
     }
   }
 
-  // the lines that piercing rounds leave behind: each follows its round and fades once that has stopped
-  const lines = Array.from({ length: LINE.max }, () => ({ b: null, x0: 0, y0: 0, z0: 0, x: 0, y: 0, z: 0, k: 1, t: 0, seen: -1 }));
+  // the lines that piercing rounds and the shells of tanks leave behind: each follows its round and fades once that has stopped
+  const lines = Array.from({ length: LINE.max + FX.cannon.max }, () => ({ b: null, look: LINE, c: null, x0: 0, y0: 0, z0: 0, x: 0, y: 0, z: 0, k: 1, t: 0, seen: -1 }));
   let nextLine = 0;
   function lineOf(b) {
     for (const l of lines) if (l.b === b) return l;
@@ -54,33 +54,35 @@ export function createMainGuns(fx) {
       const R = G.scatter.round, len = Math.min(room, fast * R.len);
       streaks.add(b.x - ux * len, y - s * len, b.y - uz * len, b.x, y, b.y, R.width, colors.scatter, R.gain * k, R.tail);
     },
-    /** A tank's shell: a thick white-hot bolt. */
-    cannon(b, ux, s, uz, y, speed) {
-      const R = FX.cannon, len = speed * R.len;
-      streaks.add(b.x - ux * len, y - s * len, b.y - uz * len, b.x, y, b.y, R.width, shellColor, R.gain, 0);
-      streaks.add(b.x - ux * len * 0.5, y - s * len * 0.5, b.y - uz * len * 0.5, b.x, y, b.y, R.width * R.core, white, R.gain, 0);
+    /** A tank's shell: a white-hot bolt on the end of a thick line. */
+    cannon(b, ux, s, uz, y, speed, room, k) {
+      const R = FX.cannon;
+      follow(b, b.x, b.y, ux, s, uz, y, Math.min(room, speed * fx.dt), k, R, shellColor); // it stands at its muzzle, or a step ahead, when it is first seen
       streaks.glow(b.x, y, b.y, R.width * R.head, shellColor, R.gain);
     },
-    piercing({ b, x, y: z }, ux, s, uz, y, speed, room, k) {
-      let l = lineOf(b);
-      if (!l) {
-        l = lines[nextLine];
-        nextLine = (nextLine + 1) % lines.length;
-        Object.assign(l, { b, x0: x - ux * room, y0: y - s * room, z0: z - uz * room, k });
-      }
-      Object.assign(l, { x, y, z, t: 0, seen: fx.now });
-    },
+    piercing: ({ b, x, y: z }, ux, s, uz, y, speed, room, k) => follow(b, x, z, ux, s, uz, y, room, k, LINE, lineColor),
   };
+
+  /** The line of a round that is now at (x, y, z), begun `room` behind it. */
+  function follow(b, x, z, ux, s, uz, y, room, k, look, c) {
+    let l = lineOf(b);
+    if (!l) {
+      l = lines[nextLine];
+      nextLine = (nextLine + 1) % lines.length;
+      Object.assign(l, { b, x0: x - ux * room, y0: y - s * room, z0: z - uz * room, k, look, c });
+    }
+    Object.assign(l, { x, y, z, t: 0, seen: fx.now });
+  }
 
   function drawLines() {
     for (const l of lines) {
       if (!l.b) continue;
       if (l.seen !== fx.now) l.t += fx.dt;
-      const left = 1 - l.t / LINE.life;
+      const { look, c } = l, left = 1 - l.t / look.life;
       if (left <= 0) { l.b = null; continue; }
-      const k = LINE.gain * l.k * left * left;
-      streaks.add(l.x0, l.y0, l.z0, l.x, l.y, l.z, LINE.width, colors.piercing, k, LINE.tail);
-      streaks.add(l.x0, l.y0, l.z0, l.x, l.y, l.z, LINE.width * LINE.core, white, k, LINE.tail);
+      const k = look.gain * l.k * left * left;
+      streaks.add(l.x0, l.y0, l.z0, l.x, l.y, l.z, look.width, c, k, look.tail);
+      streaks.add(l.x0, l.y0, l.z0, l.x, l.y, l.z, look.width * look.core, white, k, look.tail);
     }
   }
 
@@ -148,8 +150,8 @@ export function createMainGuns(fx) {
   }
 
   /** A shell of the autocannon cracking: a hard ring and a star of splinters over the sparks of its blast. */
-  function crack({ x, y: z, radius: r }) {
-    const B = G.autocannon.burst, y = ground(x, z) + 6, c = colors.autocannon, turn = Math.random() * TAU;
+  function crack({ x, y: z, radius: r, lift = 0 }) {
+    const B = G.autocannon.burst, y = ground(x, z) + lift + 6, c = colors.autocannon, turn = Math.random() * TAU;
     transient('shock', x, z, y, r * B.ring, B.life, c, B.gain);
     for (let i = 0; i < B.rays; i++) {
       const a = turn + ((i + rand(-0.3, 0.3)) / B.rays) * TAU, d = r * pick(B.ray), up = rand(0.15, 0.8);
@@ -172,5 +174,21 @@ export function createMainGuns(fx) {
       if (ev.owner === 'player' && !ev.ground && !ev.bounce && !ev.rocket && p?.mode === 'mech' && w.weapon?.id === 'piercing') puncture(ev, p);
     },
     draw: drawLines,
+    /** A tank fires from (x, y, z) at the sim angle a. */
+    cannonade(x, y, z, a) {
+      const [size, gain, life] = FX.cannon.flash, [n, big, last] = FX.cannon.smoke;
+      flash(x, y, z, size, shellColor, gain, life);
+      for (let i = 0; i < n; i++) {
+        const v = rand(20, 210), side = rand(-0.5, 0.5);
+        droplet(x, y, z, (Math.cos(a) - Math.sin(a) * side) * v, rand(4, 26), (Math.sin(a) + Math.cos(a) * side) * v, trailSmoke, big * 0.3, big, last * rand(0.6, 1.2), 10, 1.8, 0.02, NO_FLOOR, 0, null, 0.45);
+      }
+    },
+    /** Its shell goes into a giant at (x, y, z). */
+    slam(x, y, z) {
+      const { flash: [size, gain, life], ring: [r, time] } = FX.cannon.hit;
+      flash(x, y, z, size, shellColor, gain, life);
+      transient('shockDome', x, z, y, r, time, shellColor);
+      sparkBurst(x, y, z, count(26 * fx.em, 6), 420, shellColor, 0.6, 1.6, 300, 0.05, NO_FLOOR, 0.4);
+    },
   };
 }

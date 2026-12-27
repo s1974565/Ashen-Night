@@ -1,5 +1,5 @@
 // What the mech learns to do over the campaign. `night`: comes by itself from that night on; `cost`: bought with parts; `needs`: of no use without that one.
-// Free play, the three-line defence and the breakthrough have them all. A pilot on foot can always dodge and jump.
+// The free modes have the first sort from the start. A pilot on foot can always dodge and jump.
 import { T, worded } from '../text/index.js';
 
 export const ABILITIES = worded({

@@ -4,6 +4,7 @@ import { ALLIES, ENEMIES, ENEMY_AI as AI } from '../../config/index.js';
 import { TAU, clamp, dist2, norm, segDist } from '../../core/math.js';
 import { blastObstacles, damageAlly, damageStructure, hitObstacle, hurtPlayer } from '../combat.js';
 import { addHazard } from '../hazards.js';
+import { hullTop } from '../hull.js';
 import { breakable, damageSentry } from '../sentries.js';
 import { nearestX } from '../sites.js';
 import { shotBlocked } from '../terrain.js';
@@ -88,12 +89,12 @@ export function blast(world, shape, damage, knock) {
   }
 }
 
-/** A landed attack: area damage, impact event and scorch decal; heavy attacks also break the cover they land on. */
-export function impactAt(world, shape, damage, knock, source) {
+/** A landed attack: area damage, impact event (lift: how high above the ground it burst, on a body) and scorch decal; heavy attacks also break the cover they land on. */
+export function impactAt(world, shape, damage, knock, source, lift = 0) {
   const { x, y, r } = shape; // blast() may reuse the scratch shape
   blast(world, shape, damage, knock);
-  world.events.emit('impact', { x, y, r, source });
-  world.decals.push({ x, y, r: r * AI.decalScale, enemy: true });
+  world.events.emit('impact', { x, y, r, source, lift });
+  if (!lift) world.decals.push({ x, y, r: r * AI.decalScale, enemy: true });
   if (AI.wreck[source]) blastObstacles(world, x, y, r, damage * AI.wreck[source], source);
 }
 
@@ -188,7 +189,7 @@ function hatch(world, { x, y, r, brood }) {
 
 /** A circle comes down. batter: share of its hp that a gate in it loses, whatever its guard says; brood: what climbs out. */
 function land(world, h) {
-  impactAt(world, h, h.damage, AI.areaKnock, h.source);
+  impactAt(world, h, h.damage, AI.areaKnock, h.source, h.ox === undefined ? 0 : hullTop(world, h.x, h.y));
   if (h.batter) for (const s of world.structures) if (s.half && touchesSite(h, s)) damageStructure(world, s, s.maxHp * h.batter, true);
   if (h.brood && !h.shielded && !world.dawn) hatch(world, h);
 }

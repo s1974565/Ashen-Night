@@ -46,7 +46,7 @@ export function* buildWingModel() {
   return yield* collect(friendly(), 1, (k) => {
     duct(k);
     hull(k);
-    gun(k);
+    k.on({ cradle: [0.36, -0.88, 0] }, () => gun(k));
     k.on({ torso: {} }, () => {
       k.body(cone(0.24, 0.3, 9), { at: [0, 0.16, 0], m: 'accent' });
       around(BLADES, (a) => k.body(box(1.02, 0.03, 0.2), { at: [Math.cos(a) * 0.66, 0.05, Math.sin(a) * 0.66], rot: [0.32, -a, 0], m: 'steel' }));

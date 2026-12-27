@@ -30,6 +30,7 @@ export function createSupport(batches, heightAt) {
   const way = {}; // scratch: where a falling pod is
   let ship = null;
   const guns = new WeakMap(); // sentry -> {angle, speed, heat} of its barrels
+  const raised = new WeakMap(); // sentry -> how far its gun is up (radians)
 
   function place(x, y, z, scale) {
     pose.sx = pose.sy = pose.sz = scale;
@@ -46,8 +47,15 @@ export function createSupport(batches, heightAt) {
     return g;
   }
 
+  /** How far a gun is raised by now, on its way to where it aims. */
+  function tiltOf(s, dt) {
+    const was = raised.get(s) ?? 0, now = was + ((s.target ? s.pitch || 0 : 0) - was) * approach(SENTRY.raise, dt);
+    raised.set(s, now);
+    return now;
+  }
+
   /** A town's gun: it jerks back while it fires. */
-  function pushTownGun(s) {
+  function pushTownGun(s, dt) {
     const ground = heightAt(s.x, s.y);
     resetPose(pose);
     place(s.x, ground, s.y, TOWN.scale);
@@ -57,13 +65,14 @@ export function createSupport(batches, heightAt) {
     pose.x -= Math.cos(s.aim) * kick;
     pose.z -= Math.sin(s.aim) * kick;
     pose.y = ground + TOWN.axis * TOWN.scale;
+    pose.pitch = tiltOf(s, dt);
     pose.glow = SENTRY.glow;
     batches.townGun.head.push(pose);
   }
 
   function syncSentries(world, dt, time) {
     for (const s of world.sentries) {
-      if (s.kind === 'light') { pushTownGun(s); continue; }
+      if (s.kind === 'light') { pushTownGun(s, dt); continue; }
       const blink = s.ammo < s.maxAmmo * SENTRY.lowAmmo && Math.sin(time * SENTRY.blinkRate * TAU) < 0;
       const { kind } = s, scale = SENTRY.scale[kind], ground = heightAt(s.x, s.y);
       resetPose(pose);
@@ -73,10 +82,12 @@ export function createSupport(batches, heightAt) {
       batches.sentryBase.push(pose);
       pose.yaw = -(s.aim || 0);
       if (s.firing) { pose.x += (Math.random() - 0.5) * SENTRY.jolt; pose.z += (Math.random() - 0.5) * SENTRY.jolt; }
+      pose.tilt = tiltOf(s, dt);
       batches.sentryHeads[kind].push(pose);
       if (kind === 'rocket') continue;
       const g = turnBarrels(s, dt);
       pose.y = ground + SENTRY.axis * scale;
+      pose.pitch = pose.tilt;
       pose.roll = g.angle;
       pose.glow = g.heat ** 2 * SENTRY.heat.glow;
       batches.sentryBarrels.push(pose);

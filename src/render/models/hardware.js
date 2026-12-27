@@ -8,6 +8,7 @@ import { rocketBox } from './robots.js';
 const PI = Math.PI;
 const ALONG = [0, 0, PI / 2], ACROSS = [PI / 2, 0, 0];
 const { axis: AXIS, barrel: BARREL, town: { axis: TOWN_AXIS, tip: TOWN_TIP } } = VISUALS.sentries;
+const RAISED = { cradle: [0, AXIS, 0] }; // the joint about which a turret's gun is raised
 
 /** The turret's stand: four spread legs with claws, a drum and a slewing ring that carries the head. */
 export function* buildSentryBase() {
@@ -34,17 +35,21 @@ export function* buildSentryHead(kind) {
     k.body(cyl(0.42, 0.5, 0.3, 10), { at: [0, 1.56, 0], m: 'joint' });
     if (kind === 'rocket') {
       k.mirror((s) => k.body(box(0.5, 0.7, 0.12), { at: [0, 1.95, 0.5 * s], m: 'plate' }));
-      rocketBox(k, [0.1, AXIS, 0], 1.6, 0.84, 1.3);
-      k.body(box(0.3, 0.24, 0.3), { at: [0.6, AXIS + 0.56, 0.3], m: 'armor' });
-      k.glow(box(0.04, 0.12, 0.2), { at: [0.77, AXIS + 0.56, 0.3], c: 'eye' });
-    } else listGun(k);
+      k.on(RAISED, () => {
+        rocketBox(k, [0.1, AXIS, 0], 1.6, 0.84, 1.3);
+        k.body(box(0.3, 0.24, 0.3), { at: [0.6, AXIS + 0.56, 0.3], m: 'armor' });
+        k.glow(box(0.04, 0.12, 0.2), { at: [0.77, AXIS + 0.56, 0.3], c: 'eye' });
+      });
+    } else {
+      k.mirror((s) => k.body(box(0.72, 1.0, 0.12), { at: [-0.05, 2.0, 0.46 * s], m: 'paint' })); // cradle
+      k.on(RAISED, () => listGun(k));
+    }
   }).build();
 }
 
-/** Cradle, receiver, motor, ammunition drum with its feed, a shield and the targeting eye. */
+/** What goes up and down in the cradle: receiver, motor, ammunition drum with its feed, a shield and the targeting eye. */
 function listGun(k) {
   k.mirror((s) => {
-    k.body(box(0.72, 1.0, 0.12), { at: [-0.05, 2.0, 0.46 * s], m: 'paint' }); // cradle
     k.body(cyl(0.2, 0.2, 0.08, 10), { at: [0, AXIS, 0.55 * s], rot: ACROSS, m: 'steel' });
     k.body(box(0.08, 0.86, 0.44), { at: [0.66, AXIS + 0.04, 0.6 * s], rot: [0, 0.32 * s, -0.1], m: 'armor' }); // shield
     k.body(box(0.07, 0.14, 0.4), { at: [0.7, AXIS + 0.24, 0.6 * s], rot: [0, 0.32 * s, -0.1], m: 'accent' });

@@ -51,7 +51,7 @@ export function think(world, a, def, g) {
   const roams = follow || a.mode === 'push'; // its place moves on
   const off = follow ? dist(a.x, a.y, g.cx, g.cy) : dist(a.x, a.y, ai.postX, ai.postY);
   ai.far = roams && off > F.catchUp;
-  ai.useNav = roams && off > F.navUse && !lineOfSight(world.map, a.x, a.y, ai.gx, ai.gy);
+  ai.useNav = roams && off > (follow ? F.navUse : F.navPush) && !lineOfSight(world.map, a.x, a.y, ai.gx, ai.gy);
   if (!ai.engaged) return calm(world, a);
   const leash = follow ? F.leash : H.leash;
   if (ai.role !== 'heavy' && ai.close && off < leash) return kite(world, a, g, leash);
@@ -59,7 +59,7 @@ export function think(world, a, def, g) {
   ai.tactic = 'fight';
   if (ai.restT > 0) return;
   station(world, a);
-  if (!follow) { // step out toward the threat
+  if (!follow && ai.threatD > def.range * H.near) { // step out toward the threat
     const [ux, uy] = norm(ai.threat.x - P[0], ai.threat.y - P[1]);
     P[0] += ux * H.lean;
     P[1] += uy * H.lean;

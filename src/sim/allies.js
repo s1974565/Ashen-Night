@@ -15,7 +15,8 @@ import { TAU, angleDiff, clamp } from '../core/math.js';
 import { terrainSpeed } from './terrain.js';
 import { squadState, addGroup, freeSlot, setTarget, updateFormation, FOLLOW } from './squad/state.js';
 import { createRng } from '../core/rng.js';
-import { collectDanger, dangerPush } from './squad/danger.js';
+import { aroundDanger, collectDanger, dangerPush } from './squad/danger.js';
+import { clearOfGiants, collectGiants } from './squad/giants.js';
 import { steer, settle, resolveContacts } from './squad/steer.js';
 import { think, act } from './squad/brain.js';
 import { companyAt, joinCompany, pushing, updatePush } from './squad/push.js';
@@ -119,7 +120,7 @@ function newMind(world, def, group) {
   const rng = createRng(Math.floor(world.rng.next() * 2 ** 32)), j = PERS.jitter;
   const draw = ([lo, hi]) => rng.range(lo, hi);
   return {
-    rng, role: def.role, group, slot: 0, way: null, postX: 0, postY: 0,
+    rng, role: def.role, group, slot: 0, way: null, fit: 1, fitT: 0, postX: 0, postY: 0,
     // personality: no two move alike
     paceK: draw(PERS.pace), tol: draw(PERS.tolerance), offLat: rng.range(-j, j), offDep: rng.range(-j, j),
     // what it knows
@@ -130,7 +131,7 @@ function newMind(world, def, group) {
     // weapon (staggered from the first shot)
     mag: def.mag, reloadT: 0, burstLeft: 0, burstCd: rng.next() * def.burstGap[1], cd: rng.next() / def.rate, aimX: 0, aimY: 0, aimD: 0,
     // movement memory
-    ox: 0, oy: 0, side: rng.chance(0.5) ? 1 : -1, stuckT: 0, stuckN: 0, detourT: 0, useNav: false,
+    ox: 0, oy: 0, side: rng.chance(0.5) ? 1 : -1, stuckT: 0, stuckN: 0, detourT: 0, useNav: false, round: 0,
     // idle habits and radio
     idleT: draw(AI.idle.every), lookA: null, lookT: 0, callT: -Infinity,
   };
@@ -147,6 +148,7 @@ export function updateAllies(world, dt) {
   if (!list.length) return;
   tally(world, sq, list, dt);
   updateFormation(world, sq.groups.get(FOLLOW));
+  collectGiants(world);
   updatePush(world, sq, list, dt);
   collectDanger(world);
   for (const a of list) updateAlly(world, a, ALLIES[a.type], sq.groups.get(a.ai.group), dt);
@@ -197,12 +199,10 @@ function updateAlly(world, a, def, g, dt) {
     gy = a.y + (PUSH[1] / l) * (l + a.radius * 2);
     pace = def.sprint * AI.fleeSpeed;
     a.state = 'flee';
-  } else if (dangerPush(gx, gy, a.radius, PUSH)) { // and not back into it: wait at its edge
-    gx = a.x;
-    gy = a.y;
-  }
+  } else [gx, gy] = aroundDanger(world, a, gx, gy); // and not back into it
+  [gx, gy] = clearOfGiants(gx, gy, a.radius);
   steer(world, a, def, gx, gy, def.speed * pace * ai.paceK * terrainSpeed(world.map, a.x, a.y), dt);
-  if (ai.target) leadTarget(a, def);
+  if (ai.target) leadTarget(world, a, def);
   orient(a, def, dt);
   updateWeapon(world, a, def, dt, a.speed > PO.walk);
   if (def.second) updateSecond(world, a, def, dt);

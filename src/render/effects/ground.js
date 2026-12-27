@@ -133,8 +133,9 @@ export function createGround(fx) {
 
   /** A blast landing in water: a white column falling back, spray and wide rings instead of a dust ring. */
   function waterBlast(ev) {
-    if (!Number.isFinite(ev.x + ev.y) || !WET.has(fx.surface(ev.x, ev.y))) return;
-    const R = ev.radius || 60, B = W.blast, x = ev.x, z = ev.y, y = fx.waterY(x, z);
+    const R = ev.radius || 60;
+    if (!Number.isFinite(ev.x + ev.y) || ev.lift > R * W.blast.near || !WET.has(fx.surface(ev.x, ev.y))) return;
+    const B = W.blast, x = ev.x, z = ev.y, y = fx.waterY(x, z);
     for (let i = 0, n = count(B.spray * (R / 100) * em, 6); i < n; i++) {
       const a = Math.random() * TAU, d = rand(0, 0.3) * R, up = R * B.column * rand(0.5, 1.1);
       droplet(x + Math.cos(a) * d, y + 4, z + Math.sin(a) * d, Math.cos(a) * R * rand(0.2, 0.8), up, Math.sin(a) * R * rand(0.2, 0.8),

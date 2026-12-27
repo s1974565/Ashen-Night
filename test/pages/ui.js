@@ -114,6 +114,7 @@ const MENU = {
     screens.walledResults('defence', { won: !lost, linesHeld: lost ? 0 : 2, kills: 2841, time: lost ? 428 : 618, score: lost ? 3269 : 9459, strikes: 38, ejects: 3, allyLosses: 22,
       killsBy: { player: 1402, strike: 811, sentry: 402, ally: 208, env: 18 } }, { difficulty: lost ? 'hard' : 'normal' });
   },
+  prepagain: () => screens.prep(campaign(state), +arg || 2, NEWS, withBases(missionMap(+arg || 2, { seed: 1234 })), true),
   prepmap: () => screens.prep(campaign(state), +arg || 2, NEWS, withBases(missionMap(+arg || 2, { seed: 1234 }))),
 };
 const ASYNC = new Set(['skirmish', 'loadout', 'defence', 'breach', 'defenceloadout']);

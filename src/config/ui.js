@@ -189,7 +189,9 @@ export const TUTORIAL_LOOK = 0.6;
 /** Radio rate limits for reactive lines: global gap and per-reaction cooldown (s), distance gates (sim units). */
 export const RADIO_RATE = {
   gap: 10, // min s between any two reactive lines
-  answer: 3, // s between the lines that answer each other
+  // a line has the radio for itself for `least` s and `letter` s for each of its letters (a syllable of 한글 is two); the next one waits, and what
+  // is not of the story is given up after `patience` s, to be said at the next occasion
+  read: { least: 2, letter: 0.055, patience: 16 },
   side: { cooldown: 0 }, // side objective started / done / failed (the panel always shows it; the radio keeps the gap)
   // squad callouts (allyCallout): their own shorter gap, per-kind cooldowns; only allies within `near` get on the radio
   callout: { near: 1300, gap: 5, cooldown: 30, kinds: { contact: 26, moving: 40, reloading: 34, 'man down': 16, thanks: 36, 'big one': 24 } },

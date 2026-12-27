@@ -57,7 +57,7 @@ export default {
   },
   // by event type or a key the HUD gives
   events: {
-    bounce: ['crane', 'Shots are bouncing. Go for the soft parts, legs or back.'],
+    bounce: ['crane', 'Shots are bouncing. Go for the back, or use rockets.'],
     rocketBounce: ['crane', 'Rockets bounce too. Heavy strike, or hit the glowing weak spot.'],
     eject: ['moru', 'Ejection confirmed. When the gauge fills, enter the mech drop code.'],
     embark: ['moru', 'Together again. It is good to see you, Sol.'],

@@ -23,15 +23,15 @@ export function createFlyby({ E, S, at, ship, incoming, defOf }) {
     });
   }
 
-  /** The engines of pass `pass` over `run` from time `from` of it to `to`: doppler, propagation delay, pan and air absorption along the way. */
-  function engines(id, run, pass, from, to) {
+  /** The engines of a pass over `run` from time `from` of it to `to`: doppler, propagation delay, pan and air absorption along the way. */
+  function engines(id, run, from, to) {
     const plane = K.planes[id] ?? K.planes.strafe, v = E.voice({ prio: 6, len: to - from + 2, er: 0.6, wet: 1.2 });
     if (!v) return;
     const { src } = E.sample(v, 'jetRoar', v.t, { loop: true, gain: K.jet * plane.gain, rate: plane.rate, dur: to - from + 2 });
     const g = v.spat.gain, p = v.pan.pan, f = v.lp.frequency, r = src.playbackRate;
     let last = 0;
     g.setValueAtTime(0, v.t);
-    for (const [time, gain, pan, cut, rate] of heard(planFlight(run, pass, ship.place(), F.height), from, to, v.t, plane.rate)) {
+    for (const [time, gain, pan, cut, rate] of heard(planFlight(run, ship.place(), F.height), from, to, v.t, plane.rate)) {
       g.linearRampToValueAtTime(gain, time);
       p.linearRampToValueAtTime(pan, time);
       f.linearRampToValueAtTime(cut, time);
@@ -55,12 +55,12 @@ export function createFlyby({ E, S, at, ship, incoming, defOf }) {
   }
 
   return {
-    /** Pass `pass` of the strike at beacon `ev` begins in `wait` s: its planes come in. */
-    comeIn: (ev, def, pass, wait) => engines(ev.id, jetRun(ev, def), pass, -wait, 0),
+    /** A pass of the strike at beacon `ev` begins in `wait` s: its planes come in. */
+    comeIn: (ev, def, wait) => engines(ev.id, jetRun(ev, def), -wait, 0),
     /** A pass has begun. */
     cross(ev) {
       const def = defOf(ev.id);
-      engines(ev.id, ev, ev.pass, 0, ev.dur + F.after);
+      engines(ev.id, ev, 0, ev.dur + F.after);
       if (def) fire(ev, def);
     },
   };

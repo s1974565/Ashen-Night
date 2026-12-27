@@ -7,6 +7,7 @@ import { spawnAlly } from './allies.js';
 import { callSentry } from './sentries.js';
 import { addStation } from './supply.js';
 import { jetRun, landsAt, passStarts, planSalvo, salvoCount, salvoSpan } from './salvo.js';
+import { fallsOn, hullTop } from './hull.js';
 import { clearOfShields, shieldEntry, shieldMark, shieldOver, shieldTop, wearShields } from './shields.js';
 import { callWing } from './wing.js';
 import { heightAt, openGround } from './terrain.js';
@@ -245,12 +246,13 @@ const START = {
     if (b.prey) b.spot = { x: b.prey.x, y: b.prey.y, h: ENEMIES[b.prey.type].height, r: ENEMIES[b.prey.type].radius };
     if (b.timer + n * def.gap > 0) return WAIT;
     const { x, y, h = 0, r = 0 } = b.spot ?? b;
+    const lift = hullTop(world, x, y);
     b.fired = n + 1;
     world.events.emit('rail', { id: b.id, x, y, n, h, r });
     forEnemiesIn(world, x, y, def.radius, (e) => {
       if (ENEMIES[e.type].radius >= def.bigRadius) blowShell(world, e, def.ap, def.damage * (def.bossMult - 1));
     });
-    explode(world, x, y, def.radius, def.damage, { ap: def.ap, friendly: true, knock: STRIKE_RULES.railKnock, source: b.id, wear: def.bossMult });
+    explode(world, x, y, def.radius, def.damage, { ap: def.ap, friendly: true, knock: STRIKE_RULES.railKnock, source: b.id, wear: def.bossMult, lift });
     return b.fired < def.shots ? WAIT : undefined;
   },
   emp(world, b, def) {
@@ -316,9 +318,9 @@ export function updateStrikes(world, dt) {
     if (def.jet) sendJets(world, s);
     s.t += dt;
     while (s.n < points.length && s.t >= landsAt(def, s.n)) {
-      const [x, y] = points[s.n];
-      if (def.kind === 'strafe') world.events.emit('strafe', { id: s.id, x, y });
-      explode(world, x, y, def.splash, def.damage, { ap: def.ap, friendly: true, friendlyFrac: def.friendlyFrac, knock: STRIKE_RULES.salvoKnock, source: s.id });
+      const [x, y] = points[s.n], lift = fallsOn(world, x, y);
+      if (def.kind === 'strafe') world.events.emit('strafe', { id: s.id, x, y, lift });
+      explode(world, x, y, def.splash, def.damage, { ap: def.ap, friendly: true, friendlyFrac: def.friendlyFrac, knock: STRIKE_RULES.salvoKnock, source: s.id, lift });
       s.n++;
     }
     if (s.n < points.length) keep.push(s);

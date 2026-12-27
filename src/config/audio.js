@@ -125,9 +125,9 @@ export const SOUND = {
         cut: 9000, er: 0.8, wet: 1, spark: 0.2,
       },
       piercing: {
-        score: [['pierceCrack', 0, 0.74, 0.95], ['subThump', 0.004, 0.2, 1], ['pierceRing', 0.012, 0.13, 0.95], ['cannonTail', 0.03, 0.06, 1.25]],
-        reload: [['cannonTail', 0, 0.3, 1.1], ['pierceRing', 0, 0.2, 0.8], ['breechOpen', 0.16, 0.26, 1.5], ['railCharge', 0.2, 0.3, 1], ['breechHome', 0.84, 0.4, 1.45]],
-        cut: 12000, er: 0.7, wet: 0.9, spark: 0.16,
+        score: [['pierceCrack', 0, 0.78, 1], ['subThump', 0.003, 0.32, 0.8], ['pierceRing', 0.006, 0.36, 1], ['cannonTail', 0.03, 0.1, 0.95]],
+        reload: [['cannonTail', 0, 0.4, 0.9], ['pierceRing', 0, 0.3, 0.7], ['breechOpen', 0.16, 0.36, 1.1], ['railCharge', 0.2, 0.3, 0.7], ['breechHome', 0.84, 0.55, 1.05]],
+        cut: 7000, er: 0.7, wet: 0.9, spark: 0.16,
       },
       autocannon: {
         score: [['autoThunk', 0, 0.74, 0.94], ['subThump', 0.028, 0.28, 0.62], ['cannonTail', 0.04, 0.08, 0.9], ['casing', 0.3, 0.07, 0.55]],
@@ -190,6 +190,7 @@ export const SOUND = {
       // `rest`: s of silence until the voice is given back
       groups: { join: 260, perKind: 2, max: 7, drift: 0.15, rest: 1.6, fade: 0.3 },
       gap: 0.034, jitter: 0.4, vary: 0.06, // least s between two shots of a group, share of it a shot may come late
+      dip: { level: 0.5, hold: 0.35 }, // how far the small arms step back for a big gun, and for how many s
       far: { from: 250, full: 1100, gain: 1.3 }, // units: the close sample gives way to the distant one
       tail: { gap: 0.55, far: 0.6 }, // s: guns of a group share one tail per burst; louder against the shot from afar
       crowd: { window: 0.5, free: 0.7, ease: 0.42 }, // loudness of the last `window` s above `free` turns shots down by this power
@@ -203,7 +204,7 @@ export const SOUND = {
       walker: { range: 'large', level: 0.62, shot: 'walkerShot', rate: 1, farRate: 0.72, tail: 0.36, gap: 0.042 },
       wing: { range: 'medium', level: 0.34, shot: 'trooperShot', rate: 1.35, farRate: 1.3, tail: 0.16, gap: 0.03 },
       launcher: { range: 'large', level: 0.5, shot: 'launcherShot', rate: 1, farRate: 0.7, tail: 0.36, gap: 0.06, whoosh: 0.55 },
-      tank: { range: 'large', level: 0.9, shot: 'launcherShot', rate: 0.55, farRate: 0.45, tail: 0.6, gap: 0.08 },
+      tank: { range: 'huge', level: 1.5, shot: 'tankShot', rate: 1, farRate: 0.45, tail: 0.8, gap: 0.08, big: true, dip: 1400 }, // big: the same shot however far; dip: this near the small arms make room for it
       rocketSentry: { range: 'large', level: 0.55, shot: 'launcherShot', rate: 1.22, farRate: 0.8, tail: 0.36, gap: 0.06, whoosh: 0.55 },
       townGun: { range: 'medium', level: 0.55, shot: 'trooperShot', rate: 0.72, farRate: 0.9, tail: 0.32, gap: 0.05 },
     },
@@ -276,14 +277,19 @@ export const SOUND = {
     radio: 1.1, callChirps: [[1, 0], [1.33, 0.1], [1, 0.22], [1.5, 0.36]],
   },
   explosions: {
-    // by source: overall level, voice priority on top, pitch, crack, sub, the extra close punch, muffled hearing, own ringing `length` (see crowd),
+    // by source: overall level, voice priority on top, pitch, crack, sub, the extra close punch, `quake` (how hard the ground shudders), muffled hearing, own ringing `length` and level when
+    // `dense` (see crowd),
     // own `layers` [sample, gain, rate] in place of the shrapnel; `support`: rockets of allies and turrets, `stomp`: the mech coming down on the swarm
     kinds: {
       any: { level: 1, prio: 0, rate: 1, crack: 1, sub: 1, muffle: 1 },
       rocket: { level: 1, prio: 1, rate: 1.1, crack: 1.1, sub: 1.1, punch: 0.75, muffle: 0.4 },
       support: { level: 0.7, prio: -1, rate: 1.15, crack: 0.9, sub: 0.8, muffle: 0.4 },
-      barrage: { level: 1, prio: 0, rate: 0.84, crack: 0.75, sub: 1.15, muffle: 0.6 },
-      airstrike: { level: 1.3, prio: 2, rate: 0.74, crack: 0.9, sub: 1.5, punch: 0.6, muffle: 1, length: [3, 1.8] },
+      // what is called in, each as heavy as what it does: the bomblets of a cluster round pop, dry and short; a bomb booms; under a heavy shell the ground shakes
+      cluster: { level: 0.55, prio: -1, rate: 1.5, crack: 1.15, sub: 0.45, punch: 0.45, muffle: 0.2, length: [0.7, 0.4] },
+      rocketSentry: { level: 0.9, prio: 0, rate: 0.95, crack: 1, sub: 1.3, punch: 0.5, muffle: 0.4 },
+      barrage: { level: 1.4, prio: 3, rate: 0.68, crack: 0.6, sub: 1.0, punch: 0.6, quake: 1.8, muffle: 0.7, length: [3.4, 1.3], dense: 0.22 },
+      railgun: { level: 1.3, prio: 2, rate: 0.76, crack: 1.1, sub: 1.6, punch: 0.8, quake: 0.8, muffle: 0.8, length: [2.8, 2] },
+      airstrike: { level: 1.35, prio: 2, rate: 0.76, crack: 0.75, sub: 1.6, punch: 0.45, quake: 0.6, muffle: 1, length: [3.2, 1.9] },
       autocannon: { level: 0.62, prio: 0, rate: 1.1, crack: 0.8, sub: 1, punch: 0.6, muffle: 0.2, length: [0.8, 0.55] },
       mine: { level: 0.75, prio: 0, rate: 1.3, crack: 1.1, sub: 0.75, muffle: 0.5, length: [1.3, 0.7], layers: [['boltSplash', 0.5, 0.7]] },
       stomp: { level: 0.7, prio: 2, rate: 0.75, crack: 0.2, sub: 1.1, muffle: 0, length: [1.4, 1], layers: [['mechStep', 1, 0.65], ['hullHit', 0.55, 0.5]] },
@@ -293,7 +299,7 @@ export const SOUND = {
     guns: { from: 0.12, full: 0.6, allies: 0.4, cannon: 0.62, hold: 0.09 }, // loudness from which gunfire makes room, to which share
     ref: 120, bigFrom: 100, rateFrom: 1.2, rateK: 0.28,
     crack: 0.85, body: 1.15, sub: 1.05, debris: 0.42, tail: 0.75, shrapnel: 0.28, fire: 0.8,
-    debrisFrom: 0.5, farFrom: 1400, shrapnelFrom: 0.8, tailGap: 0.8, // s: salvo blasts share one tail/debris layer
+    debrisFrom: 0.5, farFrom: 1400, shrapnelFrom: 0.8, tailGap: 0.8, quakeGap: 0.3, // s: salvo blasts share one tail/debris layer, and one shudder of the ground
     duckFrom: 0.25, duckFull: 0.8, muffleReach: 1.7,
     slamSub: 0.8, thud: 0.6, bolt: 0.35, spit: 0.45,
   },
@@ -391,6 +397,7 @@ export const SOUND = {
     // a beacon in the air (its beeps, the whine under them: Hz and how far it climbs, s between beeps, their pitch from first to last), and landed
     flight: { range: 'huge', gain: 0.3, whine: 0.1, freq: 760, slide: 2.4, every: 0.11, rate: [0.75, 1.5] },
     beacon: { range: 'huge', land: 0.6, motif: 0.34, after: 0.3 },
+    packOpen: [['blastCrack', 0.5, 0.7], ['boltSplash', 0.5, 1.1]], // a carrier of a salvo that comes packed bursts open: [sample, level, pitch]
     carpetRoll: 0.8, railCharge: 0.35, empHum: 0.18, lanceCharge: 0.25,
     podFall: 0.5, podClang: 0.4, jet: 0.8, dopplerMin: 0.7, dopplerMax: 1.45, gatling: 0.75,
     // s between two points at which a plane is heard, how high over its lane it flies (units), s it is heard after its run, s it takes to fall silent

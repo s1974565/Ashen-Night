@@ -1,6 +1,7 @@
 // Colours and styles of the combat effects: of a blast by its source, of an enemy's shell and ichor, of strikes and teams by name.
 import { ENEMIES, STRIKES, VISUALS, FX } from '../../../config/index.js';
-import { rgb, blend, memo } from '../util.js';
+import { TAU } from '../../../core/math.js';
+import { rgb, blend, hash, memo } from '../util.js';
 
 const T = VISUALS.team;
 const X = FX.explosion;
@@ -24,6 +25,18 @@ export function resolveSource(source, own) {
     hold: own ? 1 : 0,
     soot: rgb(o.smokeColor || X.smoke.color),
   };
+}
+
+/**
+ * Where the bomblets of a round that comes down at sim (x, z) go off (`pops` of its source: { n, reach }), the same whenever it is asked:
+ * calls fn(i, x, z) for each.
+ */
+export function eachPop({ n, reach }, x, z, fn) {
+  const turn = hash(x + z * 1.7);
+  for (let i = 0; i < n; i++) {
+    const a = (turn + i / n) * TAU;
+    fn(i, x + Math.cos(a) * reach, z + Math.sin(a) * reach);
+  }
 }
 
 /** Colours of an enemy type: its shell, the glow inside it and its ichor. */

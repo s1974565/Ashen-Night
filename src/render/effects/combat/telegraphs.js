@@ -1,6 +1,7 @@
 // The danger marks on the ground (world.hazards) and what flies or shines over them: enemy globs and beams.
 import { ENEMIES, VISUALS, FX } from '../../../config/index.js';
 import { clamp } from '../../../core/math.js';
+import { hullTop } from '../../../sim/hull.js';
 import { memo, rand, rgb, NO_FLOOR } from '../util.js';
 import { MARK } from '../marks.js';
 
@@ -20,7 +21,7 @@ export function createTelegraphs(fx, C) {
     const G = globOf(h.source), d = Math.hypot(h.x - h.ox, h.y - h.oy);
     const arc = clamp(d * G.arc, G.minArc, G.maxArc);
     const x = h.ox + (h.x - h.ox) * prog, z = h.oy + (h.y - h.oy) * prog;
-    const y = ground(x, z) + 10 + (h.oz ?? 0) * (1 - prog) + 4 * arc * prog * (1 - prog);
+    const y = ground(x, z) + 10 + (h.oz ?? 0) * (1 - prog) + hullTop(fx.world, h.x, h.y) * prog + 4 * arc * prog * (1 - prog);
     const size = Math.max(G.size, G.least && G.least * Math.hypot(x - fx.camPos.x, y - fx.camPos.y, z - fx.camPos.z));
     streaks.glow(x, y, z, size, G.tint, G.gain);
     if (Math.random() < fx.dt / G.trail) {

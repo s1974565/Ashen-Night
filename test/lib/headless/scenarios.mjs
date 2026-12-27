@@ -1,7 +1,7 @@
 // What dev-headless.mjs plays: each scenario is one visit to the page, on its own. `page`: what openPage() gets; run(player, note) plays
 // it with the hands of player.mjs and throws where the game does not go on; note(text) goes into the report.
 import fs from 'node:fs';
-import { BASES, HORDE, MISSIONS } from '../../../src/config/index.js';
+import { BASES, HORDE, MISSIONS, STRIKES } from '../../../src/config/index.js';
 import { T, setLanguage } from '../../../src/text/index.js';
 import { codeInputs } from './player.mjs';
 
@@ -94,7 +94,8 @@ async function pauseAndBack(g) {
 
 function buyEverything(g) {
   let n = 0;
-  for (let buy; n < 20 && (buy = g.button(T.screens.prep.price(''))); n++) g.click(buy);
+  const priced = () => g.all('.card .btn').find((b) => !b.disabled && b.textContent.includes(T.screens.prep.price('')));
+  for (let buy; n < 60 && (buy = priced()); n++) g.click(buy);
   return n;
 }
 
@@ -205,7 +206,12 @@ export const SCENARIOS = {
       await g.press(T.screens.replay);
       await g.press(MISSIONS[3].title);
       await g.until('the shop', () => g.button(T.screens.drop));
-      note(`bought ${buyEverything(g)}`);
+      const { salvage } = g.app().campaign, bought = buyEverything(g), left = g.app().campaign.salvage;
+      check(bought > 0 && left < salvage, 'something bought');
+      await g.press(T.screens.prep.reset);
+      check(g.app().campaign.salvage === salvage, `the ${salvage} parts back, not ${g.app().campaign.salvage}`);
+      check(g.all('.stock b')[0].textContent === String(salvage), 'the parts in the bar at the top');
+      note(`bought ${bought}, gave it back, bought ${buyEverything(g)}`);
       await g.press(T.screens.drop);
       await g.drop();
       await toDawn(g, note);
@@ -304,8 +310,11 @@ export const SCENARIOS = {
       for (let i = 0; i < 2; i++) {
         await g.press(T.screens.freePlay);
         await g.press(T.screens.pickLoadout);
+        if (!i) check(buyEverything(g) > 10, 'parts for many upgrades');
         await g.press(T.screens.drop);
         await g.drop();
+        const { cannonMult, arsenal, abilities } = g.world();
+        check(cannonMult > 1 && arsenal.barrage.count > STRIKES.barrage.count && abilities.has('dash'), 'what was bought in the battle, and remembered');
         await g.play(4, { inputs: HANDS });
         note(inMission(g));
         g.key('KeyP');

@@ -119,7 +119,7 @@ export function* buildUnits(ctx) {
       corpses.sync(dt, time);
       support.syncSentries(world, dt, time);
       support.syncPods(world, dt, time);
-      escorts.sync(world, time);
+      escorts.sync(world, time, dt);
       carriers.sync(world);
       for (const b of batches.all) b.end();
       enemyTrack.tick(); allyTrack.tick();

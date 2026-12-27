@@ -36,7 +36,7 @@ function bulletHit(world, b, e, x, y, z, foot) {
   const { crit, part, bounce } = h; // h is shared scratch
   if (bounce) glance(world, e);
   else damageEnemy(world, e, b.damage * mult, nx, ny, b.knock, b.owner, crit, b.from);
-  world.events.emit('hit', { x, y, z, owner: b.owner, enemy: e.type, crit, part, bounce });
+  world.events.emit('hit', { x, y, z, owner: b.owner, enemy: e.type, crit, part, bounce, shell: !bounce && !!def.strides && b.gun === 'cannon' });
   return !bounce;
 }
 
@@ -94,6 +94,7 @@ function stopAt(b, at) {
   SHOT.stopped = true;
   b.x = SHOT.x0 + SHOT.dx * at;
   b.y = SHOT.y0 + SHOT.dy * at;
+  if (b.z !== undefined) b.z = SHOT.z0 + b.vz * SHOT.dt * (at / SHOT.len);
 }
 
 function meetBodies(world, b, dt) {
@@ -118,12 +119,12 @@ function meetBodies(world, b, dt) {
 /** A round ends on a shield and wears it, one that burns with a second of its fire on top; what bursts does its part as a blast. */
 function meetShield(world, b, base) {
   stopAt(b, SHOT.open);
-  const z = b.z === undefined ? base.shield.ground : SHOT.z0 + b.vz * SHOT.dt * (SHOT.open / SHOT.len);
-  if (!b.rocket) wearShield(world, base, b.damage + (b.burn ? b.burn.dps * b.burnMult : 0), b.x, b.y, z, b.owner);
+  if (!b.rocket) wearShield(world, base, b.damage + (b.burn ? b.burn.dps * b.burnMult : 0), b.x, b.y, b.z ?? base.shield.ground, b.owner);
 }
 
 const burst = (world, b) => explode(world, b.x, b.y, b.splash, b.blast, {
   ap: b.ap, knock: b.knock, source: b.source, friendly: false, owner: b.owner, from: b.from, rocket: b.rocket, wear: 1,
+  lift: b.z === undefined ? 0 : Math.max(0, b.z - heightAt(world.map, b.x, b.y)), // where it met what it hit
 });
 
 /** The height of the middle of a machine's body: what a rocket sent at it flies for. */

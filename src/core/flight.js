@@ -10,9 +10,9 @@ const STEP = 1 / 20; // s between two points of a way
 /** rad/s of a turn, t s after it begins: rolled into and out of over A.roll s. */
 const turnRate = ({ rate, lasts }, t) => rate * smoothstep(0, A.roll, t) * (1 - smoothstep(lasts, lasts + A.roll, t));
 
-/** The turn that takes a plane at (x, z) from `heading` toward the ship, or, `other`, just as much of one to the other side. */
-function turnToShip(ship, x, z, heading, speed, other) {
-  const off = angleDiff(heading, Math.atan2(ship.z - z, ship.x - x)), side = off < 0 !== other ? -1 : 1, rate = speed / A.radius;
+/** The turn that takes a plane at (x, z) from `heading` toward the ship. */
+function turnToShip(ship, x, z, heading, speed) {
+  const off = angleDiff(heading, Math.atan2(ship.z - z, ship.x - x)), side = off < 0 ? -1 : 1, rate = speed / A.radius;
   return { rate: side * rate, lasts: clamp(Math.abs(off), ...A.sweep) / rate };
 }
 
@@ -46,15 +46,15 @@ function leg(x, y, z, heading, speed, turn, seconds) {
 }
 
 /**
- * The way of the planes of one pass, whose middle flies `run` (jetRun of the sim) at the height `y`. They come from the ship's side and go back to
- * it, every second pass round the other side. Returns at(t, side, out): the place, t s after the run began (< 0: before it), of the plane
+ * The way of the planes of one pass, whose middle flies `run` (jetRun of the sim) at the height `y`. They come from the ship and go back to
+ * it. Returns at(t, side, out): the place, t s after the run began (< 0: before it), of the plane
  * `side` to the right of the middle, with its velocity (dx, dy, dz), how fast it turns (turn, rad/s) and its bank (radians, > 0 to the right).
  * ground(x, z): the height of the land, for those who see it.
  */
-export function planFlight({ x0, y0, x1, y1, dur }, pass, ship, y, ground = () => -Infinity) {
-  const vx = (x1 - x0) / dur, vz = (y1 - y0) / dur, speed = Math.hypot(vx, vz), heading = Math.atan2(vz, vx), other = pass % 2 === 1;
+export function planFlight({ x0, y0, x1, y1, dur }, ship, y, ground = () => -Infinity) {
+  const vx = (x1 - x0) / dur, vz = (y1 - y0) / dur, speed = Math.hypot(vx, vz), heading = Math.atan2(vz, vx);
   const back = heading + Math.PI; // the way in is made from the lane backward
-  const turnIn = turnToShip(ship, x0, y0, back, speed, other), turnOut = turnToShip(ship, x1, y1, heading, speed, other);
+  const turnIn = turnToShip(ship, x0, y0, back, speed), turnOut = turnToShip(ship, x1, y1, heading, speed);
   const wayIn = overMountains(leg(x0, y, y0, back, speed, turnIn, A.seen.before), y, ground);
   const wayOut = overMountains(leg(x1, y, y1, heading, speed, turnOut, A.seen.after), y, ground);
 

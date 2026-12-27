@@ -2,7 +2,7 @@
 import { T, worded } from '../text/index.js';
 
 export const GAME = {
-  version: '0.16.0',
+  version: '0.17.0',
   saveKey: 'ashen-night-save-v2',
   fixedDt: 1 / 60, // simulation step (s)
   maxStepsPerFrame: 5,
@@ -97,7 +97,7 @@ export const EXPLOSION = {
   ally: { knock: 200, reach: 10 },
   structureFrac: 0.5, // share that a building takes
   bigFrom: 100, // radius from which the effects treat it as a big one
-  scorch: { from: 30, size: 0.8 }, // blasts wider than `from` leave a mark, `size` × their radius
+  scorch: { from: 30, size: 0.8, near: 0.5 }, // blasts wider than `from` leave a mark, `size` × their radius, unless they burst higher up than `near` × it
 };
 
 /**

@@ -9,6 +9,8 @@
 // of level `soft`; unaimed shots have no height and meet the shell from anywhere in the arc,
 // weak? {band, side 'front'|'back'|'any', mult, armor}: an aimed shot landing in the band, from that side (within
 // ENEMY_AI.weakArc), meets this level instead, and the player's own crits for mult× damage.
+// hull? [crown, rim]: only of large machines: how high it stands over its middle and over its edge (shares of `height`). What falls on one
+// bursts up there and not on the ground under it (sim/hull.js); past the small ones a shell goes on to the ground.
 // Every area attack is telegraphed for at least FAIRNESS.minTelegraph (addHazard enforces it).
 //
 // Scale (1 sim unit = 10 cm). The player mech is 5.2 m wide and ~6 m tall (radius 26, eye 44); a person is 1.8 m.
@@ -52,7 +54,7 @@ export const ENEMIES = worded({
   beetle: {
     radius: 24, height: 32, hp: 180, armor: 4, speed: 80, damage: 18, mass: 3, salvage: 0.18,
     color: '#ffb057', body: '#4a433d',
-    turnRate: 1.5, plate: { arc: 105 * DEG, band: [0.4, 1] }, soft: 1, // the carapace turns gunfire from everywhere but behind: rockets, its legs or its back
+    turnRate: 1.5, plate: { arc: 105 * DEG, band: [0.25, 1.5] }, soft: 2, // the carapace turns gunfire from everywhere but behind: rockets, its feet or its back
     weak: { band: [0.3, 0.9], side: 'back', mult: 2.2, armor: 0 }, // soft abdomen behind the shell
   },
   spitter: {
@@ -75,13 +77,13 @@ export const ENEMIES = worded({
     weak: { band: [0.3, 1], side: 'any', mult: 2, armor: 0 },
   },
   charger: {
-    radius: 34, height: 54, hp: 260, armor: 5, speed: 86, damage: 24, mass: 5, salvage: 0.5,
+    radius: 34, height: 54, hull: [0.98, 0.6], hp: 380, armor: 4, speed: 86, damage: 24, mass: 5, salvage: 0.5,
     color: '#ffd24a', body: '#463d33',
     turnRate: 2.4, triggerRange: 400, cooldown: [2, 4], windup: 0.95, dashSpeed: 640, dashTime: 0.62,
     dashDamage: 75, knock: 560, recover: 1.4, wallStun: 2.6, recoverSpeed: 0.2, // ramming a building leaves it dazed; share of its speed in either
     // a dash smashes through what its crush tier allows (OBSTACLE_RULES.crushTier); anything sturdier stops it dead
     crush: { while: 'dash' },
-    plate: { arc: 80 * DEG, band: [0.25, 1] }, soft: 2, // head plate: its legs and flanks are softer
+    plate: { arc: 80 * DEG, band: [-1, 2] }, soft: 3, // armoured all over, thickest ahead and down to the ground: a machine gun gets in at the heat sink only
     weak: { band: [0.25, 0.8], side: 'back', mult: 2.5, armor: 0 }, // glowing heat sink: dodge the charge, then shoot its back
   },
   flyer: {
@@ -91,7 +93,7 @@ export const ENEMIES = worded({
     diveRange: 230, cooldown: [1.5, 3], dive: 0.6, diveSpeed: 1.5, diveZ: 16, climb: 0.8, zRate: 5,
   },
   reaver: {
-    radius: 26, height: 140, hp: 460, armor: 3, speed: 72, damage: 0, mass: 6, salvage: 1.5,
+    radius: 26, height: 140, hull: [0.98, 0.8], hp: 460, armor: 3, speed: 72, damage: 0, mass: 6, salvage: 1.5,
     color: '#ff4040', body: '#3c3436',
     // strafeSpeed: share of its speed between the two ranges
     facesTarget: true, turnRate: 3, rangeMin: 380, rangeMax: 620, strafe: 1.5, strafeSpeed: 0.5, cooldown: [2.2, 3.4],
@@ -101,26 +103,26 @@ export const ENEMIES = worded({
     weak: { band: [0.78, 1], side: 'any', mult: 2.5, armor: 1 }, // the sensor head on its stilts: look up
   },
   mortar: {
-    radius: 42, height: 60, hp: 1000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 3,
+    radius: 42, height: 60, hull: [0.78, 0.4], hp: 1000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 3,
     color: '#ff7a1f', body: '#433a33', static: true,
     facesTarget: true, turnRate: 1.2, range: [450, 1500], reload: 6.5, vary: [0.85, 1.15], shells: 3, scatter: 100, flight: 1.8, stagger: 0.25,
     splash: 88, shotDamage: 70, fireAnim: 0.5,
     weak: { band: [0.55, 1], side: 'back', mult: 2.2, armor: 1 }, // shell magazine behind the barrel: flank it
   },
   brood: {
-    radius: 55, height: 80, hp: 1100, armor: 3, speed: 38, damage: 25, mass: 12, salvage: 4,
+    radius: 55, height: 80, hull: [0.93, 0.6], hp: 1100, armor: 3, speed: 38, damage: 25, mass: 12, salvage: 4,
     color: '#ff9b3d', body: '#4d4038', spawnEvery: 5, spawnCount: 4, spawnType: 'mite',
     weak: { band: [0.6, 0.95], side: 'any', mult: 1.6, armor: 1 }, // egg sacs along its back
   },
   nest: {
-    radius: 90, height: 110, hp: 3400, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 10,
+    radius: 90, height: 110, hull: [0.92, 0.1], hp: 3400, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 10,
     color: '#ffa94d', body: '#3c332d', static: true, spawnEvery: 27, spawnCount: 28, sendsPacks: true, // its brood sets off together
     spawnMix: { mite: 26, beetle: 1, spitter: 1, leaper: 1 },
     weak: { band: [0.5, 1], side: 'any', mult: 1, armor: 1 }, // the vents and the furnace in its crater
   },
   // what the swarm grows around its nests (GARRISON): guns that keep the approach under fire, and embers buried in it
   thorn: {
-    radius: 26, height: 78, hp: 420, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 1.5,
+    radius: 26, height: 78, hull: [0.9, 0.1], hp: 420, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 1.5,
     color: '#ff4f8a', body: '#3d3038', static: true, guards: true,
     facesTarget: true, turnRate: 1.7, rangeMax: 680, cooldown: [1.6, 2.6],
     aim: 0.8, // the bulb swells and lights up before every burst
@@ -129,7 +131,7 @@ export const ENEMIES = worded({
   },
   // it burns for a screen that shuts something off (the core of a large base, a gate of the swarm's walls); with the last one the screen goes
   furnace: {
-    radius: 36, height: 150, hp: 2000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 2,
+    radius: 36, height: 150, hull: [1, 0.7], hp: 2000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 2,
     color: '#ff8b3a', body: '#3a302b', static: true, guards: true,
     weak: { band: [0.22, 0.66], side: 'any', mult: 1.2, armor: 1 }, // the glowing mouths all around its belly, under the chimney
   },
@@ -142,7 +144,7 @@ export const ENEMIES = worded({
     deathBlast: { r: 100, damage: 60, knock: 300 }, // shot or bombed: goes off among the swarm, and sets off the next one
   },
   colossus: {
-    radius: 145, height: 370, hp: 26000, armor: 5, speed: 46, damage: 35, mass: 999, salvage: 40,
+    radius: 145, height: 370, hull: [0.82, 0.57], hp: 26000, armor: 5, speed: 46, damage: 35, mass: 999, salvage: 40,
     color: '#ffcf70', body: '#544a40', boss: true, strides: true, turnRate: 0.9,
     slam: { range: 310, radius: 315, windup: 1.5, damage: 120, cooldown: 6 },
     beam: { minRange: 300, range: 1100, width: 72, windup: 1.3, time: 1.4, dps: 140, cooldown: 9 },
@@ -159,7 +161,7 @@ export const ENEMIES = worded({
   // 산괴: more than twice the height of the colossus, which walks at its side on the last night. A mine that got up and walked: seen on the horizon long before it is here, and nothing the player
   // carries counts for much against it (takes). When it comes, its strikes and how it falls apart: config/giant.js
   massif: {
-    radius: 220, height: 900, hp: 52000, armor: 5, speed: 48, damage: 0, mass: 9999, salvage: 60,
+    radius: 220, height: 900, hull: [0.94, 0.69], hp: 52000, armor: 5, speed: 48, damage: 0, mass: 9999, salvage: 60,
     color: '#ff9a4a', body: '#4a4540', boss: true, strides: true, turnRate: 0.35, lobFrom: 0.8, // its launchers sit at this share of its height
     slam: { range: 420, radius: 230, at: [205, 225], windup: 1.9, damage: 130, cooldown: 7.5, batter: 0.09 }, // at: where the reared foot comes down, ahead and to its left; batter: share of its hp a gate under it loses
     beam: { minRange: 420, range: 1700, width: 96, windup: 2, time: 1.8, dps: 150, cooldown: 13 },

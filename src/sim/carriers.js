@@ -5,11 +5,10 @@ import { carrierGone, loaded } from '../core/carrier.js';
 import { spawnAlly } from './allies.js';
 import { heightAt, openGround } from './terrain.js';
 
-/** One with an allied machine sets off for (x, y), `ahead`: the sim angle the fight lies in. */
+/** One with an allied machine sets off for (x, y) from the ship, `ahead`: the sim angle the fight lies in, which the machine will face. */
 export function sendCarrier(world, type, x, y, ahead, mode) {
   const [px, py] = openGround(world.map, x, y, ALLIES[type].radius, CARRIER.search);
-  const side = px < world.arena.w / 2 ? 1 : -1; // from the nearer edge, so it crosses the least of the field
-  world.carriers.push({ type, x: px, y: py, z: heightAt(world.map, px, py), face: ahead + side * CARRIER.slant, mode, t: 0, down: false });
+  world.carriers.push({ type, x: px, y: py, z: heightAt(world.map, px, py), face: ahead, mode, t: 0, down: false });
 }
 
 export function updateCarriers(world, dt) {

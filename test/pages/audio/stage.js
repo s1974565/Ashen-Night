@@ -22,7 +22,7 @@ export async function renderEvents(events, secs, opts = {}) {
 
 export function fakeWorld(map, extra = {}) {
   return {
-    arena: map.arena, map, boss: null, fields: [], beacons: [], trucks: [], enemies: [], allies: [], sentries: [], wings: [], pickups: [],
+    arena: map.arena, map, boss: null, fields: [], beacons: [], trucks: [], enemies: [], allies: [], sentries: [], carriers: [], wings: [], pickups: [],
     player: { x: 1500, y: 1500, vx: 0, vy: 0, mode: 'mech', hp: 600, maxHp: 600, overcharge: 0 }, ...extra,
   };
 }

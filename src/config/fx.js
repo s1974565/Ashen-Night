@@ -108,17 +108,19 @@ export const FX = {
     tint: { flash: 0.75, light: 0.5, spark: 1, ember: 1 },
     light: { color: '#ff9a50', intensity: 1, distance: 2.8, life: 0.32 }, // level (≈ illuminance/4 at a quarter of distance); distance × radius
     /**
-     * Per-source overrides: scale (visual radius ×), fire/column/smoke/dust/sparks/debris (count ×, 0: none), glow (flash and light ×),
+     * Per-source overrides: scale (visual radius ×), fire/column/smoke/dust/sparks/debris (count ×, 0: none), glow (flash and light ×), pops (it goes off as several small ones),
      * thin and linger (opacity and life of the smoke ×) and colours.
      */
     sources: {
       rocket: { smoke: 0.15, column: 0, ejecta: 0.5, haze: 0.2, dust: 0.7, thin: 0.6, linger: 0.4 },
-      barrage: { smoke: 0.22, column: 0.25, ejecta: 0.8, haze: 0.2, thin: 0.6, linger: 0.35 },
+      barrage: { scale: 2, smoke: 0.16, column: 0.4, ejecta: 0.9, haze: 0.15, thin: 0.6, linger: 0.35 },
+      rocketSentry: { scale: 1.6, smoke: 0.15, column: 0.3, ejecta: 0.7, haze: 0.2, dust: 0.8, thin: 0.6, linger: 0.4 },
       bomber: { smoke: 0.25, haze: 0.4, thin: 0.7, linger: 0.5 },
       pod: { fire: 0.35, dust: 2.2, debris: 1.6, smoke: 0.7, ejecta: 1.5 },
-      railgun: { scale: 1.7, sparks: 2, debris: 2 },
-      airstrike: { scale: 1.6, column: 2, sparks: 1.6, debris: 1.6, ejecta: 1.6, smoke: 0.8 }, // the heaviest there is: a wall of fire and earth
-      cluster: { scale: 0.9, column: 0.3, smoke: 0.3, dust: 0.7, debris: 0.5, haze: 0.3, thin: 0.6, linger: 0.4 }, // some twenty a second
+      railgun: { scale: 2.7, sparks: 2, debris: 2 },
+      airstrike: { scale: 1.9, column: 2, sparks: 1.6, debris: 1.6, ejecta: 1.6, smoke: 0.8 }, // the heaviest there is: a wall of fire and earth
+      // every round goes off as `pops.n` bomblets (n, reach: from the spot it is aimed at, gap: s between them, size: × its radius), some fifty a second
+      cluster: { pops: { n: 3, reach: 62, gap: 0.03, size: 0.55 }, fire: 0.8, column: 0, sparks: 0.8, smoke: 0.12, dust: 0.5, ejecta: 0.6, debris: 0.3, haze: 0.05, thin: 0.6, linger: 0.35 },
       // several a second, or a dozen at once: a shell that cracks into splinters, not a bomb: no ball of fire as the rockets have, gone in a moment
       autocannon: {
         glow: 1.5, fire: 0, column: 0, sparks: 3.4, smoke: 0.14, dust: 0.35, ejecta: 0.7, debris: 0.4, haze: 0, thin: 0.5, linger: 0.25,
@@ -374,8 +376,12 @@ export const FX = {
     size: 7.5, length: [1.6, 4.4], arm: [0.7, 1.6], arms: 3, width: 0.26, gain: [1.3, 2.6], glow: 1.1, light: 0.5, lightReach: 240,
     heat: 0.7, cool: 2.6, smoke: { hot: 5, after: 16, size: [2.2, 13], life: [1.1, 2.2], rise: 26, opacity: 0.4, color: '#a9a6a0' },
   },
-  /** The shell of a tank in flight: half width, white core and head × that; len: s of its flight that glow behind it. */
-  cannon: { color: '#9fe0ff', width: 5, core: 0.45, head: 3, len: 0.07, gain: 2.6 },
+  /**
+   * The shell of a tank: a thick line from its muzzle that hangs in the air for `life` s after it (half width, white core × that, at most `max`
+   * lines), its head × width; flash [size, gain, life] and smoke [count, size, life] at the muzzle; hit: flash and ring [size, life] where it goes into a giant.
+   */
+  cannon: { color: '#8fd8ff', width: 7, core: 0.4, head: 3.4, life: 0.75, tail: 0.35, gain: 2.4, max: 8, flash: [58, 1.7, 0.12], smoke: [9, 34, 1.9],
+    hit: { flash: [120, 1.8, 0.14], ring: [170, 0.45] } },
   /**
    * The mech's main guns (effects/maingun.js), by WEAPONS id and in that gun's colour; the gatling's rounds are the plain tracers.
    * round: how one looks in flight (half widths, head and core sizes, gain; len: s of its flight that glow behind it; wisps of flame or smoke
@@ -402,11 +408,11 @@ export const FX = {
       vent: [7, 15, 1.2],
     },
     piercing: {
-      // life: s its line hangs in the air after it, of at most `max` lines
-      brass: 1.4, round: { width: 1.15, core: 0.4, gain: 3.2, life: 0.42, tail: 0.3, max: 16 },
-      muzzle: { fan: [10, [700, 1400], 0.1, [0.06, 0.12], 0.6], flash: [12, 1.7, 0.05] },
+      // a deep blue, for paler ones blow out to white; life: s its line hangs in the air after it, of at most `max` lines
+      brass: 1.4, round: { color: '#2f86dc', width: 1, core: 0.2, gain: 0.8, life: 0.26, tail: 0.3, max: 16 },
+      muzzle: { fan: [10, [700, 1400], 0.1, [0.06, 0.12], 0.6], flash: [9, 0.8, 0.05] },
       vent: [4, 9, 0.8],
-      puncture: { flash: [9, 2.6, 0.08], sparks: 9, speed: [480, 1000], spread: 0.2, life: [0.12, 0.26], width: 0.8 }, // sparks out of the far side
+      puncture: { flash: [6, 1.1, 0.07], sparks: 9, speed: [480, 1000], spread: 0.2, life: [0.12, 0.26], width: 0.8 }, // sparks out of the far side
     },
     autocannon: {
       // a solid shell: a long hard line with a white core and no smoke, in a green that no rocket, fire or enemy has
@@ -534,14 +540,18 @@ export const FX = {
     // salvo's beats (gain [mean, swing], pulses/s) and stands on posts
     area: { aim: 0.6, ahead: 0.45, alpha: 1, turn: 0.1, slide: 150, gain: [1.1, 0.35], pulse: 1.6, posts: 34 },
     fieldEdge: 1.1, // brightness of the edge of a field that lasts
-    shellStreak: { life: 0.25, height: 520, width: 3.6, intensity: 1.4, sources: ['barrage', 'cluster'] }, // what hangs in the air after an impact
+    shellStreak: { life: 0.25, height: 520, width: 9, intensity: 1.5, sources: ['barrage'] }, // what hangs in the air after an impact
     // What comes down from the ship (effects/fromship.js). Per kind: half width and head size (units), brightness of the tail and of the thread
     // back to the port, flash as it leaves × the muzzle's. least: thinnest half width in radians seen from the camera; segments per way
     fromShip: {
       max: 1200, least: 0.0017, leastHead: 0.005, // seen from the camera (radians): half width of a trail and size of a head never fall below
       segments: 5, beamGlow: 90, lampFade: 0.8,
       muzzle: { life: 0.14, size: 95, tongue: 420, gain: 3 },
-      shell: { width: 4, head: 16, gain: 1.5, thread: 0.14, flash: 1 },
+      // the shells of each salvo, as heavy as what they do; body: length of the white-hot hull of a heavy one
+      salvo: {
+        barrage: { width: 13, head: 52, gain: 1.7, thread: 0.1, flash: 1.3, body: 70 },
+        cluster: { width: 15, head: 58, gain: 1.7, thread: 0.1, flash: 1.2, body: 60 }, // a carrier full of bomblets
+      },
       pod: { width: 8, head: 26, gain: 1.7, thread: 0.3, flash: 0.7 },
       canister: { width: 6, head: 22, gain: 1.7, thread: 0.3, flash: 0.6 },
       guide: { lead: 1.1, width: 1.6, gain: 0.9 }, // the thin beam that finds the spot before the sunlance or the lullaby: s before it, look
@@ -558,7 +568,13 @@ export const FX = {
       puff: { size: [4, 14], life: 2.5, drag: 0.5, drift: 5, before: 0.6, after: 1.8, fade: 0.8 }, // from s before a plane's run until s after it, thinner over `fade` s at both ends
       far: { seconds: 0.45, segments: 6, width: 5, gain: 1.4, least: 0.006, back: 1 } }, // the way behind it away from its lane, in the strike's colour; back: s it takes to glow again
     // glow, core: sizes of its light and the white in it; trail: s of its fall that glow behind it
-    bomb: { fall: 0.9, width: 8, glow: 17, core: 6, gain: 1.5, trail: 0.12 },
+    bomb: { fall: 0.9, width: 16, glow: 46, core: 16, gain: 1.6, trail: 0.12 },
+    // A carrier that opens in the air: open: flash [size, gain, life], sparks [count, speed, life, width], smoke [puffs, spread, life], light [level, reach, life];
+    // bomblet: its streak (trail: share of its way), throw: how hard it is flung outward at first, drop: how late it falls (1 evenly)
+    split: {
+      open: { flash: [120, 2.2, 0.12], sparks: [26, 620, 0.35, 1.6], smoke: [3, 40, 1.4], light: [1.2, 900, 0.25] },
+      bomblet: { width: 3.4, head: 13, gain: 2, trail: 0.3, throw: 1.7, drop: 1.5 },
+    },
     // Flying escorts between the ship and the player: the light under them and the way of `seconds` behind it, dark within `fade` s of
     // their slot
     escort: { glow: 9, width: 3.2, seconds: 0.4, segments: 5, gain: 1.5, least: 0.0045, fade: 0.7 },
@@ -709,7 +725,7 @@ export const FX = {
   /** Wakes of anything wading: rings every `spacing` units walked, a slow ring while idle, foam at speed. */
   wake: {
     range: 1700, spacing: 16, idlePerSec: 0.5, size: [0.6, 3.2], life: 1.6, alpha: 0.42, color: '#d4e4ee', foamSpeed: 50, foam: 0.3,
-    maxPerFrame: 24, blast: { spray: 30, column: 5.5, size: [0.15, 0.35], life: [1.6, 2.8], ripples: 3 }, // a blast landing in water
+    maxPerFrame: 24, blast: { spray: 30, column: 5.5, size: [0.15, 0.35], life: [1.6, 2.8], ripples: 3, near: 0.3 }, // a blast landing in water, unless it bursts higher up than `near` × its radius
   },
   /** Rain bouncing off units' tops and dimpling water near the camera (× weather intensity). */
   rainSplash: { units: 60, range: 650, drops: 2, speed: 50, color: '#bcd0e0', gain: 0.6, water: 50, waterRange: 500, rippleSize: [1, 9] },

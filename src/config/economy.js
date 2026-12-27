@@ -15,6 +15,10 @@ export const UPGRADES = worded({
   walls: { costs: [25, 50, 75], per: 0.25 },
 }, () => T.upgrades);
 
+/** Parts to spend before a battle of the free modes: about 60 % of what everything costs (3320), nearly twice what the story gives. With one
+ * set of four strikes it leaves little to wish for. */
+export const FREE_PARTS = 2000;
+
 /** Supply caches hidden in settlements (map.caches): what touching one gives. */
 export const CACHE_REWARDS = {
   reach: 34, // pickup distance beyond the player's radius

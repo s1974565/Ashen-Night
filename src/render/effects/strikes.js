@@ -3,13 +3,14 @@
 import { ENEMIES, STRIKES, FX, SHIP } from '../../config/index.js';
 import { clamp, lerp, norm, TAU } from '../../core/math.js';
 import { beaconSpot, throwPoint } from '../../sim/calls.js';
-import { jetRun, laneHalf, landsAt, passSpeed } from '../../sim/salvo.js';
+import { fallsOn } from '../../sim/hull.js';
+import { jetRun, laneHalf, landsAt, opensAt, packedWith, passSpeed } from '../../sim/salvo.js';
 import { shieldTop } from '../../sim/shields.js';
 import { rgb, rand, count, NO_FLOOR } from './util.js';
 import { createBeacons } from './beacons.js';
 import { MARK } from './marks.js';
 import { DOME } from './domes.js';
-import { colorOf } from './combat.js';
+import { colorOf, eachPop } from './combat.js';
 import { createEscorts } from './escorts.js';
 import { buildJets } from './jets.js';
 import { createFromShip } from './fromship.js';
@@ -26,7 +27,8 @@ const reachOf = (def) => (def.spread ? def.spread + def.splash : def.seek ?? def
 /** Step generator: strike effects on the shared toolkit -> {handlers, draw(world, dt), dispose()}. */
 export function* buildStrikes(fx) {
   const { fireball, smokePuff, spark, sparkBurst, flash, puff, dustRing, transient, streaks, marks, domes, lights, discGround, outline, DUST } = fx;
-  const ground = (x, z) => fx.ground(x, z) + (fx.world ? shieldTop(fx.world, x, z) : 0); // what falls ends on the shield of a base
+  const ground = (x, z) => fx.ground(x, z) + (fx.world ? shieldTop(fx.world, x, z) : 0); // what is thrown ends on the shield of a base
+  const landing = (x, z) => fx.ground(x, z) + fallsOn(fx.world, x, z); // what falls also on the back of a large machine
   const em = fx.em;
   const C = { ...fx.C, fireTint: rgb(S.fire.color, X.fire.gain), fireGlow: rgb(S.fire.glowColor) };
   let shieldFlash = 0, barrel = 1, arsenal = STRIKES; // the player's own from the first frame on
@@ -50,14 +52,56 @@ export function* buildStrikes(fx) {
   }
 
   /** The shells of a salvo on their way, t s into it: shell n lands on points[n]. */
-  function drawShells(def, points, from, t, c) {
+  function drawShells(id, def, points, from, t, c) {
+    if (def.split) return drawPacked(id, def, points, from, t, c);
     const { flight } = SHIP.falls.shell;
     for (let n = from; n < points.length; n++) {
       const left = landsAt(def, n) - t;
       if (left > flight) break;
       const [x, z] = points[n];
-      fromShip.shell(n, x, ground(x, z), z, left, c);
+      fromShip.shell(id, n, x, landing(x, z), z, left, c);
     }
+  }
+
+  const opened = new WeakMap(); // of a salvo that comes packed, by its points: the first round of the next carrier to open
+
+  /** A salvo that comes packed: its carriers on their way from the ship, and what has burst out of those that are open. */
+  function drawPacked(id, def, points, from, t, c) {
+    const { flight } = SHIP.falls.shell, { split } = def, P = X.sources[id].pops, late = P.gap * (P.n - 1);
+    for (let n = Math.max(0, from - split.n); n < points.length; n++) {
+      const left = landsAt(def, n) - t, open = opensAt(def, n) - t, [x, z, ox, oz] = points[n];
+      if (open > flight) break;
+      if (left < -late) continue;
+      const oy = landing(ox, oz) + split.height;
+      if (open <= 0) {
+        if (n >= (opened.get(points) ?? 0)) {
+          opened.set(points, n + 1);
+          if (n === packedWith(def, n)) carrierOpens(ox, oy, oz, c);
+        }
+        eachPop(P, x, z, (i, px, pz) => drawBomblet(ox, oy, oz, px, landing(px, pz), pz, left + i * P.gap, left - open + i * P.gap, c));
+      } else if (n === packedWith(def, n)) fromShip.shell(id, n, ox, oy, oz, open, c);
+    }
+  }
+
+  /** A carrier bursts open in the air. */
+  function carrierOpens(x, y, z, c) {
+    const O = S.split.open;
+    flash(x, y, z, O.flash[0], c, O.flash[1], O.flash[2]);
+    flash(x, y, z, O.flash[0] * 0.4, C.white, O.flash[1], O.flash[2]);
+    sparkBurst(x, y, z, count(O.sparks[0] * em, 6), O.sparks[1], c, O.sparks[2], O.sparks[3], 300, 0.05, NO_FLOOR);
+    puff(x, y, z, count(O.smoke[0] * em, 1), O.smoke[1], C.smoke, O.smoke[2], 0, 0.3);
+    lights.pulse(x, y, z, STRIKES.cluster.color, O.light[0], O.light[1], O.light[2]);
+  }
+
+  /** A bomblet on its way from (ax, ay, az), where its carrier opened, to (x, y, z), there in `left` of its `fall` s: thrown outward, then dropping. */
+  function drawBomblet(ax, ay, az, x, y, z, left, fall, c) {
+    if (left <= 0) return;
+    const B = S.split.bomblet, u = clamp(1 - left / fall, 0, 1), v = Math.max(0, u - B.trail);
+    const out = 1 - (1 - u) ** B.throw, was = 1 - (1 - v) ** B.throw, down = u ** B.drop, before = v ** B.drop;
+    const px = lerp(ax, x, out), py = lerp(ay, y, down), pz = lerp(az, z, out);
+    streaks.add(lerp(ax, x, was), lerp(ay, y, before), lerp(az, z, was), px, py, pz, B.width, c, B.gain, 0.1);
+    streaks.glow(px, py, pz, B.head, c, B.gain);
+    streaks.glow(px, py, pz, B.head * 0.35, C.white, B.gain);
   }
 
   /** The canister a strike sends ahead, or the thin beam that finds its spot. */
@@ -77,7 +121,7 @@ export function* buildStrikes(fx) {
       const [ix, iz] = s.points[n];
       const q = tti / B.fall;
       const px = ix - s.dirX * speed * tti, pz = iz - s.dirY * speed * tti;
-      const g = ground(ix, iz), y = lerp(g, top, q * q);
+      const g = landing(ix, iz), y = lerp(g, top, q * q);
       const vy = (2 * (top - g) * q) / B.fall;
       const back = Math.min(B.trail, B.fall - tti);
       streaks.add(px - s.dirX * speed * back, y + vy * back, pz - s.dirY * speed * back, px, y, pz, B.width, c, B.gain, 0.1);
@@ -102,7 +146,7 @@ export function* buildStrikes(fx) {
       strikeArea(def, b.tx, b.ty, b.dirX, b.dirY, c, b.landed ? A.alpha : A.ahead);
       if (!b.landed) continue;
       const g = ground(b.x, b.y);
-      if (b.points && !def.jet) drawShells(def, b.points, 0, -b.timer, c);
+      if (b.points && !def.jet) drawShells(b.id, def, b.points, 0, -b.timer, c);
       if (def.kind === 'rail') drawRail(b, def, c);
       drawForerunner(b, def, g);
     }
@@ -111,7 +155,7 @@ export function* buildStrikes(fx) {
       const def = s.def, c = colorOf(s.id);
       strikeArea(def, s.x, s.y, s.dirX, s.dirY, c, A.alpha);
       if (def.kind === 'airstrike') drawBombs(s, def);
-      else if (!def.jet) drawShells(def, s.points, s.n, s.t, c);
+      else if (!def.jet) drawShells(s.id, def, s.points, s.n, s.t, c);
     }
   }
 
@@ -210,7 +254,7 @@ export function* buildStrikes(fx) {
 
   /** What hangs in the air for a moment where a shell came down. */
   function shellTrail(ev) {
-    const L = S.shellStreak, y = ground(ev.x, ev.y);
+    const L = S.shellStreak, y = fx.ground(ev.x, ev.y) + (ev.lift ?? 0);
     if (!L.sources.includes(ev.source)) return;
     const { x, y: h, z } = fromShip.port('guns', 0);
     transient('shell', ev.x, ev.y, y, L.height, L.life, colorOf(ev.source), (x - ev.x) / h, (z - ev.y) / h);
@@ -261,7 +305,7 @@ export function* buildStrikes(fx) {
   /** One round of a gun run: a tracer line from a gun of the plane, sparks and a puff of dust where it lands. */
   function strafeHit(ev) {
     const G = S.strafe, c = colorOf(ev.id);
-    const y = ground(ev.x, ev.y);
+    const y = fx.ground(ev.x, ev.y) + ev.lift;
     const j = jets.nearest(ev.x, ev.y, STRIKES[ev.id].jet.craft);
     let sx = ev.x - G.fallback, sy = y + S.jet.altitude, sz = ev.y;
     if (j) {

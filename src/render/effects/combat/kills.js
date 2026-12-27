@@ -7,19 +7,19 @@ import { enemyColor } from './style.js';
 
 const X = FX.explosion;
 
-/** explosion: that of blast.js; wound: {ichor, mist} of ichor.js; C: palette of combat.js. Returns {kill(ev), runLater(dt)}. */
+/** explosion: that of blast.js; wound: {ichor, mist} of ichor.js; C: palette of combat.js. Returns {kill(ev), laterBoom(s, x, z, radius, lift, big, source), runLater(dt)}. */
 export function createKills(fx, C, { explosion, wound: { ichor, mist } }) {
   const { em, ground, discGround, fireball, sparkBurst, flash, puff, splats, debris, varied } = fx;
 
   const flame = rgb(WEAPONS.incendiary.color);
 
-  // delayed secondary blasts (huge kills)
-  const later = Array.from({ length: FX.strike.laterMax }, () => ({ on: false, t: 0, x: 0, z: 0, r: 0, lift: 0 }));
+  // delayed blasts: the secondary ones of huge kills, the bomblets of a round
+  const later = Array.from({ length: FX.strike.laterMax }, () => ({ on: false, t: 0, x: 0, z: 0, r: 0, lift: 0, big: true, source: 'kill' }));
   let lHead = 0;
-  function laterBoom(t, x, z, r, lift) {
+  function laterBoom(t, x, z, r, lift, big = true, source = 'kill') {
     const o = later[lHead];
     lHead = (lHead + 1) % later.length;
-    Object.assign(o, { on: true, t, x, z, r, lift });
+    Object.assign(o, { on: true, t, x, z, r, lift, big, source });
   }
 
   function blowUp(ev, type, r) {
@@ -67,14 +67,14 @@ export function createKills(fx, C, { explosion, wound: { ichor, mist } }) {
     if (r >= K.bigRadius && !VISUALS.giants[type]) blowUp(ev, type, r); // a giant takes its time (giants.js)
   }
 
-  /** Sets off the secondary blasts that are due. */
+  /** Sets off the delayed blasts that are due. */
   function runLater(dt) {
     for (const o of later) {
       if (!o.on || (o.t -= dt) > 0) continue;
       o.on = false;
-      explosion(o.x, o.z, o.r, true, 'kill', o.lift);
+      explosion(o.x, o.z, o.r, o.big, o.source, o.lift);
     }
   }
 
-  return { kill, runLater };
+  return { kill, laterBoom, runLater };
 }

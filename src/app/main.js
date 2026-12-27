@@ -139,12 +139,7 @@ async function playNight(id, mods, { keep, onWon, onBack = false }) {
   for (;;) {
     // fresh each attempt: the last one may lie in ruins
     const mapJob = inBackground(buildMissionMap(id, { seed: campaign.seed, mods }), LOADING.idleBudget);
-    let pick;
-    do {
-      pick = await screens.prep(campaign, id, describeMods(mods), mapJob.done, onBack);
-      if (pick === 'controls') await screens.controls();
-    } while (pick === 'controls');
-    if (pick === 'back') {
+    if (await screens.prep(campaign, id, describeMods(mods), mapJob.done, onBack) === 'back') {
       mapJob.stop();
       return 'back';
     }
@@ -204,8 +199,8 @@ async function runFreeMode(id, first) {
 }
 
 function playFreeMode(id, setup, map) {
-  const { skirmish, seed, difficulty, loadout, strikeLevels, weapon } = setup, { title, brief } = MISSIONS[id];
-  return missions.run(id, { skirmish, seed, difficulty, loadout, strikeLevels, weapon, map }, { info: { title: FREE_MODES[id].title(setup, title), brief } });
+  const { title, brief } = MISSIONS[id];
+  return missions.run(id, { ...kitFor(setup, id), skirmish: setup.skirmish, map }, { info: { title: FREE_MODES[id].title(setup, title), brief } });
 }
 
 /**

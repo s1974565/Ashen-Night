@@ -1,24 +1,24 @@
-// Preparation before a night: the main gun and strikes to take along, a look at the ground, and what parts buy.
+// Preparation before a night or a battle of the free modes: the main gun and strikes to take along, a look at the ground, and what parts buy.
 import { ABILITIES, LOADOUT_SLOTS, MISSIONS, STRIKES, STRIKE_LEVELS, UPGRADES, WEAPONS } from '../../config/index.js';
 import { SKIRMISH_UI } from '../../config/ui.js';
-import { LOADOUT_STRIKES, unlockAbility, unlockStrike, unlockWeapon } from '../../core/campaign.js';
+import { LOADOUT_STRIKES, partsSpent, sellAll, unlockAbility, unlockStrike, unlockWeapon } from '../../core/campaign.js';
 import { T } from '../../text/index.js';
 import { h } from '../dom.js';
 import { abilityCards } from './abilities.js';
 import { armorGuide } from './armor.js';
 import { card, pill, remark } from './cards.js';
-import { headline, panel, sectionHead } from './kit.js';
+import { panel, sectionHead, stockBar } from './kit.js';
 import { createMapPreview, placeTags } from './mappreview.js';
 import { growthCards, strikeCard, strikePicker } from './strikes.js';
 import { weaponPicker } from './weapons.js';
 
-/** prep(campaign, missionId, modLines, map or a promise of it, canLeave) edits the campaign's purchases and loadout; resolves 'go' | 'controls' | 'back'. */
-export const createPrep = ({ click, menu, button }) => (campaign, missionId, modLines, map = null, canLeave = false) => menu((done) => {
+/** One look at it; replay as below. Resolves 'go' | 'controls' | 'back'. */
+const ask = ({ click, menu, button }, campaign, missionId, modLines, map = null, replay = false) => menu((done) => {
   const mission = MISSIONS[missionId], words = T.screens.prep;
   const shop = h('div');
   const preview = map && createMapPreview(SKIRMISH_UI.prepPreviewPx);
   const place = h('span'), tags = h('div');
-  const held = h('span'), parts = () => h('span', {}, `${words.parts} `, h('span', { class: 'salvage' }, campaign.salvage));
+  const stock = h('div', { class: 'stock-place' });
   const go = button(T.screens.drop, () => done('go'), { primary: true });
 
   async function showMap() {
@@ -62,6 +62,16 @@ export const createPrep = ({ click, menu, button }) => (campaign, missionId, mod
     return card({ name, tags: [pill(`${level}/${costs.length}`)], desc, ...nextLevel(campaign.upgrades, id, costs) });
   }
 
+  /** The button that gives everything bought back. */
+  function resetButton() {
+    const spent = partsSpent(campaign);
+    return button([words.reset, h('small', {}, spent ? words.refund(spent) : words.nothingBought)], () => {
+      sellAll(campaign);
+      render();
+      go.focus({ preventScroll: true });
+    }, { disabled: !spent });
+  }
+
   const section = (title, cards, count) => [sectionHead(title, count), h('div', { class: 'card-grid' }, cards)];
 
   function render() {
@@ -78,7 +88,7 @@ export const createPrep = ({ click, menu, button }) => (campaign, missionId, mod
           section(T.screens.strikes, strikePicker(click, owned, campaign.loadout, campaign.strikeLevels, pick('loadout')),
             `${campaign.loadout.length}/${LOADOUT_SLOTS}`)),
         preview && h('div', { class: 'ground' }, sectionHead(words.ground, place), preview.el, tags)),
-      h('div', { class: 'shop-head' }, headline(words.shop, parts())),
+      h('div', { class: 'shop-head' }, h('h2', {}, words.shop)),
       ...(campaign.loadout.length
         ? section(T.screens.strikeLevels, growthCards(campaign.loadout, campaign.strikeLevels, (id) => nextLevel(campaign.strikeLevels, id, STRIKE_LEVELS.costs)))
         : []),
@@ -86,16 +96,27 @@ export const createPrep = ({ click, menu, button }) => (campaign, missionId, mod
       ...section(words.upgrades, Object.entries(UPGRADES).map(upgradeCard)),
       ...(buyable.length ? section(words.unlock, buyable.map(newStrike)) : []),
       armorGuide());
-    held.replaceChildren(parts());
+    stock.replaceChildren(stockBar([[words.parts, campaign.salvage], [T.screens.strikes, `${campaign.loadout.length}/${LOADOUT_SLOTS}`]], replay && resetButton()));
   }
 
   render();
   if (preview) showMap().catch(() => preview.setError(T.screens.noMap));
   return panel({ width: preview ? 1240 : 920, share: 96 },
     h('div', { class: 'eyebrow' }, words.title),
-    headline(mission.title, held),
+    h('h2', {}, mission.title),
     h('p', { class: 'muted', style: 'margin:4px 0 0' }, mission.brief),
     modLines.length ? h('ul', { class: 'mods' }, modLines.map((t) => h('li', {}, t))) : null,
+    stock,
     shop,
-    h('div', { class: 'row actions' }, canLeave ? button(T.screens.back, () => done('back')) : null, button(T.screens.controls, () => done('controls')), go));
+    h('div', { class: 'row actions' }, replay ? button(T.screens.back, () => done('back')) : null, button(T.screens.controls, () => done('controls')), go));
 });
+
+/** prep(campaign, missionId, modLines, map or a promise of it, replay) edits the campaign's purchases and loadout; replay: a night played
+ * again or a free mode, so it may be left and everything bought may be given back. controls() shows the keys. Resolves 'go' | 'back'. */
+export const createPrep = (kit, controls) => async (...night) => {
+  for (;;) {
+    const pick = await ask(kit, ...night);
+    if (pick !== 'controls') return pick;
+    await controls();
+  }
+};

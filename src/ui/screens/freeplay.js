@@ -1,6 +1,7 @@
 // Free-play setup: place options with a live map preview, then the main gun and loadout.
 import { LOADING } from '../../config/loading.js';
 import { SKIRMISH_UI } from '../../config/ui.js';
+import { freeCampaign } from '../../core/campaign.js';
 import { runSliced } from '../../core/tasks.js';
 import { buildMissionMap } from '../../sim/world.js';
 import { T } from '../../text/index.js';
@@ -8,27 +9,27 @@ import { h } from '../dom.js';
 import { OPTION_KEYS, loadLastSetup, menuChoices, optionChoices, parseSeed, parseShareCode, randomSeed, saveLastSetup, shareCode } from '../skirmish.js';
 import { panel } from './kit.js';
 import { createMapPreview, placeTags } from './mappreview.js';
-import { difficultyRow, knownSetup, optionRow, showLoadoutStep } from './sortie.js';
+import { difficultyRow, optionRow } from './options.js';
 
-/** The remembered setup, with whatever this version does not know replaced by defaults: {options, difficulty, seed, weapon, loadout}. */
+/** The remembered setup, with whatever this version does not know replaced by defaults: a campaign (freeCampaign) with its `options`. */
 function firstSetup() {
   const last = loadLastSetup() || {};
   const known = (key, v) => optionChoices(key).some(([c]) => c === v);
   return {
+    ...freeCampaign(last, SKIRMISH_UI.difficulty),
     options: Object.fromEntries(OPTION_KEYS.map((key) => [key, known(key, last.options?.[key]) ? last.options[key] : SKIRMISH_UI.defaults[key]])),
     seed: last.seed || randomSeed(),
-    ...knownSetup(last, SKIRMISH_UI.difficulty),
   };
 }
 
-/** skirmish() resolves {skirmish: options, seed, code, difficulty, weapon, loadout, strikeLevels, map, biome, name}, or null (back). */
-export const createFreePlay = (kit) => () => new Promise((resolve) => {
+/** skirmish() resolves the campaign to play with and {skirmish: options, seed, code, map, biome, name}, or null (back). */
+export const createFreePlay = (kit, prep) => () => new Promise((resolve) => {
   const { show, button, segmented, copy } = kit, words = T.screens.free;
   const setup = firstSetup(), { options } = setup;
   let map = null, timer = 0, building = 0;
   const preview = createMapPreview(SKIRMISH_UI.previewPx);
   const title = h('div', { class: 'map-title' }), tags = h('div'), rows = h('div'), codeOut = h('span', { class: 'seed-code' });
-  const next = button(T.screens.pickLoadout, loadoutStep, { primary: true, disabled: true });
+  const next = button(T.screens.pickLoadout, prepStep, { primary: true, disabled: true });
   const seedIn = h('input', { class: 'seed-in', value: String(setup.seed), maxlength: 24, spellcheck: 'false', onchange: applySeed,
     onkeydown: (e) => {
       e.stopPropagation();
@@ -102,17 +103,11 @@ export const createFreePlay = (kit) => () => new Promise((resolve) => {
       h('div', { class: 'row actions' }, button(T.screens.back, leave), next)));
   }
 
-  function drop() {
-    const { seed, difficulty, weapon, loadout, strikeLevels } = setup;
+  async function prepStep() {
+    if (await prep(setup, 'skirmish', [], map, true) === 'back') return placeStep();
     saveLastSetup(setup);
-    resolve({
-      skirmish: { ...options }, seed, code: shareCode(options, seed), difficulty, weapon, loadout, strikeLevels, map, biome: map.biome,
-      name: map.name,
-    });
-  }
-
-  function loadoutStep() {
-    showLoadoutStep(kit, setup, { eyebrow: [T.screens.freePlay, map.name].filter(Boolean).join(' · '), tags: placeTags(map), onBack: placeStep, onGo: drop });
+    const { biome, name } = map;
+    return resolve({ ...setup, skirmish: { ...options }, code: shareCode(options, setup.seed), map, biome, name });
   }
 
   renderRows();

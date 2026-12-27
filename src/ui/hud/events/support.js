@@ -26,7 +26,7 @@ export function supportEvents({ world, notice, radio }) {
     allyCallout: radio.callout,
     allyTank: () => {
       notice(T.hud.events.allyTank, 'ally');
-      radio.say('allyTank');
+      radio.once('allyTank');
     },
     allyDrop: (ev) => {
       notice(T.hud.events.allyDrop(ev.n), 'ally');

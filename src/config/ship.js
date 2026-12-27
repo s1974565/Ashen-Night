@@ -23,7 +23,7 @@ export const SHIP = {
    * the eye can follow it (far away it hardly seems to move); trail: share of the way that glows behind it.
    */
   falls: {
-    shell: { flight: 1.35, bend: -0.12, hurry: 0.75, trail: 0.14 },
+    shell: { flight: 1.35, bend: 0.7, hurry: 0.75, trail: 0.14 },
     pod: { flight: 1.6, bend: -0.2, hurry: 0.6, trail: 0.2 },
     canister: { flight: 1.15, bend: -0.2, hurry: 0.6, trail: 0.14 },
   },
@@ -37,7 +37,7 @@ export const SHIP = {
    * at the slope `climb`: usual, and steepest to pass `clear` units over mountains. seen: from how many s before their run until how many after it; fade: s to come out of the haze and to go.
    */
   aircraft: {
-    radius: 1600, maxBank: 1.1, roll: 0.7, sweep: [0.7, 2.2], haste: 1.35, gather: 2, climb: [0.28, 0.8], pull: 1.6, clear: 100,
+    radius: 1600, maxBank: 1.1, roll: 0.7, sweep: [0.15, 3.1], haste: 1.35, gather: 2, climb: [0.28, 0.8], pull: 1.6, clear: 100,
     seen: { before: 4.5, after: 7 }, fade: 0.7,
   },
 
