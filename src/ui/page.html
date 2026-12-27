@@ -140,7 +140,7 @@ h2 { font-family: var(--serif); font-size: var(--fs-screen); font-weight: 600; l
 .card .name { font-size: var(--fs-item); font-weight: 600; color: var(--c); }
 .card .name .pill { margin-left: 6px; font-weight: 500; padding: 1px 7px; vertical-align: 1px; }
 .card .pill.role { border-color: color-mix(in srgb, currentColor 45%, transparent); color: inherit; opacity: .85; }
-.card .pill.job { color: var(--c); border-color: transparent; background: color-mix(in srgb, var(--c) 20%, transparent); }
+.card .pill.job { color: #b9c4ce; border-color: transparent; background: rgba(160,180,200,0.16); }
 .card .pill.new { color: #201406; border-color: transparent; background: var(--amber); }
 .card .name kbd { margin-left: 6px; font-weight: 500; font-size: var(--fs-small); color: var(--text); }
 .card .desc { color: var(--muted); font-size: var(--fs-text); }
@@ -155,8 +155,8 @@ h2 { font-family: var(--serif); font-size: var(--fs-screen); font-weight: 600; l
 .meter.wait, .meter.wide { grid-column: 1 / -1; }
 .meter.wait i { background: linear-gradient(90deg, #aab6c1 calc(var(--fill) * 100%), rgba(160,180,200,0.2) 0); }
 .meter b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
-.job-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--c); font-size: var(--fs-group); font-weight: 700; }
-.job-head::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--c), transparent); opacity: .35; }
+.job-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--text); font-size: var(--fs-group); font-weight: 700; }
+.job-head::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--text), transparent); opacity: .35; }
 .job-head:first-child { margin-top: 0; }
 .shop-head { margin-top: 44px; padding-top: 22px; border-top: 1px solid var(--line); }
 .shop-head h2 { font-size: var(--fs-part); }

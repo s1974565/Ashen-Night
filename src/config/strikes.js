@@ -20,14 +20,8 @@
 //   rounds cover the whole area by themselves, within count × interval s.
 import { T, worded } from '../text/index.js';
 
-/** What a strike is for. The colour is that of its heading and its pill. */
-export const JOBS = worded({
-  sweep: { color: '#ffd05a' },
-  hold: { color: '#ff9a3c' },
-  hunt: { color: '#c8a4ff' },
-  control: { color: '#5cb4ff' },
-  support: { color: '#8cf59a' },
-}, () => T.jobs);
+/** What a strike is for, in the order of the headings. Without a colour: on a card that is always the strike's own (STRIKE_COLORS). */
+export const JOBS = worded({ sweep: {}, hold: {}, hunt: {}, control: {}, support: {} }, () => T.jobs);
 
 /**
  * The colour of each strike: of its beacon, its mark on the ground, what falls, flies and shines for it, and its place in the HUD. The hue says
@@ -69,8 +63,8 @@ export const STRIKES = worded({
   // ---- hold: a place that stays shut for a long time
   napalm: {
     job: 'hold', color: STRIKE_COLORS.napalm, code: ['D', 'L', 'U', 'D'],
-    cooldown: 95, delay: 1.5, kind: 'fire', count: 16, spread: 245, interval: 0.08, stray: 0.5,
-    damage: 180, ap: 4, splash: 105, friendlyFrac: 0.03, radius: 350, life: 36, dps: 60, wreck: 0.2, // burns trees, hay and fences down
+    cooldown: 95, delay: 1.5, kind: 'fire', count: 28, spread: 355, interval: 0.08, stray: 0.5,
+    damage: 180, ap: 4, splash: 105, friendlyFrac: 0.03, radius: 460, life: 26, dps: 50, wreck: 0.33, // burns trees, hay and fences down
     unlocked: false, cost: 65,
   },
   sentry: {

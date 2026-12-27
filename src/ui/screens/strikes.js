@@ -42,7 +42,7 @@ function metersOf(def) {
   ];
 }
 
-const jobPill = ({ job }) => h('span', { class: 'pill job', style: `--c:${JOBS[job].color}` }, JOBS[job].name);
+const jobPill = ({ job }) => pill(JOBS[job].name, 'job');
 
 /** Card of a strike at an upgrade level; how: {tags (after its name: its job, unless a heading has said it), plus what else card() takes}. */
 export function strikeCard(id, { level = 0, tags = [jobPill(STRIKES[id])], ...how } = {}) {
@@ -77,7 +77,7 @@ export function strikePicker(click, ids, selected, levels, onChange) {
     const level = levels[id] || 0, tags = [STRIKES[id].story && pill(T.screens.cards.story), level > 0 && levelPill(level)];
     return strikeCard(id, { level, cls: on ? 'sel' : '', tags, ...pickable(id, on, toggle(id)) });
   };
-  const groups = Object.entries(JOBS).map(([job, look]) => ({ ...look, ids: ids.filter((id) => STRIKES[id].job === job) }))
+  const groups = Object.entries(JOBS).map(([job, { name }]) => ({ name, ids: ids.filter((id) => STRIKES[id].job === job) }))
     .filter((group) => group.ids.length);
-  return [...groups.flatMap(({ name, color, ids: own }) => [h('div', { class: 'job-head', style: `--c:${color}` }, name), ...own.map(pick)]), recallCard()];
+  return [...groups.flatMap(({ name, ids: own }) => [h('div', { class: 'job-head' }, name), ...own.map(pick)]), recallCard()];
 }

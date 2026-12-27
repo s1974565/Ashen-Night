@@ -595,7 +595,7 @@ export const FX = {
     lance: { radius: 0.3, sparksPerSec: 70, light: 0.9, intensity: 0.9, core: 1.1, boil: 30 },
     fire: {
       // of the whole sea of fire; flare: how much more a fire burns as it catches, for so many s
-      flamesPerSec: 300, flare: { more: 3, time: 0.9 }, color: '#ffa88a', stretch: 1, glowColor: '#ff5a34', glowAlpha: 1.1, light: 0.8, lightReach: 2.4, lightHeight: 60, size: [26, 54],
+      flamesPerSec: 520, flare: { more: 3, time: 0.9 }, color: '#ffa88a', stretch: 1, glowColor: '#ff5a34', glowAlpha: 1.1, light: 0.8, lightReach: 2.4, lightHeight: 60, size: [26, 54],
       rise: [30, 80], life: [0.7, 1.3],
       sparkShare: 0.2, smokePerSec: 0.45, smokeSize: [80, 110], smokeLife: [3.5, 5], smokeRise: 45 },
     stasis: { alpha: 0.22 },
