@@ -127,8 +127,7 @@ export function* buildStrikes(fx) {
     const px = lerp(ax, x, out), py = lerp(ay, y, down), pz = lerp(az, z, out), at = { x: px, y: py, z: pz };
     streaks.add(lerp(ax, x, was), lerp(ay, y, before), lerp(az, z, was), px, py, pz, fromShip.wide(B.width, at, B.least), c, B.gain, 0.1);
     if (left <= 0) return;
-    streaks.glow(px, py, pz, B.head, c, B.gain);
-    streaks.glow(px, py, pz, B.head * 0.35, C.white, B.gain);
+    streaks.glow(px, py, pz, fromShip.wide(B.head, at, B.least * 2), c, B.gain);
   }
 
   /** The canister a strike sends ahead, or the thin beam that finds its spot. */

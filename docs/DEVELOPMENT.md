@@ -52,6 +52,7 @@ Every number of the game is in `src/config/`. Change it and build again.
 | The building of night 2: its health, barricades and guns | `game.js`, `emplacements.js`, `maps.js` | `STRUCTURES`, `STRONGPOINT`, `OBSTACLE_TUNING.wall.styles.barricade` |
 | Prices and rewards | `economy.js`, `missions.js`, `enemies.js`, `sides.js` | `UPGRADES`, `KILL_PAY`, `cost`, `reward`, `salvage` |
 | Colours, light, effects, sound | `visuals.js`, `render.js`, `fx.js`, `audio.js` | |
+| Colours of the strikes | `STRIKE_COLORS` in `strikes.js` | the hue says what a strike does; look at them with `node test/dev-strikes.mjs` |
 
 Good to know:
 

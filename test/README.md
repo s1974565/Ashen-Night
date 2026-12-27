@@ -21,6 +21,10 @@ Run everything from the root of the repository, after `npm install`. Pictures an
 
 `TUNE='{"WEAPONS.gatling.damage":25}'` tries other numbers in the first two without editing the config.
 
+## A page to look at the strikes
+
+`node test/dev-strikes.mjs` builds `out/strikes/index.html`, one file to open in any browser: the game's own simulation and renderer, a button for every strike, slow motion, pause, and night, snow and day. `pages/strikes/palettes.js` holds colours to show beside those of the config.
+
 ## Tools that open a browser
 
 They need Playwright and Chromium, which are not dependencies of this project: install them yourself, and set `PLAYWRIGHT` (path of its `index.mjs`) and `CHROME` (path of the browser) if they are not found. `VIEW=480x270` makes the window smaller and the run faster.

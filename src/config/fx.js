@@ -103,9 +103,9 @@ export const FX = {
     // this × its radius is dimmed in proportion, down to `floor`.
     crowd: { settle: 0.8, flash: 0.45, count: 0.22, smoke: 0.7, reach: 4, near: 3.2, floor: 0.3 },
     fireColor: '#ffffff', sparkColor: '#ffd49a', emberColor: '#ff8a3a', flashColor: '#fff4e0', ringColor: '#c8b49a',
-    // how much of its strike's colour (STRIKES[id].color) a called-in blast takes on: in its flash and light, sparks and embers; fire and
-    // smoke stay as they are
-    tint: { flash: 0.75, light: 0.5, spark: 1, ember: 1 },
+    // how much of its strike's colour (STRIKES[id].color) a called-in blast takes on: a hint in its flash, light and sparks; fire, embers and
+    // smoke stay as they are, whoever called it
+    tint: { flash: 0.2, light: 0.1, spark: 0.25, ember: 0 },
     light: { color: '#ff9a50', intensity: 1, distance: 2.8, life: 0.32 }, // level (≈ illuminance/4 at a quarter of distance); distance × radius
     /**
      * Per-source overrides: scale (visual radius ×), fire/column/smoke/dust/sparks/debris (count ×, 0: none), glow (flash and light ×), pops (it goes off as several small ones),
@@ -120,7 +120,7 @@ export const FX = {
       railgun: { scale: 2.7, sparks: 2, debris: 2 },
       airstrike: { scale: 1.9, column: 2, sparks: 1.6, debris: 1.6, ejecta: 1.6, smoke: 0.8 }, // the heaviest there is: a wall of fire and earth
       // every round goes off as `pops.n` bomblets (n, reach: from the spot it is aimed at, gap: s between them, size: × its radius), all of a pass at once
-      cluster: { crowd: 0.35, pops: { n: 3, reach: 62, gap: 0.03, size: 0.68 }, fire: 0.9, column: 0, sparks: 1.1, smoke: 0.12, dust: 0.5, ejecta: 0.6, debris: 0.3, haze: 0.05, thin: 0.6, linger: 0.35 },
+      cluster: { crowd: 0.35, glow: 0.25, pops: { n: 3, reach: 62, gap: 0.03, size: 0.68 }, fire: 0.9, column: 0, sparks: 1.1, smoke: 0.12, dust: 0.5, ejecta: 0.6, debris: 0.3, haze: 0.05, thin: 0.6, linger: 0.35 },
       // a canister of fuel: hardly a bang, but a ball of fire that rolls out and up, black smoke on top
       napalm: { scale: 1.5, glow: 1.2, fire: 2.2, column: 1.5, sparks: 1.3, smoke: 0.4, dust: 0.4, ejecta: 0.3, debris: 0.3, haze: 0.1, thin: 0.8, linger: 0.7, fireColor: '#ffc9a0', smokeColor: '#262220' },
       // several a second, or a dozen at once: a shell that cracks into splinters, not a bomb: no ball of fire as the rockets have, gone in a moment
@@ -576,9 +576,9 @@ export const FX = {
     // light [level, reach, life]; bomblet: its streak (trail: s of its way that glow behind it, least: thinnest half width in radians), throw: how hard it is flung
     // outward at first, drop: how late it falls (1 evenly); wave: what a whole pass strikes with: the ring over its area (life, gain), light [level, height, reach, life]
     split: {
-      open: { flash: [170, 2.2, 0.14], ring: [170, 0.32], sparks: [34, 900, 0.4, 2], smoke: [3, 50, 1.6], light: [0.8, 1000, 0.2] },
-      bomblet: { width: 3.6, head: 17, gain: 2, trail: 0.1, throw: 1.7, drop: 1.35, least: 0.0022 },
-      wave: { life: 0.45, gain: 1.6, light: [0.9, 160, 2, 0.35] },
+      open: { flash: [170, 2.2, 0.14], ring: [170, 0.32], sparks: [34, 900, 0.4, 2], smoke: [3, 50, 1.6], light: [0.4, 800, 0.16] },
+      bomblet: { width: 1.1, head: 3.5, gain: 0.9, trail: 0.08, throw: 1.7, drop: 1.35, least: 0.001 },
+      wave: { life: 0.45, gain: 0.8, light: [0.35, 160, 1.6, 0.25] },
     },
     // Flying escorts between the ship and the player: the light under them and the way of `seconds` behind it, dark within `fade` s of
     // their slot
@@ -595,7 +595,7 @@ export const FX = {
     lance: { radius: 0.3, sparksPerSec: 70, light: 0.9, intensity: 0.9, core: 1.1, boil: 30 },
     fire: {
       // of the whole sea of fire; flare: how much more a fire burns as it catches, for so many s
-      flamesPerSec: 300, flare: { more: 3, time: 0.9 }, color: '#ffa28e', stretch: 1, glowColor: '#ff6250', glowAlpha: 1.1, light: 0.8, lightReach: 2.4, lightHeight: 60, size: [26, 54],
+      flamesPerSec: 300, flare: { more: 3, time: 0.9 }, color: '#ffa88a', stretch: 1, glowColor: '#ff5a34', glowAlpha: 1.1, light: 0.8, lightReach: 2.4, lightHeight: 60, size: [26, 54],
       rise: [30, 80], life: [0.7, 1.3],
       sparkShare: 0.2, smokePerSec: 0.45, smokeSize: [80, 110], smokeLife: [3.5, 5], smokeRise: 45 },
     stasis: { alpha: 0.22 },

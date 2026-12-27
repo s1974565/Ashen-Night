@@ -2,7 +2,7 @@
 import { T, worded } from '../text/index.js';
 
 export const GAME = {
-  version: '0.19.2',
+  version: '0.19.3',
   saveKey: 'ashen-night-save-v2',
   fixedDt: 1 / 60, // simulation step (s)
   maxStepsPerFrame: 5,

@@ -5,8 +5,7 @@
 // everything out within seconds and is a long time coming back. In the time that a burst takes to return, a steady one should have done as much.
 // Each strike has one job (JOBS) and something it is plainly bad at, so that every slot of a loadout is a different answer:
 // role: its job in a word or two, desc: what it does, weak: what it is no good for, only where that decides the pick (cards draw the rest as pips).
-// color: a strike's own, in the air (shells, bombs, tracers, trails, beams), in its flashes and sparks, on the ground and in the HUD. Told apart
-// at a glance and never the swarm's red or orange-red; saturated, because the film-like tone mapping pales whatever glows.
+// color: from STRIKE_COLORS below.
 // Salvo kinds (barrage, carpet, strafe, airstrike, fire; planned in sim/salvo.js) drop `count` impacts, one every `interval` s. Two sorts:
 // - All that falls from the ship covers the circle `spread` around the beacon.
 // - What aircraft fly in to deliver (`jet`) runs from the beacon ahead along the throw, `length` far. jet: { lead: from how far before the beacon
@@ -30,86 +29,104 @@ export const JOBS = worded({
   support: { color: '#8cf59a' },
 }, () => T.jobs);
 
+/**
+ * The colour of each strike: of its beacon, its mark on the ground, what falls, flies and shines for it, and its place in the HUD. The hue says
+ * what it does, the shade which one it is; a new strike takes a shade within its group. Fire, smoke and blasts look like themselves whatever
+ * called them (FX.explosion.tint). Saturated and not too light, because the film-like tone mapping pales whatever glows.
+ * The orange-red of the swarm's lights stays theirs. Napalm alone is red: deeper than their danger marks, and drawn as a dashed line with
+ * posts where those are filled and striped.
+ */
+export const STRIKE_COLORS = {
+  // shells, bombs and rounds: yellow to orange, and red for the sea of fire
+  strafe: '#ebdd04', cluster: '#a2da01', airstrike: '#ebb806', barrage: '#f29a05', napalm: '#dc0a16',
+  // beams and precision shots: white to pale violet
+  railgun: '#cfbbef', sunlance: '#ece5cc',
+  // what stuns, slows or weakens: violet-blue to orchid
+  emp: '#3436f9', stasis: '#7857f7', resonance: '#aa44e7',
+  // what lands on our side: the sky blue of the allies, supplies leaning to green
+  sentry: '#78e1ca', rocketSentry: '#2696f4', shield: '#50bdf1', squad: '#69a9f2', wing: '#10d6f0', mechdrop: '#a6e1ed', resupply: '#37ee8c',
+};
+
 export const STRIKES = worded({
   // ---- sweep: many small machines at once; the wider, the longer the wait
   strafe: {
-    job: 'sweep', color: '#ffe81a', code: ['R', 'R', 'D'],
+    job: 'sweep', color: STRIKE_COLORS.strafe, code: ['R', 'R', 'D'],
     cooldown: 30, delay: 3, kind: 'strafe', count: 24, passes: { n: 3, gap: 0.55 }, length: 1100, width: 280, interval: 0.041, stray: 0.8,
     // ap: light shells only (levels 0 and 1), which a run clears on any difficulty; off all others it bounces
     damage: 110, ap: 2, splash: 100, friendlyFrac: 0.05, jet: { lead: 900, past: 450, craft: 'fighter' }, unlocked: true,
   },
   cluster: {
-    job: 'sweep', color: '#5cff1f', code: ['D', 'R', 'R', 'U'],
+    job: 'sweep', color: STRIKE_COLORS.cluster, code: ['D', 'R', 'R', 'U'],
     cooldown: 48, delay: 1.8, kind: 'carpet', count: 26, passes: { n: 4, gap: 1.05 }, spread: 470, interval: 0.012, stray: 0.5,
     split: { n: 4, gap: 0.01, fall: 0.24, height: 520, clear: 200 },
     damage: 100, ap: 3, splash: 125, friendlyFrac: 0.03, unlocked: false, cost: 45,
   },
   barrage: {
-    job: 'sweep', color: '#ff9d00', code: ['D', 'U', 'R', 'D'],
+    job: 'sweep', color: STRIKE_COLORS.barrage, code: ['D', 'U', 'R', 'D'],
     cooldown: 105, delay: 2.5, kind: 'barrage', count: 138, spread: 600, interval: 0.13,
     damage: 240, ap: 5, splash: 125, friendlyFrac: 0.06, unlocked: true,
   },
   // ---- hold: a place that stays shut for a long time
   napalm: {
-    job: 'hold', color: '#ff7d66', code: ['D', 'L', 'U', 'D'],
+    job: 'hold', color: STRIKE_COLORS.napalm, code: ['D', 'L', 'U', 'D'],
     cooldown: 95, delay: 1.5, kind: 'fire', count: 16, spread: 245, interval: 0.08, stray: 0.5,
     damage: 180, ap: 4, splash: 105, friendlyFrac: 0.03, radius: 350, life: 36, dps: 60, wreck: 0.2, // burns trees, hay and fences down
     unlocked: false, cost: 65,
   },
   sentry: {
-    job: 'hold', color: '#8ff5c0', code: ['D', 'U', 'R', 'R'],
+    job: 'hold', color: STRIKE_COLORS.sentry, code: ['D', 'U', 'R', 'R'],
     cooldown: 70, delay: 2.0, kind: 'sentry', gun: 'gun', ammo: 2700, hp: 6000, rate: 36, damage: 13, pierce: 0, ap: 3, range: 660,
     dropDamage: 250, dropRadius: 90, unlocked: true,
   },
   shield: {
-    job: 'hold', color: '#66ccff', code: ['D', 'U', 'U', 'D'],
+    job: 'hold', color: STRIKE_COLORS.shield, code: ['D', 'U', 'U', 'D'],
     cooldown: 80, delay: 0.8, kind: 'shield', radius: 240, life: 60, guard: 0.5, // share of any hit that still reaches a machine inside
     unlocked: false, cost: 40,
   },
   // ---- hunt: few targets, thick armour
   airstrike: {
-    job: 'hunt', color: '#a640ff', code: ['U', 'R', 'D', 'D'],
+    job: 'hunt', color: STRIKE_COLORS.airstrike, code: ['U', 'R', 'D', 'D'],
     cooldown: 65, delay: 3.4, kind: 'airstrike', count: 7, rows: { n: 2, gap: 150, lag: 0.06 }, length: 900, interval: 0.17, stray: 0.2,
     damage: 1400, ap: 7, splash: 190, friendlyFrac: 0.08, jet: { lead: 1000, past: 450, craft: 'bomber' }, unlocked: false, cost: 60,
   },
   railgun: {
-    job: 'hunt', color: '#cff6ff', code: ['R', 'U', 'D', 'D', 'R'],
+    job: 'hunt', color: STRIKE_COLORS.railgun, code: ['R', 'U', 'D', 'D', 'R'],
     cooldown: 60, delay: 1.4, kind: 'rail', shots: 3, gap: 0.5, radius: 70, seek: 450, damage: 2600, ap: 8, // damage: of each shot
     unlocked: false, cost: 70,
   },
   rocketSentry: {
-    job: 'hunt', color: '#9db0ff', code: ['D', 'U', 'R', 'L'],
+    job: 'hunt', color: STRIKE_COLORS.rocketSentry, code: ['D', 'U', 'R', 'L'],
     cooldown: 85, delay: 2.2, kind: 'sentry', gun: 'rocket', ammo: 100, hp: 4500, rate: 1.4, damage: 280, splash: 80, ap: 5, prefers: 3,
     source: 'rocketSentry', rocketSpeed: 800, range: 1050, dropDamage: 250, dropRadius: 90, unlocked: false, cost: 55,
   },
   sunlance: {
-    job: 'hunt', color: '#ffe9a8', code: ['D', 'D', 'U', 'L', 'R'],
+    job: 'hunt', color: STRIKE_COLORS.sunlance, code: ['D', 'D', 'U', 'L', 'R'],
     cooldown: 115, delay: 2.6, kind: 'lance', life: 14, radius: 90, dps: 650, ap: 7, follow: 220, wreck: 1, // carves through buildings
     unlocked: false, story: true,
   },
   // ---- control: hardly a scratch, but the swarm stops, slows or opens up, long enough to be worth more than a bombardment on the same ground.
   // A boss is held for `bossHold` s and slowed to `bossSlow` × its speed only, so that nothing pins it down for good
   emp: {
-    job: 'control', color: '#2673ff', code: ['U', 'R', 'L', 'D'],
+    job: 'control', color: STRIKE_COLORS.emp, code: ['U', 'R', 'L', 'D'],
     cooldown: 40, delay: 0.6, kind: 'emp', radius: 540, life: 15, bossHold: 4, damage: 60, ap: 6,
     unlocked: false, cost: 40,
   },
   stasis: {
-    job: 'control', color: '#00e0c6', code: ['L', 'R', 'U', 'D'],
+    job: 'control', color: STRIKE_COLORS.stasis, code: ['L', 'R', 'U', 'D'],
     cooldown: 75, delay: 1.0, kind: 'field', radius: 520, life: 60, slow: 0.15, bossSlow: 0.55, unlocked: false, cost: 45,
   },
   resonance: {
-    job: 'control', color: '#ff66e0', code: ['U', 'U', 'D', 'U'],
+    job: 'control', color: STRIKE_COLORS.resonance, code: ['U', 'U', 'D', 'U'],
     cooldown: 90, delay: 0.8, kind: 'resonance', radius: 520, life: 35, slow: 0.45, bossSlow: 0.65, unlocked: false, story: true,
   },
   // ---- support
   resupply: {
-    job: 'support', color: '#a6ffb8', code: ['D', 'D', 'U', 'R'],
+    job: 'support', color: STRIKE_COLORS.resupply, code: ['D', 'D', 'U', 'R'],
     cooldown: 90, delay: 1.8, kind: 'resupply', radius: 210, life: 50,
     dropDamage: 250, dropRadius: 90, unlocked: true,
   },
   squad: {
-    job: 'support', color: '#7ab8ff', code: ['U', 'L', 'D', 'R'],
+    job: 'support', color: STRIKE_COLORS.squad, code: ['U', 'L', 'D', 'R'],
     cooldown: 120, delay: 2.2, kind: 'squad', force: { trooper: 16, launcher: 4, walker: 2 },
     // pods land podGap s apart, podSpread around the beacon;
     // machines step out onto a ring
@@ -117,11 +134,11 @@ export const STRIKES = worded({
     dropDamage: 250, dropRadius: 90, unlocked: true,
   },
   wing: {
-    job: 'support', color: '#46e6ff', code: ['U', 'R', 'U', 'L'],
+    job: 'support', color: STRIKE_COLORS.wing, code: ['U', 'R', 'U', 'L'],
     cooldown: 60, delay: 0.6, kind: 'wing', craft: 6, life: 20, range: 560, rate: 14, damage: 20, ap: 1, pierce: 1, unlocked: false, cost: 45,
   },
   mechdrop: {
-    job: 'support', color: '#ffe066', code: ['D', 'U', 'L', 'D', 'U'],
+    job: 'support', color: STRIKE_COLORS.mechdrop, code: ['D', 'U', 'L', 'D', 'U'],
     cooldown: 0, delay: 2.6, kind: 'mechdrop', dropDamage: 600, dropRadius: 110, unlocked: true, special: true,
   },
 }, () => T.strikes);
