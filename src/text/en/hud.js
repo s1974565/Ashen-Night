@@ -33,8 +33,11 @@ export default {
     mode: { mech: 'Mech armor', pilot: 'Pilot', dropping: 'Mech dropping in' },
     recall: 'Mech recall', dropping: 'Dropping', ready: 'Ready', callMech: 'Call your mech',
     served: 'Resupplying', overcharge: (s) => `Overcharge ${s} s`, reinforce: 'Reinf.', respawn: (s) => `Drop in ${s} s`,
-    dash: 'Dash', rockets: 'Rockets', rocketKey: 'RMB', reload: 'Loading',
+    dash: 'Dash', rockets: 'Rockets', rocketKey: 'RMB',
   },
+
+  /** Beside the crosshair: the main gun and the rockets, under the lines that show how far they are loaded. */
+  loads: { gun: 'Main gun', rockets: 'Rockets' },
 
   support: {
     ammo: (percent) => `Ammo ${percent}%`, armor: (percent) => ` · Armor ${percent}%`,

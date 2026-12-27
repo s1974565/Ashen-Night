@@ -403,7 +403,7 @@ body.perf-on .hud-obj { margin-top: 168px; }
 .hud-critical b { display: block; font-size: 25px; line-height: 1.25; font-weight: 700; letter-spacing: calc(0.22em * var(--track)); margin-right: calc(-0.22em * var(--track)); color: #ff6a5c; }
 .hud-critical span { font-size: 13.5px; font-weight: 600; color: #ffe3de; }
 
-/* crosshair: hairline reticle, rocket recharge arc, hit / weak-point / kill feedback */
+/* crosshair: hairline reticle, hit / weak-point / kill feedback */
 .hud-xhair { position: absolute; left: 50%; top: 50%; width: 0; height: 0; --c: var(--ink); }
 .hud-xhair i { position: absolute; display: block; }
 .hud-xhair .dot { width: 2px; height: 2px; left: -1px; top: -1px; background: var(--c); box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
@@ -416,18 +416,6 @@ body.perf-on .hud-obj { margin-top: 168px; }
 .hud-xhair.pilot .t.n { top: -14px; } .hud-xhair.pilot .t.s { top: 7px; } .hud-xhair.pilot .t.e { left: 7px; } .hud-xhair.pilot .t.w { left: -14px; }
 .hud-xhair.armed .ring { width: 56px; height: 56px; left: -28px; top: -28px; border: 1px dashed var(--c); animation: spin 6s linear infinite; }
 .hud-xhair.armed.far .ring { border-color: rgba(200,200,200,0.5); }
-.hud-xhair .gauge { position: absolute; left: -35px; top: -35px; pointer-events: none; }
-.hud-xhair .gauge svg { display: block; overflow: visible; }
-.hud-xhair .gauge path { fill: none; stroke-width: 2; stroke-linecap: butt; opacity: 0; transition: opacity .35s; }
-.hud-xhair .gauge .trk { stroke: rgba(219,228,231,0.13); }
-.hud-xhair .gauge .fill { stroke: rgba(140,198,220,0.7); stroke-dasharray: 0 100; }
-.hud-xhair.rk-on .gauge.rk path, .hud-xhair.mag-on .gauge.mag path { opacity: 1; transition: opacity .08s; }
-.hud-xhair .gauge.mag path { stroke-width: 3; }
-.hud-xhair .gauge.mag .fill { stroke: rgba(255,214,150,0.95); }
-.hud-xhair.loads .gauge.mag .fill { stroke: rgba(255,214,150,0.5); }
-.hud-xhair .mag-lbl { position: absolute; right: 40px; top: -8px; font-size: 12px; font-weight: 600; color: rgba(255,214,150,0.95); white-space: nowrap;
-  text-shadow: 0 0 3px #000; opacity: 0; }
-.hud-xhair.loads .mag-lbl { opacity: 1; }
 .hud-xhair .hitm { left: -12px; top: -12px; width: 24px; height: 24px; opacity: 0; transition: opacity .1s; --m: var(--ink); }
 .hud-xhair .hitm::before, .hud-xhair .hitm::after { content: ''; position: absolute; left: 11.25px; top: -2px; width: 1.5px; height: 28px; background:
   linear-gradient(var(--m) 0 26%, transparent 26% 74%, var(--m) 74%); transform: rotate(45deg); filter: drop-shadow(0 0 1px rgba(0,0,0,.9)); }
@@ -447,7 +435,7 @@ body.perf-on .hud-obj { margin-top: 168px; }
 .hud-xhair .streak { position: absolute; left: 24px; top: -24px; font: 600 12px var(--mono); color: var(--ink); letter-spacing: 0.04em;
   transition: opacity .4s; }
 .hud-xhair .streak.fade { opacity: 0; }
-.arm-lbl { position: absolute; top: 40px; left: 0; transform: translateX(-50%); white-space: nowrap; color: var(--c); font-size: 12px;
+.arm-lbl { position: absolute; top: 66px; left: 0; transform: translateX(-50%); white-space: nowrap; color: var(--c); font-size: 12px;
   font-weight: 600; letter-spacing: 0.04em; }
 .hud-xhair.far .arm-lbl { color: #c8c8c8; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -460,6 +448,22 @@ body.perf-on .hud-obj { margin-top: 168px; }
   filter: drop-shadow(0 0 3px rgba(200,30,20,0.6)); }
 .hud-arcs .arc.friendly { background: conic-gradient(from -20deg, rgba(226,186,92,0.9) 0 40deg, transparent 40deg);
   filter: drop-shadow(0 0 3px rgba(200,160,60,0.5)); }
+
+/* main gun and rockets, a fine line each outside the damage ring (ui/hud/loads.js): amber while they load, green when they may fire, which
+   is clear at first and then faint */
+.hud-loads { --u: clamp(0.9px, 0.1vh, 1.4px); position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.load { --c: #63e88b; position: absolute; top: calc(-76 * var(--u)); width: calc(80 * var(--u)); height: calc(152 * var(--u)); opacity: 0; transition: opacity .6s; }
+.load.left { right: calc(116 * var(--u)); } .load.right { left: calc(116 * var(--u)); }
+.load.on { opacity: .28; }
+.load.loads { --c: #ffc65c; }
+.load.on:is(.loads, .fresh) { opacity: .85; transition: opacity .1s; }
+.load svg { display: block; width: 100%; height: 100%; }
+.load path { fill: none; }
+.load .case { stroke: rgba(6,9,12,0.35); stroke-width: 4.5; }
+.load .trk { stroke: rgba(219,228,231,0.25); stroke-width: 2.5; }
+.load .fill { stroke: var(--c); stroke-width: 2.5; }
+.load text { font-size: 11.5px; font-weight: 600; fill: var(--ink); stroke: rgba(6,9,12,0.45); stroke-width: 2; stroke-linejoin: round; paint-order: stroke; }
+.load.left text { text-anchor: end; }
 
 /* world markers and ground rings */
 .hud-markers .mk { position: absolute; left: 0; top: 0; --c: var(--obj); will-change: transform; }

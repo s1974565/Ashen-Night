@@ -208,8 +208,14 @@ const LIVE_STATES = {
     const a = w.allies[0];
     if (a) hud.handleEvent({ type: 'allyCallout', id: a.id, kind: 'contact', x: a.x, y: a.y });
   },
-  rounds(w) { Object.assign(w, { weapon: WEAPONS.autocannon }); Object.assign(w.player, { rounds: 5, reload: 0 }); },
-  loading(w) { Object.assign(w, { weapon: WEAPONS.autocannon }); Object.assign(w.player, { rounds: 0, reload: 0.7 }); },
+  /** The main gun in the middle of a burst; it and the rockets loading; both just loaded. */
+  rounds(w) { Object.assign(w, { weapon: WEAPONS.autocannon }); w.abilities.add('rockets'); Object.assign(w.player, { rounds: 5, reload: 0, rocketCd: 0 }); },
+  loading(w) { LIVE_STATES.rounds(w); Object.assign(w.player, { rounds: 0, reload: 0.7, rocketCd: 3.2 }); },
+  loaded(w, hud) {
+    LIVE_STATES.loading(w);
+    hud.update(w, { yaw: w.player.aim, pitch: 0 }, null);
+    Object.assign(w.player, { rounds: w.weapon.mag, reload: 0, rocketCd: 0 });
+  },
   side(w, hud, input) {
     const [x1, y1] = ahead(w, 420, 0.12), [x2, y2] = ahead(w, 900, 2.4);
     w.sides = [

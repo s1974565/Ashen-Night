@@ -221,16 +221,22 @@ export const HUD_COLORS = {
   sealed: '#a8705a', furnace: '#ffb04a', done: 'rgba(219,228,231,0.5)',
 };
 
-/** Crosshair feedback: hit / weak-point / kill marker timings, multi-kill count and the rocket recharge arc. */
+/** Crosshair feedback: hit / weak-point / kill marker timings and the multi-kill count. */
 export const RETICLE = {
   crit: 0.18, // s the weak-point marker stays
   flourish: 0.32, // s a kill ring takes to open and fade
   flourishScale: [0.7, 1.6],
   // kills less than `window` s apart count up; shown from `min`, at most every `step` s a new number, fades after `life`
   streak: { window: 1.6, min: 3, life: 1.3, step: 0.2 },
-  arc: { r: 31, span: 96 }, // gauge radius (px) and arc length (degrees) beside the crosshair
-  cellGap: 4, // between two rounds of the magazine's, % of its length
 };
+
+/**
+ * The lines beside the crosshair that show the main gun's magazine and the rockets (ui/hud/loads.js), in units of about a px that grow with
+ * the window (page.html .hud-loads --u). r: outside the ring of the damage arcs, 113 px at its rim; span: degrees, so short that they end
+ * over a strike's landing caption (.arm-lbl) and under the gauge of a place (hold.js); steps: of the filling; fresh: s the green stays
+ * clear; box: from, to and half the height of a line's picture; name: where its word begins, outward from under the lower end.
+ */
+export const LOAD_UI = { r: 140, span: 44, steps: 50, fresh: 1.1, box: { from: 116, to: 196, half: 76 }, name: { x: 123, y: 69 } };
 
 /** Turrets, the supply station and the machine squad: rows of the panel over the armour bar, heights of the world marks, line of a loss. */
 export const SUPPORT_UI = {

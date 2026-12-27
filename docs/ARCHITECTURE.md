@@ -240,6 +240,7 @@ player's click to drop.
 **HUD.** What the player is told to do is data too: `mainGoal(world)` and `sideGoals(world)` in `ui/hud/goals.js`, one table by `mission.objective`; `goalpanel.js` only draws it. What the HUD points at is one list per frame (`ui/hud/targets.js`: a source per kind of thing, looks in `TARGETS` of `config/ui.js`); markers,
 compass, radar and map only draw it. The sides the swarm comes from are a second one (`ui/hud/approaches.js`).
 A place that fills while the player stands in it has one gauge over the crosshair (`ui/hud/hold.js`), side objectives and the dropship alike.
+How far the main gun's magazine and the rockets are loaded is a fine line each beside it (`ui/hud/loads.js`): amber while loading, green when loaded.
 Endless CSS animations move only `opacity` and `transform`; `filter`, `box-shadow` and colours repaint the page every frame.
 Reading the size of an element between style writes forces a layout: `project()` uses the canvas size kept by `resize()`.
 

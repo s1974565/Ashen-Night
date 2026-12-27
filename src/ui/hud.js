@@ -13,6 +13,7 @@ import { createExtractPanel, createGroundRings } from './hud/extraction.js';
 import { createFrame } from './hud/frame.js';
 import { createHealth } from './hud/health.js';
 import { createHoldGauge } from './hud/hold.js';
+import { createLoads } from './hud/loads.js';
 import { createMarkers } from './hud/markers.js';
 import { createMissionPanel, createBossBar } from './hud/mission.js';
 import { createPicks } from './hud/picks.js';
@@ -39,7 +40,7 @@ function createWorldHud(world) {
   const banner = (text, kind) => bannerLine.show(text, kind, world.time);
   const mission = createMissionPanel(world, extract.prompt, () => banner(T.hud.events.newRecord, 'win')), boss = createBossBar();
   const radio = createRadio(world), tutorial = createTutorial(world), picks = createPicks();
-  const calls = createCallTray(), status = createStatus(banner), reticle = createReticle(), support = createSupport(), hold = createHoldGauge();
+  const calls = createCallTray(), status = createStatus(banner), reticle = createReticle(), loads = createLoads(), support = createSupport(), hold = createHoldGauge();
   status.el.prepend(support.el); // grows upward from the armour bar
 
   const markerLayer = h('div', { class: 'hud-markers' }), arcLayer = h('div', { class: 'hud-arcs' });
@@ -77,7 +78,7 @@ function createWorldHud(world) {
 
   return {
     els: [
-      frame.el, ...health.els, ringLayer, markerLayer, arcLayer, reticle.el, hold.el, mission.el,
+      frame.el, ...health.els, ringLayer, markerLayer, arcLayer, loads.el, reticle.el, hold.el, mission.el,
       h('div', { class: 'hud-top' }, compassCanvas, titan.el, extract.el, boss.el),
       radarPanel, bannerLine.el, title.el, h('div', { class: 'hud-low' }, radio.el, tutorial.el, picks.el), calls.el, status.el, health.call,
       h('div', { class: 'hud-pause' }, h('kbd', {}, 'Esc'), ` ${T.hud.pause}`), mapPanel],
@@ -100,6 +101,7 @@ function createWorldHud(world) {
       calls.update(world);
       aimThrow(world, input);
       reticle.update(world, now);
+      loads.update(world, now);
       updateObjectives();
       arcs.update(world, yaw, now);
       targets.update();
@@ -121,6 +123,7 @@ function createWorldHud(world) {
       health.update(world);
       hold.update(world);
       reticle.update(world, world.time);
+      loads.update(world, world.time);
     },
     handleEvent(ev) {
       if (!ev.town) radio.once(ev.type); // a town's guns speak for themselves

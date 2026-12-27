@@ -33,8 +33,11 @@ export default {
     mode: { mech: '기갑 장갑', pilot: '조종사', dropping: '증원 기갑 낙하 중' },
     recall: '기갑 재호출', dropping: '낙하 중', ready: '준비 완료', callMech: '기갑을 호출하세요',
     served: '보급 중', overcharge: (s) => `과충전 ${s}초`, reinforce: '증원', respawn: (s) => `증원 낙하까지 ${s}초`,
-    dash: '돌진', rockets: '로켓', rocketKey: '우클릭', reload: '장전 중',
+    dash: '돌진', rockets: '로켓', rocketKey: '우클릭',
   },
+
+  /** Beside the crosshair: the main gun and the rockets, under the lines that show how far they are loaded. */
+  loads: { gun: '주무기', rockets: '로켓' },
 
   support: {
     ammo: (percent) => `탄약 ${percent}%`, armor: (percent) => ` · 장갑 ${percent}%`,
