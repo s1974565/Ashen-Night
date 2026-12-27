@@ -1,6 +1,6 @@
 {
   "name": "ashen-night",
-  "version": "0.19.5",
+  "version": "0.19.6",
   "description": "A first-person mech shooter in the browser, built into one HTML file",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",

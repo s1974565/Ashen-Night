@@ -64,7 +64,7 @@ export const STRIKES = worded({
   napalm: {
     job: 'hold', color: STRIKE_COLORS.napalm, code: ['D', 'L', 'U', 'D'],
     cooldown: 95, delay: 1.5, kind: 'fire', count: 28, spread: 355, interval: 0.08, stray: 0.5,
-    damage: 180, ap: 4, splash: 105, friendlyFrac: 0.03, radius: 460, life: 26, dps: 50, wreck: 0.33, // burns trees, hay and fences down
+    damage: 180, ap: 4, splash: 105, friendlyFrac: 0.03, radius: 460, life: 25, dps: 40, wreck: 0.43, // burns trees, hay and fences down
     unlocked: false, cost: 65,
   },
   sentry: {
