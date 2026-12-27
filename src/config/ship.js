@@ -19,16 +19,16 @@ export const SHIP = {
 
   /**
    * How things come down. flight: seconds from the port to the ground (never longer than the strike's delay); bend: 0 comes straight,
-   * > 0 flies level first and then drops, < 0 drops first and then flies in; hurry: < 1 is fast at first and slower near the ground, where
+   * > 0 flies flatter first and then drops, as gravity has it (much of it, and a shell seems to climb the sky first: seen from the ground), < 0 drops first and then flies in, on its own thrusters; hurry: < 1 is fast at first and slower near the ground, where
    * the eye can follow it (far away it hardly seems to move); trail: share of the way that glows behind it.
    */
   falls: {
-    shell: { flight: 1.35, bend: 0.7, hurry: 0.75, trail: 0.14 },
+    shell: { flight: 1.35, bend: 0.06, hurry: 0.75, trail: 0.14 },
     pod: { flight: 1.6, bend: -0.2, hurry: 0.6, trail: 0.2 },
     canister: { flight: 1.15, bend: -0.2, hurry: 0.6, trail: 0.14 },
   },
   /** Which strikes send a canister ahead that opens where the area appears (by strike kind). */
-  canisters: ['fire', 'emp', 'field', 'shield'],
+  canisters: ['emp', 'field', 'shield'],
 
   /**
    * The strike aircraft, on patrol around the ship until they are called (core/flight.js). radius: the tightest turn they fly, banked by

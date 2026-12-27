@@ -1,8 +1,8 @@
 // Ally weapons: a beat to react on first sight, aimed bursts from a magazine, reload pauses (called out on the radio),
 // shots that lead their target and fly in 3D from the muzzle to its body, so they clear low cover and draw at the right height.
-import { ALLY_AI, ENEMIES, STRIKES } from '../../config/index.js';
+import { ALLY_AI, ENEMIES } from '../../config/index.js';
 import { angleDiff, clamp } from '../../core/math.js';
-import { spawnBullet } from '../combat.js';
+import { aimSpot, reachAt, spawnBullet } from '../combat.js';
 import { heightAt } from '../terrain.js';
 import { callout } from './callouts.js';
 import { nearestTo, targetZ } from './perceive.js';
@@ -17,6 +17,11 @@ export function startReload(world, a, def, announce) {
   if (announce) callout(world, a, 'reloading');
 }
 
+/** What the machine aims at on its target, a share of its height: the weak point in some of the bursts (ai.weak), the body in the others. */
+const markOf = ({ x, y, ai }) => aimSpot(ai.target, x, y, ai.weak);
+/** How high that is above the ground. */
+const markZ = (t, at) => (t.z || 0) + ENEMIES[t.type].height * at;
+
 /** Work out where to aim (ai.aimX, aimY, aimD and how far up, a.pitch): where the target will be when the shot gets there. */
 export function leadTarget(world, a, def) {
   const ai = a.ai, t = ai.target;
@@ -24,8 +29,8 @@ export function leadTarget(world, a, def) {
   ai.aimX = t.x + t.vx * flight;
   ai.aimY = t.y + t.vy * flight;
   ai.aimD = Math.hypot(ai.aimX - a.x, ai.aimY - a.y);
-  const rise = heightAt(world.map, ai.aimX, ai.aimY) + targetZ(t) - heightAt(world.map, a.x, a.y) - def.muzzleZ;
-  a.pitch = clamp(Math.atan2(rise, Math.max(ai.aimD - ENEMIES[t.type].radius, 1)), ...ALLY_AI.tilt);
+  const at = markOf(a), rise = heightAt(world.map, ai.aimX, ai.aimY) + markZ(t, at) - heightAt(world.map, a.x, a.y) - def.muzzleZ;
+  a.pitch = clamp(Math.atan2(rise, Math.max(ai.aimD - reachAt(t.type, at), 1)), ...ALLY_AI.tilt);
 }
 
 /** Advance the weapon one step (after leadTarget); `moving`: firing on the move (wider spread). */
@@ -47,6 +52,7 @@ export function updateWeapon(world, a, def, dt, moving) {
   if (ai.burstLeft <= 0) {
     if (ai.burstCd > 0) return;
     ai.burstLeft = ai.rng.int(def.burst[0], def.burst[1]);
+    ai.weak = ai.rng.chance(ALLY_AI.weakAim);
   }
   shoot(world, a, def, t, moving);
   ai.mag--;
@@ -56,19 +62,16 @@ export function updateWeapon(world, a, def, dt, moving) {
   else if (ai.burstLeft <= 0) ai.burstCd = ai.rng.range(def.burstGap[0], def.burstGap[1]);
 }
 
-/** What a gun made for the big ones (bossMult) does more to one: that shell turns none of it away (ENEMIES takes). */
-const againstBig = ({ bossMult }, { radius, takes }) => (bossMult && radius >= STRIKES.railgun.bigRadius ? bossMult / (takes?.ally ?? 1) : 1);
-
 function shoot(world, a, def, t, moving) {
   const map = world.map, ai = a.ai, d = Math.max(ai.aimD - a.radius, 1);
   const ang = a.aim + (ai.rng.next() - 0.5) * def.spread * (moving ? ALLY_AI.moveSpread : 1);
   const cx = Math.cos(ang), cy = Math.sin(ang);
   const mx = a.x + cx * a.radius, my = a.y + cy * a.radius;
-  const z = heightAt(map, a.x, a.y) + def.muzzleZ + Math.tan(a.pitch) * a.radius, tz = heightAt(map, ai.aimX, ai.aimY) + targetZ(t);
-  const rise = def.rocket ? d : Math.max(d - ENEMIES[t.type].radius, 1); // a round is at that height where it meets the body
+  const at = markOf(a), z = heightAt(map, a.x, a.y) + def.muzzleZ + Math.tan(a.pitch) * a.radius, tz = heightAt(map, ai.aimX, ai.aimY) + markZ(t, at);
+  const rise = def.rocket ? d : Math.max(d - reachAt(t.type, at), 1); // a round is at that height where it meets the body
   a.fireT = 0;
   const shot = {
-    x: mx, y: my, z, vz: ((tz - z) * def.bulletSpeed) / rise, vx: cx * def.bulletSpeed, vy: cy * def.bulletSpeed, damage: a.damage * againstBig(def, ENEMIES[t.type]), owner: 'ally',
+    x: mx, y: my, z, vz: ((tz - z) * def.bulletSpeed) / rise, vx: cx * def.bulletSpeed, vy: cy * def.bulletSpeed, damage: a.damage, owner: 'ally',
     ap: def.ap, radius: ALLY_AI.bulletRadius, life: Math.max(def.range, ai.aimD) / def.bulletSpeed, knock: def.knock, pierce: def.pierce, splash: def.splash, blast: def.blast, gun: def.blast && 'cannon',
   };
   if (def.rocket) {

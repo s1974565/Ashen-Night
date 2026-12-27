@@ -45,7 +45,7 @@ export function createWays({ cell, cols, rows, blocked, offset, exits }, settle)
   return function draw(field, k) {
     if (field.drawn[k] === field.stamp) return;
     field.drawn[k] = field.stamp;
-    const [ax, ay] = blocked[k] ? wayOut(field, k) : wayDown(field, k), l = Math.hypot(ax, ay);
+    const [ax, ay] = blocked[k] || field.shut?.has(k) ? wayOut(field, k) : wayDown(field, k), l = Math.hypot(ax, ay);
     field.vx[k] = l > 1e-9 ? ax / l : 0;
     field.vy[k] = l > 1e-9 ? ay / l : 0;
   };

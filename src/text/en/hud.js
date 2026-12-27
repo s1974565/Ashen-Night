@@ -114,7 +114,7 @@ export default {
     wave: (n) => `Wave ${n}`, waveBeaten: (n) => `Wave ${n} beaten`,
     coming: (name) => `${name} approaching`, comingMany: (name, n) => `${name} ×${n} approaching`, largePack: 'Large pack approaching',
     objectiveMet: 'Objective done', raid: (base) => `Pack leaving ${the(base)}`, allyDrop: (n) => `${n} mechs dropping in`, allyTank: 'Anti-armor tank on its way by carrier', baseDown: 'Enemy base destroyed',
-    lineBreak: (wall) => `Broke through ${the(wall)}`, shieldDown: 'Shield broken', coreBared: 'The core is exposed', surge: 'The swarm is growing',
+    lineBreak: (wall) => `Broke through ${the(wall)}`, gatesShut: (n) => `${n} gate${n === 1 ? '' : 's'} still shut`, gateOpen: (gate) => `${gate} open`, shieldDown: 'Shield broken', coreBared: 'The core is exposed', surge: 'The swarm is growing',
     dawnNear: 'Dawn is breaking', dawn: 'Dawn',
     wingUp: (name) => `${name} here`, wingLeave: (name) => `${name} leaving`,
     supplyEnd: (name) => `${name} ended`, truckSafe: 'Truck across', truckLost: 'Truck lost', reinforceGain: (n) => `Reinforcement +${n}`,

@@ -1,6 +1,7 @@
 // The breakthrough (MISSIONS.breach and the story's sixth night; sim/director/breach.js, sim/worldgen/stronghold.js): the three-line defence
 // turned round. The swarm holds three walls, the player starts in the south and breaks through one after another to the large base
-// behind them. Every gate is shut by a screen that two furnaces right behind it feed: put out both of one gate and its whole line gives way.
+// behind them. Every gate is shut by a screen that two furnaces right behind it feed: put out both and that gate opens, while the
+// others of its wall stay shut until theirs are out. One open gate is enough to go on.
 // Smaller bases stand before each wall and pour out raids without end until they are broken or their field is won; what else comes, by the
 // wall that stands, is `stages` in missions.js. The player's side gets fresh machines from orbit all the time.
 import { DEFENCE } from './defence.js';

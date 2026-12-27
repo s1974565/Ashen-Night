@@ -1,18 +1,20 @@
 // The breakthrough (config/breach.js): the swarm holds three walls, the player breaks through one after another to the large base behind them.
-// A gate of theirs (world.barriers) is shut by a screen its furnaces feed; with the last furnace of one gate the whole line gives way.
+// A gate of theirs (world.barriers) is shut by a screen its furnaces feed; with its last furnace
+// that gate opens, and it alone. The first of a wall to open breaks the line; the others hold until their own furnaces are out.
 // Shots, strikes and the swarm itself pass a screen, nobody else does (world.frontier, sim/sites.js).
 // The field before each wall has bases of its own, and what comes grows with every wall (the mission's `stages`); fresh machines for the
 // player's side drop at the rally point all the while and push on toward world.breach.aims by themselves (sim/squad/push.js).
 // world.breach: {lines [{name, y, gates, bases}], index (the line that stands; past the last: the base lies open), lull (s without anything
 // new after one fell, the next furnaces still covered; then they lie open and an assault answers), base (the large one, of world.bases),
 // assaultT, bigT, dropT (s to the next assault, group of big machines and drop), bigs (how many of these came), aims (what the push goes for)}.
-// Events: lineBreak {index, name, next, x, y, last}, allyDrop {x, y, n}, allyTank {x, y}, campUp {ids (of its barricades)}, barrierTouch {x, y}, and those of furnaces and bases.
+// Events: lineBreak {index, name, next, x, y, left (gates of it still shut), last}, gateOpen {name, x, y} (a further gate of a broken wall), allyDrop {x, y, n}, allyTank {x, y}, campUp {ids (of its barricades)}, barrierTouch {x, y}, and those of furnaces and bases.
 import { BREACH, ENEMIES, STRIKES, campAt } from '../../config/index.js';
 import { launchStrike, quicken } from '../calls.js';
 import { sendCarrier } from '../carriers.js';
 import { pushing } from '../squad/push.js';
 import { gainReinforcement } from '../perks.js';
 import { earn } from '../salvage.js';
+import { stillShut } from '../sites.js';
 import { addStation } from '../supply.js';
 import { raiseCamp, stowCamps } from '../terrain.js';
 import { spawnGroup } from './ambush.js';
@@ -125,10 +127,18 @@ function aims(world) {
   return near.length ? near : wallOf(world)?.gates ?? [];
 }
 
-/** `gate` lies open and its whole line gives way: what guarded it dies (garrison.js), and whatever was on its way is thrown into confusion. */
+/** `gate` lies open: what guarded it dies (garrison.js). The first of the wall that stands breaks the line. */
+function openGate(world, gate) {
+  Object.assign(gate, { dead: true, hp: 0 });
+  if (stillStands(world, gate)) breakLine(world, gate);
+  else world.events.emit('gateOpen', { name: gate.name, x: gate.x, y: gate.y });
+}
+
+const stillStands = (world, gate) => gate.line === world.breach.index;
+
+/** The way through the wall is free at `gate`: the fight moves on, and whatever was on its way is thrown into confusion. */
 function breakLine(world, gate) {
   const b = world.breach, wall = wallOf(world), R = B.reward;
-  for (const g of wall.gates) Object.assign(g, { dead: true, hp: 0 });
   for (const base of wall.bases) base.raidT = Infinity; // the fight has moved on
   b.index++;
   b.lull = B.lull;
@@ -147,7 +157,8 @@ function breakLine(world, gate) {
   quicken(world, R.cooldownCut);
   earn(world, 'bases', R.salvage);
   b.assaultT = b.bigT = 0; // what answers it, as soon as the lull is over
-  world.events.emit('lineBreak', { index: b.index, name: wall.name, next: wallOf(world)?.name ?? b.base.name, x: gate.x, y: gate.y, last: !wallOf(world) });
+  world.events.emit('lineBreak', { index: b.index, name: wall.name, next: wallOf(world)?.name ?? b.base.name, x: gate.x, y: gate.y,
+    left: wall.gates.filter((g) => !g.dead).length, last: !wallOf(world) });
 }
 
 function tendGate(world, gate) {
@@ -161,9 +172,12 @@ function tendGate(world, gate) {
 function feelScreen(world, dt) {
   const b = world.breach, p = world.player;
   b.touchT = Math.max(0, b.touchT - dt);
-  if (b.touchT || world.frontier === null || p.y > world.frontier + p.radius + 1) return;
+  if (b.touchT) return;
+  const leansOn = (g) => stillShut(world, g) && Math.abs(p.y - g.y) <= g.radius + p.radius + 1 && Math.abs(p.x - g.x) < g.half + p.radius;
+  const atWall = world.frontier !== null && p.y <= world.frontier + p.radius + 1, gate = !atWall && world.barriers.find(leansOn);
+  if (!atWall && !gate) return;
   b.touchT = B.touch;
-  world.events.emit('barrierTouch', { x: p.x, y: world.frontier });
+  world.events.emit('barrierTouch', { x: p.x, y: atWall ? world.frontier : gate.y + gate.radius });
 }
 
 /** The assaults and the big machines of this stage, one group after another; no more than its `bosses` at once, the giant among them. */
@@ -200,7 +214,7 @@ function reinforce(world, dt) {
 }
 
 export function updateBreach(world, dt) {
-  const b = world.breach, wall = wallOf(world);
+  const b = world.breach;
   for (const g of world.barriers) g.flash = Math.max(0, g.flash - dt);
   b.aims = aims(world);
   feelScreen(world, dt);
@@ -209,8 +223,9 @@ export function updateBreach(world, dt) {
     b.lull = Math.max(0, b.lull - dt);
     if (!b.lull) unseal(world);
   } else if (!world.horde && !breachDone(world)) press(world, dt);
-  if (!wall) return;
-  for (const g of wall.gates) tendGate(world, g);
-  const open = wall.gates.find((g) => !burning(g));
-  if (open) breakLine(world, open);
+  for (const g of world.barriers) {
+    if (g.dead || g.sealed) continue;
+    tendGate(world, g);
+    if (!burning(g)) openGate(world, g);
+  }
 }

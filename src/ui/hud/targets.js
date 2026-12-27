@@ -6,6 +6,7 @@ import { angleDiff, angleTo, dist, dist2 } from '../../core/math.js';
 import { clock } from '../../core/text.js';
 import { callsUnderWay } from '../../sim/calls.js';
 import { bosses, burning, fieldBases, giantDueIn, isLeft } from '../../sim/director.js';
+import { stillShut } from '../../sim/sites.js';
 import { T } from '../../text/index.js';
 import { ammoText, callTime, hurtText } from './support.js';
 import { gathering, retreating, standOf, troubleOf, underAttack } from './gates.js';
@@ -185,7 +186,10 @@ const SOURCES = [
       if (trouble) t.color = HUD_COLORS[trouble > 1 ? 'danger' : 'low'];
     }
   },
-  /** The gates of the swarm's walls: bars on the radar, with their furnaces at the wall that stands; an arrow leads to the nearest one. */
+  /**
+   * The gates of the swarm's walls: bars on the radar, with their furnaces at the wall that stands; an arrow leads to the nearest one. Those still
+   * shut in a broken wall are no goal any more: only a bar, and their furnaces.
+   */
   function barriers(w, add) {
     const p = w.player;
     let nearest = null, best = Infinity;
@@ -199,8 +203,13 @@ const SOURCES = [
         t.far = t.marker = false;
         continue;
       }
-      const d = dist(p.x, p.y, g.x, g.y);
       t.name = g.name;
+      if (stillShut(w, g)) {
+        t.far = t.marker = false;
+        markFurnaces(p, g, add);
+        continue;
+      }
+      const d = dist(p.x, p.y, g.x, g.y);
       t.label = T.hud.marks.furnacesLeft(g.name, burning(g));
       if (d < best) { best = d; nearest = t; }
       markFurnaces(p, g, add);

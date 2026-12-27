@@ -131,7 +131,7 @@ export default {
     notes: {
       explosion: 'explosion', beacon: 'beacon', jet: 'Aircraft', rail: 'orbital shot', emp: 'EMP', field: 'field', collapse: 'building collapse',
       wave: 'enemy pack', assault: 'assault', bossArrive: 'boss arrives', summon: 'summoning', extractArrive: 'dropship lands', embark: 'boarding', eject: 'ejection',
-      truckLost: 'truck explodes', structureDown: 'building destroyed', lineFall: 'line falls', lineBreak: 'wall breaks', furnaceDown: 'furnace explodes', coreBared: 'base screen gone', shieldDown: 'base shield broken',
+      truckLost: 'truck explodes', structureDown: 'building destroyed', lineFall: 'line falls', lineBreak: 'wall breaks', gateOpen: 'gate opens', furnaceDown: 'furnace explodes', coreBared: 'base screen gone', shieldDown: 'base shield broken',
       lightning: 'lightning', picksOffer: 'upgrade choice', pack: 'enemy pack', raid: 'raid', baseAlert: 'base found', baseDown: 'base destroyed', dawn: 'dawn',
       titanWarn: 'Massif announced', volley: 'Massif strike', giantHurt: 'Massif hull plate destroyed',
     },

@@ -7,6 +7,7 @@ import { heldAtShield } from '../shields.js';
 import { heldAtFrontier } from '../sites.js';
 import { overlapsObstacle, resolveObstacles } from '../terrain.js';
 import { giantPush } from './giants.js';
+import { wayThrough } from './push.js';
 
 const T = ALLY_AI.steer, L = T.lane, LANE_SLOPE = Math.tan(L.half);
 const DESIRED = [0, 0];
@@ -33,7 +34,7 @@ function feel(map, a, ux, uy, speed, out) {
 /** Soft pushes (scaled to speed): personal space from other allies, the mech now and where it is about to be, its fire lane. */
 function avoidance(world, a, speed, out) {
   let px = 0, py = 0;
-  const gap = a.ai.engaged ? T.engaged : T.personal;
+  const gap = a.state === 'fight' ? T.engaged : T.personal; // a machine that is pushed back or runs for safety takes the room there is
   for (const o of world.allies) {
     if (o === a || o.dead) continue;
     const rr = a.radius + o.radius + gap, dx = a.x - o.x, dy = a.y - o.y, d2 = dx * dx + dy * dy;
@@ -87,9 +88,10 @@ export function steer(world, a, def, gx, gy, maxSpeed, dt) {
   if (d > T.arrive) {
     let ux = dx / d, uy = dy / d;
     // a defender on a long way that is stuck for the second time lets the flow field lead it out of the corner
-    const lost = a.mode !== 'follow' && ai.detourT > 0 && ai.stuckN > 1 && d > ALLY_AI.hold.leash;
-    if (!ai.round && (ai.useNav || lost)) {
-      const n = (ai.way ?? world.nav).dir(a.x, a.y); // a company's own way, or the one to the player
+    const lost = a.mode !== 'follow' && ai.detourT > 0 && ai.stuckN > 1 && d > ALLY_AI.leash;
+    const through = wayThrough(world, a, gy);
+    if (!ai.round && (through || ai.useNav || lost)) {
+      const n = (through ?? ai.way ?? world.nav).dir(a.x, a.y); // a company's own way, or the one to the player
       if (n[0] || n[1]) { ux = n[0]; uy = n[1]; }
     }
     if (ai.detourT > 0 && !lost) { // sidestep the jam: a quarter turn toward the current side

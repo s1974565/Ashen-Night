@@ -29,20 +29,29 @@ export function nearestSite(world, x, y) {
 
 /**
  * While a wall of the swarm's stands (world.frontier), nobody on the player's side gets past it, through the air neither: push body `b`
- * (radius r) back in front of it.
+ * (radius r) back in front of it. In a wall that is broken, the gates that still hold their screens let nobody through, from either side.
  */
 export function heldAtFrontier(world, b, r) {
   if (world.frontier !== null) b.y = Math.max(b.y, world.frontier + r);
+  for (const g of world.barriers) if (stillShut(world, g)) pushOut(g, b, r);
+}
+
+/** Does this gate of the swarm's still hold its screen, in a wall that was broken through at another gate? */
+export const stillShut = (world, gate) => !gate.dead && gate.line < world.breach.index;
+export const shutGates = (world) => world.barriers.filter((g) => stillShut(world, g));
+
+/** Push body `b` (radius r) out of gate `s`, back to the side it is on; true if it was in there. */
+function pushOut(s, b, r) {
+  const dy = b.y - s.y, reach = s.radius + r;
+  if (Math.abs(dy) >= reach || Math.abs(b.x - s.x) >= s.half + r) return false;
+  b.y = s.y + (dy < 0 ? -reach : reach);
+  return true;
 }
 
 /** A gate lets the player's side through but no machine on the ground: push body `b` (radius r) back out; returns the gate it ran into, or null. */
 export function heldAtGate(world, b, r) {
   for (const s of world.structures) {
-    if (!s.half || s.hp <= 0) continue;
-    const dy = b.y - s.y, reach = s.radius + r;
-    if (Math.abs(dy) >= reach || Math.abs(b.x - s.x) >= s.half + r) continue;
-    b.y = s.y + (dy < 0 ? -reach : reach);
-    return s;
+    if (s.half && s.hp > 0 && pushOut(s, b, r)) return s;
   }
   return null;
 }

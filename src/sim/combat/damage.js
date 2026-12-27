@@ -1,5 +1,5 @@
 // Who loses how much: enemies, the player (with the fairness caps), allies and structures, and what their end sets off.
-import { ENEMIES, FAIRNESS, GIANT, PLAYER, STRIKE_RULES } from '../../config/index.js';
+import { ENEMIES, FAIRNESS, GIANT, PLAYER } from '../../config/index.js';
 import { dist2, norm } from '../../core/math.js';
 import { earn } from '../salvage.js';
 import { armorOf, penetration } from './armor.js';
@@ -11,14 +11,13 @@ export function blowShell(world, e, ap, amount, kx, ky, knock, owner, from) {
 }
 
 /**
- * Apply damage that is past the armour to an enemy; handles stripped shells, knockback and death (`crit`: a weak-point hit, for the kill
- * event; `from`: the turret behind it). def.takes: share of it by who deals it (`owner`), whole where it says nothing.
+ * Apply damage that is past the armour to an enemy, all of it: what a blow is worth is its damage and the share the armour lets through,
+ * whoever deals it and whatever it meets. Handles knockback and death (`crit`: a weak-point hit, for the kill event; `from`: the turret behind it).
  */
 export function damageEnemy(world, e, amount, kx = 0, ky = 0, knock = 0, owner = 'strike', crit = false, from = undefined) {
   if (e.dead) return;
   const def = ENEMIES[e.type];
-  if (def.takes) amount *= def.takes[owner] ?? 1;
-  e.hp -= e.bare > 0 ? amount * STRIKE_RULES.bare.mult : amount;
+  e.hp -= amount;
   e.flash = 0.08;
   if (e.post) e.post.alarm = true; // the whole base wakes
   if (knock && !def.static && !def.boss) {

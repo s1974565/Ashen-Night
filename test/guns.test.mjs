@@ -1,7 +1,7 @@
 // The mech's main guns: a magazine poured out and loaded again, and its rockets (sim/player/guns.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMIES, MAG_REST, PLAYER, WEAPONS } from '../src/config/index.js';
+import { ARMOR, ENEMIES, MAG_REST, PLAYER, WEAPONS } from '../src/config/index.js';
 import { spawnBullet, updateBullets } from '../src/sim/combat.js';
 import { spawnEnemy } from '../src/sim/enemies.js';
 import { heightAt } from '../src/sim/terrain.js';
@@ -66,17 +66,34 @@ test('rockets leave the way the crosshair looks, up and down too', () => {
   }
 });
 
-test('the glow in the middle of the giant takes what its hide turns away', () => {
-  const lost = (shot, frac) => {
-    const world = createWorld(1, { seed: 9, loadout: [], giant: false }), { x, y } = world.player;
-    world.enemies.length = 0;
-    const e = spawnEnemy(world, 'massif', x, y - 600), foot = heightAt(world.map, e.x, e.y);
-    spawnBullet(world, { x, y: e.y + 300, z: foot + frac * ENEMIES.massif.height, vx: 0, vy: -1000, life: 1, ...shot });
-    for (let i = 0; i < 30; i++) updateBullets(world, DT);
-    return e.maxHp - e.hp;
-  };
-  const { damage, ap } = WEAPONS.gatling, R = PLAYER.mech.rockets, rocket = { damage: R.damage, ap: R.ap, splash: R.splash, rocket: true };
-  assert.equal(lost({ damage, ap }, 0.2), 0);
-  assert.ok(lost({ damage, ap }, 0.52) > 0);
-  assert.ok(lost(rocket, 0.2) > 0 && lost(rocket, 0.52) > lost(rocket, 0.2) * 3);
+/** What one shot, flying level at a share `frac` of its height, takes off the front of a machine that stands still. */
+function lost(type, shot, frac) {
+  const world = createWorld(1, { seed: 9, loadout: [], giant: false }), { x, y } = world.player, { height, radius } = ENEMIES[type];
+  world.enemies.length = 0;
+  const e = Object.assign(spawnEnemy(world, type, x, y - 600), { hp: 1e6, maxHp: 1e6, facing: Math.PI / 2 }), foot = heightAt(world.map, e.x, e.y);
+  world.grid.insert(e);
+  spawnBullet(world, { x, y: e.y + radius + 80, z: foot + frac * height, vx: 0, vy: -1000, life: 1, ...shot });
+  for (let i = 0; i < 30; i++) updateBullets(world, DT);
+  return e.maxHp - e.hp;
+}
+const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, b), `${what}: ${a} for ${b}`);
+
+test('a round does its damage by penetration and armour alone, twice that on a weak spot, whoever fires', () => {
+  for (const owner of ['player', 'ally', 'sentry', 'wing']) {
+    for (const type of ['colossus', 'massif']) {
+      const { armor, weak: { band, armor: thin } } = ENEMIES[type], eye = (band[0] + band[1]) / 2, shot = (ap) => ({ damage: 100, ap, owner });
+      near(lost(type, shot(armor - 1), 0.2), 0, `${owner}, ${type}: under its armour`);
+      near(lost(type, shot(armor), 0.2), 100 * ARMOR.equal, `${owner}, ${type}: an even match`);
+      near(lost(type, shot(armor + 1), 0.2), 100, `${owner}, ${type}: over it`);
+      near(lost(type, shot(thin), eye), 100 * ARMOR.equal * ARMOR.weak, `${owner}, ${type}: an even match in the weak spot`);
+      near(lost(type, shot(thin + 1), eye), 100 * ARMOR.weak, `${owner}, ${type}: the weak spot`);
+    }
+  }
+});
+
+test('a rocket does the same to what it hits, once, at the part it touches', () => {
+  const R = PLAYER.mech.rockets, rocket = { damage: R.damage, ap: R.ap, splash: R.splash, rocket: true };
+  near(lost('massif', rocket, 0.2), R.damage * ARMOR.equal, 'the hide');
+  near(lost('massif', rocket, 0.52), R.damage * ARMOR.weak, 'the belly');
+  near(lost('charger', rocket, 0.5), R.damage, 'a charger from the front');
 });

@@ -200,7 +200,7 @@ export function* buildStrikes(fx) {
           domes.add(f.x, g, f.y, r, r * 0.55, c, S.stasis.alpha * 2 * fade, DOME.BANDS);
           marks.add(MARK.GLOW, f.x, g + TG.lift, f.y, 0, r, r, 0, c, 0.25 * fade, 0, 2);
           break;
-        case 'fire': fx.flameField(f.x, f.y, g, r, fade, dt, S.fire, C.fireTint, C.fireGlow, f); break;
+        case 'fire': drawFires(f, def, fade, dt); break;
         case 'lance': drawLance(f, r, ground(f.x, f.y), fade, dt, c); break;
         case 'resonance': {
           const R = S.resonance;
@@ -217,6 +217,20 @@ export function* buildStrikes(fx) {
         case 'emp': drawEmp(f, r, g, fade * (1 - (1 - S.emp.rest) * (f.t / life)), c); break;
       }
     }
+  }
+
+  const caught = new WeakMap(); // of a sea of fire, by its field: when each of its fires was first seen
+
+  /** The fires that canisters have lit so far; each flares up as it catches, and a few of them light the place. */
+  function drawFires(f, def, fade, dt) {
+    const F = S.fire, pools = f.pools ?? [[f.x, f.y]], r = f.pools ? def.splash : def.radius, area = 1 / (f.pools ? def.count : 1);
+    if (!caught.has(f)) caught.set(f, []);
+    const since = caught.get(f);
+    pools.forEach(([x, z], i) => {
+      const flare = 1 + F.flare.more * Math.max(0, 1 - (fx.now - (since[i] ??= fx.now)) / F.flare.time);
+      fx.flameField(x, z, ground(x, z), r, fade, dt, F, C.fireTint, C.fireGlow, since, area * flare, false);
+    });
+    if (pools.length) lights.pulse(f.x, ground(f.x, f.y) + F.lightHeight, f.y, F.glowColor, F.light * fade * rand(0.8, 1.2) * (pools.length / def.count || 1), def.radius * F.lightReach, 0.2, f);
   }
 
   /** The orbital lance: a searing beam with a white core, molten ground glow, boiling sparks and smoke. */

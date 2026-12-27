@@ -1,6 +1,6 @@
 // Walls with gates. The player's three lines (sim/director/defence.js): their energy curtains hum, crackle under blows and die; an alarm where
 // a gate is going, the great horn that calls everybody back and the chime of the next line standing. The swarm's walls (sim/director/breach.js):
-// darker screens that hum and die alike, push back who leans on them, and the horn that rises when one of its lines gives way.
+// darker screens that hum and die alike, push back who leans on them, and the horn that rises when one of its lines is broken.
 import { addBurst, addGrains, addModes, addThump, Biquad, ad, sat } from './dsp.js';
 import { TAU } from '../core/math.js';
 import { playScore } from './playback.js';
@@ -157,6 +157,8 @@ export function createGates({ E, S }) {
         play(E.voice({ prio: 9, len: 7, er: 1, wet: 1.6 }), horn);
         E.duck(S.duck.big, hold, 1.5);
       },
+      /** A further gate of a wall that is broken already: its blast alone. */
+      gateOpen(ev) { play(E.voice({ x: ev.x, y: ev.y, range: S.ranges.sky, prio: 7, len: 5, er: 1, wet: 1.4, occlusion: false }), G.broken.there); },
       /** Twice a second for as long as the player leans on a screen: each time softer, until they let go of it for a while. */
       barrierTouch(ev) {
         const now = E.ac.currentTime, P = G.push;

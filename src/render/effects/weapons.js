@@ -226,7 +226,7 @@ export function createWeapons(fx) {
       const a = ev.aim ?? 0, side = both ? right * (twin = -twin) : right, d = ahead - def.radius; // the event stands a radius ahead already
       const x = ev.x + Math.cos(a) * d - Math.sin(a) * side, z = ev.y + Math.sin(a) * d + Math.cos(a) * side;
       muzzle(x, z, up, a, M.ally[ev.allyType], def.rocket ? C.rocket : C.ally, p);
-      if (def.bossMult) guns.cannonade(x, ground(x, z) + up, z, a);
+      if (def.hunts) guns.cannonade(x, ground(x, z) + up, z, a);
       if (def.rocket) backblast(x - Math.cos(a) * ahead, ground(x, z) + up, z - Math.sin(a) * ahead, a);
     },
     sentryShot: (ev) => {

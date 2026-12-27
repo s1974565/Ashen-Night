@@ -14,7 +14,7 @@ const fade = (d, rim) => 1 - X.falloff * Math.min(1, d / rim);
 /**
  * Area explosion. friendly=true means it came from the player's side (can hurt the player, capped).
  * opts: {ap (penetration, a level less toward the rim; without one it goes through everything), friendly, friendlyFrac (this blast's cap
- * on the player), knock, source, noSelf, hitsStructures, owner and from (kill credit), rocket (it was one: ENEMIES[type].rockets)}.
+ * on the player), knock, source, noSelf, hitsStructures, owner and from (kill credit), struck (the machine it went off on, which has had its share)}.
  * wear: the share of its damage that it wears the shield of a base by (none of the swarm's own does); one that lies on a shield bursts up there.
  * lift: how high above the ground it bursts otherwise, where it met a body (sim/hull.js). That is for the eye: it hurts the same around it.
  * Every other explosion also damages the map.
@@ -22,13 +22,13 @@ const fade = (d, rim) => 1 - X.falloff * Math.min(1, d / rim);
 export function explode(world, x, y, radius, damage, opts = {}) {
   const knock = opts.knock ?? X.knock, ap = opts.ap ?? Infinity;
   world.forEnemiesNear(x, y, radius + X.reach, (e) => {
-    if (e.dead) return;
-    const { radius: body, rockets = 1 } = ENEMIES[e.type], rr = Math.max(radius + body * X.body, body + X.touch);
+    if (e.dead || e === opts.struck) return;
+    const { radius: body } = ENEMIES[e.type], rr = Math.max(radius + body * X.body, body + X.touch);
     const d2 = dist2(e.x, e.y, x, y);
     if (d2 > rr * rr) return;
     const d = Math.sqrt(d2);
     const [nx, ny] = d > 0.01 ? [(e.x - x) / d, (e.y - y) / d] : [0, 0];
-    blowShell(world, e, d - body > radius * ARMOR.rim.from ? ap - ARMOR.rim.less : ap, damage * fade(d, rr) * (opts.rocket ? rockets : 1), nx, ny, knock, opts.owner, opts.from);
+    blowShell(world, e, d - body > radius * ARMOR.rim.from ? ap - ARMOR.rim.less : ap, damage * fade(d, rr), nx, ny, knock, opts.owner, opts.from);
   });
   if (opts.friendly && !opts.noSelf) {
     const p = world.player;

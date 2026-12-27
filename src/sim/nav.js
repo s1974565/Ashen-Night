@@ -66,9 +66,24 @@ export function* buildNav(world) {
     return out;
   }
 
-  /** The way to a place that does not move: dir(x, y) as above, ready(x, y) grows the field by a step's share and tells whether it reaches there. */
-  function toward({ x: tx, y: ty }) {
-    const field = createField(), goal = { x: tx, y: ty };
+  /** The cells that a list of gates {x, y, half, radius} covers; null: none. */
+  function cellsOf(gates) {
+    if (!gates.length) return null;
+    const cells = new Set();
+    for (const { x, y, half, radius } of gates) {
+      for (let r = Math.floor((y - radius) / cell); r <= Math.floor((y + radius) / cell); r++) {
+        for (let c = Math.floor((x - half) / cell); c <= Math.floor((x + half) / cell); c++) cells.add(r * cols + c);
+      }
+    }
+    return cells;
+  }
+
+  /**
+   * The way to a place that does not move: dir(x, y) as above, ready(x, y) grows the field by a step's share and tells whether it reaches there.
+   * It keeps out of the gates `shut`.
+   */
+  function toward({ x: tx, y: ty }, shut = []) {
+    const field = createField(cellsOf(shut)), goal = { x: tx, y: ty };
     start(field, goal);
     return {
       ready(x, y) {

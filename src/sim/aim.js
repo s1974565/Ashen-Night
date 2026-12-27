@@ -3,6 +3,7 @@
 // (down at the feet, down a slope, up at a flyer). Pure sim, no DOM.
 import { PLAYER, ENEMIES } from '../config/index.js';
 import { shieldOver } from './shields.js';
+import { contactAt } from './combat.js';
 import { heightAt, shotBlocked } from './terrain.js';
 
 /**
@@ -61,7 +62,8 @@ function enemyHit(world, ex, ey, ez, dx, dy, dz, range) {
     const zEnter = ez + dz * t, zExit = ez + dz * (2 * along - s);
     const lo = Math.min(zEnter, zExit), hi = Math.max(zEnter, zExit);
     if (hi < foot - lean || lo > foot + def.height + lean) return;
-    if (t < best && t <= range) best = t;
+    const flat = Math.sqrt(h2), met = Math.max(0, contactAt(def, along * flat, off2, ez - foot, dz / flat) / flat);
+    if (met < best && met <= range) best = met;
   });
   return best;
 }

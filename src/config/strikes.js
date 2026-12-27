@@ -7,13 +7,14 @@
 // role: its job in a word or two, desc: what it does, weak: what it is no good for, only where that decides the pick (cards draw the rest as pips).
 // color: a strike's own, in the air (shells, bombs, tracers, trails, beams), in its flashes and sparks, on the ground and in the HUD. Told apart
 // at a glance and never the swarm's red or orange-red; saturated, because the film-like tone mapping pales whatever glows.
-// Salvo kinds (barrage, carpet, strafe, airstrike; planned in sim/salvo.js) drop `count` impacts, one every `interval` s. Two sorts:
+// Salvo kinds (barrage, carpet, strafe, airstrike, fire; planned in sim/salvo.js) drop `count` impacts, one every `interval` s. Two sorts:
 // - All that falls from the ship covers the circle `spread` around the beacon.
 // - What aircraft fly in to deliver (`jet`) runs from the beacon ahead along the throw, `length` far. jet: { lead: from how far before the beacon
 //   they fly straight, past: how far beyond the lane they still do, craft: which plane (FX.strike.jet.craft) }. rows: { n, gap, lag }: so many planes side by side, `gap` units apart, each dropping
 //   `count` in a row of its own; every rank out from the middle comes `lag` s later (all ranks within one `interval`). width: how far a plane
 //   scatters to the sides.
 // stray: how far an impact strays from its place along the lane (steps); in a circle without it they fall anywhere, with it from the middle outward.
+// fire: every canister bursts and leaves the ground within its `splash` burning, one sea of fire of `radius` in the end; where they overlap it burns no hotter.
 // passes: { n, gap }: how often they go over it, and the seconds between two passes.
 // split: { n, gap, fall, height, fan }: the rounds come packed, about `n` to a carrier, which opens `height` units above what it comes down on,
 //   `fall` s before the first of its rounds lands; the others follow every `gap` s, in a ring around the spot under it, `fan` units off (least and most).
@@ -50,7 +51,8 @@ export const STRIKES = worded({
   // ---- hold: a place that stays shut for a long time
   napalm: {
     job: 'hold', color: '#ff7d66', code: ['D', 'L', 'U', 'D'],
-    cooldown: 95, delay: 2.0, kind: 'fire', radius: 270, life: 45, dps: 60, ap: 4, wreck: 0.2, // burns trees, hay and fences down
+    cooldown: 95, delay: 1.5, kind: 'fire', count: 16, spread: 245, interval: 0.08, stray: 0.5,
+    damage: 180, ap: 4, splash: 105, friendlyFrac: 0.03, radius: 350, life: 36, dps: 60, wreck: 0.2, // burns trees, hay and fences down
     unlocked: false, cost: 65,
   },
   sentry: {
@@ -71,7 +73,7 @@ export const STRIKES = worded({
   },
   railgun: {
     job: 'hunt', color: '#cff6ff', code: ['R', 'U', 'D', 'D', 'R'],
-    cooldown: 60, delay: 1.4, kind: 'rail', shots: 3, gap: 0.5, radius: 70, seek: 450, damage: 1300, ap: 8, bossMult: 2, bigRadius: 40, // damage: of each shot
+    cooldown: 60, delay: 1.4, kind: 'rail', shots: 3, gap: 0.5, radius: 70, seek: 450, damage: 2600, ap: 8, // damage: of each shot
     unlocked: false, cost: 70,
   },
   rocketSentry: {
@@ -89,7 +91,7 @@ export const STRIKES = worded({
   emp: {
     job: 'control', color: '#2673ff', code: ['U', 'R', 'L', 'D'],
     cooldown: 40, delay: 0.6, kind: 'emp', radius: 540, life: 15, bossHold: 4, damage: 60, ap: 6,
-    bonus: { flyer: 4, reaver: 2.5 }, unlocked: false, cost: 40,
+    unlocked: false, cost: 40,
   },
   stasis: {
     job: 'control', color: '#00e0c6', code: ['L', 'R', 'U', 'D'],
@@ -107,15 +109,15 @@ export const STRIKES = worded({
   },
   squad: {
     job: 'support', color: '#7ab8ff', code: ['U', 'L', 'D', 'R'],
-    cooldown: 120, delay: 2.2, kind: 'squad', force: { trooper: 16, launcher: 4, walker: 2 }, fresh: { hp: 3, damage: 2 },
-    // fresh from orbit: hull and rounds × those of the old machines on the ground; pods land podGap s apart, podSpread around the beacon;
+    cooldown: 120, delay: 2.2, kind: 'squad', force: { trooper: 16, launcher: 4, walker: 2 },
+    // pods land podGap s apart, podSpread around the beacon;
     // machines step out onto a ring
     pods: 4, podGap: 0.3, podSpread: 130, ring: 40, friendlyFrac: 0.1,
     dropDamage: 250, dropRadius: 90, unlocked: true,
   },
   wing: {
     job: 'support', color: '#46e6ff', code: ['U', 'R', 'U', 'L'],
-    cooldown: 60, delay: 0.6, kind: 'wing', craft: 6, life: 20, range: 560, rate: 14, damage: 20, ap: 2, pierce: 1, unlocked: false, cost: 45,
+    cooldown: 60, delay: 0.6, kind: 'wing', craft: 6, life: 20, range: 560, rate: 14, damage: 20, ap: 1, pierce: 1, unlocked: false, cost: 45,
   },
   mechdrop: {
     job: 'support', color: '#ffe066', code: ['D', 'U', 'L', 'D', 'U'],
@@ -176,7 +178,7 @@ export const STRIKE_RULES = {
   allyTick: 0.25, // s between damage ticks on allies standing in friendly fire or the lance
   allyFieldFrac: 0.35, // share of a field's dps that allies take
   stunRefresh: 0.25, // stun kept on enemies while inside an EMP (a boss only for the strike's bossHold)
-  bare: { levels: 3, mult: 1.5, time: 0.4 }, // inside a resonance area: armour levels lost, damage taken ×; lasts `time` s after leaving
+  bare: { levels: 3, time: 0.4 }, // inside a resonance area: armour levels lost; lasts `time` s after leaving
   scorchEvery: 0.1, // s between scorch decals under the lance
   // Turrets: barrels take spinUp / spinDown s, fire once past fireAt of full speed and reach the full rate with it. They swing at
   // turnRate rad/s and shoot at what is within aimTol of the barrels; the next target is the nearest, one behind them counting

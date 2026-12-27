@@ -1,10 +1,10 @@
 // Scenarios that show a world as it is, or play it.
 import { sendCarrier } from '../../../src/sim/carriers.js';
 import { killEnemy } from '../../../src/sim/combat.js';
-import { BREACH, STRIKES, STRUCTURES, WEAPONS } from '../../../src/config/index.js';
+import { BREACH, ENEMIES, STRIKES, STRUCTURES, WEAPONS } from '../../../src/config/index.js';
 import { fillMagazine } from '../../../src/sim/player/guns.js';
 import { query, number } from '../../lib/scene.js';
-import { NORTH } from './director.js';
+import { NORTH, SOUTH } from './director.js';
 
 const PACK = ['mite', 'mite', 'mite', 'mite', 'leaper', 'beetle', 'spitter', 'bomber', 'charger', 'flyer'];
 const FIELD = 1.2; // radians: how wide the pack stands in front of the player
@@ -64,6 +64,21 @@ export const PLAY = {
       if (query.has('strike')) S.at(0.2, () => callStrike(S, query.get('strike')));
       if (query.get('overcharge')) S.each(() => { p.overcharge = 10; });
       if (query.has('high')) S.look([p.x + 150, number('high'), p.y + 120], [p.x + 20, 10, p.y - 260]);
+    },
+  },
+  /** Allies who carry guns against one that shows them a single soft spot, from the side: ?boss=colossus|massif, ?type=trooper, ?n=, ?far=, ?off= (how far beside the line of fire the view is). */
+  softspot: {
+    map: 'flat', seconds: 3,
+    run(S) {
+      const type = query.get('boss') || 'colossus', def = ENEMIES[type], far = number('far', 380), n = number('n', 10), off = number('off', far + def.height * 0.6);
+      Object.assign(S, { live: true, fire: false });
+      const e = S.enemy(type, S.ahead(far), { facing: SOUTH }), [x, y] = [e.x, e.y];
+      for (let i = 0; i < n; i++) S.ally(query.get('type') || 'trooper', S.ahead(-10 + (i % 2) * 30, (i - (n - 1) / 2) * 30), { facing: NORTH, aim: NORTH });
+      S.each(() => { // it stands still and does nothing; nobody else comes
+        Object.assign(e, { x, y, vx: 0, vy: 0, facing: SOUTH, hp: e.maxHp, cds: { slam: 99, beam: 99, barrage: 99, summon: 99 } });
+        S.world.enemies = S.world.enemies.filter((o) => o === e);
+      });
+      S.look([S.p.x + off, def.height * 0.45, S.p.y - far * 0.5], [S.p.x, def.height * 0.42, S.p.y - far * 0.5]);
     },
   },
   /** The push of a breakthrough from above, ?walls= of them broken: ?high=, ?back= behind the newest camp. */

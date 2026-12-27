@@ -3,7 +3,7 @@
 // Weapons: `rocket` units fire splash rockets at the target's position, the rest fire bullets. Every unit fires in bursts
 // from a magazine (`mag`, `reload` s) at `rate` shots/s inside a burst, with `burstGap` s between bursts.
 // Sizes: 1 unit = 10 cm (see config/enemies.js).
-// Many weak rounds at a shorter reach than the player's: one machine alone is soon overrun, a line of them holds a crowd
+// Many weak rounds, those of the light ones at a shorter reach than the player's: one machine alone is soon overrun, a line of them holds a crowd
 // off while the player's guns do the heavy work. Kill share is very sensitive to numbers: check test/dev-firepower.mjs.
 // hunts: how much more a machine is worth to it by its hull (hp to this power). second: guns that aim for themselves (squad/weapon.js).
 // role: 'line' stands in the firing line, 'rocket' behind it, 'heavy' abreast of the player and never stepping back.
@@ -14,50 +14,52 @@ import { T, worded } from '../text/index.js';
 
 export const ALLIES = worded({
   trooper: {
-    radius: 8, height: 24, hp: 100, speed: 150, range: 460, role: 'line',
-    rate: 12, damage: 1.55, ap: 2, spread: 0.13, bulletSpeed: 1150, knock: 18, pierce: 1, color: '#7fc8ff',
+    radius: 8, height: 24, hp: 150, speed: 150, range: 700, role: 'line',
+    rate: 12, damage: 2.33, ap: 2, spread: 0.13, bulletSpeed: 1150, knock: 18, pierce: 1, color: '#7fc8ff',
     mag: 40, reload: [2.4, 3.2], burst: [10, 18], burstGap: [0.12, 0.35], reaction: [0.1, 0.3],
     aimRate: 6, turnRate: 6, accel: 700, muzzleZ: 18, walkFrac: 0.5, sprint: 1.75,
   },
   launcher: {
-    radius: 11, height: 28, hp: 160, speed: 130, range: 600, role: 'rocket',
-    rate: 3, damage: 39, ap: 5, splash: 48, spread: 0.09, bulletSpeed: 640, knock: 140, rocket: true, color: '#5fa8ff',
+    radius: 11, height: 28, hp: 240, speed: 130, range: 900, role: 'rocket',
+    rate: 3, damage: 58, ap: 5, splash: 48, spread: 0.09, bulletSpeed: 640, knock: 140, rocket: true, color: '#5fa8ff',
     mag: 3, reload: [6, 7.5], burst: [3, 3], burstGap: [0.3, 0.6], reaction: [0.2, 0.5],
     aimRate: 4, turnRate: 4, accel: 600, muzzleZ: 26, walkFrac: 0.5, sprint: 2,
   },
   walker: {
-    radius: 15, height: 36, hp: 700, speed: 130, range: 520, role: 'heavy',
-    rate: 20, damage: 2.6, ap: 2, spread: 0.05, bulletSpeed: 1200, knock: 30, pierce: 1, color: '#9fdcff',
+    radius: 15, height: 36, hp: 1050, speed: 130, range: 780, role: 'heavy',
+    rate: 20, damage: 3.9, ap: 2, spread: 0.05, bulletSpeed: 1200, knock: 30, pierce: 1, color: '#9fdcff',
     mag: 120, reload: [1.8, 2.4], burst: [24, 40], burstGap: [0.2, 0.45], reaction: [0.1, 0.25],
     aimRate: 2.6, turnRate: 1.6, accel: 300, muzzleZ: 30, walkFrac: 0.5, sprint: 1.9,
     strafe: 0.35, // share of speed it keeps when moving sideways to its hull
   },
   proxy: {
-    radius: 12, height: 32, hp: 700, speed: 170, range: 560, role: 'heavy', hero: true,
-    rate: 18, damage: 6, ap: 3, spread: 0.035, bulletSpeed: 1250, knock: 25, pierce: 1, color: '#c6f0ff',
+    radius: 12, height: 32, hp: 1050, speed: 170, range: 840, role: 'heavy', hero: true,
+    rate: 18, damage: 9, ap: 3, spread: 0.035, bulletSpeed: 1250, knock: 25, pierce: 1, color: '#c6f0ff',
     mag: 90, reload: [1.2, 1.6], burst: [12, 24], burstGap: [0.12, 0.3], reaction: [0.08, 0.2],
     aimRate: 4, turnRate: 3, accel: 600, muzzleZ: 27, walkFrac: 0.5, sprint: 1.55, strafe: 0.6,
   },
   // Falls with every wall of the swarm's that is broken (BREACH.tank), one at a time. Its cannon goes for a giant whenever one is in reach (that of its body), else
-  // for the biggest machine (`hunts`), through the small ones in the way, with half of what a railgun strike's shot does (bossMult against the big ones of STRIKES.railgun)
-  // and a burst of `blast` where it ends; it was built against 산괴, whose shell takes nothing off it (sim/squad/weapon.js). The machine guns on its roof (second) keep the crowd off meanwhile, in any direction.
+  // for the biggest machine (`hunts`), through the small ones in the way, with half of what a railgun strike's shot does
+  // and a burst of `blast` where it ends. The machine guns on its roof (second) keep the crowd off meanwhile, in any direction.
   tank: {
-    radius: 30, height: 50, hp: 5200, speed: 95, range: 900, role: 'heavy', hunts: 0.6,
-    rate: 1, damage: 650, bossMult: 2, ap: 8, spread: 0.008, bulletSpeed: 2600, knock: 420, pierce: 40, splash: 95, blast: 220, color: '#8fd0ff',
-    mag: 1, reload: [2.8, 3.2], burst: [1, 1], burstGap: [0, 0], reaction: [0.2, 0.4],
+    radius: 30, height: 50, hp: 5200, speed: 95, range: 1300, role: 'heavy', hunts: 0.6,
+    rate: 1, damage: 1300, ap: 8, spread: 0.008, bulletSpeed: 2600, knock: 420, pierce: 40, splash: 95, blast: 220, color: '#8fd0ff',
+    mag: 1, reload: [5, 5], burst: [1, 1], burstGap: [0, 0], reaction: [0.2, 0.4],
     aimRate: 1.8, turnRate: 0.9, accel: 180, muzzleZ: 36, walkFrac: 0.6, sprint: 1.6, strafe: 0.12,
-    second: { rate: 22, damage: 3, ap: 3, range: 480, spread: 0.06, bulletSpeed: 1250, knock: 28, pierce: 1, muzzleZ: 54, look: 0.2 }, // look: s between two targets
+    second: { rate: 22, damage: 4.5, ap: 3, range: 720, spread: 0.06, bulletSpeed: 1250, knock: 28, pierce: 1, muzzleZ: 54, look: 0.2 }, // look: s between two targets
   },
 }, () => T.allies);
 
 export const ALLY_AI = {
   maxAlive: 64, // machines on the field at once, crews and those on a push (push.maxAlive) apart: a night's own and a squad at its top level; a drop brings only as many as there is room for
   think: [0.22, 0.42], // s between decisions (each rolls its own, so they never act in lockstep); a dead target ends the wait
-  aware: 680, // enemies this close are noticed (sight is checked only for targets)
-  engage: 1.1, // a threat inside range × this puts the machine in a fight
+  aware: 900, // enemies this close are noticed (sight is checked only for targets) and put the machine in a fight
+  // in a fight it steps out from its post toward the nearest enemy, if it sees it, until that is within `near` × its range, no farther than stepOut; what presses it carries it no farther than leash
+  near: 0.7, stepOut: { hold: 60, follow: 160, push: 200 }, leash: 200,
   overReach: 46, // low cover this close to the muzzle can be fired over
   reacquire: 1.2, // s without a target before the next sighting costs a reaction delay again
   tilt: [-0.5, 1.1], // radians: how far down and up the guns go
+  weakAim: 1 / 3, // share of the bursts that go for a weak point in view, the others for the body
   aimTol: 0.14, // radians: fire only once the weapon is this close to the target
   rateJitter: 0.15, // ± share of the time between shots
   moveSpread: 1.35, // spread multiplier when firing on the move
@@ -76,22 +78,34 @@ export const ALLY_AI = {
     reanchor: 70, // the formation re-forms only after the player moved this far from its last anchor
     keep: 0.55, // heading smoothing on each re-anchor (share of the old heading kept)
     turn: 0.25, // or once the assault side has turned by this many radians
-    // line: arcs ahead of the player, `row` apart, open in the middle (gap, rad) and reaching max rad to each side
-    line: { radius: 120, row: 60, spacing: 56, gap: 0.35, max: 1.8 },
-    rocket: { depth: 60, depthStep: 22, lateral: 60, lateralStep: 60 }, // just behind the player
-    heavy: { depth: 10, lateral: 150, lateralStep: 70 }, // abreast on the flanks
-    open: 1.35, // everything spreads by this once engaged, and closes again after `close` s of calm
-    close: 4,
-    runDist: 60, catchUp: 240, // walk to near slots, run to far ones, sprint when this far from the player
-    regroup: [0.4, 1.6], // extra s of delay before returning to the formation or post after a fight
-    leash: 270, // a fight carries followers no farther than this from the player
-    navPush: 60, navUse: 220, // farther than this from the player with no straight path: follow the nav flow field (navPush: one on a push from its place)
+    close: 4, // s of calm after which a line closes up
+    runDist: 60, catchUp: 240, // walk to a near post, run to a far one, sprint when it is this far off
+    regroup: [0.4, 1.6], // extra s of delay before returning to the post after a fight
+    navUse: { hold: Infinity, follow: 220, push: 60 }, // farther than this from its post with no straight path there: follow the nav flow field
   },
-  hold: { ring: [0.75, 1], leash: 170, lean: 60, near: 0.7, wander: 24 }, // posts at this share of the group's spread; in a fight they step out by lean, toward a threat that is farther than `near` × their range
+  /**
+   * The line of battle (sim/squad/ranks.js), by role: `deep` ranks, `rank` behind each other, the first one `ahead` of the middle; up to
+   * `wide` files, `gap` apart, leaving `open` to each side of the middle (the player's view). More machines than that stand behind them.
+   * calm: × the width out of a fight. fits: shares of its way out to the side that a machine tries for its place, every `look` s.
+   */
+  ranks: {
+    calm: 0.8, look: 0.4, fits: [1, 0.75, 0.5, 0.25, 0],
+    follow: {
+      line: { deep: 2, wide: 16, gap: 60, rank: 50, ahead: 130, open: 50 },
+      rocket: { deep: 1, wide: 10, gap: 72, rank: 60, ahead: -60, open: 30 },
+      heavy: { deep: 1, wide: 6, gap: 90, rank: 100, ahead: 10, open: 110 },
+    },
+    push: {
+      line: { deep: 2, wide: 18, gap: 66, rank: 50, ahead: 60 },
+      rocket: { deep: 1, wide: 14, gap: 84, rank: 60, ahead: -50 },
+      heavy: { deep: 1, wide: 6, gap: 160, rank: 100, ahead: 110 },
+    },
+  },
+  hold: { ring: [0.75, 1] }, // posts at this share of the group's spread
   steer: {
     arrive: 10, slow: 40, // stop inside arrive, ease in over slow
     look: 16, lookSpeed: 0.22, probeStep: 0.45, probes: 4, // obstacle feelers: distance, speed share, angle step, pairs
-    personal: 16, engaged: 36, sepStrength: 1, // keep this gap to other allies (calm, in a fight)
+    personal: 16, engaged: 36, sepStrength: 1, // keep this gap to other allies (calm or pushed back, in a fight)
     playerGap: 18, avoid: 34, predict: 0.45, avoidStrength: 1.4, // the mech: hull gap, comfort ring, look-ahead s
     overdrive: 1.15, dodge: 0.25, // steering may exceed the goal speed by this share, plus this share of full speed to dodge
     lane: { range: 420, half: 0.2, margin: 16, hold: 0.4, push: 0.9 }, // step out of the player's line of fire while it shoots
@@ -101,18 +115,14 @@ export const ALLY_AI = {
   },
   /**
    * On a push (sim/squad/push.js): machines that come down within `join` of a company's middle belong to it. Its middle marches toward the
-   * nearest aim (turning at `turn`, 1/s), `calm` units/s or `fight` in a fight, and waits while its machines are farther than `lag` from their places on average.
+   * nearest aim (turning at `turn`, 1/s) at `calm` units/s, down to `fight` when all of it has something to shoot at, and waits while its machines are more than `lag` behind their places on average.
    * It stops `near` before a base and `gate` before a gate, `behind` farther back for every company there already. most: machines in one. crowd: an aim counts this much farther for every company on its way there.
-   * Places: `wide` to a rank, `gap` between them, `rank` behind each other, the first rank `ahead`; `every`: s between two looks at it all.
+   * `every`: s between two looks at it all.
    */
-  push: {
-    fit: 0.4, // s between two looks whether the way from the middle to a machine's place is open
-    maxAlive: 150, most: 56, join: 320, calm: 85, fight: 34, turn: 1.5, lag: 120, near: 300, gate: 95, behind: 260, crowd: 0.5, every: 0.4,
-    places: { line: { wide: 10, gap: 74, rank: 70, ahead: 60 }, rocket: { wide: 6, gap: 96, rank: 60, ahead: -90 }, heavy: { wide: 5, gap: 160, rank: 100, ahead: 110 } },
-  },
+  push: { maxAlive: 150, most: 80, join: 320, calm: 100, fight: 40, turn: 0.5, lag: 120, near: 300, gate: 95, behind: 130, crowd: 0.5, every: 0.4 },
   pose: { run: 0.62, walk: 9, shootHold: 0.5 }, // run above run × speed, walk above walk units/s
   idle: {
-    every: [3, 8], look: [1.6, 3.4], shift: 22, // s between scans or steps, s per scan; shift: step size
+    every: [3, 8], look: [1.6, 3.4], shift: 22, wander: 24, // s between scans or steps, s per scan; shift: step size, no farther than wander from its post
     flank: 0.9, lookSpread: 1.6, // followers watch past their flank, defenders outward
     weights: { look: 6, shift: 2 },
   },

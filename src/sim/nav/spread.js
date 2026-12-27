@@ -8,10 +8,11 @@ import { STEP } from './ground.js';
 /** How the fields over a ground grow; every function takes the field it is about. */
 export function createSpread(world, { cell, cols, rows, n, blocked, cost, offset, exits }) {
 
-  /** Path distances, the cells reached but not settled, `asked` (the farthest distance needed), and vx, vy where drawn === stamp. */
-  const createField = () => ({
+  /** Path distances, the cells reached but not settled, `asked` (the farthest distance needed), shut (cells that
+   * are closed to this field alone, a Set or null), and vx, vy where drawn === stamp. */
+  const createField = (shut = null) => ({
     dist: new Float64Array(n), frontier: new MinHeap(), goal: -1, asked: 0,
-    stamp: 0, drawn: new Uint32Array(n), vx: new Float32Array(n), vy: new Float32Array(n),
+    shut, stamp: 0, drawn: new Uint32Array(n), vx: new Float32Array(n), vy: new Float32Array(n),
   });
 
   /** Start a field over from the cell of `goal`. */
@@ -35,14 +36,14 @@ export function createSpread(world, { cell, cols, rows, n, blocked, cost, offset
   }
 
   /** Settle the nearest cell on the frontier of a field. */
-  function expand({ dist, frontier }) {
+  function expand({ dist, frontier, shut }) {
     const key = frontier.min, a = frontier.pop();
     if (key > dist[a]) return; // a shorter way to it was found since
     const open = exits(a);
     for (let d = 0; d < 8; d++) {
       if (!(open >> d & 1)) continue;
       const b = a + offset[d], nd = key + STEP[d] * cell * 0.5 * (cost[a] + cost[b]);
-      if (nd < dist[b]) { dist[b] = nd; frontier.push(nd, b); }
+      if (nd < dist[b] && !shut?.has(b)) { dist[b] = nd; frontier.push(nd, b); }
     }
   }
 

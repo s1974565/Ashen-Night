@@ -7,7 +7,7 @@
 // wingLeave {id, name, kills} as they turn for home.
 import { ENEMIES, PLAYER, STRIKE_RULES } from '../config/index.js';
 import { angleDiff, approach, clamp } from '../core/math.js';
-import { canHurt, getsThrough, spawnBullet } from './combat.js';
+import { canHurt, getsThrough, reachAt, spawnBullet } from './combat.js';
 import { targetZ } from './squad/perceive.js';
 import { heldAtShield, shieldMark } from './shields.js';
 import { heldAtFrontier } from './sites.js';
@@ -109,7 +109,7 @@ function pickTarget(world, wing, c) {
 function shoot(world, wing, c, dist) {
   const { def } = wing, t = c.target, body = ENEMIES[t.type].radius;
   const a = c.aim + (world.rng.next() - 0.5) * G.spread, cx = Math.cos(a), cy = Math.sin(a), z = c.z - G.below;
-  const ahead = clamp(dist - body - 1, 0, G.ahead), run = Math.max(dist - ahead - body - G.radius, 1);
+  const ahead = clamp(dist - body - 1, 0, G.ahead), run = Math.max(dist - ahead - reachAt(t.type) - G.radius, 1);
   const drop = heightAt(world.map, t.x, t.y) + targetZ(t) - z, way = Math.hypot(run, drop), flat = (G.bulletSpeed * run) / way;
   const x = c.x + cx * ahead, y = c.y + cy * ahead;
   spawnBullet(world, {

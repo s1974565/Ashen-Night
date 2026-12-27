@@ -113,7 +113,7 @@ export default {
     wave: (n) => `웨이브 ${n}`, waveBeaten: (n) => `웨이브 ${n} 격퇴`,
     coming: (name) => `${name} 접근`, comingMany: (name, n) => `${name} ${n}기 접근`, largePack: '대규모 적 접근',
     objectiveMet: '목표 달성', raid: (base) => `${base}에서 적 출격`, allyDrop: (n) => `아군 기갑 ${n}대 낙하`, allyTank: '수송선이 대장갑 전차를 싣고 오는 중', baseDown: '적 기지 파괴',
-    lineBreak: (wall) => `${wall} 돌파`, shieldDown: '보호막 파괴', coreBared: '핵이 드러났어요', surge: '적의 공세가 거세져요',
+    lineBreak: (wall) => `${wall} 돌파`, gatesShut: (n) => `아직 닫힌 관문 ${n}개`, gateOpen: (gate) => `${gate} 열림`, shieldDown: '보호막 파괴', coreBared: '핵이 드러났어요', surge: '적의 공세가 거세져요',
     dawnNear: '동이 튼다', dawn: '동이 텄다',
     wingUp: (name) => `${name} 도착`, wingLeave: (name) => `${name} 복귀`,
     supplyEnd: (name) => `${name} 종료`, truckSafe: '차량 통과', truckLost: '차량 파괴', reinforceGain: (n) => `증원 +${n}`,

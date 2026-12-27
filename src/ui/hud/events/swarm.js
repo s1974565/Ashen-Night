@@ -64,12 +64,14 @@ export function swarmEvents({ world, banner, notice, radio, title, approaches })
       radio.react('baseDown', ev);
     },
     furnaceDown: (ev) => {
-      if (ev.left) notice(T.hud.events.furnacesLeft(ev.left), 'base'); // after the last one lineBreak or coreBared speaks
+      if (ev.left) notice(T.hud.events.furnacesLeft(ev.left), 'base'); // after the last one lineBreak, gateOpen or coreBared speaks
     },
     lineBreak: (ev) => {
       banner(T.hud.events.lineBreak(ev.name), 'win');
+      if (ev.left) notice(T.hud.events.gatesShut(ev.left), 'base');
       radio.react('lineBreak', ev);
     },
+    gateOpen: (ev) => notice(T.hud.events.gateOpen(ev.name), 'side'),
     shieldDown: (ev) => {
       banner(T.hud.events.shieldDown, 'win');
       radio.react('shieldDown', ev);

@@ -227,7 +227,7 @@ export const SOUND = {
   /**
    * Gates, the player's and the swarm's (gates.js). Scores [[sample, after s, gain, rate (1)], ...]: a curtain dying (theirsDown: how one of the
    * swarm's differs), the frame bursting, the fall-back horn, the next line standing; alarm: from the share of hp `below` which a row counts,
-   * heard `there` and in the helmet (`lean`: how far to the side). broken, lastBroken: a wall of the swarm's comes down, heard `there`, then the
+   * heard `there` and in the helmet (`lean`: how far to the side). broken, lastBroken: a gate of the swarm's comes down and its wall is broken, heard `there`, then the
    * horn everywhere (`hold`: s the rest stays back).
    */
   gates: {
@@ -277,7 +277,8 @@ export const SOUND = {
     radio: 1.1, callChirps: [[1, 0], [1.33, 0.1], [1, 0.22], [1.5, 0.36]],
   },
   explosions: {
-    // by source: overall level, voice priority on top, pitch, crack, sub, the extra close punch, `quake` (how hard the ground shudders), muffled hearing, own ringing `length` and level when
+    // by source: overall level, voice priority on top, pitch, crack, sub, `body` (the roar), `floor`: Hz below which the roar is
+    // left out, as hardly a speaker plays it and it only takes the room of the rest, the extra close punch, `quake` (how hard the ground shudders, whatever the crowd), muffled hearing, own ringing `length` and level when
     // `dense` (see crowd),
     // own `layers` [sample, gain, rate] in place of the shrapnel; `support`: rockets of allies and turrets, `stomp`: the mech coming down on the swarm
     kinds: {
@@ -287,9 +288,10 @@ export const SOUND = {
       // what is called in, each as heavy as what it does: the bomblets of a cluster round pop, dry and short; a bomb booms; under a heavy shell the ground shakes
       cluster: { level: 0.55, prio: -1, rate: 1.5, crack: 1.15, sub: 0.45, punch: 0.45, muffle: 0.2, length: [0.7, 0.4] },
       rocketSentry: { level: 0.9, prio: 0, rate: 0.95, crack: 1, sub: 1.3, punch: 0.5, muffle: 0.4 },
-      barrage: { level: 1.4, prio: 3, rate: 0.68, crack: 0.6, sub: 1.0, punch: 0.6, quake: 1.8, muffle: 0.7, length: [3.4, 1.3], dense: 0.22 },
-      railgun: { level: 1.3, prio: 2, rate: 0.76, crack: 1.1, sub: 1.6, punch: 0.8, quake: 0.8, muffle: 0.8, length: [2.8, 2] },
-      airstrike: { level: 1.35, prio: 2, rate: 0.76, crack: 0.75, sub: 1.6, punch: 0.45, quake: 0.6, muffle: 1, length: [3.2, 1.9] },
+      barrage: { level: 1.4, prio: 3, rate: 0.8, crack: 0.8, sub: 0.45, punch: 1.2, body: 1.35, floor: 60, quake: 2.3, muffle: 0.7, length: [3.4, 1.3], dense: 0.34 },
+      napalm: { level: 1.4, prio: 2, rate: 0.8, crack: 0.4, sub: 0.6, punch: 0.6, body: 1.3, floor: 50, quake: 0.9, muffle: 0.4, length: [2.4, 1.4], layers: [], dense: 0.55 }, // and its ball of fire on top
+      railgun: { level: 1.3, prio: 2, rate: 0.76, crack: 1.1, sub: 1.6, punch: 0.8, quake: 1, muffle: 0.8, length: [2.8, 2] },
+      airstrike: { level: 1.6, prio: 2, rate: 0.82, crack: 0.9, sub: 0.7, punch: 1.2, body: 1.35, floor: 60, quake: 2.5, muffle: 1, length: [3.2, 1.9], dense: 0.65 },
       autocannon: { level: 0.62, prio: 0, rate: 1.1, crack: 0.8, sub: 1, punch: 0.6, muffle: 0.2, length: [0.8, 0.55] },
       mine: { level: 0.75, prio: 0, rate: 1.3, crack: 1.1, sub: 0.75, muffle: 0.5, length: [1.3, 0.7], layers: [['boltSplash', 0.5, 0.7]] },
       stomp: { level: 0.7, prio: 2, rate: 0.75, crack: 0.2, sub: 1.1, muffle: 0, length: [1.4, 1], layers: [['mechStep', 1, 0.65], ['hullHit', 0.55, 0.5]] },
@@ -299,7 +301,8 @@ export const SOUND = {
     guns: { from: 0.12, full: 0.6, allies: 0.4, cannon: 0.62, hold: 0.09 }, // loudness from which gunfire makes room, to which share
     ref: 120, bigFrom: 100, rateFrom: 1.2, rateK: 0.28,
     crack: 0.85, body: 1.15, sub: 1.05, debris: 0.42, tail: 0.75, shrapnel: 0.28, fire: 0.8,
-    debrisFrom: 0.5, farFrom: 1400, shrapnelFrom: 0.8, tailGap: 0.8, quakeGap: 0.3, // s: salvo blasts share one tail/debris layer, and one shudder of the ground
+    debrisFrom: 0.5, farFrom: 1400, shrapnelFrom: 0.8, tailGap: 0.8, quakeGap: 0.42, // s: salvo blasts share one tail/debris layer, and one shudder of the ground
+    quake: { range: 'sky', prio: 7, er: 0.5, wet: 0.7, vary: 0.24 }, // its voice, how far apart in pitch two of them are
     duckFrom: 0.25, duckFull: 0.8, muffleReach: 1.7,
     slamSub: 0.8, thud: 0.6, bolt: 0.35, spit: 0.45,
   },
@@ -389,7 +392,7 @@ export const SOUND = {
     },
   },
   strikes: {
-    whistle: 1.5, whistleEvery: 2.2, whistles: { barrage: {}, carpet: { f0: 2600, f1: 900 } }, // s a shell is heard falling at most, s between two of a salvo
+    whistle: 1.5, whistleEvery: 2.2, whistles: { barrage: {}, carpet: { f0: 2600, f1: 900 }, fire: { f0: 1500, f1: 400 } }, // s a shell is heard falling at most, s between two of a salvo
     // 등대, heard from its direction: how far away (sim units, which sets how muted it is), most seconds its sound takes, what falls is heard
     // this far from its impact toward the ship, seconds between two gun thumps of a salvo, levels
     ship: { far: 4200, lagMax: 0.35, lean: 260, gunEvery: 0.4, guns: 2.2, body: 0.7, release: 1.1, launch: 1.5 },

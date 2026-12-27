@@ -4,7 +4,7 @@
 // are spent or the swarm has broken it; cause: 'spent' | 'lost' | 'replaced' (a newer one took its place) | 'left' (given up with its line).
 import { ENEMIES, STRIKE_RULES } from '../config/index.js';
 import { angleDiff, clamp, dist2 } from '../core/math.js';
-import { canHurt, getsThrough, spawnBullet } from './combat.js';
+import { canHurt, getsThrough, reachAt, spawnBullet } from './combat.js';
 import { shieldMark } from './shields.js';
 import { targetZ } from './squad/perceive.js';
 import { heightAt, lineOfSight } from './terrain.js';
@@ -81,7 +81,7 @@ function aimAt(world, s, dt) {
   const off = angleDiff(s.aim, Math.atan2(y - s.y, x - s.x)), turn = clamp(off, -R.turnRate * dt, R.turnRate * dt);
   s.aim += turn;
   const dist = Math.hypot(x - s.x, y - s.y), rise = heightAt(world.map, t.x, t.y) + targetZ(t) - heightAt(world.map, s.x, s.y) - R[s.kind].height;
-  s.pitch = clamp(Math.atan2(rise, Math.max(dist - ENEMIES[t.type].radius, 1)), ...R.tilt);
+  s.pitch = clamp(Math.atan2(rise, Math.max(dist - reachAt(t.type), 1)), ...R.tilt);
   return [Math.abs(off - turn), dist];
 }
 
@@ -91,7 +91,7 @@ function fire(world, s, dist) {
   const a = s.aim + (world.rng.next() - 0.5) * G.spread, cx = Math.cos(a), cy = Math.sin(a);
   const x = s.x + cx * ahead, y = s.y + cy * ahead, d = Math.max(dist - ahead, 1);
   const tz = heightAt(world.map, target.x, target.y) + targetZ(target), z = close ? tz : heightAt(world.map, s.x, s.y) + G.height + Math.tan(s.pitch) * ahead;
-  const rise = kind === 'rocket' ? d : Math.max(d - body, 1); // a round is at that height where it meets the body
+  const rise = kind === 'rocket' ? d : Math.max(d - reachAt(target.type), 1); // a round is at that height where it meets the body
   const shot = { x, y, z, vx: cx * speed, vy: cy * speed, vz: ((tz - z) * speed) / rise, damage: def.damage, knock: G.knock, radius: G.radius,
     owner: 'sentry', from: s, pierce: def.pierce, ap: def.ap, life: def.range / speed };
   if (kind === 'rocket') Object.assign(shot, { rocket: true, splash: def.splash, source: def.source, life: d / speed, tx: x + cx * d, ty: y + cy * d });

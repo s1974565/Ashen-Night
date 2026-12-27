@@ -1,7 +1,7 @@
 // Allied machines: light 경기갑, 포격 기갑 with rockets, heavy 파수꾼 and the 원격 기갑 다라 runs from the town. They never hide:
-// followers keep a loose firing line on the side the swarm comes from (never keyed to where the camera looks), defenders
+// followers stand in a wide line on the side the swarm comes from (never keyed to where the camera looks), defenders
 // hold a ring of posts facing outward, and all of them fire whenever something is in reach, also on the move. In a fight
-// they spread out and share the crowd between them; light ones step back from a melee swarm, still firing. All movement is
+// they step out until it is, and share the crowd between them; light ones step back from a melee swarm, still firing. All movement is
 // steered (no teleporting); see sim/squad/*.
 //
 // Those on a push (a breakthrough's, sim/squad/push.js) march on the swarm in companies by themselves.
@@ -13,13 +13,14 @@ import { ALLIES, ALLY_AI, ALLY_CALLOUTS, MISSION_ALLIES, STORY_ALLIES } from '..
 import { T } from '../text/index.js';
 import { TAU, angleDiff, clamp } from '../core/math.js';
 import { terrainSpeed } from './terrain.js';
-import { squadState, addGroup, freeSlot, setTarget, updateFormation, FOLLOW } from './squad/state.js';
+import { squadState, addGroup, isCalm, setTarget, updateFormation, FOLLOW } from './squad/state.js';
 import { createRng } from '../core/rng.js';
 import { aroundDanger, collectDanger, dangerPush } from './squad/danger.js';
 import { clearOfGiants, collectGiants } from './squad/giants.js';
 import { steer, settle, resolveContacts } from './squad/steer.js';
 import { think, act } from './squad/brain.js';
 import { companyAt, joinCompany, pushing, updatePush } from './squad/push.js';
+import { freeSlot, takePlace } from './squad/ranks.js';
 import { leadTarget, updateSecond, updateWeapon } from './squad/weapon.js';
 import { callout, nearestListener } from './squad/callouts.js';
 
@@ -71,11 +72,9 @@ function hasRoom(world, mode) {
   return n < AI.maxAlive;
 }
 
-const AS_MADE = { hp: 1, damage: 1 };
-
 /**
  * Add one allied machine and return it, or null (nothing added) when the field is full. opts: { mode 'hold'|'follow'|'push',
- * name, group (squad group id; hold units without one get their own), face (angle it looks at first), fresh {hp, damage} (× its kind's),
+ * name, group (squad group id; hold units without one get their own), face (angle it looks at first),
  * crew: true for a line's crew (sim/director/posts.js), which always finds room }.
  */
 export function spawnAlly(world, type, x, y, opts = {}) {
@@ -84,9 +83,9 @@ export function spawnAlly(world, type, x, y, opts = {}) {
   const sq = squadState(world);
   const mode = opts.mode || 'hold';
   const group = opts.group ?? (mode === 'follow' ? FOLLOW : mode === 'push' ? companyAt(world, x, y) : addGroup(world, x, y));
-  const id = world.nextId++, { fresh = AS_MADE } = opts, hp = def.hp * fresh.hp;
+  const id = world.nextId++;
   const a = {
-    id, type, x, y, vx: 0, vy: 0, facing: 0, aim: 0, radius: def.radius, hp, maxHp: hp, damage: def.damage * fresh.damage,
+    id, type, x, y, vx: 0, vy: 0, facing: 0, aim: 0, radius: def.radius, hp: def.hp, maxHp: def.hp, damage: def.damage,
     dead: false, crew: !!opts.crew, flash: 0, state: 'idle', pose: 'idle', speed: 0, fireT: Infinity, mode,
     name: opts.name || (def.hero ? def.name : T.callSigns[id % T.callSigns.length]),
     ai: newMind(world, def, group),
@@ -95,7 +94,7 @@ export function spawnAlly(world, type, x, y, opts = {}) {
   settle(world, a); // never start inside a wall or the mech
   a.ai.gx = a.ai.postX = a.ai.ox = a.x;
   a.ai.gy = a.ai.postY = a.ai.oy = a.y;
-  if (mode === 'follow') a.ai.slot = freeSlot(world.allies, def.role);
+  if (mode === 'follow') a.ai.slot = freeSlot(world.allies, FOLLOW, def.role);
   if (mode === 'push') joinCompany(world, a);
   world.allies.push(a);
   world.events.emit('allySpawn', { x: a.x, y: a.y, allyType: type, id, name: a.name });
@@ -127,9 +126,9 @@ function newMind(world, def, group) {
     think: rng.next() * AI.think[1], engaged: false, target: null, threat: null, threatD: Infinity, close: 0, awayX: 0, awayY: 0,
     react: 0, seenAt: -Infinity,
     // goal and tactic
-    gx: 0, gy: 0, qx: 0, qy: 0, queued: false, moveDelay: 0, pace: def.walkFrac, tactic: 'idle', formRev: -1, far: false, kiteT: 0, restT: 0,
+    gx: 0, gy: 0, qx: 0, qy: 0, queued: false, moveDelay: 0, pace: def.walkFrac, tactic: 'idle', far: false, kiteT: 0, restT: 0,
     // weapon (staggered from the first shot)
-    mag: def.mag, reloadT: 0, burstLeft: 0, burstCd: rng.next() * def.burstGap[1], cd: rng.next() / def.rate, aimX: 0, aimY: 0, aimD: 0,
+    mag: def.mag, reloadT: 0, burstLeft: 0, weak: false, burstCd: rng.next() * def.burstGap[1], cd: rng.next() / def.rate, aimX: 0, aimY: 0, aimD: 0,
     // movement memory
     ox: 0, oy: 0, side: rng.chance(0.5) ? 1 : -1, stuckT: 0, stuckN: 0, detourT: 0, useNav: false, round: 0,
     // idle habits and radio
@@ -147,9 +146,11 @@ export function updateAllies(world, dt) {
   const list = cull(world, sq);
   if (!list.length) return;
   tally(world, sq, list, dt);
-  updateFormation(world, sq.groups.get(FOLLOW));
+  updateFormation(world);
   collectGiants(world);
   updatePush(world, sq, list, dt);
+  const calm = isCalm(sq.groups.get(FOLLOW));
+  for (const a of list) if (a.mode === 'follow') takePlace(world, a, sq.form, AI.ranks.follow, calm, dt);
   collectDanger(world);
   for (const a of list) updateAlly(world, a, ALLIES[a.type], sq.groups.get(a.ai.group), dt);
   resolveContacts(world, list, dt);

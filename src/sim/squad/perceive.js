@@ -20,7 +20,7 @@ const TRAITS = Object.fromEntries(Object.entries(ENEMIES).map(([type, d]) => [ty
   aimZ: d.height * softSpot(type), // under the plate, or at a weak point any side shows
 }]));
 
-/** Aim height of an enemy above its ground. */
+/** Height of the soft spot of an enemy above its ground. */
 export const targetZ = (e) => (e.z || 0) + TRAITS[e.type].aimZ;
 
 /**

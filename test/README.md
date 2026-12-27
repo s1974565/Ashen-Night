@@ -16,6 +16,7 @@ Run everything from the root of the repository, after `npm install`. Pictures an
 - `dev-balance.mjs nights human`: a bot plays the nights, the walled battles or free play and prints who won and what killed what.
 - `dev-giant.mjs strikes`, `dev-giant.mjs night 4`: what each strike takes off the giant, and when it shows, comes in and falls.
 - `dev-firepower.mjs`: what each weapon, strike and ally does to the same crowd and the same boss.
+- `dev-allies.mjs breach 300`: how many of the allies have something to shoot at, how many stand idle, and how wide and deep they stand.
 - `dev-bench.mjs terrain units`: CPU time of single parts, one file each in `bench/`.
 
 `TUNE='{"WEAPONS.gatling.damage":25}'` tries other numbers in the first two without editing the config.

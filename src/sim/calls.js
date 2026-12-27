@@ -93,7 +93,7 @@ function enterCodes(world, c, codes) {
 /** The kinds of strike that set something down for the player's side: not behind a wall the swarm still holds. */
 const LANDS = new Set(['sentry', 'resupply', 'squad', 'mechdrop']);
 /** The kinds that come down from above, and so onto the shield of a base; the others land beside it. */
-const FALLS = new Set(['barrage', 'carpet', 'strafe', 'airstrike', 'rail', 'lance']);
+const FALLS = new Set(['barrage', 'carpet', 'strafe', 'airstrike', 'fire', 'rail', 'lance']);
 
 /** The point a beacon is thrown at: `hit`, the ground under the crosshair, or where it meets none as far out along `angle` as a beacon flies. */
 export const throwPoint = ({ x, y }, angle, hit) => hit ?? { x: x + Math.cos(angle) * CONTROLS.throwFallback, y: y + Math.sin(angle) * CONTROLS.throwFallback };
@@ -188,15 +188,23 @@ function biggestNear(world, b, def) {
   return shield?.hp > (best?.hp ?? 0) ? shield : best;
 }
 
-function startSalvo(world, b, def) {
+/** pools: the places [x, y] that each round sets alight as it lands, where the strike leaves fires. */
+function startSalvo(world, b, def, pools = null) {
   const t = def.jet ? -jetRun(b, def).lead : 0; // drops start when the first plane is overhead
-  world.strikes.push({ id: b.id, def, x: b.x, y: b.y, dirX: b.dirX, dirY: b.dirY, points: b.points, t, n: 0,
+  world.strikes.push({ id: b.id, def, x: b.x, y: b.y, dirX: b.dirX, dirY: b.dirY, points: b.points, pools, t, n: 0,
     jets: 0, passes: passStarts(def).map((after) => t + after) }); // jets: passes that have begun, passes: when each does
 }
 
 function startField(world, b, def) {
-  world.fields.push({ id: b.id, def, x: b.x, y: b.y, t: 0 });
+  const field = { id: b.id, def, x: b.x, y: b.y, t: 0 };
+  world.fields.push(field);
   world.events.emit('field', { id: b.id, x: b.x, y: b.y });
+  return field;
+}
+
+/** Canisters rain down, and the field they leave burns only where one has landed. */
+function startFire(world, b, def) {
+  startSalvo(world, b, def, startField(world, b, def).pools = []);
 }
 
 /** Open ground at or near (x, y), where the player can reach what a pod brings: [x, y]. */
@@ -237,7 +245,7 @@ const START = {
   strafe: startSalvo,
   airstrike: startSalvo,
   field: startField,
-  fire: startField,
+  fire: startFire,
   lance: startField,
   resonance: startField,
   /** One shot after another, each at the machine it follows; with none left the rest goes where the last one stood. */
@@ -249,16 +257,13 @@ const START = {
     const lift = hullTop(world, x, y);
     b.fired = n + 1;
     world.events.emit('rail', { id: b.id, x, y, n, h, r });
-    forEnemiesIn(world, x, y, def.radius, (e) => {
-      if (ENEMIES[e.type].radius >= def.bigRadius) blowShell(world, e, def.ap, def.damage * (def.bossMult - 1));
-    });
-    explode(world, x, y, def.radius, def.damage, { ap: def.ap, friendly: true, knock: STRIKE_RULES.railKnock, source: b.id, wear: def.bossMult, lift });
+    explode(world, x, y, def.radius, def.damage, { ap: def.ap, friendly: true, knock: STRIKE_RULES.railKnock, source: b.id, wear: 1, lift });
     return b.fired < def.shots ? WAIT : undefined;
   },
   emp(world, b, def) {
     startField(world, b, def);
     world.events.emit('emp', { id: b.id, x: b.x, y: b.y, r: def.radius });
-    forEnemiesIn(world, b.x, b.y, def.radius, (e) => blowShell(world, e, def.ap, def.damage * (def.bonus[e.type] || 1)));
+    forEnemiesIn(world, b.x, b.y, def.radius, (e) => blowShell(world, e, def.ap, def.damage));
     wearShields(world, b.x, b.y, def.radius, BASES.shield.emp);
   },
   shield(world, b, def) {
@@ -282,7 +287,7 @@ const START = {
       landPod(world, b.id, def, pod.x, pod.y);
       pod.crew.forEach((type, i) => {
         const a = (i / pod.crew.length) * TAU;
-        spawnAlly(world, type, pod.x + Math.cos(a) * def.ring, pod.y + Math.sin(a) * def.ring, { mode: b.brings?.mode ?? 'follow', fresh: def.fresh });
+        spawnAlly(world, type, pod.x + Math.cos(a) * def.ring, pod.y + Math.sin(a) * def.ring, { mode: b.brings?.mode ?? 'follow' });
       });
     }
     return b.pods.every((pod) => pod.landed) ? undefined : WAIT;
@@ -302,7 +307,8 @@ function sendJets(world, s) {
 export function callsUnderWay(world) {
   const list = [];
   for (const b of world.beacons) if (b.landed && !b.brings) list.push({ id: b.id, def: world.arsenal[b.id], x: b.x, y: b.y, left: Math.max(0, b.timer), coming: true });
-  for (const { id, def, x, y, dirX, dirY, t } of world.strikes) {
+  for (const { id, def, x, y, dirX, dirY, t, pools } of world.strikes) {
+    if (pools) continue; // its field stands for it
     const half = (def.length ?? 0) / 2; // the middle of what it covers
     list.push({ id, def, x: x + dirX * half, y: y + dirY * half, left: Math.max(0, salvoSpan(def) - t), coming: false });
   }
@@ -321,6 +327,7 @@ export function updateStrikes(world, dt) {
       const [x, y] = points[s.n], lift = fallsOn(world, x, y);
       if (def.kind === 'strafe') world.events.emit('strafe', { id: s.id, x, y, lift });
       explode(world, x, y, def.splash, def.damage, { ap: def.ap, friendly: true, friendlyFrac: def.friendlyFrac, knock: STRIKE_RULES.salvoKnock, source: s.id, lift });
+      s.pools?.push([x, y]);
       s.n++;
     }
     if (s.n < points.length) keep.push(s);
@@ -334,11 +341,13 @@ const stun = (world, e, def, dt, f) => {
 };
 const slowDown = (world, e, def) => { e.slow = Math.min(e.slow, ENEMIES[e.type].boss ? def.bossSlow : def.slow); };
 const burn = (world, e, def, dt) => blowShell(world, e, def.ap, def.dps * dt);
+/** Does a field burn at (x, y), or within r of it? One of several fires only around each of them. */
+const burns = ({ pools, def }, x, y, r) => !pools || pools.some(([px, py]) => dist2(px, py, x, y) < (def.splash + r) ** 2);
 
 /** What each area kind does to an enemy inside it, per step: (world, e, def, dt, the field). */
 const FIELD_EFFECT = {
   field: slowDown,
-  fire: burn,
+  fire: (world, e, def, dt, f) => { if (burns(f, e.x, e.y, ENEMIES[e.type].radius * EXPLOSION.body)) burn(world, e, def, dt); },
   lance: burn,
   emp: stun,
   resonance: (world, e, def) => {
@@ -388,7 +397,7 @@ function moveLance(world, f, def, dt, input) {
 function burnAllies(world, f, def) {
   const dmg = def.dps * STRIKE_RULES.allyTick * STRIKE_RULES.allyFieldFrac;
   for (const a of world.allies) {
-    if (!a.dead && dist2(a.x, a.y, f.x, f.y) < (def.radius + a.radius) ** 2) damageAlly(world, a, dmg, { friendly: true });
+    if (!a.dead && dist2(a.x, a.y, f.x, f.y) < (def.radius + a.radius) ** 2 && burns(f, a.x, a.y, a.radius)) damageAlly(world, a, dmg, { friendly: true });
   }
 }
 

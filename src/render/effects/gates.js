@@ -1,6 +1,6 @@
 // How a wall ends, the defence's or the swarm's: when its gates give way (render/props/gates.js breaks the pylons and tears the curtain) the
-// generators in both pylons go up one after the other, and shreds of light rain down along the opening. One of the swarm's goes in a wave of
-// fire that runs along it from the gate that was opened. Sparks where the player leans on a curtain. Turrets left behind or run out blow
+// generators in both pylons go up one after the other, and shreds of light rain down along the opening. A gate of the swarm's goes in a wave of
+// fire that runs along its own stretch of the wall. Sparks where the player leans on a curtain. Turrets left behind or run out blow
 // their charges.
 import { FX, PROPS } from '../../config/index.js';
 import { lagOf } from '../screens.js';
@@ -32,8 +32,8 @@ export function createGateEffects(fx, combat) {
     if (from <= at && to > at) combat.explosion(x, s.y, G.blast, true, 'structure', P.pylon.foot);
   }
 
-  /** The whole wall gives way: a flash at the gate that was opened, and from there sparks, dust and embers run out along it. */
-  function breakLine({ x, y }) {
+  /** A gate of the swarm's gives way: a flash, and from there sparks, dust and embers run out along its stretch of the wall. */
+  function breakGate({ x, y }) {
     const L = G.line, y0 = ground(x, y), h = P.curtain.height, along = () => rand(-1, 1) * L.reach;
     flash(x, y0 + h * 0.5, y, L.flash, wave, 1.5, 0.35);
     transient('shock', x, y, y0, L.wave, L.waveLife, wave, 0.4);
@@ -76,7 +76,8 @@ export function createGateEffects(fx, combat) {
 
   return {
     handlers: {
-      lineBreak: breakLine,
+      lineBreak: breakGate,
+      gateOpen: breakGate,
       barrierTouch: touch,
       sentryEnd(ev) {
         combat.explosion(ev.x, ev.y, G.turret, false, 'rocket', G.turretLift);

@@ -121,6 +121,8 @@ export const FX = {
       airstrike: { scale: 1.9, column: 2, sparks: 1.6, debris: 1.6, ejecta: 1.6, smoke: 0.8 }, // the heaviest there is: a wall of fire and earth
       // every round goes off as `pops.n` bomblets (n, reach: from the spot it is aimed at, gap: s between them, size: × its radius), some fifty a second
       cluster: { pops: { n: 3, reach: 62, gap: 0.03, size: 0.55 }, fire: 0.8, column: 0, sparks: 0.8, smoke: 0.12, dust: 0.5, ejecta: 0.6, debris: 0.3, haze: 0.05, thin: 0.6, linger: 0.35 },
+      // a canister of fuel: hardly a bang, but a ball of fire that rolls out and up, black smoke on top
+      napalm: { scale: 1.5, glow: 1.2, fire: 2.2, column: 1.5, sparks: 1.3, smoke: 0.4, dust: 0.4, ejecta: 0.3, debris: 0.3, haze: 0.1, thin: 0.8, linger: 0.7, fireColor: '#ffc9a0', smokeColor: '#262220' },
       // several a second, or a dozen at once: a shell that cracks into splinters, not a bomb: no ball of fire as the rockets have, gone in a moment
       autocannon: {
         glow: 1.5, fire: 0, column: 0, sparks: 3.4, smoke: 0.14, dust: 0.35, ejecta: 0.7, debris: 0.4, haze: 0, thin: 0.5, linger: 0.25,
@@ -352,8 +354,8 @@ export const FX = {
     light: 1.6, reach: 520, lightLife: 0.5,
     turret: 38, turretLift: 14, hostile: '#ff8a34',
     line: {
-      flash: 420, wave: 1100, waveLife: 1.5, sparks: 90, speed: 1900, reach: 1900, embers: 170, up: [40, 190], height: [30, 230],
-      life: [2.2, 4.6], width: 2, dust: 260, puffs: 22, light: 2, lightReach: 1600, color: '#ff7a28',
+      flash: 420, wave: 760, waveLife: 1.1, sparks: 60, speed: 1900, reach: 680, embers: 90, up: [40, 190], height: [30, 230],
+      life: [2.2, 4.6], width: 2, dust: 260, puffs: 14, light: 2, lightReach: 1600, color: '#ff7a28',
     },
     touch: { sparks: 9, back: 16, side: 34, height: [10, 62], speed: 130, life: [0.2, 0.5], width: 0.9, flash: 26, color: '#ff9a4a' } },
 
@@ -550,6 +552,7 @@ export const FX = {
       // the shells of each salvo, as heavy as what they do; body: length of the white-hot hull of a heavy one
       salvo: {
         barrage: { width: 13, head: 52, gain: 1.7, thread: 0.1, flash: 1.3, body: 70 },
+        napalm: { width: 11, head: 46, gain: 1.8, thread: 0.16, flash: 1, body: 46 }, // canisters that burn already
         cluster: { width: 15, head: 58, gain: 1.7, thread: 0.1, flash: 1.2, body: 60 }, // a carrier full of bomblets
       },
       pod: { width: 8, head: 26, gain: 1.7, thread: 0.3, flash: 0.7 },
@@ -589,9 +592,10 @@ export const FX = {
     },
     lance: { radius: 0.3, sparksPerSec: 70, light: 0.9, intensity: 0.9, core: 1.1, boil: 30 },
     fire: {
-      flamesPerSec: 165, color: '#ffa28e', stretch: 0.9, glowColor: '#ff6250', glowAlpha: 2, light: 0.6, lightReach: 2.4, size: [24, 46],
+      // of the whole sea of fire; flare: how much more a fire burns as it catches, for so many s
+      flamesPerSec: 300, flare: { more: 3, time: 0.9 }, color: '#ffa28e', stretch: 1, glowColor: '#ff6250', glowAlpha: 1.1, light: 0.8, lightReach: 2.4, lightHeight: 60, size: [26, 54],
       rise: [30, 80], life: [0.7, 1.3],
-      sparkShare: 0.2, smokePerSec: 4, smokeSize: [80, 110], smokeLife: [3.5, 5], smokeRise: 45 },
+      sparkShare: 0.2, smokePerSec: 0.45, smokeSize: [80, 110], smokeLife: [3.5, 5], smokeRise: 45 },
     stasis: { alpha: 0.22 },
     resonance: { period: 1.5, rings: 3, width: 3.4, gain: 1.7 },
     shield: { alpha: 0.25, hitFlash: 0.35 },

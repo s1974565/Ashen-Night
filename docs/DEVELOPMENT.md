@@ -54,7 +54,7 @@ Every number of the game is in `src/config/`. Change it and build again.
 
 Good to know:
 
-- Armour is a level. A weapon whose `ap` is above the target's `armor` does full damage, an equal one does 65 %, a lower one bounces off.
+- Armour is a level. A weapon whose `ap` is above the target's `armor` does full damage, an equal one does 65 %, a lower one bounces off. An aimed hit on a weak spot meets the armour there and does double damage, whoever fires. There are no other multipliers by enemy or by weapon: to make something tougher or stronger, change its health, `armor`, `ap` or damage.
 - The smallest machine (`mite`) should die to one round of the starting gun on every difficulty. The size of the crowds depends on it.
 - Numbers inside descriptions do not follow the config. Fix the text in `src/text/` as well.
 

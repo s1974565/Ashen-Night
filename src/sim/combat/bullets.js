@@ -3,7 +3,7 @@ import { PLAYER, ENEMIES, ENEMY_AI } from '../../config/index.js';
 import { dist2, norm } from '../../core/math.js';
 import { shieldEntry, wearShield } from '../shields.js';
 import { shotBlocked, heightAt } from '../terrain.js';
-import { canHurt, hitFactor } from './armor.js';
+import { contactAt, hitFactor } from './armor.js';
 import { ignite } from './burning.js';
 import { damageEnemy } from './damage.js';
 import { explode, hitObstacle } from './explosions.js';
@@ -17,35 +17,38 @@ export function spawnBullet(world, b) {
     burn: b.burn, burnMult: b.burnMult ?? 1, gun: b.gun, // what it sets alight, the main gun it left (its look)
     // bodies it still flies on through as it kills them (through: also as it only wounds them; struck: those)
     pierce: b.pierce ?? 0, through: !!b.through, struck: null,
+    met: null, // the body a rocket went off on
     shot: b.shot, // the player's: {x, y, z, side, goal} where and from which barrel it left, and how far off the aimed point was (for its look)
     from: b.from, // the turret whose kill count it adds to
     z: b.z, vz: b.vz ?? 0, // z (absolute height) only on aimed shots: they fly in 3D and stop on the ground
   });
 }
 
+/** What the player's sight (PERKS.scope) adds to a hit of theirs on a weak point. */
+const sharper = (world, crit) => (crit ? world.critMult : 1);
+
 /**
- * A bullet meets an enemy body at (x, y): aimed shots (z known) slip under or over plates and, the player's own, crit on weak
- * points. The hit event carries crit / part / bounce, so that what each hit was worth can be seen and heard.
+ * A bullet meets an enemy body at (x, y): aimed shots (z known) slip under or over plates and find weak points. The hit event
+ * carries crit / part / bounce, so that what each hit was worth can be seen and heard.
  * Returns whether it got through the shell.
  */
 function bulletHit(world, b, e, x, y, z, foot) {
   const def = ENEMIES[e.type];
   const [nx, ny] = norm(b.vx, b.vy);
-  const h = hitFactor(e, b.ap, nx, ny, z === undefined ? undefined : (z - foot) / def.height, b.owner === 'player');
-  const mult = h.share * (1 + (h.mult - 1) * world.critMult);
-  const { crit, part, bounce } = h; // h is shared scratch
+  const { share, crit, part, bounce } = hitFactor(e, b.ap, nx, ny, z === undefined ? undefined : (z - foot) / def.height, b.owner === 'player');
   if (bounce) glance(world, e);
-  else damageEnemy(world, e, b.damage * mult, nx, ny, b.knock, b.owner, crit, b.from);
+  else damageEnemy(world, e, b.damage * share * sharper(world, crit), nx, ny, b.knock, b.owner, crit, b.from);
   world.events.emit('hit', { x, y, z, owner: b.owner, enemy: e.type, crit, part, bounce, shell: !bounce && !!def.strides && b.gun === 'cannon' });
   return !bounce;
 }
 
-/** The player's rocket at the height `frac` of a giant: into its weak point it bursts inside, on top of what the blast does. Returns whether it did. */
-function breach(world, b, e, frac) {
-  const { rockets } = ENEMIES[e.type], [nx, ny] = norm(b.vx, b.vy);
-  const { crit, share, mult } = hitFactor(e, b.ap, nx, ny, frac, b.owner === 'player');
-  if (crit) damageEnemy(world, e, b.blast * rockets * share * (1 + (mult - 1) * world.critMult), nx, ny, 0, b.owner, true, b.from);
-  return crit;
+/** A rocket goes off on a body, at the height `frac` of it: this one takes the whole blast, against the armour of the part it touched. */
+function rocketHit(world, b, e, z, frac) {
+  const [nx, ny] = norm(b.vx, b.vy), { share, crit, bounce } = hitFactor(e, b.ap, nx, ny, frac, b.owner === 'player');
+  b.met = e;
+  if (bounce) glance(world, e);
+  else damageEnemy(world, e, b.blast * share * sharper(world, crit), nx, ny, b.knock, b.owner, crit, b.from);
+  if (bounce || ENEMIES[e.type].boss) world.events.emit('hit', { x: b.x, y: b.y, z, owner: b.owner, enemy: e.type, crit, bounce, rocket: true });
 }
 
 /** A round off the shell does no harm, but a base hears it. */
@@ -67,20 +70,18 @@ function meetBody(e) {
   const def = ENEMIES[e.type], rr = b.radius + def.radius;
   const ex = e.x - x0, ey = e.y - y0, along = ex * dx + ey * dy, off2 = ex * ex + ey * ey - along * along;
   if (off2 >= rr * rr) return;
-  const half = Math.sqrt(rr * rr - off2), at = Math.max(0, along - half);
-  if (at > open || along + half < 0) return;
-  const aimed = b.z !== undefined, z = aimed ? SHOT.z0 + b.vz * (at / len) * SHOT.dt : 0;
-  const foot = aimed ? heightAt(world.map, e.x, e.y) + (e.z || 0) : 0;
+  const half = Math.sqrt(rr * rr - off2), aimed = b.z !== undefined;
+  if (along - half > open || along + half < 0) return;
+  const foot = aimed ? heightAt(world.map, e.x, e.y) + (e.z || 0) : 0, slope = aimed ? (b.vz * SHOT.dt) / len : 0;
+  const at = Math.max(0, aimed && !b.rocket ? contactAt(def, along, off2, SHOT.z0 - foot, slope, b.radius) : along - half), z = aimed ? SHOT.z0 + slope * at : 0;
+  if (at > open) return;
   if (aimed) { // over or under the body?
     const lean = def.flying ? PLAYER.aim.flyerLean : PLAYER.aim.lean;
     if (z < foot - lean || z > foot + def.height + lean) return;
   }
   if (b.rocket) {
     stopAt(b, at);
-    const bounce = !canHurt(b.ap, e, true);
-    if (bounce) glance(world, e);
-    const crit = !bounce && aimed && !!def.rockets && breach(world, b, e, (z - foot) / def.height);
-    if (bounce || def.boss) world.events.emit('hit', { x: b.x, y: b.y, z: aimed ? z : undefined, owner: b.owner, enemy: e.type, crit, bounce, rocket: true });
+    rocketHit(world, b, e, aimed ? z : undefined, aimed ? (z - foot) / def.height : undefined);
     return;
   }
   const wounded = bulletHit(world, b, e, x0 + dx * at, y0 + dy * at, aimed ? z : undefined, foot);
@@ -123,7 +124,7 @@ function meetShield(world, b, base) {
 }
 
 const burst = (world, b) => explode(world, b.x, b.y, b.splash, b.blast, {
-  ap: b.ap, knock: b.knock, source: b.source, friendly: false, owner: b.owner, from: b.from, rocket: b.rocket, wear: 1,
+  ap: b.ap, knock: b.knock, source: b.source, friendly: false, owner: b.owner, from: b.from, struck: b.met, wear: 1,
   lift: b.z === undefined ? 0 : Math.max(0, b.z - heightAt(world.map, b.x, b.y)), // where it met what it hit
 });
 

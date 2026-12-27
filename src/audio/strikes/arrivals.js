@@ -60,6 +60,7 @@ export function createArrivals({ E, S, at, ship, flyby, incoming, defOf }) {
   /** What strike `def` sounds like in the T s until it is there, by its kind. */
   const approach = {
     barrage: (ev, def, T) => salvo(ev, def, E.ac.currentTime + T),
+    fire: (ev, def, T) => salvo(ev, def, E.ac.currentTime + T),
     carpet(ev, def, T) {
       const first = E.ac.currentTime + T;
       salvo(ev, def, first);
@@ -77,7 +78,6 @@ export function createArrivals({ E, S, at, ship, flyby, incoming, defOf }) {
       E.sample(v, 'arcBuzz', v.t + T * 0.4, { gain: K.empHum, dur: T * 0.6, fadeIn: T * 0.5 });
     },
     wing: (ev, def, T) => later(E.ac.currentTime + T, () => ship.takeOff(STRIKE_RULES.wing.arrive * 0.5)),
-    fire: (ev, def, T) => incoming(...ship.falling(ev.x, ev.y), T, { f0: 1500, f1: 400, gain: S.creatures.whistle * 0.9 }),
     lance(ev, def, T) {
       const v = at(ev.x, ev.y, 'huge', 4, T + 0.5);
       if (!v) return;

@@ -1,6 +1,7 @@
 // Scenarios for effects (render/effects): strikes and hits on flat ground, and a breaking, burning, wet world on the sample map.
 import { ENEMIES, STRIKES, OBSTACLE_SHAPES, SURFACE_ID } from '../../../src/config/index.js';
 import { killEnemy } from '../../../src/sim/combat.js';
+import { planSalvo } from '../../../src/sim/salvo.js';
 import { number } from '../../lib/scene.js';
 import { SOUTH, NORTH } from './director.js';
 
@@ -93,7 +94,8 @@ const ON_FLAT = {
     S.watch(-0.12);
     for (const [id, at] of [['stasis', [600, -350]], ['napalm', [550, 0]], ['sunlance', [650, 300]], ['resonance', [1000, 0]], ['shield', [350, 350]]]) {
       const [x, y] = S.ahead(...at);
-      S.world.fields.push({ id, def: STRIKES[id] || { kind: id, radius: 150, life: 8 }, x, y, t: 2 });
+      const def = STRIKES[id] || { kind: id, radius: 150, life: 8 };
+      S.world.fields.push({ id, def, x, y, t: 2, pools: def.kind === 'fire' ? planSalvo(S.world.rng, { x, y }, def) : null });
     }
     for (const at of [[620, -380], [570, -320], [570, 0], [1000, -10], [980, 50]]) S.enemy('mite', S.ahead(...at), { stun: at[0] > 900 ? 1 : 0 });
   },

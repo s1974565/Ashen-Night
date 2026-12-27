@@ -1,15 +1,15 @@
 // The push of a breakthrough: machines nobody called march on the swarm by themselves, in companies. A company is a squad group (state.js)
-// with a middle that travels down the flow field to its goal, one of world.breach.aims, and holds in front of it; its machines have
-// places around that middle, heavies ahead, the line behind them and rockets at the back, and fight from there like any defender
-// from its post. A new drop joins the company that is still at the rally point; two that meet before the same goal become one.
+// with a middle that travels down the flow field to its goal, one of world.breach.aims, and holds in front of it; its machines stand in a
+// line of battle around that middle (ranks.js) and go on with it, firing. A new drop joins the company that is
+// still at the rally point; two that meet before the same goal become one.
 import { ALLY_AI } from '../../config/index.js';
 import { dist, lerp, norm } from '../../core/math.js';
-import { lineOfSight, overlapsObstacle } from '../terrain.js';
+import { shutGates } from '../sites.js';
 import { giantNear } from './giants.js';
-import { addGroup, squadState } from './state.js';
+import { freeSlot, takePlace } from './ranks.js';
+import { addGroup, isCalm, squadState } from './state.js';
 
 const P = ALLY_AI.push;
-const FITS = [1, 0.6, 0.25, 0]; // shares of its way out to the side that a machine tries for its place
 
 /** How many machines are on the push. */
 export const pushing = (world) => world.allies.reduce((n, a) => n + (a.mode === 'push' && !a.dead), 0);
@@ -26,18 +26,16 @@ export function companyAt(world, x, y) {
   return id;
 }
 
-/** The lowest place that no other machine of its role holds in its company: a loss leaves a gap that the next one fills. */
+/** Machine a takes a place in the company it was given. */
 export function joinCompany(world, a) {
-  const { ai } = a, taken = new Set();
-  for (const o of world.allies) if (o !== a && !o.dead && o.mode === 'push' && o.ai.group === ai.group && o.ai.role === ai.role) taken.add(o.ai.slot);
-  for (ai.slot = 0; taken.has(ai.slot); ai.slot++);
-  squadState(world).groups.get(ai.group).company.n++;
+  a.ai.slot = freeSlot(world.allies, a.ai.group, a.ai.role, a);
+  squadState(world).groups.get(a.ai.group).company.n++;
 }
 
 /** The way to `goal`, shared by all who go there. */
 function wayTo(world, sq, goal) {
   sq.ways ??= new Map();
-  if (!sq.ways.has(goal)) sq.ways.set(goal, world.nav.toward(goal));
+  if (!sq.ways.has(goal)) sq.ways.set(goal, world.nav.toward(goal, shutGates(world)));
   return sq.ways.get(goal);
 }
 
@@ -73,8 +71,8 @@ function haltOf(sq, g) {
   return (goal.kind === 'gate' ? P.gate : P.near) + ahead * P.behind;
 }
 
-/** The middle of a company goes on, unless its machines are still on their way to their places. */
-function march(world, sq, g, lag, dt) {
+/** The middle of a company goes on, the slower the more of it has something to shoot at, unless its machines are left behind. */
+function march(sq, g, { lag, busy }, dt) {
   const c = g.company;
   if (!c.goal) return;
   c.going ||= c.way.ready(g.cx, g.cy);
@@ -82,31 +80,28 @@ function march(world, sq, g, lag, dt) {
   const n = c.way.dir(g.cx, g.cy), turn = Math.min(1, P.turn * dt), [hx, hy] = norm(lerp(c.hx, n[0], turn), lerp(c.hy, n[1], turn));
   if (hx || hy) { c.hx = hx; c.hy = hy; }
   if (lag > P.lag || dist(g.cx, g.cy, c.goal.x, c.goal.y) <= haltOf(sq, g) || giantNear(g.cx, g.cy, ALLY_AI.giants.halt)) return;
-  const step = (g.engaged ? P.fight : P.calm) * dt;
+  const step = lerp(P.calm, P.fight, busy) * dt;
   g.cx += n[0] * step;
   g.cy += n[1] * step;
 }
 
+const BEYOND = 120; // how far behind an open gate the way through it ends
+
 /**
- * The place of machine a in its company becomes its post. Where something stands there, or between there and the middle (they go through a
- * gate), it moves in toward the middle, so the ranks file through a narrow place behind each other.
+ * The way for machine a through a broken wall that lies between it and `y` and still has gates shut (they do not stop its eyes): through the nearest
+ * one that is open. Null: nothing in between.
  */
-function post(world, a, g, dt) {
-  const { ai } = a, { hx, hy } = g.company, { wide, gap, rank, ahead } = P.places[ai.role];
-  const row = Math.floor(ai.slot / wide), col = ai.slot % wide;
-  const side = (col % 2 ? 1 : -1) * Math.ceil(col / 2) * gap + (row % 2 ? gap / 2 : 0), dep = ahead - row * rank + ai.offDep; // from the middle outward
-  const stand = (k) => {
-    const lat = (side + ai.offLat) * k;
-    ai.postX = g.cx + hx * dep - hy * lat;
-    ai.postY = g.cy + hy * dep + hx * lat;
-  };
-  if ((ai.fitT -= dt) > 0) { stand(ai.fit); return; }
-  ai.fitT = P.fit;
-  for (const k of FITS) {
-    ai.fit = k;
-    stand(k);
-    if (!overlapsObstacle(world.map, ai.postX, ai.postY, a.radius) && lineOfSight(world.map, g.cx, g.cy, ai.postX, ai.postY)) return;
+export function wayThrough(world, a, y) {
+  let wall = null;
+  for (let i = 0; i < (world.breach?.index ?? 0); i++) {
+    const line = world.breach.lines[i];
+    if ((a.y - line.y) * (y - line.y) < 0 && line.gates.some((g) => !g.dead) && (!wall || Math.abs(a.y - line.y) < Math.abs(a.y - wall.y))) wall = line;
   }
+  if (!wall) return null;
+  const gate = wall.gates.reduce((best, g) => (g.dead && (!best || Math.abs(g.x - a.x) < Math.abs(best.x - a.x)) ? g : best), null);
+  const ways = (squadState(world).through ??= new Map()), key = `${gate.x}:${wall.y}:${Math.sign(y - wall.y)}`;
+  if (!ways.has(key)) ways.set(key, world.nav.toward({ x: gate.x, y: wall.y + Math.sign(y - wall.y) * BEYOND }, shutGates(world)));
+  return ways.get(key);
 }
 
 /** One step of every company; list: the living allies. */
@@ -117,13 +112,26 @@ export function updatePush(world, sq, list, dt) {
     sq.musterT = P.every;
     muster(world, sq, list);
   }
-  const lag = new Map();
-  for (const a of list) if (a.mode === 'push') lag.set(a.ai.group, (lag.get(a.ai.group) ?? 0) + dist(a.x, a.y, a.ai.postX, a.ai.postY));
-  for (const [id, g] of companies(sq)) if (g.company.n) march(world, sq, g, (lag.get(id) ?? 0) / g.company.n, dt);
-  for (const a of list) {
-    if (a.mode !== 'push') continue;
-    const g = sq.groups.get(a.ai.group);
-    a.ai.way = g.company.way;
-    post(world, a, g, dt);
+  const crews = new Map(companies(sq).map(([id]) => [id, []]));
+  for (const a of list) if (a.mode === 'push') crews.get(a.ai.group).push(a);
+  for (const [id, crew] of crews) {
+    if (!crew.length) continue;
+    const g = sq.groups.get(id), c = g.company;
+    march(sq, g, stateOf(crew, c), dt);
+    const mid = { x: g.cx, y: g.cy, hx: c.hx, hy: c.hy };
+    for (const a of crew) {
+      a.ai.way = c.way;
+      takePlace(world, a, mid, ALLY_AI.ranks.push, isCalm(g), dt);
+    }
   }
+}
+
+/** How far the machines of a company are behind their places on average, along the way it faces, and the share that has something to shoot at. */
+function stateOf(crew, { hx, hy }) {
+  let lag = 0, busy = 0;
+  for (const { x, y, ai } of crew) {
+    lag += (ai.postX - x) * hx + (ai.postY - y) * hy;
+    busy += !!ai.target;
+  }
+  return { lag: lag / crew.length, busy: busy / crew.length };
 }

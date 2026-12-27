@@ -96,3 +96,20 @@ test('the carriers of a cluster salvo open one by one, each just before its roun
   });
   assert.ok([...packs.values()].every((rounds) => rounds.length >= 3 && rounds.length <= 5));
 });
+
+test('rounds aimed at the eye of a colossus fly on to it and do not end in the air before it', () => {
+  const { radius, height, neck, weak } = ENEMIES.colossus, { world, e } = facing('colossus');
+  const reach = (share) => { // of a level shot at that share of its height: how far from its middle it ends
+    world.events.drain();
+    spawnBullet(world, { x: e.x - 400, y: e.y, z: heightAt(world.map, e.x, e.y) + height * share, vx: 1200, vy: 0, damage: 1, ap: 2, life: 2, owner: 'ally' });
+    for (let t = 0; t < 1; t += DT) {
+      stepWorld(world, emptyInput(), DT);
+      const hit = world.events.drain().find((ev) => ev.type === 'hit' && ev.enemy === 'colossus');
+      if (hit) return e.x - hit.x;
+    }
+    return NaN;
+  };
+  const eye = reach((weak.band[0] + weak.band[1]) / 2), flank = reach(0.3);
+  assert.ok(Math.abs(eye - radius * neck) < 6, `the eye: ${eye}`);
+  assert.ok(Math.abs(flank - radius) < 6, `the body: ${flank}`);
+});

@@ -3,13 +3,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/sim/world.js';
+import { spawnAlly } from '../src/sim/allies.js';
 import { launchStrike } from '../src/sim/calls.js';
 import { killEnemy } from '../src/sim/combat.js';
 import { fieldBases } from '../src/sim/director.js';
 import { reachable } from '../src/sim/terrain.js';
 import { BREACH, MISSIONS } from '../src/config/index.js';
 import { NAV } from '../src/config/maps.js';
-import { watch } from './lib/battle.mjs';
+import { dt, watch } from './lib/battle.mjs';
 
 /** A siege nobody comes to, except for what stands guard. */
 function quiet(opts) {
@@ -47,6 +48,46 @@ test('with each wall the next bases wake up, allies drop farther in, and the gia
   }
   assert.deepEqual(fieldBases(w), [w.breach.base]);
   assert.ok(w.breach.base.raidT < Infinity);
+});
+
+test('each gate opens by itself: the first breaks the wall, the others hold until their own furnaces are out', () => {
+  const w = quiet(), [first, second] = w.breach.lines[0].gates, p = w.player, seen = [];
+  for (const f of first.furnaces) killEnemy(w, f, 'player');
+  watch(w, 1, (ev) => { if (ev.type === 'lineBreak') seen.push(ev); });
+  assert.deepEqual([first.dead, second.dead, second.lit, seen[0].left], [true, false, 2, 2]);
+  assert.ok(second.furnaces.every((f) => !f.dead && !f.screened));
+  for (const side of [1, -1]) { // from the south and from the north
+    Object.assign(p, { x: second.x, y: second.y + side * 30, vx: 0, vy: 0 });
+    w.enemies.forEach((e) => { e.stun = 9; });
+    watch(w, 0.1);
+    assert.ok((p.y - second.y) * side >= second.radius + p.radius, `held on side ${side}`);
+  }
+  Object.assign(p, { x: first.x, y: first.y, vx: 0, vy: 0 });
+  watch(w, 0.1);
+  assert.ok(Math.abs(p.y - first.y) < second.radius, 'nothing holds anybody in the open one');
+  let opened = null;
+  for (const f of second.furnaces) killEnemy(w, f, 'player');
+  watch(w, 1, (ev) => { if (ev.type === 'gateOpen') opened = ev; });
+  assert.deepEqual([second.dead, opened?.name, w.breach.index], [true, second.name, 1]);
+});
+
+test('allies in front of a gate that is still shut find the open one of its wall', () => {
+  const w = quiet(), [first, second] = w.breach.lines[0].gates;
+  for (const f of first.furnaces) killEnemy(w, f, 'player');
+  watch(w, 0.5);
+  w.allies.length = 0;
+  w.breach.dropT = Infinity;
+  const off = w.garrisons.flatMap((g) => g.members);
+  const a = spawnAlly(w, 'trooper', second.x, second.y + 200, { mode: 'follow' });
+  let through = false;
+  for (let t = 0; t < 40 && !through; t += dt) {
+    for (const e of off) e.stun = 9;
+    Object.assign(w.player, { x: second.x, y: second.y - 330, vx: 0, vy: 0 });
+    a.hp = a.maxHp;
+    watch(w, dt / 2);
+    through = a.y < second.y - 60;
+  }
+  assert.ok(through, `it stands at ${Math.round(a.x)}, ${Math.round(a.y)}`);
 });
 
 test('one fully upgraded airstrike or barrage leaves more than half of a gate', () => {

@@ -2,7 +2,7 @@
 // arrive late from far away, duck the music and the gunfire, and very close ones briefly muffle hearing. In a long bombardment the
 // blasts lean on one another: each is a little softer and shorter, and one roll of thunder carries on under them all.
 import { addBurst, addGrains, addThump, addModes, pinkGen, brownGen, Biquad, wander, ad, scatter, sat } from './dsp.js';
-import { clamp, lerp } from '../core/math.js';
+import { TAU, clamp, lerp } from '../core/math.js';
 import { STRIKES } from '../config/index.js';
 import { LOW } from './synth.js';
 
@@ -41,13 +41,18 @@ export const EXPLOSION_SAMPLES = {
     addThump(d, sr, 0, { f: rnd.range(58, 66), f2: 26, glide: 0.12, attack: 0.004, decay: 0.34, gain: 1, drive: 1.8 });
     for (let i = 0; i < d.length; i++) d[i] += lp.run(brown()) * ad(i / sr, 0.01, 0.5) * 1.4;
   } },
-  // the ground heaving under a heavy hit: a deep blow and the shudder after it, driven hard enough that small speakers still give its overtones
-  blastQuake: { ...LOW, seconds: 2.6, variants: 3, make([d], sr, rnd) {
-    const brown = brownGen(rnd), pink = pinkGen(rnd), deep = new Biquad(sr).set('lp', 130, 0.8), earth = new Biquad(sr).set('bp', rnd.range(170, 230), 0.9), shudder = wander(rnd, sr, 9);
-    addThump(d, sr, 0, { f: rnd.range(88, 98), f2: 36, glide: 0.11, attack: 0.003, decay: 0.42, gain: 1.3, drive: 3 });
+  // the ground heaving under a heavy hit: a deep blow, then the earth trembling some ten times a second as it settles. Most of it lies between 50 and
+  // 300 Hz and what is below 40 is left out: that is hardly heard on any speaker, but takes the room of everything else in the mix
+  blastQuake: { ...LOW, seconds: 3, variants: 4, make([d], sr, rnd) {
+    const brown = brownGen(rnd), pink = pinkGen(rnd), deep = new Biquad(sr).set('bp', rnd.range(72, 86), 0.8), earth = new Biquad(sr).set('bp', rnd.range(150, 200), 0.8);
+    const floor = new Biquad(sr).set('hp', 42, 0.8), shudder = wander(rnd, sr, 7), beat = rnd.range(9, 12);
+    addThump(d, sr, 0, { f: rnd.range(125, 140), f2: 52, glide: 0.07, attack: 0.002, decay: 0.34, gain: 1.4, drive: 3 });
+    let ph = 0;
     for (let i = 0; i < d.length; i++) {
-      const t = i / sr, am = 0.35 + 1.3 * shudder();
-      d[i] = sat(d[i] + deep.run(brown()) * ad(t, 0.03, 0.75) * am * 1.5 + earth.run(pink()) * ad(t, 0.012, 0.4) * am * 2.6, 2);
+      const t = i / sr;
+      ph += (TAU * beat * (1 - 0.12 * t) * (0.85 + 0.3 * shudder())) / sr;
+      const am = 0.3 + 1.4 * (0.5 - 0.5 * Math.cos(ph)) ** 1.5;
+      d[i] = floor.run(sat(d[i] + deep.run(brown()) * ad(t, 0.02, 0.7) * am * 7 + earth.run(pink()) * ad(t, 0.01, 0.5) * am * 3.4, 2.4));
     }
   } },
   // the long roll after a big blast (also carpet bombing and far artillery)
@@ -132,13 +137,10 @@ export function createExplosions({ E, S }) {
     const [alone, dense] = own.length ?? X.crowd.length, len = lerp(alone, dense, crowd);
     const ring = (o2) => ({ ...o2, dur: len, fadeOut: len * 0.6 });
     E.sample(v, 'blastCrack', t, { gain: X.crack * own.crack * Math.min(1, k + 0.3), rate: own.rate });
-    E.sample(v, 'blastBody', t, ring({ gain: X.body, rate }));
+    E.sample(v, 'blastBody', t, ring({ gain: X.body * (own.body ?? 1), rate, hp: own.floor }));
     E.sample(v, 'blastSub', t, ring({ gain: X.sub * own.sub * Math.min(1.3, k), rate: rate * 1.05 }));
     if (own.punch) E.sample(v, 'blastPunch', t, { gain: own.punch, rate: own.rate });
-    if (own.quake && t - quakeAt > X.quakeGap) {
-      quakeAt = t;
-      E.sample(v, 'blastQuake', t, { gain: own.quake * Math.min(1.2, k), rate: 0.94 + Math.random() * 0.12 });
-    }
+    if (own.quake && t - quakeAt > X.quakeGap) quake(x, y, own, k, t);
     if (own.layers) for (const [name, gain, r2] of own.layers) E.sample(v, name, t, { gain, rate: r2 });
     const layered = t - tailAt > X.tailGap;
     if (layered) tailAt = t;
@@ -153,6 +155,13 @@ export function createExplosions({ E, S }) {
     if (o.fire) E.sample(v, 'fireball', t + 0.03, { gain: X.fire, rate: rate * 1.1 });
     impactFeel(v, r, k, big, own);
     return v;
+  }
+
+  /** The ground shakes under a heavy blast. In a voice of its own: the blasts of a bombardment make room for one another, the shaking goes on under all of them. */
+  function quake(x, y, own, k, t) {
+    quakeAt = t;
+    const { range, prio, er, wet, vary } = X.quake, v = E.voice({ x, y, range: S.ranges[range], prio, len: 3, lag: true, er, wet, level: own.quake * Math.min(1.2, k) });
+    if (v) E.sample(v, 'blastQuake', v.t, { rate: 1 + (Math.random() - 0.5) * vary });
   }
 
   /** Loud moments feel loud: duck the score and ambience; at point-blank range, muffle. */

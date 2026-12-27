@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, stepWorld, emptyInput } from '../src/sim/world.js';
+import { spawnAlly } from '../src/sim/allies.js';
 import { spawnEnemy } from '../src/sim/enemies.js';
 import { openGround, overlapsObstacle } from '../src/sim/terrain.js';
 import { launchStrike } from '../src/sim/calls.js';
@@ -78,6 +79,23 @@ test('allies fight on their own in night 2', () => {
   assert.ok(shots > 0 && w.stats.kills > 0, `allies shot ${shots}, kills ${w.stats.kills}`);
 });
 
+test('followers stand in a line that is wider than it is deep, and all of it shoots', () => {
+  const w = createWorld('breach', { seed: 5 }), { player: p } = w;
+  w.allies.length = w.enemies.length = 0;
+  w.front = -Math.PI / 2;
+  for (let i = 0; i < 24; i++) spawnAlly(w, 'trooper', p.x + (i % 6) * 30, p.y + Math.floor(i / 6) * 30, { mode: 'follow' });
+  const line = [...w.allies], span = (key) => Math.max(...line.map((a) => a.ai[key])) - Math.min(...line.map((a) => a.ai[key])), fired = new Set();
+  stepWorld(w, emptyInput(), GAME.fixedDt);
+  assert.ok(span('postX') > 3 * span('postY'), `${span('postX')} wide, ${span('postY')} deep`);
+  spawnEnemy(w, 'nest', p.x, p.y - 700).hp = 1e6;
+  for (let t = 0; t < 12; t += GAME.fixedDt) {
+    p.hp = p.maxHp;
+    stepWorld(w, emptyInput(), GAME.fixedDt);
+    for (const ev of w.events.drain()) if (ev.type === 'allyShot') fired.add(ev.ally);
+  }
+  assert.ok(line.every((a) => a.dead || fired.has(a.id)), `${fired.size} of ${line.length} shot`);
+});
+
 test('a replacement mech lands where the pilot can reach it, even when its beacon is inside a rock', () => {
   const w = createWorld(3, { seed: 7 }), { map } = w, r = PLAYER.pilot.radius;
   let blocked = 0;
@@ -114,3 +132,25 @@ for (const kind of ['clinic', 'generator']) {
     assert.equal(site.hp, site.maxHp, 'kept out');
   });
 }
+
+test('napalm: every canister sets its own ground alight, together they leave no hole, and nothing burns twice', () => {
+  const def = STRIKES.napalm, w = createWorld(1, { seed: 4 }), x = w.player.x + 600, { y } = w.player;
+  launchStrike(w, 'napalm', x, y);
+  let first = 0;
+  for (let t = 0; t < def.delay + def.count * def.interval + 0.2; t += GAME.fixedDt) {
+    stepWorld(w, emptyInput(), GAME.fixedDt);
+    first ||= w.fields[0]?.pools.length ?? 0;
+  }
+  const [{ pools }] = w.fields;
+  assert.ok(first <= 1 && pools.length === def.count, 'one after another');
+  const lit = (px, py) => pools.filter(([ax, ay]) => Math.hypot(ax - px, ay - py) < def.splash).length;
+  let open = 0, seen = 0;
+  for (let dx = -def.spread; dx <= def.spread; dx += 10) {
+    for (let dy = -def.spread; dy <= def.spread; dy += 10) if (Math.hypot(dx, dy) < def.spread) { seen++; open += !lit(x + dx, y + dy); }
+  }
+  assert.ok(open / seen < 0.04, `${open} of ${seen} left out`);
+  for (const [ax, ay] of pools) assert.ok(Math.hypot(ax - x, ay - y) + def.splash <= def.radius + def.spread * 0.03);
+  const crowded = pools.find(([ax, ay]) => lit(ax, ay) > 1), beetle = Object.assign(spawnEnemy(w, 'nest', ...crowded), { hp: 1e6, maxHp: 1e6 });
+  stepWorld(w, emptyInput(), GAME.fixedDt);
+  assert.ok(beetle.hp > 1e6 - def.dps * GAME.fixedDt * 1.5, 'overlapping fires burn like one');
+});

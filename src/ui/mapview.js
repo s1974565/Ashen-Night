@@ -299,8 +299,10 @@ export function wallsOf({ anchors }) {
   return { hostile, ...(hostile ? BREACH : DEFENCE), look: MAPVIEW.lines[hostile ? 'hostile' : 'held'] };
 }
 
-/** The walls of a pass: a bar over every gate and the wall's name east of the arena. index: the one fought over now (0: the first). */
-export function drawLines(ctx, map, toScreen, index = 0) {
+/**
+ * The walls of a pass: a bar over every gate and the wall's name east of the arena. index: the one fought over now (0: the first); shut(x, y): does that gate
+ * of a broken wall still hold? */
+export function drawLines(ctx, map, toScreen, index = 0, shut = () => false) {
   const { width, gap, font } = MAPVIEW.lines, { lines, gate: { half }, look } = wallsOf(map);
   ctx.save();
   ctx.textAlign = 'left';
@@ -308,7 +310,10 @@ export function drawLines(ctx, map, toScreen, index = 0) {
   ctx.lineJoin = 'round';
   map.anchors.lines.forEach(({ gates }, i) => {
     const color = i < index ? look.past : i === index ? look.now : look.next;
-    if (color) for (const [x, y] of gates) paintSpan(ctx, color, ...toScreen(x - half, y), ...toScreen(x + half, y), width);
+    for (const [x, y] of gates) {
+      const bar = i < index && shut(x, y) ? look.next : color;
+      if (bar) paintSpan(ctx, bar, ...toScreen(x - half, y), ...toScreen(x + half, y), width);
+    }
     const [right, y] = toScreen(map.arena.w, gates[0][1]);
     haloText(ctx, lines[i].name, right + gap, y, font, color ?? look.pastName);
   });
