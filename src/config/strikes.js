@@ -16,8 +16,9 @@
 // stray: how far an impact strays from its place along the lane (steps); in a circle without it they fall anywhere, with it from the middle outward.
 // fire: every canister bursts and leaves the ground within its `splash` burning, one sea of fire of `radius` in the end; where they overlap it burns no hotter.
 // passes: { n, gap }: how often they go over it, and the seconds between two passes.
-// split: { n, gap, fall, height, fan }: the rounds come packed, about `n` to a carrier, which opens `height` units above what it comes down on,
-//   `fall` s before the first of its rounds lands; the others follow every `gap` s, in a ring around the spot under it, `fan` units off (least and most).
+// split: { n, gap, fall, height, clear }: the rounds come packed, about `n` to a carrier, which opens over the middle of where they land, `height` units above the
+//   ground and at least `clear` above a roof or a giant there, `fall` s before the first of them lands; the others follow every `gap` s. Each pass is one blow: its
+//   rounds cover the whole area by themselves, within count × interval s.
 import { T, worded } from '../text/index.js';
 
 /** What a strike is for. The colour is that of its heading and its pill. */
@@ -39,8 +40,8 @@ export const STRIKES = worded({
   },
   cluster: {
     job: 'sweep', color: '#5cff1f', code: ['D', 'R', 'R', 'U'],
-    cooldown: 48, delay: 1.8, kind: 'carpet', count: 26, passes: { n: 4, gap: 0.6 }, spread: 470, interval: 0.055, stray: 0.8,
-    split: { n: 4, gap: 0.04, fall: 0.34, height: 200, fan: [65, 120] },
+    cooldown: 48, delay: 1.8, kind: 'carpet', count: 26, passes: { n: 4, gap: 1.05 }, spread: 470, interval: 0.012, stray: 0.5,
+    split: { n: 4, gap: 0.01, fall: 0.24, height: 520, clear: 200 },
     damage: 100, ap: 3, splash: 125, friendlyFrac: 0.03, unlocked: false, cost: 45,
   },
   barrage: {

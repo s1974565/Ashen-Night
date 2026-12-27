@@ -5,8 +5,9 @@ import { clamp, lerp, norm, TAU } from '../../core/math.js';
 import { beaconSpot, throwPoint } from '../../sim/calls.js';
 import { fallsOn } from '../../sim/hull.js';
 import { byGuns } from '../../sim/gunnery.js';
-import { jetRun, laneHalf, landsAt, opensAt, packedWith, passSpeed, salvoSpan } from '../../sim/salvo.js';
+import { jetRun, laneHalf, landsAt, opensAt, packedWith, passSpeed, passStarts, salvoSpan } from '../../sim/salvo.js';
 import { shieldTop } from '../../sim/shields.js';
+import { obstaclesNear } from '../../sim/terrain.js';
 import { rgb, rand, count, NO_FLOOR } from './util.js';
 import { createBeacons } from './beacons.js';
 import { MARK } from './marks.js';
@@ -56,7 +57,7 @@ export function* buildStrikes(fx) {
   function drawShells(id, def, points, from, t, c, x, z) {
     const { flight } = SHIP.falls.shell;
     fromShip.guns.fire(points, x, ground(x, z), z, (def.split ? opensAt(def, 0) : 0) - t - flight, salvoSpan(def) - t > flight);
-    if (def.split) return drawPacked(id, def, points, from, t, c);
+    if (def.split) return drawPacked(id, def, points, from, t, c, x, z);
     for (let n = from; n < points.length; n++) {
       const left = landsAt(def, n) - t;
       if (left > flight) break;
@@ -65,23 +66,35 @@ export function* buildStrikes(fx) {
     }
   }
 
-  const opened = new WeakMap(); // of a salvo that comes packed, by its points: the first round of the next carrier to open
+  const packed = new WeakMap(); // of a salvo that comes packed, by its points: { skies: the height each carrier opens at, by its first round, opened: the first round of the next one, waves: passes that have struck }
+
+  /** How high a carrier opens whose rounds are n.. of a salvo: over the ground, and well above whatever stands under it or where they land. */
+  function skyOver(def, points, n) {
+    const { height, clear } = def.split, [, , ox, oz] = points[n], floor = fx.ground(ox, oz);
+    let top = landing(ox, oz);
+    for (let m = n; m < points.length && packedWith(def, m) === n; m++) top = Math.max(top, landing(points[m][0], points[m][1]));
+    obstaclesNear(fx.world.map, ox, oz, 1, (o) => { top = Math.max(top, floor + o.height); });
+    return Math.max(floor + height, top + clear);
+  }
 
   /** A salvo that comes packed: its carriers on their way from the ship, and what has burst out of those that are open. */
-  function drawPacked(id, def, points, from, t, c) {
-    const { flight } = SHIP.falls.shell, { split } = def, P = X.sources[id].pops, late = P.gap * (P.n - 1);
-    for (let n = Math.max(0, from - split.n); n < points.length; n++) {
-      const left = landsAt(def, n) - t, open = opensAt(def, n) - t, [x, z, ox, oz] = points[n];
+  function drawPacked(id, def, points, from, t, c, x0, z0) {
+    const { flight } = SHIP.falls.shell, P = X.sources[id].pops, late = P.gap * (P.n - 1) + S.split.bomblet.trail;
+    if (!packed.has(points)) packed.set(points, { skies: [], opened: 0, waves: 0 });
+    const salvo = packed.get(points), starts = passStarts(def);
+    for (; salvo.waves < starts.length && t >= starts[salvo.waves]; salvo.waves++) waveStrikes(id, def, x0, z0, c);
+    for (let n = Math.max(0, from - def.count); n < points.length; n++) {
+      const left = landsAt(def, n) - t, open = opensAt(def, n) - t, first = packedWith(def, n), [x, z, ox, oz] = points[n];
       if (open > flight) break;
       if (left < -late) continue;
-      const oy = landing(ox, oz) + split.height;
+      const oy = salvo.skies[first] ??= skyOver(def, points, first);
       if (open <= 0) {
-        if (n >= (opened.get(points) ?? 0)) {
-          opened.set(points, n + 1);
-          if (n === packedWith(def, n)) carrierOpens(ox, oy, oz, c);
+        if (n >= salvo.opened) {
+          salvo.opened = n + 1;
+          if (n === first) carrierOpens(ox, oy, oz, c);
         }
         eachPop(P, x, z, (i, px, pz) => drawBomblet(ox, oy, oz, px, landing(px, pz), pz, left + i * P.gap, left - open + i * P.gap, c));
-      } else if (n === packedWith(def, n)) fromShip.shell(id, points, n, ox, oy, oz, open, c);
+      } else if (n === first) fromShip.shell(id, points, n, ox, oy, oz, open, c);
     }
   }
 
@@ -90,18 +103,30 @@ export function* buildStrikes(fx) {
     const O = S.split.open;
     flash(x, y, z, O.flash[0], c, O.flash[1], O.flash[2]);
     flash(x, y, z, O.flash[0] * 0.4, C.white, O.flash[1], O.flash[2]);
+    transient('railRing', x, z, y, O.ring[0], O.ring[1], c, 0, 0);
     sparkBurst(x, y, z, count(O.sparks[0] * em, 6), O.sparks[1], c, O.sparks[2], O.sparks[3], 300, 0.05, NO_FLOOR);
     puff(x, y, z, count(O.smoke[0] * em, 1), O.smoke[1], C.smoke, O.smoke[2], 0, 0.3);
     lights.pulse(x, y, z, STRIKES.cluster.color, O.light[0], O.light[1], O.light[2]);
   }
 
-  /** A bomblet on its way from (ax, ay, az), where its carrier opened, to (x, y, z), there in `left` of its `fall` s: thrown outward, then dropping. */
+  /** The blow of a whole pass around (x, z): a ring that runs over all it covers, and its light. */
+  function waveStrikes(id, def, x, z, c) {
+    const W = S.split.wave, y = ground(x, z);
+    transient('shock', x, z, y, reachOf(def), W.life, c, W.gain);
+    lights.pulse(x, y + W.light[1], z, STRIKES[id].color, W.light[0], reachOf(def) * W.light[2], W.light[3]);
+  }
+
+  /**
+   * A bomblet on its way from (ax, ay, az), where its carrier opened, to (x, y, z), there in `left` of its `fall` s: thrown outward, then racing down.
+   * What glows behind it runs into the ground after it.
+   */
   function drawBomblet(ax, ay, az, x, y, z, left, fall, c) {
-    if (left <= 0) return;
-    const B = S.split.bomblet, u = clamp(1 - left / fall, 0, 1), v = Math.max(0, u - B.trail);
+    const B = S.split.bomblet, u = clamp(1 - left / fall, 0, 1), v = clamp(1 - (left + B.trail) / fall, 0, 1);
+    if (v >= 1) return;
     const out = 1 - (1 - u) ** B.throw, was = 1 - (1 - v) ** B.throw, down = u ** B.drop, before = v ** B.drop;
-    const px = lerp(ax, x, out), py = lerp(ay, y, down), pz = lerp(az, z, out);
-    streaks.add(lerp(ax, x, was), lerp(ay, y, before), lerp(az, z, was), px, py, pz, B.width, c, B.gain, 0.1);
+    const px = lerp(ax, x, out), py = lerp(ay, y, down), pz = lerp(az, z, out), at = { x: px, y: py, z: pz };
+    streaks.add(lerp(ax, x, was), lerp(ay, y, before), lerp(az, z, was), px, py, pz, fromShip.wide(B.width, at, B.least), c, B.gain, 0.1);
+    if (left <= 0) return;
     streaks.glow(px, py, pz, B.head, c, B.gain);
     streaks.glow(px, py, pz, B.head * 0.35, C.white, B.gain);
   }

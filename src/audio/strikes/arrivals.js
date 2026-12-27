@@ -16,20 +16,27 @@ export function createArrivals({ E, S, at, ship, flyby, incoming, defOf }) {
 
   const later = (time, play) => due.push({ at: time, play });
 
-  /** Guns and whistles of a salvo, all its passes long, whose first shell lands at time `first`. */
+  /** Guns and whistles of a salvo, all its passes long, whose first shell lands at time `first`; the guns rest between two passes. */
   function salvo(ev, def, first) {
-    const span = salvoSpan(def), flight = flightTime('shell'), [x, y] = ship.falling(ev.x, ev.y);
+    const span = salvoSpan(def), starts = passStarts(def), flight = flightTime('shell'), [x, y] = ship.falling(ev.x, ev.y);
     for (let i = 0, n = Math.max(1, Math.round(span / K.whistleEvery)); i < n; i++) {
       const lands = first + (i ? (i - Math.random() * 0.5) / n * span : 0);
       later(lands - flight, (late) => incoming(x, y, Math.max(0.2, flight - late), K.whistles[def.kind]));
     }
-    for (let t = 0; t < span; t += K.ship.gunEvery) {
-      later(first + t - flight, () => ship.thump(K.ship.guns, 0.9 + Math.random() * 0.2));
+    for (const start of starts) {
+      for (let t = 0; t < span - starts.at(-1); t += K.ship.gunEvery) later(first + start + t - flight, () => ship.thump(K.ship.guns, 0.9 + Math.random() * 0.2));
     }
   }
 
-  /** The carriers of a salvo that comes packed, bursting open one by one. */
+  /** The carriers of a salvo that comes packed, bursting open one by one, and in each pass the air torn by all that races down out of them. */
   function packsOpen(ev, def, first) {
+    const { peak, freq, sweep, over } = K.packRush, { fall } = def.split;
+    for (const start of passStarts(def)) {
+      later(first + start - fall, () => {
+        const v = at(ev.x, ev.y, 'huge', 4, fall + over, { lag: true, er: 0.6 });
+        if (v) E.noise(v, v.t, over, { color: 'pink', type: 'bandpass', q: 0.8, freq, peak, attack: fall, sweep });
+      });
+    }
     for (let n = 0; n < salvoCount(def); n++) {
       if (n !== packedWith(def, n)) continue;
       later(first + opensAt(def, n), () => {

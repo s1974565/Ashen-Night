@@ -285,8 +285,8 @@ export const SOUND = {
       any: { level: 1, prio: 0, rate: 1, crack: 1, sub: 1, muffle: 1 },
       rocket: { level: 1, prio: 1, rate: 1.1, crack: 1.1, sub: 1.1, punch: 0.75, muffle: 0.4 },
       support: { level: 0.7, prio: -1, rate: 1.15, crack: 0.9, sub: 0.8, muffle: 0.4 },
-      // what is called in, each as heavy as what it does: the bomblets of a cluster round pop, dry and short; a bomb booms; under a heavy shell the ground shakes
-      cluster: { level: 0.55, prio: -1, rate: 1.5, crack: 1.15, sub: 0.45, punch: 0.45, muffle: 0.2, length: [0.7, 0.4] },
+      // what is called in, each as heavy as what it does: the bomblets of a cluster round crack, dry and short, but each wave of them is one blow that the ground feels; a bomb booms; under a heavy shell the ground shakes
+      cluster: { level: 0.8, prio: 0, rate: 1.25, crack: 1.15, sub: 0.6, punch: 0.8, body: 1.15, quake: 1.2, muffle: 0.3, length: [1, 0.7], dense: 0.7 },
       rocketSentry: { level: 0.9, prio: 0, rate: 0.95, crack: 1, sub: 1.3, punch: 0.5, muffle: 0.4 },
       barrage: { level: 1.4, prio: 3, rate: 0.8, crack: 0.8, sub: 0.45, punch: 1.2, body: 1.35, floor: 60, quake: 2.3, muffle: 0.7, length: [3.4, 1.3], dense: 0.34 },
       napalm: { level: 1.4, prio: 2, rate: 0.8, crack: 0.4, sub: 0.6, punch: 0.6, body: 1.3, floor: 50, quake: 0.9, muffle: 0.4, length: [2.4, 1.4], layers: [], dense: 0.55 }, // and its ball of fire on top
@@ -400,7 +400,8 @@ export const SOUND = {
     // a beacon in the air (its beeps, the whine under them: Hz and how far it climbs, s between beeps, their pitch from first to last), and landed
     flight: { range: 'huge', gain: 0.3, whine: 0.1, freq: 760, slide: 2.4, every: 0.11, rate: [0.75, 1.5] },
     beacon: { range: 'huge', land: 0.6, motif: 0.34, after: 0.3 },
-    packOpen: [['blastCrack', 0.5, 0.7], ['boltSplash', 0.5, 1.1]], // a carrier of a salvo that comes packed bursts open: [sample, level, pitch]
+    packOpen: [['blastCrack', 0.75, 0.7], ['boltSplash', 0.6, 1.1]], // a carrier of a salvo that comes packed bursts open: [sample, level, pitch]
+    packRush: { peak: 0.5, freq: 2600, sweep: 0.3, over: 0.12 }, // the rounds of a pass racing down: level, Hz, how far it sinks, s it fades within
     carpetRoll: 0.8, railCharge: 0.35, empHum: 0.18, lanceCharge: 0.25,
     podFall: 0.5, podClang: 0.4, jet: 0.8, dopplerMin: 0.7, dopplerMax: 1.45, gatling: 0.75,
     // s between two points at which a plane is heard, how high over its lane it flies (units), s it is heard after its run, s it takes to fall silent

@@ -54,7 +54,7 @@ export default {
   },
   strikes: {
     strafe: { name: '기총 소사', role: '경장갑 소탕', desc: '던진 방향으로 세 번 훑어 경장갑 적만 쓸어버려요', weak: '중장갑' },
-    cluster: { name: '집속탄', role: '밀집 소탕', desc: '떨어진 곳 둘레를 네 차례 뒤덮어요', weak: '중장갑' },
+    cluster: { name: '집속탄', role: '밀집 소탕', desc: '하늘에서 터져 둘레를 네 차례 한꺼번에 쓸어버려요', weak: '중장갑' },
     barrage: { name: '포화', role: '광역 포격', desc: '떨어진 곳 둘레에 포탄을 쏟아부어요' },
     napalm: { name: '네이팜', role: '불바다', desc: '소이탄을 쏟아부어 넓은 땅을 불태워요', weak: '돌격충' },
     sentry: { name: '개틀링 포탑', role: '연사 포탑', desc: '한자리에서 쉬지 않고 쏴요', weak: '중장갑' },

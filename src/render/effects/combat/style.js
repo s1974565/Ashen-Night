@@ -16,7 +16,7 @@ export function resolveSource(source, own) {
   return {
     scale: o.scale ?? 1, glow: o.glow ?? 1, fire: o.fire ?? 1, column: o.column ?? 1,
     thin: o.thin ?? 1, linger: o.linger ?? 1, smoke: o.smoke ?? 1, dust: o.dust ?? 1, sparks: o.sparks ?? 1, debris: o.debris ?? 1,
-    ejecta: o.ejecta ?? 1, haze: o.haze ?? 1,
+    ejecta: o.ejecta ?? 1, haze: o.haze ?? 1, crowd: o.crowd ?? 1,
     fire3: rgb(o.fireColor || X.fireColor, X.fire.gain),
     spark: rgb(tinted(o.sparkColor, X.sparkColor, K.spark), X.spark.gain),
     ember: rgb(tinted(o.emberColor, X.emberColor, K.ember), X.ember.gain),

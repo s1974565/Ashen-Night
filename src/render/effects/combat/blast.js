@@ -20,13 +20,13 @@ export function createBlast(fx, C) {
   });
 
   let crowd = 0, crowdAt = 0;
-  /** How crowded with blasts the view has been in the last moments; adds a blast of radius R, `far` from the camera. */
-  function joinCrowd(R, far) {
+  /** How crowded with blasts the view has been in the last moments; adds a blast of radius R, `far` from the camera, that counts for `share` of one. */
+  function joinCrowd(R, far, share) {
     const K = X.crowd;
     crowd *= Math.exp(-Math.max(0, fx.now - crowdAt) / K.settle);
     crowdAt = fx.now;
     const before = crowd;
-    crowd += clamp((R * K.reach) / Math.max(R, far), 0, 1);
+    crowd += share * clamp((R * K.reach) / Math.max(R, far), 0, 1);
     return before;
   }
 
@@ -146,7 +146,7 @@ export function createBlast(fx, C) {
     const o = blastStyle(source);
     const R = radius * o.scale;
     const y0 = ground(x, z);
-    const K = X.crowd, far = Math.hypot(x - fx.camPos.x, z - fx.camPos.z), crowded = joinCrowd(R, far);
+    const K = X.crowd, far = Math.hypot(x - fx.camPos.x, z - fx.camPos.z), crowded = joinCrowd(R, far, o.crowd);
     const k = ((R / 100) * em) / (1 + crowded * K.count);
     const huge = big || R >= X.bigRadius;
     const gl = groundLook(fx.surface(x, z));

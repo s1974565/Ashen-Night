@@ -54,7 +54,7 @@ export default {
   },
   strikes: {
     strafe: { name: 'Strafing run', role: 'Light armor sweep', desc: 'Three passes along your throw, light armor only', weak: 'heavy armor' },
-    cluster: { name: 'Cluster bombs', role: 'Swarm clearing', desc: 'Covers the area four times over', weak: 'heavy armor' },
+    cluster: { name: 'Cluster bombs', role: 'Swarm clearing', desc: 'Bursts high up and sweeps the area in four blows', weak: 'heavy armor' },
     barrage: { name: 'Barrage', role: 'Area shelling', desc: 'Pours shells around the beacon' },
     napalm: { name: 'Napalm', role: 'Sea of fire', desc: 'Rains firebombs and sets a wide area ablaze', weak: 'Chargers' },
     sentry: { name: 'Gatling turret', role: 'Rapid fire', desc: 'Holds its spot and never stops firing', weak: 'heavy armor' },

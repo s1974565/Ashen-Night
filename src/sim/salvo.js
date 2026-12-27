@@ -1,6 +1,6 @@
 // Where and when every impact of a salvo strike comes down, and the ways of the planes that drop it: the plan that the simulation, the pictures, the sound
 // and the cards share. In terms of config/strikes.js: `passes` go over the place one after another, on each a plane for every one of its `rows` drops `count` rounds.
-import { TAU, lerp } from '../core/math.js';
+import { TAU } from '../core/math.js';
 
 const ONCE = { n: 1, gap: 0 }, ONE = { n: 1, gap: 0, lag: 0 };
 const GOLDEN = 0.618034; // steps of this share of a width or a turn never fall on the same place and leave no wide gap
@@ -85,21 +85,29 @@ const inCircle = ({ x, y }, { spread }, out, turn) => {
   return [x + Math.cos(a) * r, y + Math.sin(a) * r];
 };
 
-/** The rounds of the carriers, each with the spot its carrier opens over: the carriers from the middle outward, the rounds in a ring around that spot. */
+/** Places 0..n-1 around the middle, every other one first, so that neighbours do not come one after the other. */
+const byTurns = (n) => [...Array(n).keys()].sort((a, b) => (a % 2) - (b % 2) || a - b);
+
+/**
+ * The rounds of the carriers, each with the spot its carrier opens over. Every pass covers the whole area evenly by itself: its rounds are spread over it first and then
+ * shared out, those in the middle to the first carrier, the rest by their bearing to the others, each of which opens over the middle of its own.
+ */
 function planPacked(rng, b, def) {
-  const { spread, stray, split: { fan } } = def, carriers = carriersOf(def);
-  let first = 0, open = null, turn = 0;
-  return Array.from({ length: salvoCount(def) }, (_, n) => {
-    const m = n % def.count, k = carrierOf(def, m), i = m - firstOf(def, k);
-    if (!m) first = rng.next();
-    if (!i) {
-      open = inCircle(b, def, (k + 0.5 + (rng.next() - 0.5) * stray) / carriers, (first + k * GOLDEN) % 1);
-      turn = rng.next();
+  const { count, stray } = def, carriers = carriersOf(def), sizes = Array.from({ length: carriers }, (_, k) => firstOf(def, k + 1) - firstOf(def, k));
+  const turns = byTurns(carriers - 1), bearing = ([x, y]) => Math.atan2(y - b.y, x - b.x);
+  return Array.from({ length: passesOf(def).n }, () => {
+    const first = rng.next();
+    const spots = Array.from({ length: count }, (_, i) => inCircle(b, def, (i + 0.5 + (rng.next() - 0.5) * stray) / count, (first + i * GOLDEN) % 1));
+    const around = spots.splice(sizes[0]).sort((p, q) => bearing(p) - bearing(q)), loads = [spots];
+    for (const place of turns.keys()) {
+      const k = turns.indexOf(place) + 1; // the carrier over that place around the middle
+      loads[k] = around.splice(0, sizes[k]);
     }
-    const a = (turn + i / (firstOf(def, k + 1) - firstOf(def, k))) * TAU, r = lerp(...fan, rng.next());
-    const dx = open[0] + Math.cos(a) * r - b.x, dy = open[1] + Math.sin(a) * r - b.y, keep = Math.min(1, spread / Math.hypot(dx, dy)); // none leaves the area
-    return [b.x + dx * keep, b.y + dy * keep, ...open];
-  });
+    return loads.flatMap((load) => {
+      const middle = [0, 1].map((axis) => load.reduce((sum, spot) => sum + spot[axis], 0) / load.length);
+      return load.map((spot) => [...spot, ...middle]);
+    });
+  }).flat();
 }
 
 /** Where every round of a salvo will land, [x, y] each, and of those that come packed also the spot their carrier opens over: [x, y, ox, oy]. Known before the first is fired, so that all can be seen falling. */

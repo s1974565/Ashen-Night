@@ -6,7 +6,7 @@ import { explode, spawnBullet } from '../src/sim/combat.js';
 import { launchStrike } from '../src/sim/calls.js';
 import { spawnEnemy } from '../src/sim/enemies.js';
 import { hullTop } from '../src/sim/hull.js';
-import { landsAt, opensAt, packedWith, salvoCount } from '../src/sim/salvo.js';
+import { landsAt, opensAt, packedWith, passStarts, salvoCount } from '../src/sim/salvo.js';
 import { heightAt } from '../src/sim/terrain.js';
 import { ENEMIES, PLAYER, STRIKES } from '../src/config/index.js';
 
@@ -81,7 +81,7 @@ test('how high a blast goes off changes nothing of what it does', () => {
   assert.ok(low > 0 && low === high);
 });
 
-test('the carriers of a cluster salvo open one by one, each just before its rounds land around it', () => {
+test('the carriers of a cluster salvo open one by one, each just before its rounds land around it, and every pass is one blow on the whole area', () => {
   const def = STRIKES.cluster, { world, e } = facing('mite');
   launchStrike(world, 'cluster', e.x, e.y, 1, 0);
   stepWorld(world, emptyInput(), DT);
@@ -91,10 +91,24 @@ test('the carriers of a cluster salvo open one by one, each just before its roun
     const first = packedWith(def, n), fall = landsAt(def, n) - opensAt(def, n);
     packs.set(first, [...(packs.get(first) ?? []), n]);
     assert.deepEqual([ox, oy], points[first].slice(2), 'one place for each carrier');
-    assert.ok(Math.hypot(px - x, py - y) <= def.spread + 1e-6 && Math.hypot(px - ox, py - oy) <= def.split.fan[1] + 1e-6);
+    assert.ok(Math.hypot(px - x, py - y) <= def.spread + 1e-6 && Math.hypot(px - ox, py - oy) < def.spread);
     assert.ok(fall >= def.split.fall - 1e-9 && fall < 1 && (!n || landsAt(def, n) >= landsAt(def, n - 1)));
   });
   assert.ok([...packs.values()].every((rounds) => rounds.length >= 3 && rounds.length <= 5));
+  const starts = passStarts(def);
+  for (const [i, start] of starts.entries()) {
+    const pass = points.slice(i * def.count, (i + 1) * def.count), long = landsAt(def, (i + 1) * def.count - 1) - start;
+    assert.ok(long < 0.4 && (!i || start - starts[i - 1] > long * 2), 'a short blow, then a rest');
+    let open = 0, all = 0;
+    for (let px = -def.spread; px <= def.spread; px += 20) {
+      for (let py = -def.spread; py <= def.spread; py += 20) {
+        if (Math.hypot(px, py) > def.spread) continue;
+        all++;
+        if (!pass.some(([qx, qy]) => Math.hypot(qx - x - px, qy - y - py) < def.splash)) open++;
+      }
+    }
+    assert.ok(open / all < 0.06, `${open} of ${all} places left out by pass ${i}`);
+  }
 });
 
 test('rounds aimed at the eye of a colossus fly on to it and do not end in the air before it', () => {
