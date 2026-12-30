@@ -18,8 +18,8 @@ export function createApproaches(world) {
     const alpha = s.phase === 'pour' ? BIG.alpha[1] : lerp(...BIG.alpha, 0.5 + 0.5 * Math.cos(s.t * BIG.pulse * 2 * Math.PI));
     for (const [i, [x, y]] of assaultSpots(world).entries()) {
       const mark = marks[i] ??= { color: HUD_COLORS.danger, width: BIG.width, fan: BIG.fan }, near = dist(p.x, p.y, x, y);
-      const spread = world.heads ? Math.min(line.spread, Math.atan2(headSpread, near)) : line.spread;
-      list.push(Object.assign(mark, { a: world.heads ? angleTo(p.x, p.y, x, y) : s.a, spread, alpha, near }));
+      const spread = s.sites || world.heads ? Math.min(line.spread, Math.atan2(headSpread, near)) : line.spread;
+      list.push(Object.assign(mark, { a: s.sites || world.heads ? angleTo(p.x, p.y, x, y) : s.a, spread, alpha, near }));
     }
   }
 

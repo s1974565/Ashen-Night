@@ -3,7 +3,7 @@
 import { PLAN, RELIEF, VILLAGE, FARMSTEAD, TOWN, CITY, INDUSTRIAL, OUTPOST, MINING, RUINS } from '../../config/worldgen.js';
 import { MAP_RULES } from '../../config/maps.js';
 import { clamp } from '../../core/math.js';
-import { ANCHOR_CLEAR, anchorCircles } from './context.js';
+import { ANCHOR_CLEAR, anchorCircles, inArena } from './context.js';
 
 /** Template radius range per settlement type. */
 export const RADIUS = { village: VILLAGE.radius, farmstead: FARMSTEAD.radius, town: TOWN.radius, city: CITY.radius, industrial: INDUSTRIAL.radius,
@@ -81,16 +81,32 @@ const frac = (ctx, p) => [p[0] * ctx.w, p[1] * ctx.h];
 /** The site (if any) whose centre is within a few units of point p. */
 const siteAt = (ctx, p) => ctx.sites.find((s) => Math.hypot(s.x - p[0], s.y - p[1]) < 5);
 
+/** The rest of a road that leaves its last two points `a`, `b` in one bend (spec.sweep): its points up to the border, and the exit there {x, y, dx, dy}. */
+function sweepOut(ctx, a, b, { ahead, r, turn }) {
+  const pts = [], end = (turn * Math.PI) / 180, side = Math.sign(turn), STEP = 40;
+  let [x, y] = b, way = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  for (let s = 0, bent = 0; inArena(ctx, x, y, 0); s += STEP) {
+    const by = s < ahead ? 0 : Math.min(STEP / r, Math.abs(end) - bent) * side;
+    bent += Math.abs(by);
+    way += by;
+    x += Math.cos(way) * STEP;
+    y += Math.sin(way) * STEP;
+    pts.push([x, y]);
+  }
+  return { pts, exit: { x, y, dx: Math.cos(way), dy: Math.sin(way), on: true } };
+}
+
 /**
  * Resolve recipe.roads into legs: ctx.legs [{kind, pts: [[x,y]...] (waypoints, A* between them), straight?, exits: [edge points]}].
- * Exits register mountain passes, and so do recipe.valleys [[side, share of its length]], which no road uses. Grid sites on a road get their axis from the road direction.
+ * A leg with a `sweep` [[x, y]...] goes on along that to its exit (sweepOut).
+ * Exits register mountain passes, and so do recipe.valleys [[side, share of its length, how far it turns off (rad)]], which no road uses. Grid sites on a road get their axis from the road direction.
  */
 export function planRoads(ctx) {
   const rng = ctx.rng;
   for (const spec of ctx.recipe.roads || []) {
     if (spec.convoy) {
-      const y = ctx.anchors.road.y, a = borderPoint(ctx, 'w', y / ctx.h), b = borderPoint(ctx, 'e', y / ctx.h);
-      ctx.legs.push({ kind: spec.kind, way: [[a.x, a.y], [b.x, b.y]], straight: true, exits: [a, b], convoy: true });
+      const { pts } = ctx.anchors.road, a = borderPoint(ctx, 'w', pts[0][1] / ctx.h), b = borderPoint(ctx, 'e', pts.at(-1)[1] / ctx.h);
+      ctx.legs.push({ kind: spec.kind, way: pts, straight: true, exits: [a, b], convoy: true });
       continue;
     }
     const way = [], exits = [];
@@ -110,11 +126,16 @@ export function planRoads(ctx) {
     way.push(...via);
     if (spec.to) way.push(typeof spec.to === 'string' ? exitAt(spec.to, way[way.length - 1]) : frac(ctx, spec.to));
     if (spec.exit && spec.from) way.push(exitAt(spec.exit, first));
-    ctx.legs.push({ kind: spec.kind, way, straight: spec.kind === 'rail', exits, link: !!spec.link, spec });
+    const sweep = spec.sweep && sweepOut(ctx, ...way.slice(-2), spec.sweep);
+    if (sweep) exits.push(sweep.exit);
+    ctx.legs.push({ kind: spec.kind, way, sweep: sweep?.pts, steep: spec.steep, straight: spec.kind === 'rail', exits, link: !!spec.link, spec });
   }
-  for (const [side, t] of ctx.recipe.valleys ?? []) ctx.passes.push({ ...borderPoint(ctx, side, t), half: RELIEF.passWidth });
+  for (const [side, t, turn = 0] of ctx.recipe.valleys ?? []) {
+    const { x, y, dx, dy } = borderPoint(ctx, side, t), c = Math.cos(turn), s = Math.sin(turn);
+    ctx.passes.push({ x, y, dx: dx * c - dy * s, dy: dx * s + dy * c, half: RELIEF.passWidth });
+  }
   for (const leg of ctx.legs) {
-    for (const e of leg.exits) ctx.passes.push({ x: e.x, y: e.y, dx: e.dx, dy: e.dy, half: RELIEF.passWidth });
+    for (const e of leg.exits) ctx.passes.push({ x: e.x, y: e.y, dx: e.dx, dy: e.dy, half: RELIEF.passWidth, road: true });
     leg.way.forEach((p, i) => {
       const s = siteAt(ctx, p);
       if (!s || !GRID_TYPES.includes(s.type)) return;

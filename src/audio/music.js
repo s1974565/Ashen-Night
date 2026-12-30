@@ -1,6 +1,6 @@
 // Adaptive score: a dark pad and sub that never stop, then layers that the threat switches on one by one
 // (ostinato, taiko, hats, fills, strings and snare, horn stabs and anvil), a boss layer, and stingers for waves,
-// the colossus, victory and the pilot falling. This file keeps time and intensity.
+// the colossus, victory and the pilot falling; and a quiet piece for the time after a battle. This file keeps time and intensity.
 import { clamp } from '../core/math.js';
 import { createBand } from './music/band.js';
 import { openPad } from './music/pad.js';
@@ -16,21 +16,21 @@ export function createMusic({ E, S }) {
   let m = null, timer = 0; // m: the score that is on
   const lastSting = { kind: null, t: -1e9 };
 
-  /** Start the combat or story score (fades in; any score already playing fades out). */
+  /** Start the score of the 'combat', of the time 'after' it, or of the 'story' (fades in; any score already playing fades out). */
   function start(kind) {
-    stop();
-    const t = ac.currentTime;
+    const quiet = kind === 'after' ? M.after : null, t = ac.currentTime;
+    stop(quiet?.over);
     m = {
-      kind, pad: openPad({ ac, M, out: E.buses.music }), held: false,
+      kind, pad: openPad({ ac, M, out: E.buses.music, over: quiet?.over, share: quiet?.pad }), held: false,
       I: 0, target: 0, heat: 0, boss: false, step: 0, next: t + 0.25, last: t,
     };
     timer = setInterval(schedule, M.tick);
   }
 
-  function stop() {
+  function stop(over = M.fadeOut) {
     if (!m) return;
     clearInterval(timer);
-    m.pad.close();
+    m.pad.close(over);
     m = null;
   }
 
@@ -42,7 +42,7 @@ export function createMusic({ E, S }) {
     const goal = m.kind === 'combat' ? clamp(m.target + m.heat, 0, 1) : 0;
     m.I += clamp(goal - m.I, -M.fall * dt, M.rise * dt);
     m.pad.follow(m.I, m.boss, t0);
-    const sixteenth = 60 / M.bpm / 4 * (m.kind === 'story' ? 2 : 1);
+    const sixteenth = m.kind === 'after' ? 15 / M.after.bpm : 60 / M.bpm / 4 * (m.kind === 'story' ? 2 : 1);
     if (m.next < t0) m.next = t0 + 0.02;
     while (m.next < t0 + M.lookahead) {
       band.beat(m, m.next, m.step++, sixteenth);
@@ -68,7 +68,9 @@ export function createMusic({ E, S }) {
   }
 
   return {
-    start, stop, sting, hold,
+    start, sting, hold,
+    stop: () => stop(),
+    get kind() { return m?.kind ?? null; },
     /** Score intensity (0..1) that the world calls for. */
     setThreat(v) { if (m) m.target = v; },
     setBoss(v) { if (m) m.boss = v; },

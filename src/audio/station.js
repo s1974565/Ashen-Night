@@ -1,7 +1,7 @@
-// The supply station: its generator hums where it stands, power rises through the hull as the player drives in, and it runs down
+// The supply station and the dome over it: its generator hums where it stands, power rises through the hull as the player drives in, and it runs down
 // when the supplies are gone. The run-down also ends a turret.
 import { addBurst, addGrains, addThump, addModes, Biquad, ad } from './dsp.js';
-import { TAU } from '../core/math.js';
+import { TAU, lerp } from '../core/math.js';
 import { LOW, mono } from './synth.js';
 
 /** Generated samples for this module. */
@@ -71,6 +71,19 @@ export function createStation({ E, S }) {
     if (v) E.sample(v, 'powerDown', v.t, { gain, rate });
   };
 
+  const placed = (ev, prio, len, range = 'medium') => E.voice({ x: ev.x, y: ev.y, range: S.ranges[range], prio, len, er: 0.4 });
+
+  /** steps: [sample, s after, gain, rate]. */
+  const wakes = (ev, steps, prio = 4, range) => {
+    const v = placed(ev, prio, 2.6, range);
+    if (v) for (const [name, after, gain, rate] of steps) E.sample(v, name, v.t + after, { gain, rate });
+  };
+
+  const rises = (ev) => {
+    const v = placed(ev, 4, 1.5);
+    if (v) E.sample(v, 'shieldUp', v.t, { gain: B.dome.up });
+  };
+
   return {
     update,
     clear() { for (const h of hums.values()) E.stopLoop(h, B.fadeOut); hums.clear(); },
@@ -79,8 +92,25 @@ export function createStation({ E, S }) {
         const v = E.voice({ prio: 5, len: 1.7 });
         if (v) E.sample(v, 'powerUp', v.t, { gain: B.powerUp, vary: 0 });
       },
+      domeUp: rises,
+      domeHit(ev) {
+        const v = placed(ev, 2, 0.7);
+        if (v) E.sample(v, 'shieldDeflect', v.t, { gain: lerp(...B.dome.hit, Math.min(1, ev.amount / B.dome.full)), rate: 0.75 + 0.25 * ev.left }); // deeper as it wears out
+      },
+      domeDown(ev) {
+        const v = placed(ev, 6, 2, 'large'), { down } = B.dome;
+        if (!v) return;
+        E.sample(v, 'shieldDeflect', v.t, { gain: down, rate: 0.45 });
+        E.sample(v, 'blastCrack', v.t, { gain: down * 0.6, rate: 1.2 });
+        E.sample(v, 'powerDown', v.t + 0.05, { gain: down });
+      },
       supplyEnd: (ev) => runDown(ev, B.powerDown, 1),
       sentryEnd: (ev) => runDown(ev, B.turretDown, B.turretRate),
+      gunEmpty: (ev) => runDown(ev, B.turretDown, B.turretRate),
+      gunRefilled: (ev) => wakes(ev, B.wake.gun),
+      // an old position of the canyon: the main switch, then one after another
+      positionOn: (ev) => wakes(ev, B.wake.main, 6, 'large'),
+      positionWakes: (ev) => wakes(ev, ev.gun ? B.wake.gun : B.wake.machine),
     },
   };
 }

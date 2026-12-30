@@ -1,6 +1,6 @@
 // The main guns on the mech's arms (camera space, −Z forward, origin where the gun leaves the arm). Each has a sleeve fixed to the
 // arm and barrels that spin or run back in it; what glows is lit by the gun's own heat (VISUALS.viewModel.guns).
-import { box, collect, cone, cyl, around, ring } from './kit.js';
+import { box, collect, cyl, around, ring } from '../../models/kit.js';
 import { ARM, friendly } from './paint.js';
 
 const PI = Math.PI;
@@ -31,25 +31,6 @@ const GUNS = {
         k.body(cyl(0.5, 0.5, 0.9, 8), { at: [x, y, -10.0], rot: ALONG, m: 'steel' });
         k.body(ring(0.32, 0.08, 7), { at: [x, y, -10.5], m: 'joint' }); // sooty muzzles
       });
-    },
-  },
-
-  /** A short fat bell with a ring of pilot flames round its lip, fed by a bottle on top. */
-  incendiary: {
-    muzzle: 7.2,
-    sleeve(k) {
-      pipe(k, 1.9, 1.5, 3.2, -1.6, { m: 'paint' });
-      for (const z of [-0.7, -2.5]) pipe(k, 2.0, 2.0, 0.35, z, { m: 'steel' });
-      pipe(k, 0.7, 0.7, 3.4, -0.9, { x: -0.7, y: 2.05, m: 'paint', color: '#7a3522' }); // fuel bottle
-      pipe(k, 0.4, 0.4, 0.5, -2.8, { x: -0.7, y: 2.05, m: 'steel' });
-      k.strut('body', [-0.7, 2.05, -3.0], [0, 1.95, -6.2], 0.16, { taper: 1, m: 'joint' }); // fuel line to the lip
-    },
-    barrels(k) {
-      pipe(k, 1.15, 1.15, 1.6, -3.7, { m: 'joint' });
-      pipe(k, 1.2, 2.0, 2.6, -5.5, { open: true });
-      pipe(k, 2.12, 2.12, 0.4, -6.8, { open: true, m: 'steel' });
-      k.glow(ring(1.36, 0.16, 12), { at: [0, 0, -4.5] }); // the hot neck, seen from behind
-      around(8, (a) => k.glow(cone(0.2, 0.9), { at: [Math.cos(a) * 2.25, Math.sin(a) * 2.25, -6.9], rot: [-PI / 2, 0, 0] }), PI / 8); // pilot flames
     },
   },
 

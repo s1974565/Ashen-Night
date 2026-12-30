@@ -43,8 +43,20 @@ export function think(world, a, def, g) {
     goTo(ai, a.x, a.y);
   }
   const off = dist(a.x, a.y, ai.postX, ai.postY);
+  if (ai.back) { // a run for the next line (sim/director/defence.js): nothing else counts, and it knows the way
+    ai.far = ai.useNav = true;
+    ai.tactic = 'move';
+    return goTo(ai, ai.postX, ai.postY);
+  }
+  if (ai.boards) { // to a carrier that fetches it (sim/director/ferry.js): the same, and by the way there until it is near
+    ai.far = off > F.catchUp;
+    ai.useNav = !!ai.way && (!ai.nears || !lineOfSight(world.map, a.x, a.y, ai.postX, ai.postY));
+    ai.tactic = 'move';
+    return goTo(ai, ai.postX, ai.postY);
+  }
   ai.far = roams && off > F.catchUp;
-  ai.useNav = roams && off > F.navUse[a.mode] && !lineOfSight(world.map, a.x, a.y, ai.gx, ai.gy);
+  // whoever is stuck goes by the way there: a line that is free to the eye may be too narrow for its hull, beside a gate
+  ai.useNav = roams && off > F.navUse[a.mode] && (a.mode === 'stand' ? !ai.nears : ai.stuckN > 0 || !lineOfSight(world.map, a.x, a.y, ai.gx, ai.gy));
   if (!ai.engaged) return calm(world, a);
   if (ai.role !== 'heavy' && ai.close && off < AI.leash) return kite(world, a);
   if (ai.kiteT > 0) return;

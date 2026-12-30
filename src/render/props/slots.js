@@ -24,6 +24,12 @@ export function createSlots(shading) {
       touch(s);
       return s;
     },
+    /** Moves the pivot of a slot whose object has moved since (before it collapses). */
+    pivot(s, x, y, z) {
+      if (!s) return;
+      D.set([x, y, z], at(s, 0));
+      touch(s);
+    },
     setDamage(s, d) {
       const i = at(s, 1) + 3;
       if (!s || D[i] === Math.fround(d)) return;
@@ -36,7 +42,7 @@ export function createSlots(shading) {
       D[at(s, 2)] = time + Math.log(strength) / PROPS.flash.fade;
       touch(s);
     },
-    /** Start a collapse: mode (MODE), start time, direction angle (three.js XZ, sim convention), duration, tilt, linger. */
+    /** Start a collapse: mode (MODE), start time, direction angle (three.js XZ, sim convention), duration, tilt, linger (topple: s it lies; crumble: s before `start` from which it glows hotter and hotter). */
     collapse(s, mode, start, dir, dur, tilt, linger = 0) {
       if (!s) return;
       D.set([start, mode, dir, D[at(s, 1) + 3]], at(s, 1));

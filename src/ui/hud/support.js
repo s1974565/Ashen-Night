@@ -1,13 +1,16 @@
 // Over the armour panel: how long the strikes still take, and what the called turrets, the flying escorts and the machine squad are doing right now, and what they have destroyed.
 import { SUPPORT_UI } from '../../config/ui.js';
 import { callsUnderWay } from '../../sim/calls.js';
+import { hullOf } from '../../sim/combat.js';
 import { T } from '../../text/index.js';
 import { h, createDiff } from '../dom.js';
-import { healthLeft, percentLeft } from './util.js';
+import { healthLeft, turretLeft } from './util.js';
 
-export const ammoText = (s) => T.hud.support.ammo(percentLeft(s.ammo, s.maxAmmo));
-/** What is left of a turret's armour once something has hit it. */
-export const hurtText = (s) => (s.hp < s.maxHp ? T.hud.support.armor(healthLeft(s)) : '');
+/** What is left of a turret's armour once something has hit it, the plates around it among it. */
+function hurtText(s) {
+  const hull = hullOf(s);
+  return hull.hp < hull.maxHp ? T.hud.support.armor(healthLeft(hull)) : '';
+}
 
 /** How long a call takes to come down, or still goes on. */
 export const callTime = (left, coming) => T.hud.support[coming ? 'comingIn' : 'timeLeft'](Math.ceil(left));
@@ -24,7 +27,7 @@ function createRow(name) {
 
 export function createSupport() {
   const set = createDiff();
-  const turrets = new Map(); // sentry → its row
+  const turrets = new Map(); // name of a kind of turret → its row
   const turretList = h('div'), calls = Array.from({ length: SUPPORT_UI.maxCalls }, () => createRow('')), escort = createRow(''), squad = createRow('');
   const el = h('div', { class: 'hud-support hidden' }, calls.map((row) => row.el), turretList, escort.el, squad.el);
 
@@ -43,23 +46,27 @@ export function createSupport() {
     return list.length;
   }
 
+  /** A row for each kind of turret that stands: how many, and how the one is off that is worst off. */
   function updateTurrets(w) {
-    for (const [s, row] of turrets) {
-      if (w.sentries.includes(s)) continue;
+    const kinds = new Map();
+    for (const s of w.sentries) if (!s.town) kinds.set(s.def.name, [...(kinds.get(s.def.name) ?? []), s]);
+    for (const [name, row] of turrets) {
+      if (kinds.has(name)) continue;
       row.el.remove();
-      turrets.delete(s);
+      turrets.delete(name);
     }
-    for (const s of w.sentries) {
-      if (s.town) continue;
-      let row = turrets.get(s);
+    for (const [name, list] of kinds) {
+      let row = turrets.get(name);
       if (!row) {
-        if (turrets.size >= SUPPORT_UI.maxTurrets) continue;
-        turrets.set(s, row = createRow(s.def.name));
+        turrets.set(name, row = createRow(name));
         turretList.append(row.el);
       }
-      row.state(`${ammoText(s)}${hurtText(s)} · ${T.hud.support.kills(s.kills ?? 0)}`);
-      row.lit(!!s.firing, 'firing');
-      row.lit(s.ammo < s.maxAmmo * SUPPORT_UI.ending.ammo || s.hp < s.maxHp * SUPPORT_UI.ending.hp, 'ending');
+      const left = (s) => (Number.isFinite(s.maxAmmo) ? s.ammo / s.maxAmmo : 1), whole = (s) => { const { hp, maxHp } = hullOf(s); return hp / maxHp; };
+      const low = list.reduce((a, b) => (left(b) < left(a) ? b : a)), hurt = list.reduce((a, b) => (whole(b) < whole(a) ? b : a));
+      row.name(list.length > 1 ? T.hud.support.several(name, list.length) : name);
+      row.state(`${turretLeft(low)}${Number.isFinite(low.maxAmmo) ? hurtText(hurt) : ''} · ${T.hud.support.kills(list.reduce((sum, s) => sum + (s.kills ?? 0), 0))}`);
+      row.lit(list.some((s) => s.firing), 'firing');
+      row.lit(left(low) < SUPPORT_UI.ending.ammo || whole(hurt) < SUPPORT_UI.ending.hp, 'ending');
     }
   }
 

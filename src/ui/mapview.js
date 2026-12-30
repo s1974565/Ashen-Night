@@ -1,14 +1,15 @@
 // Top-down drawing of a map (docs/ARCHITECTURE.md "Map"), shared by the free-play / prep preview and the HUD radar.
 // Two layers: `base` (hill-shaded ground, water, roads, bridges; never changes) and `things` (obstacles and rubble; patched
-// where something collapsed). Zone labels and anchors are drawn by the caller in screen space so text stays upright.
+// where something collapsed). Anchors are drawn by the caller in screen space so text stays upright.
 import { BREACH } from '../config/breach.js';
 import { SURFACE } from '../config/catalog.js';
 import { DEFENCE } from '../config/defence.js';
 import { BASES, GARRISON } from '../config/swarm.js';
 import { MAPVIEW } from '../config/ui.js';
+import { besideGate } from '../core/gate.js';
 import { angleTo, clamp, lerp } from '../core/math.js';
+import { strays } from '../core/roof.js';
 import { part, runNow } from '../core/tasks.js';
-import { T } from '../text/index.js';
 import { paintBlip, paintFront, paintPointer, paintReach, paintSpan } from './blips.js';
 
 const SURFACE_RGB = Float64Array.from(SURFACE.flatMap((id) => MAPVIEW.surface[id] || MAPVIEW.surface.ash)); // r, g, b per surface id
@@ -161,9 +162,9 @@ function footprint(ctx, o, k, grow = 0) {
   }
 }
 
-/** Colour of an obstacle on the map: its kind's group, lighter for tall blocks. */
+/** Colour of an obstacle on the map: its kind's group, lighter for tall blocks; a tank that holds no fuel is a tall thing like others. */
 function obstacleColor(o) {
-  const g = GROUP_OF[o.kind] || 'cover';
+  const g = o.kind === 'tank' && !o.explosive ? 'tall' : GROUP_OF[o.kind] || 'cover';
   return { color: MAPVIEW.colors[g], lift: g === 'block' ? clamp((o.height || 0) / 900, 0, 0.45) : 0 };
 }
 
@@ -186,7 +187,7 @@ const shadowLift = (o) => Math.min(MAPVIEW.shadow.max, (o.height || 0) * MAPVIEW
 function* paintThings(ctx, view, rubble, obstacles) {
   const { k } = view, fill = (o) => { footprint(ctx, o, k); ctx.fill(); };
   ctx.fillStyle = MAPVIEW.rubble;
-  yield* eachThing(ctx, view, rubble, fill);
+  yield* eachThing(ctx, view, rubble.filter((o) => !o.swept), fill);
   if (view.shadows) {
     ctx.fillStyle = MAPVIEW.shadow.color;
     yield* eachThing(ctx, view, obstacles.filter((o) => GROUP_OF[o.kind] !== 'tree'), fill, shadowLift);
@@ -247,18 +248,6 @@ export function* buildMapLayers(map, { pxPerUnit, margin = 0, shadows = false })
   return { base, things, k, x0, y0, W, H, toX: view.toX, toY: view.toY, refresh };
 }
 
-const widths = new Map(); // font -> Map(text -> CSS px); the radar asks every frame
-
-function textWidth(ctx, font, text) {
-  let known = widths.get(font);
-  if (!known) widths.set(font, (known = new Map()));
-  if (!known.has(text)) {
-    ctx.font = font;
-    known.set(text, ctx.measureText(text).width);
-  }
-  return known.get(text);
-}
-
 /** Text with a dark halo at (x, y); the context's textAlign and textBaseline hold. */
 export function haloText(ctx, text, x, y, font, color) {
   ctx.font = font;
@@ -267,29 +256,6 @@ export function haloText(ctx, text, x, y, font, color) {
   ctx.strokeText(text, x, y);
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
-}
-
-/**
- * Zone names (and their kinds) at screen positions from toScreen(x, y) -> [sx, sy] | null (null skips the zone).
- * opts: font, kindFont (null hides kinds), color, avoid ([sx, sy] of a marker the label moves up from).
- */
-export function drawZoneLabels(ctx, zones, toScreen, { font = MAPVIEW.zoneFont, kindFont = MAPVIEW.zoneKindFont, color = '#efe6d6', avoid = null } = {}) {
-  ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  const gap = MAPVIEW.labelAvoid, placed = [];
-  for (const z of zones || []) {
-    const p = toScreen(z.x, z.y);
-    if (!p) continue;
-    const lift = avoid && Math.abs(avoid[0] - p[0]) < gap * 3 && Math.abs(avoid[1] - p[1]) < gap ? gap : 0; // keep clear of a marker
-    const half = textWidth(ctx, font, z.name) / 2 + 2, y = p[1] - lift;
-    if (placed.some((b) => Math.abs(b[0] - p[0]) < b[2] + half && Math.abs(b[1] - y) < gap * 0.6)) continue; // never stack labels
-    placed.push([p[0], y, half]);
-    haloText(ctx, z.name, p[0], y, font, color);
-    if (kindFont && T.zones[z.kind]) haloText(ctx, T.zones[z.kind], p[0], p[1] - lift + 13, kindFont, 'rgba(230,216,190,0.75)');
-  }
-  ctx.restore();
 }
 
 /** The walls of a pass, or null: whose they are is told by the core that only the player's side has. {hostile, lines, gate, look}. */
@@ -303,17 +269,17 @@ export function wallsOf({ anchors }) {
  * The walls of a pass: a bar over every gate and the wall's name east of the arena. index: the one fought over now (0: the first); shut(x, y): does that gate
  * of a broken wall still hold? */
 export function drawLines(ctx, map, toScreen, index = 0, shut = () => false) {
-  const { width, gap, font } = MAPVIEW.lines, { lines, gate: { half }, look } = wallsOf(map);
+  const { width, gap, font } = MAPVIEW.lines, { lines, gate, look } = wallsOf(map);
   ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   map.anchors.lines.forEach(({ gates }, i) => {
     const color = i < index ? look.past : i === index ? look.now : look.next;
-    for (const [x, y] of gates) {
-      const bar = i < index && shut(x, y) ? look.next : color;
-      if (bar) paintSpan(ctx, bar, ...toScreen(x - half, y), ...toScreen(x + half, y), width);
-    }
+    gates.forEach(([x, y], k) => {
+      const bar = i < index && shut(x, y) ? look.next : color, { half = gate.half, rot } = lines[i].gates[k], g = { x, y, rot };
+      if (bar) paintSpan(ctx, bar, ...toScreen(...besideGate(g, -half)), ...toScreen(...besideGate(g, half)), width);
+    });
     const [right, y] = toScreen(map.arena.w, gates[0][1]);
     haloText(ctx, lines[i].name, right + gap, y, font, color ?? look.pastName);
   });
@@ -331,6 +297,23 @@ export function drawFrontier(ctx, toScreen, y, w) {
   ctx.lineWidth = width;
   ctx.stroke();
   ctx.setLineDash([]);
+}
+
+/** The ground that a roof of the swarm's keeps strikes off, panel by panel ({from, to, x0, x1}, sim/roof.js): hatched; look: of MAPVIEW, `falling` where it is coming down. */
+export function drawRoof(ctx, toScreen, panels, w, look = 'roof') {
+  const { color, step, width } = MAPVIEW[look];
+  ctx.beginPath();
+  for (const { from, to, x0, x1 } of panels) {
+    const left = Math.max(0, x0), right = Math.min(w, x1), north = Math.max(0, to);
+    for (let u = Math.ceil((left - from) / step) * step; u < right - north; u += step) { // lines at 45 degrees, clipped to the ground they cover
+      const a = Math.max(left, u + north), b = Math.min(right, u + from);
+      ctx.moveTo(...toScreen(a, a - u + strays(a)));
+      ctx.lineTo(...toScreen(b, b - u + strays(b)));
+    }
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
 }
 
 /**
@@ -355,6 +338,19 @@ function drawPass(ctx, map, toScreen, glyph) {
   glyph(core, structure);
   for (const [x, y] of lines[0].heads) paintPointer(ctx, way, ...toScreen(x, y), Math.PI / 2);
 }
+
+/**
+ * A map of the story before its night, with no more marks than the story has told of by then: of the bases only the one behind the swarm's walls, no place where a giant
+ * comes, and no nests under closed ash (map.pall), where nobody knows them. A night played `again` has all its marks, but nobody sees through the ash then either.
+ */
+export function asTold(map, again = false) {
+  const { anchors: { bases, nests, bossSpawn, ...told }, pall } = map;
+  if (again && !pall) return map;
+  return { ...map, anchors: { ...told, bases: wallsOf(map)?.hostile ? bases.filter(([, , size]) => size === 'large') : [], ...(nests && !pall && { nests }) } };
+}
+
+/** A map as it is drawn before the drop: under closed ash without what the swarm has grown there, which would lead to its nests. */
+export const fromAbove = (map) => (map.pall ? { ...map, obstacles: map.obstacles.filter(({ kind }) => !MAPVIEW.grown.includes(kind)) } : map);
 
 /** Mission anchors (start, objectives, swarm bases, nests, boss spawn) as small glyphs (MAPVIEW.anchors). */
 export function drawAnchors(ctx, map, toScreen) {

@@ -1,6 +1,6 @@
 // Paint of everything on the player's side.
 import { VISUALS } from '../../config/index.js';
-import { box } from './kit.js';
+import { box } from '../../models/kit.js';
 
 const METAL = { steel: '#6b6e6c', joint: '#1f2224', glass: '#1c2a30', rubber: '#1b1c1d', gun: '#2b2d2f' };
 /** Machines that fight beside the player: pale blue-grey plates with blue panels, unlike anything in the swarm. */

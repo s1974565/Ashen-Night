@@ -6,14 +6,15 @@ Run everything from the root of the repository, after `npm install`. Pictures an
 
 | Command | What it checks |
 | --- | --- |
-| `npm test` | The rules of the game, the maps, old saves, and that the module layers in [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) hold. Takes about half a minute. |
+| `npm test` | The rules of the game, the maps, saves, and that the module layers in [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) hold. Takes about two minutes. |
 | `node build.mjs && node test/dev-headless.mjs` | The main check. Plays the whole built game with keys and mouse on a stand-in for the browser, and fails on errors, on `NaN` in what is drawn and on screens that do not go on. |
 
-`node test/dev-headless.mjs list` names the scenarios (menus, every night, free play, the defence, old saves, quality changes, a large crowd), and any of them can be run alone: `node test/dev-headless.mjs menus skirmish`. It draws nothing, so it cannot see shader errors or how things look.
+`node test/dev-headless.mjs list` names the scenarios (menus, every night, free play, the lost gates of night 4 and the breakthrough of night 6 step by step, going on with a save, quality changes, a large crowd), and any of them can be run alone: `node test/dev-headless.mjs menus skirmish`. `trial` plays the trial page (`node build.mjs --trial`) and runs only when it is named. It draws nothing, so it cannot see shader errors or how things look.
 
 ## Numbers, without a browser
 
-- `dev-balance.mjs nights human`: a bot plays the nights, the walled battles or free play and prints who won and what killed what.
+- `dev-balance.mjs nights human`: a bot plays the nights, the walled battles or free play and prints who won and what killed what; `WARY=1` makes the bot mind its own side before it throws.
+- `dev-radio.mjs`: a bot plays the nights one after the other and counts what the radio says, by kind; `LINES=1` prints it all.
 - `dev-giant.mjs strikes`, `dev-giant.mjs night 4`: what each strike takes off the giant, and when it shows, comes in and falls.
 - `dev-firepower.mjs`: what each weapon, strike and ally does to the same crowd and the same boss.
 - `dev-allies.mjs breach 300`: how many of the allies have something to shoot at, how many stand idle, and how wide and deep they stand.
@@ -23,7 +24,11 @@ Run everything from the root of the repository, after `npm install`. Pictures an
 
 ## A page to look at the strikes
 
-`node test/dev-strikes.mjs` builds `out/strikes/index.html`, one file to open in any browser: the game's own simulation and renderer, a button for every strike, slow motion, pause, and night, snow and day. `pages/strikes/palettes.js` holds colours to show beside those of the config.
+`node test/dev-strikes.mjs` builds `out/strikes/index.html`, one file to open in any browser: the game's own simulation and renderer, a button for every strike and one for the fleet of the last night (`lib/fleet.js` plays the simulation's part), slow motion, pause, and night, snow and day. `pages/strikes/palettes.js` holds colours to show beside those of the config.
+
+## A page to watch the song
+
+`node test/dev-song.mjs` builds `out/song/index.html`, one file like the one above: Echo's song on the last night, from the radio before it to the ark after it, from the ship or from the town, with the sound.
 
 ## Tools that open a browser
 
@@ -50,4 +55,4 @@ From the built game (`node build.mjs` first):
 
 ## The rest
 
-`page.mjs` opens and drives the built game, `bot.mjs` is the automatic player, `lib/` holds shared parts (`lib/headless/` is the stand-in browser), `pages/` is the code that runs inside the browser tools, `fixtures/` holds old saves, a hand-made map and a stand-in for the DOM.
+`page.mjs` opens and drives the built game, `bot.mjs` is the automatic player, `lib/` holds shared parts (`lib/headless/` is the stand-in browser), `pages/` is the code that runs inside the browser tools, `fixtures/` holds a hand-made map and a stand-in for the DOM.

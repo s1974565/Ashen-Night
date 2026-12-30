@@ -3,6 +3,8 @@
 // extruded with rounded edges and wheel arches, under a glass greenhouse with painted pillars, on tyres with rims.
 // Templates are modelled at the reference size in `ref` and scaled to each obstacle's footprint. Length runs along local X.
 import { HALF_PI, pick, range, chance } from './parts.js';
+import { FUEL_RED, fuelBarrel } from './fuel.js';
+import { haulTruck } from './mine.js';
 import { mergeVerts } from './templates.js';
 
 const PAINT = [0x7a2a24, 0x2a3e58, 0xa8aaa6, 0x262628, 0x4e5a44, 0x8a7e66, 0x5a3a48, 0xc8c6bc, 0x7a6240, 0x46525a, 0x9a9890, 0x3a3c40];
@@ -34,7 +36,7 @@ function glassGeo(THREE, pts, width) {
 }
 
 /** Tyres with rims and hubs at axle x positions, track half width tz, radius r, tyre width w; dark liners fill the arches. */
-function wheels(b, xs, tz, r, w = 2.8, T = tz * 2 + w) {
+export function wheels(b, xs, tz, r, w = 2.8, T = tz * 2 + w) {
   for (const x of xs) {
     b.box('rubber', x, r * 0.5, 0, r * 2.3, r * 1.6, T - w * 2 + 0.6, { cast: false });
     for (const s of [-1, 1]) {
@@ -162,11 +164,13 @@ export const bus = {
   low(b) { b.box('paint', 0, 3, 0, 108, 30, 27, { paint: true }); },
 };
 
-/** Truck: cab and chassis with a box, a tank, or a canvas-covered military bed. */
+/** Truck: cab and chassis with a box, a tank (red, or bare steel where it was left `empty` and does not go off), or a canvas-covered military bed; or the haul truck of a mine. */
 export const truck = {
-  name: 'truck', lod: 'vehicle', ref: () => ({ W: 40, D: 14, H: 36 }),
-  tint: (k) => (k.style === 'military' ? 0x5a6a4a : PAINT[Math.floor(k.rnd.next() * PAINT.length)]),
+  name: 'truck', lod: 'vehicle', ref: (v) => (v === 'haul' ? { W: 46, D: 26, H: 51 } : { W: 40, D: 14, H: 36 }),
+  variant: (k) => (k.style === 'tanker' && k.o.fuel === 'dry' ? 'empty' : k.style ?? 'base'),
+  tint: (k) => (k.style === 'haul' ? 0xa8843e : k.style === 'military' ? 0x5a6a4a : PAINT[Math.floor(k.rnd.next() * PAINT.length)]),
   model(b, v) {
+    if (v === 'haul') { haulTruck(b); return; }
     const L = 80, T = 26;
     b.box('metalDark', -4, 5, 0, L - 6, 4, T - 4);
     b.box('paint', L / 2 - 9, 5, 0, 16, 22, T, { paint: true });
@@ -178,8 +182,9 @@ export const truck = {
     lamps(b, L / 2 + 0.6, -L / 2 + 2, 10, T / 2 - 3, T);
     const bx = -10, bl = L - 22;
     if (v === 'tanker') {
-      b.add('steel', b.U.cyl, bx, 22, 0, T - 2, bl, T - 2, { rz: HALF_PI, tint: pick(b, [0xd8dcd8, 0xc8402a, 0x2a2c30]) });
-      b.box('hazard', bx, 18, T / 2 - 0.6, 10, 6, 0.6, { cast: false });
+      fuelBarrel(b, bx, 22, T - 2, bl);
+    } else if (v === 'empty') {
+      b.add('steel', b.U.cyl, bx, 22, 0, T - 2, bl, T - 2, { rz: HALF_PI });
     } else if (v === 'military') {
       b.box('wood', bx, 9, 0, bl, 8, T, { tint: 0x5a6a4a });
       b.add('canvas', b.U.cyl, bx, 17, 0, T, bl, 22, { rz: HALF_PI, tint: 0x5a6a48 });
@@ -190,7 +195,13 @@ export const truck = {
     }
     wheels(b, [L / 2 - 12, -L * 0.18, -L * 0.34], T / 2 - 2, 5, 3.4, T);
   },
-  low(b) { b.box('paint', 0, 4, 0, 80, 32, 26, { paint: true }); },
+  low(b, v) {
+    if (v === 'haul') haulTruck(b, true);
+    else {
+      b.box('paint', 0, 4, 0, 80, 32, 26, { paint: true });
+      if (v === 'tanker') b.box('paint', -10, 9, 0, 58, 28, 27, FUEL_RED);
+    }
+  },
 };
 
 /** Burnt-out vehicle hulk: charred body sitting on its rims, a missing door, scattered panels. */

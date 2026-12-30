@@ -1,14 +1,15 @@
 // The player: what their shots did, what hit them, the mech lost and found, what they picked up.
 import { ENEMIES } from '../../../config/index.js';
-import { WORLD_HUD } from '../../../config/ui.js';
+import { RADIO_RATE, WORLD_HUD } from '../../../config/ui.js';
 import { dist } from '../../../core/math.js';
-import { bosses } from '../../../sim/director.js';
+import { foes } from '../../../sim/director.js';
 import { T } from '../../../text/index.js';
+import { ownWords } from '../throwaim.js';
 import { CACHE_GAIN } from './reward.js';
 
 const mine = (ev) => !ev.owner || ev.owner === 'player';
 
-export function playerEvents({ world, banner, notice, radio, arcs, reticle, picks, health }) {
+export function playerEvents({ world, banner, notice, radio, arcs, reticle, picks, health, weakSpots }) {
   /** What to do where a screen or a shield stops shots or the player: said once in a while. */
   let nextHint = 0;
   function hint(text) {
@@ -16,7 +17,16 @@ export function playerEvents({ world, banner, notice, radio, arcs, reticle, pick
     nextHint = world.time + WORLD_HUD.screen.repeat;
     notice(text, 'base');
   }
-  const screenHint = () => hint(T.hud.events.furnacesFirst);
+  const onFed = { since: 0, last: -Infinity }; // the player's fire on a shield that furnaces feed
+  /** Who keeps at it for a while is told what to shoot at. */
+  function atFedShield(ev) {
+    const base = world.bases.find(({ id }) => id === ev.id), { after, pause } = RADIO_RATE.shieldFed, now = world.time;
+    if (!base?.def.takes || !base.lit) return;
+    if (now - onFed.last > pause) onFed.since = now;
+    onFed.last = now;
+    if (now - onFed.since >= after && radio.react('shieldFed', ev, { vars: { feeds: T.hud.events.fedBy(base.lit) } })) onFed.since = now;
+  }
+  const screenHint = () => hint(T.hud.events.furnacesFirst), shieldHint = () => hint(T.hud.events.shieldFirst);
 
   /** A shot thrown back by the screen over a large base's core, not by a shell. */
   const hitScreen = ({ enemy, x, y }) => enemy === 'nest'
@@ -26,32 +36,40 @@ export function playerEvents({ world, banner, notice, radio, arcs, reticle, pick
     hit: (ev) => {
       if (ev.wall || ev.ground || !mine(ev)) return;
       reticle.hit(ev, world.time);
+      if (ev.crit) weakSpots.struck(ev);
       if (ev.bounce && hitScreen(ev)) return screenHint();
-      if (ev.bounce) radio.once(ENEMIES[ev.enemy]?.strides ? 'massifBounce' : ev.rocket ? 'rocketBounce' : 'bounce');
+      if (ev.bounce) radio.once(ENEMIES[ev.enemy]?.strides ? `${ev.enemy}Bounce` : ev.rocket ? 'rocketBounce' : 'bounce');
     },
-    barrierTouch: screenHint,
+    weakSpotSeen: () => weakSpots.reveal(),
+    barrierTouch: shieldHint,
     shieldWear: (ev) => {
+      if (ev.owner === 'player' || ev.owner === 'strike') atFedShield(ev);
       if (ev.owner !== 'player') return;
       reticle.hit({ bounce: ev.locked, part: true }, world.time);
       if (ev.locked) hint(T.hud.events.wallsFirst);
     },
-    shieldTouch: () => hint(T.hud.events.shieldFirst),
+    shieldTouch: shieldHint,
+    fieldEdge: () => hint(T.hud.events.fieldEdge),
     kill: (ev) => {
       if (mine(ev)) reticle.kill(ev, world.time);
       if (!ENEMIES[ev.enemy]?.boss) return;
       banner(T.hud.events.destroyed(ENEMIES[ev.enemy].name), 'win');
       radio.once(`${ev.enemy}Down`);
-      const n = bosses(world).filter((e) => e.type === ev.enemy).length;
-      if (n) radio.react('bossDown', ev, { vars: { n } });
+      if (ev.enemy === 'colossus' && foes(world).some((e) => e.type === ev.enemy)) radio.react('bossDown', ev);
     },
     hurt: (ev) => {
       health.hit(world.time);
       if (ev.fromX !== undefined) arcs.add(ev.fromX, ev.fromY, world.time, ev.friendly);
     },
 
-    eject: () => banner(T.hud.events.eject, 'danger'),
+    eject: (ev) => banner(ev.own ? T.hud.events.ejectOwn : T.hud.events.eject, 'danger'),
+    ownFire: (ev) => { // of machines and turrets of their side the notice is enough
+      notice(T.hud.events.ownFire(ownWords(ev)), 'danger');
+      if (ev.sites.length || ev.me) radio.react(ev.sites.length ? 'ownSite' : 'ownSelf', ev, { vars: { name: ev.sites[0]?.name } });
+    },
     reinforce: () => banner(T.hud.events.reinforce, 'ally'),
-    reinforceGain: ({ n }) => notice(T.hud.events.reinforceGain(n), 'ally'),
+    mechSpent: ({ left }) => notice(T.hud.events.mechSpent(left), left > 1 ? 'ally' : 'danger'),
+    reinforceGain: ({ n, left }) => notice(T.hud.events.reinforceGain(n, left), 'ally'),
     embark: () => banner(T.hud.events.embark, 'ally'),
 
     picked: (ev) => {
@@ -61,7 +79,6 @@ export function playerEvents({ world, banner, notice, radio, arcs, reticle, pick
     cache: (ev) => {
       const gain = ev.amount ? CACHE_GAIN[ev.kind](ev.amount, world) : T.hud.events[ev.kind];
       notice(gain ? T.hud.events.cacheWith(gain) : T.hud.events.cache, 'cache');
-      radio.react('cache', ev);
     },
   };
 }

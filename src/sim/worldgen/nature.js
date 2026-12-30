@@ -1,20 +1,32 @@
 // Nature: forests from a warped density field with clearings (passable trunks inside the arena, dense framing forest on
 // the slopes outside), rock outcrops and boulders, bushes at forest edges, grass and flowers, reeds along the water,
 // stumps, logs and puddles.
+import { CAPITAL } from '../../config/capital.js';
 import { NATURE, WATER } from '../../config/worldgen.js';
 import { SURFACE_ID } from '../../config/catalog.js';
 import { TAU } from '../../core/math.js';
+import { offPlateau } from '../../core/plateau.js';
 import { warped, fbm } from '../../core/noise.js';
-import { M, W, cellIndex, outside, inArena, perArea, perEdge } from './context.js';
+import { M, W, cellIndex, outside, inArena, perArea, perEdge, viewShare } from './context.js';
 import { hAt } from './heightfield.js';
+import { bareRock } from './growth.js';
 import { growHive } from './hive.js';
+import { relic } from './pit.js';
+import { wooded } from './valley.js';
 import { place, compound, commitCompound, addDecor, strew } from './place.js';
 import { polyLength, alongPoly } from './grid.js';
 
 /** Forest density 0..1 at (x, y) (fields avoid where it is high). */
-export const forestDensity = (ctx, x, y) => warped(
+export const forestDensity = (ctx, x, y) => (isFelled(ctx.plateau, x, y) || (ctx.valley && !wooded(ctx, x, y)) ? 0 : warped(
   x / NATURE.densityScale, y / NATURE.densityScale, ctx.seed + 500, NATURE.densityWarp / NATURE.densityScale, 3
-);
+));
+
+/** On the open slopes of a plateau, where the woods are felled? */
+function isFelled(plateau, x, y) {
+  if (!plateau) return false;
+  const d = offPlateau(plateau, x, y);
+  return d > plateau.felled[0] && d < plateau.felled[1];
+}
 
 /** Near a settlement that keeps its own trees? */
 const inSettlement = (ctx, x, y) => ctx.sites.some((s) => Math.hypot(x - s.x, y - s.y) < s.r * 0.8 + NATURE.siteFade * 0.5);
@@ -47,7 +59,7 @@ function* forests(ctx) {
       if (inArena(ctx, x, y, -step)) continue;
       const px = x + rng.range(-0.45, 0.45) * step, py = y + rng.range(-0.45, 0.45) * step, od = outside(ctx, px, py);
       if (od <= 0 || od > reach || px < g.x0 + 60 || py < g.y0 + 60) continue;
-      if (forestDensity(ctx, px, py) < N.forestAt - 0.08 || !rng.chance(N.outside)) continue;
+      if (forestDensity(ctx, px, py) < N.forestAt - 0.08 || !rng.chance(N.outside * viewShare(ctx, px, py, CAPITAL.gap.trees))) continue;
       const h = hAt(ctx, px, py);
       const slope = Math.abs(hAt(ctx, px + 20, py) - hAt(ctx, px - 20, py)) / 40 + Math.abs(hAt(ctx, px, py + 20) - hAt(ctx, px, py - 20)) / 40;
       if (h > S.treeline || slope > S.outsideMaxSlope || inSettlement(ctx, px, py)) continue;
@@ -67,20 +79,21 @@ function* rocks(ctx) {
     const c = compound(ctx);
     for (let j = 0, n = rng.int(...S.outcropRocks); j < n; j++) {
       const a = rng.next() * TAU, d = j ? rng.range(0.5, 1) * S.outcropSpread : 0, r = rng.range(26, 60) * (j ? 0.8 : 1);
-      c.add('rock', { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r, style: N.rock, height: r * rng.range(1.2, 1.9) });
+      c.add('rock', { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r, style: bareRock(ctx, x, y) ? 'red' : N.rock, height: r * rng.range(1.2, 1.9) });
     }
     if (commitCompound(ctx, c, { forbid })) k++;
     yield;
   }
   for (let k = 0, tries = 0; k < boulders && tries < boulders * 10; tries++) {
     const x = rng.range(80, ctx.w - 80), y = rng.range(80, ctx.h - 80);
-    if (!inSettlement(ctx, x, y) && place(ctx, 'boulder', { x, y, r: rng.range(...S.boulderR) }, { forbid })) k++;
+    if (!inSettlement(ctx, x, y) && place(ctx, 'boulder', { x, y, r: rng.range(...S.boulderR), style: bareRock(ctx, x, y) ? 'stone' : undefined }, { forbid })) k++;
   }
   for (let k = 0, n = perEdge(ctx, N.outsideRocks); k < n; k++) {
     const side = rng.int(0, 3), t = rng.next(), off = rng.range(80, 700);
     const x = side === 0 ? -off : side === 1 ? ctx.w + off : t * ctx.w, y = side === 2 ? -off : side === 3 ? ctx.h + off : t * ctx.h;
     const r = rng.range(...S.outsideRockR);
-    place(ctx, 'rock', { x, y, r, style: N.rock, height: r * rng.range(1.2, 2.2) }, { forbid: M.WATER | M.ROAD | M.SITE, outside: true });
+    if (viewShare(ctx, x, y, 0) < 1) continue;
+    place(ctx, 'rock', { x, y, r, style: bareRock(ctx, x, y) ? 'red' : N.rock, height: r * rng.range(1.2, 2.2) }, { forbid: M.WATER | M.ROAD | M.SITE, outside: true });
   }
 }
 
@@ -176,7 +189,7 @@ export function* growNature(ctx) {
   leftovers(ctx);
   iceRidges(ctx);
   yield* rocks(ctx);
-  if (ctx.biomeId === 'hive') yield* growHive(ctx);
+  if (ctx.biomeId === 'hive') yield* growHive(ctx, relic);
   yield* forests(ctx);
   yield* bushes(ctx);
   yield* groundCover(ctx);

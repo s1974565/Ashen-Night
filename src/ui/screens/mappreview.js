@@ -7,7 +7,7 @@ import { runSliced } from '../../core/tasks.js';
 import { T } from '../../text/index.js';
 import { dprCanvas, h } from '../dom.js';
 import { createBaseGuide } from '../baseguide.js';
-import { buildMapLayers, drawAnchors, drawZoneLabels, wallsOf } from '../mapview.js';
+import { buildMapLayers, drawAnchors, fromAbove, wallsOf } from '../mapview.js';
 import { optionLabel } from '../skirmish.js';
 
 const { colors, anchors: looks, preview: look } = MAPVIEW;
@@ -42,20 +42,20 @@ export function createMapPreview(size) {
     busy.classList.toggle('hidden', !on);
   }
 
-  /** Draws in slices behind the menu. Resolves true once the picture is up, false when a newer draw or leaving the screen stopped it. */
-  async function draw(map) {
+  /** Draws in slices behind the menu; shown: the map with the marks it is to have. Resolves true once the picture is up, false when a newer draw or leaving the screen stopped it. */
+  async function draw(map, shown = map) {
     const job = ++drawing, side = Math.max(map.arena.w, map.arena.h), margin = SKIRMISH_UI.previewMargin * side;
     setBusy(true);
-    const layers = await runSliced(buildMapLayers(map, { pxPerUnit: (size * dpr) / (side + 2 * margin), margin, shadows: true }),
+    const layers = await runSliced(buildMapLayers(fromAbove(map), { pxPerUnit: (size * dpr) / (side + 2 * margin), margin, shadows: true }),
       { budget: LOADING.idleBudget, cancelled: () => job !== drawing || !el.isConnected });
-    if (layers) paint(map, layers);
+    if (layers) paint(shown, layers);
     return !!layers;
   }
 
   function paint(map, layers) {
     const ox = (cv.width - layers.W) / 2, oy = (cv.height - layers.H) / 2;
     const at = (x, y) => [(ox + layers.toX(x)) / dpr, (oy + layers.toY(y)) / dpr];
-    const [left, top] = at(0, 0), [right, bottom] = at(map.arena.w, map.arena.h), start = map.anchors?.player;
+    const [left, top] = at(0, 0), [right, bottom] = at(map.arena.w, map.arena.h);
     begin();
     ctx.fillStyle = look.background;
     ctx.fillRect(0, 0, size, size);
@@ -68,7 +68,6 @@ export function createMapPreview(size) {
     ctx.lineWidth = 1;
     ctx.strokeRect(left, top, right - left, bottom - top);
     ctx.setLineDash([]);
-    drawZoneLabels(ctx, map.zones, at, { avoid: start && at(start[0], start[1]) });
     drawAnchors(ctx, map, at);
     legend.replaceChildren(...legendOf(map, wallsOf(map)));
     guide.replaceChildren(createBaseGuide(map));

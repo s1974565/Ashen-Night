@@ -3,7 +3,7 @@
 import { VISUALS } from '../../config/index.js';
 import { createRng } from '../../core/rng.js';
 import { TAU } from '../../core/math.js';
-import { ball, box, collect, cone, cyl, ring } from './kit.js';
+import { ball, box, collect, cone, cyl, ring } from '../../models/kit.js';
 
 const PI = Math.PI;
 

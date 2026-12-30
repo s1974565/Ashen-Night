@@ -1,7 +1,6 @@
-// Address-bar shortcuts for trying things out: ?night=N, ?skirmish=biome[:weather[:time[:size]]], ?defence[=difficulty] or
-// ?breach[=difficulty] (with &seed= and &weapon=).
-import { DIFFICULTY, FIRST_LOADOUT, FIRST_WEAPON, MISSIONS, WEAPONS } from '../config/index.js';
-import { SKIRMISH_UI, WALLED_SETUP } from '../config/ui.js';
+// Address-bar shortcuts for trying things out: ?night=N, ?skirmish=biome[:weather[:time[:size]]] (with &seed= and &weapon=).
+import { FINALE, FIRST_LOADOUT, FIRST_WEAPON, MISSIONS, WEAPONS } from '../config/index.js';
+import { SKIRMISH_UI } from '../config/ui.js';
 import { ALL_ABILITIES } from '../core/campaign.js';
 import { applyMissionResult } from '../story/consequences.js';
 
@@ -9,7 +8,7 @@ import { applyMissionResult } from '../story/consequences.js';
 export const SHORTCUT_SALVAGE = 250;
 
 const MAX_STEPS = 4000; // more than the story has; a loop in it must not hang the page
-const WON = { won: true, structureAlive: true, linesHeld: 3, trucksSaved: 4, trucksTotal: 4, linesBroken: 3, baseDown: true };
+const WON = { won: true, structureAlive: true, linesHeld: 3, trucksSaved: 6, trucksTotal: 6, linesBroken: 3, baseDown: true, machinesLeft: FINALE.returned.usual };
 
 /** Which night of the story the address asks for, or 0. */
 export function nightOf(params) {
@@ -33,26 +32,12 @@ export function skipTo(story, night, onUnlock) {
   return false;
 }
 
-/** What the free modes read from the address: the ground, and the main gun taken along. The mech knows everything and has no upgrades. */
-function kitOf(params) {
-  const weapon = params.get('weapon');
-  return { seed: +params.get('seed') || 1, weapon: WEAPONS[weapon] ? weapon : FIRST_WEAPON, loadout: FIRST_LOADOUT, upgrades: {}, strikeLevels: {},
-    abilities: ALL_ABILITIES };
-}
-
-/** The free-play setup the address describes, or null. */
+/** The free-play setup the address describes, or null: the ground, and the main gun taken along. The mech knows everything and has no upgrades. */
 export function skirmishOf(params) {
-  const spec = params.get('skirmish');
+  const spec = params.get('skirmish'), weapon = params.get('weapon');
   if (!spec) return null;
   const { settlement, ...defaults } = SKIRMISH_UI.defaults;
   const [biome, weather = defaults.weather, time = defaults.time, size = defaults.size] = spec.split(':');
-  return { ...kitOf(params), skirmish: { biome, settlement, size, weather, time }, difficulty: SKIRMISH_UI.difficulty };
+  return { seed: +params.get('seed') || 1, weapon: WEAPONS[weapon] ? weapon : FIRST_WEAPON, loadout: FIRST_LOADOUT, upgrades: {}, strikeLevels: {}, abilities: ALL_ABILITIES,
+    skirmish: { biome, settlement, size, weather, time }, difficulty: SKIRMISH_UI.difficulty };
 }
-
-/** Reads the setup of a walled battle (its mission id is the name in the address), or null. */
-const walledOf = (id) => (params) => {
-  const difficulty = params.get(id);
-  if (difficulty === null) return null;
-  return { ...kitOf(params), difficulty: DIFFICULTY[difficulty] ? difficulty : WALLED_SETUP.difficulty };
-};
-export const defenceOf = walledOf('defence'), breachOf = walledOf('breach');

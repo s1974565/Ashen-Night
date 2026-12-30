@@ -1,23 +1,32 @@
 import * as THREE from 'three';
-import { OPENING, RENDER, PLAYER, VISUALS } from '../config/index.js';
-import { clamp, approach, smoothstep, dist } from '../core/math.js';
+import { ARK, ASHPALL, CONTROLS, ECHO, OPENING, PLATFORM, PROPS, RENDER, PLAYER, VISUALS } from '../config/index.js';
+import { riderAt } from '../core/carrier.js';
+import { clamp, approach, lerp, smoothstep, dist } from '../core/math.js';
 import { valueNoise } from '../core/noise.js';
-import { OPENING_TIME, dropAt, dropHeight, shipLeaves } from '../core/opening.js';
+import { OPENING_TIME, TOUCH_TIME, dropAt, gazeAt, shipLeaves } from '../core/opening.js';
+import { jumpLook } from '../core/ship.js';
+import { echoAt } from './props/echo.js';
 
 const MAX_PITCH = 1.5, LONG_AGO = 60;
-const C = RENDER.camera, { guns: GUNS, slam: SLAM } = VISUALS.viewModel;
+const { front: FRONT } = ARK.shot, C = RENDER.camera, { guns: GUNS, slam: SLAM } = VISUALS.viewModel;
+
+/** How far the view has gone to who sent the distress signal, once they are found: 0 (the player's own) to 1. */
+export function regardOf(signal, now) {
+  const { to, stay, back } = ECHO.look, t = signal && signal.foundAt !== null ? now - signal.foundAt : 0;
+  return smoothstep(0, to, t) * (1 - smoothstep(to + stay, to + stay + back, t));
+}
 
 /**
- * First-person camera: eye height, head bob, dash FOV kick, jumps, recoil, trauma shake, eject jolt, the opening drop and the view of a
- * new mech's drop. */
+ * First-person camera: eye height, head bob, dash FOV kick, jumps, recoil, trauma shake, eject jolt, the opening drop, the ride home, the view of a
+ * new mech's drop and that of who sent the distress signal. */
 export function createCameraRig(camera, ctx) {
   const st = {
-    eye: PLAYER.eye.mech, bob: 0, recoil: 0, push: 0, trauma: 0, fov: C.fov, dip: 0, kick: 0, land: 0,
-    drop: 0, dropAngle: 0, dropX: 0, dropY: 0, override: null, calm: false,
-    opening: null, openT: 0, height: 0, landed: LONG_AGO, // the opening drop: its clock runs on between the simulation's steps
-    released: 0, // s since the ship let go; it does not hurry when the drop does
+    eye: PLAYER.eye.mech, bob: 0, recoil: 0, push: 0, trauma: 0, hum: null, fov: C.fov, dip: 0, kick: 0, land: 0,
+    drop: 0, dropAngle: 0, dropX: 0, dropY: 0, dropFrom: null, respawn: null, override: null, scene: null, calm: false,
+    opening: null, openT: 0, extra: 0, landed: LONG_AGO, fronts: [], // the opening drop: its clock runs on between the simulation's steps
+    released: 0, // s since the ship let go
   };
-  const fall = dropAt(OPENING_TIME, OPENING.height.least, {}), { berth } = ctx.env.ship;
+  const fall = dropAt(OPENING_TIME, {}), start = {}, rider = {}, { ship: { berth }, seat } = ctx.env;
   const base = new THREE.Vector3(), fp = new THREE.Vector3(), orbit = new THREE.Vector3(), look = new THREE.Vector3();
   const qFp = new THREE.Quaternion(), qOrbit = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, 'YXZ');
   const m = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0);
@@ -32,29 +41,63 @@ export function createCameraRig(camera, ctx) {
   const shock = (a) => { st.trauma = Math.min(1, st.trauma + a * (1 - st.trauma) ** 2); };
 
   /** Where the opening drop is by now, in `fall`, and the ship above it in `berth`; at rest when there is none. */
-  function followOpening({ opening, player: p }, ground, dt) {
+  function followOpening({ opening, map, player: p }, ground, dt) {
     if (opening && opening !== st.opening) {
       st.openT = opening.t;
-      st.height = dropHeight(ctx.env.look.fogDensity) * (st.calm ? OPENING.height.calm : 1);
+      st.landed = -1; // not yet
     } else if (opening) {
-      st.openT += dt * opening.rate;
+      st.openT += dt;
       st.openT = Math.min(OPENING_TIME, st.openT + (opening.t - st.openT) * approach(OPENING.follow, dt));
     }
     st.opening = opening;
-    dropAt(opening ? st.openT : OPENING_TIME, st.height || OPENING.height.least, fall);
-    st.released = opening && st.openT < OPENING.hold ? 0 : st.released + dt;
-    shipLeaves(st.released, opening ? -1 : st.landed, berth);
+    if (opening) st.extra = opening.extra;
+    dropAt(opening ? st.openT : OPENING_TIME, fall, st.extra);
+    st.released = opening && st.openT < OPENING.hold - st.extra ? 0 : st.released + dt;
+    shipLeaves(st.released, st.landed, berth);
     if (!opening) return;
-    const back = OPENING.behind.share * st.height;
-    berth.x = p.x - Math.cos(opening.yaw) * back;
-    berth.y = ground + st.eye + st.height + OPENING.berth.gap;
-    berth.z = p.y - Math.sin(opening.yaw) * back;
+    berth.x = p.x;
+    berth.y = ground + st.eye + dropAt(OPENING.hold - st.extra, start, st.extra).height + OPENING.berth.gap;
+    berth.z = p.y;
     berth.yaw = -opening.yaw; // its bow points where the player looks
+  }
+
+  /** The ship on its way from one of its places to another: it looks then as it does when it leaves the drop. */
+  function followJump({ ship, time }) {
+    berth.leaving = false;
+    berth.glow = 0;
+    if (ship?.leap && !berth.over) jumpLook(time - ship.leap.at, berth);
+  }
+
+  /** The end of the dam is seen from where all of it is seen. */
+  function damEnds({ map }) {
+    const { x, y } = map.obstacles.find((o) => o.kind === 'dam'), { from, at } = PROPS.dam.burst.look, foot = ctx.heightAt(x, y);
+    const place = ([beside, up, before]) => [x + beside, foot + up, y - before];
+    return { pos: place(from), look: place(at) };
+  }
+
+  /** During the drop the seat looks where the gaze is; the head turns away from there as far as it ever does, all the way up and down. */
+  function turnHead(pitch, gaze) {
+    const { pitchMin, pitchMax } = CONTROLS, share = pitch / (pitch > 0 ? pitchMax : pitchMin);
+    rig.pitch = lerp(gaze, pitch > 0 ? pitchMax : Math.min(pitchMin, gaze), clamp(share, 0, 1));
+  }
+
+  /** What the seat rides on (env.seat), and how far the eye leans out over it. */
+  function sit(yaw) {
+    const { reach, look: down, high } = OPENING.lean, out = reach * smoothstep(...down, -rig.pitch) * smoothstep(...high, fall.height);
+    seat.falling = st.openT < TOUCH_TIME;
+    seat.eye.copy(base);
+    Object.assign(seat, { yaw, thrust: fall.thrust, height: fall.height, t: st.openT });
+    base.x += Math.cos(rig.yaw) * out;
+    base.z += Math.sin(rig.yaw) * out;
   }
 
   function addTrauma(type, ev, world) {
     const S = C.shake.events[type];
     if (!S || !world) return;
+    if (S.hum) { // the ground trembles for a while instead: it swells and dies away
+      st.hum = { ...S, t: 0 };
+      return;
+    }
     let a;
     if (S.global) a = S.base + (S.perFrac ? (S.perFrac * (ev.amount || 0)) / Math.max(1, world.player.maxHp) : 0);
     else {
@@ -62,15 +105,16 @@ export function createCameraRig(camera, ctx) {
       const fall = Math.pow(clamp(1 - d / (S.range ?? C.shake.range), 0, 1), 2);
       a = ((ev.big ? S.big : S.base) + (ev.radius || ev.r || 0) * S.perRadius) * fall;
     }
-    shock(a);
+    if (S.speed) st.fronts.push({ in: dist(ev.x, ev.y, world.player.x, world.player.y) / S.speed, a });
+    else shock(a);
   }
 
   return Object.assign(rig, {
     reset(world) {
       const p = world.player;
       Object.assign(st, {
-        eye: p.mode === 'pilot' ? PLAYER.eye.pilot : PLAYER.eye.mech,
-        recoil: 0, push: 0, trauma: 0, dip: 0, kick: 0, land: 0, drop: 0, opening: null, landed: LONG_AGO,
+        eye: p.mode === 'pilot' ? PLAYER.eye.pilot : PLAYER.eye.mech, hum: null,
+        recoil: 0, push: 0, trauma: 0, dip: 0, kick: 0, land: 0, drop: 0, opening: null, landed: LONG_AGO, released: LONG_AGO, fronts: [], scene: null,
       });
     },
     override(pose) { st.override = pose; },
@@ -91,6 +135,11 @@ export function createCameraRig(camera, ctx) {
           break;
         case 'explosion':
           if (ev.source === 'stomp') shock(SLAM);
+          if (ev.source !== 'ark') break;
+          st.fronts.push({ in: dist(ev.x, ev.y, world.player.x, world.player.y) / FRONT.speed, a: FRONT.shake }); // felt as the front arrives, not as it flashes
+          return;
+        case 'damBreaks':
+          st.scene = damEnds(world);
           break;
         case 'eject':
           st.dip = C.eject.dropEye;
@@ -99,6 +148,11 @@ export function createCameraRig(camera, ctx) {
         case 'land':
           st.land = C.land.dip[ev.mode] * ev.impact;
           shock(C.land.trauma[ev.mode] * ev.impact);
+          break;
+        case 'jump':
+          if (!ev.boost) break;
+          st.land = C.boost.dip[ev.mode];
+          shock(C.boost.trauma[ev.mode]);
           break;
         case 'dropLand':
           st.landed = 0;
@@ -109,17 +163,18 @@ export function createCameraRig(camera, ctx) {
           break;
         default:
       }
-      if (ev.type !== 'lightning' || ev.phase === 'strike') addTrauma(ev.type, ev, world);
+      addTrauma(ev.type, ev, world);
     },
 
     update(world, view, dt) {
       t += dt;
       const p = world.player;
-      const pilot = p.mode === 'pilot';
+      const pilot = (world.lift?.mode ?? p.mode) === 'pilot';
       st.eye += ((pilot ? PLAYER.eye.pilot : PLAYER.eye.mech) - st.eye) * approach(C.eyeRate, dt);
       const ground = ctx.heightAt(p.x, p.y);
       st.calm = view.reduceShake;
       followOpening(world, ground, dt);
+      followJump(world);
 
       // head bob from distance walked, scaled by speed
       const B = pilot ? C.bob.pilot : C.bob.mech;
@@ -134,21 +189,33 @@ export function createCameraRig(camera, ctx) {
       st.dip *= Math.exp(-C.eject.recover * dt);
       st.land *= Math.exp(-C.land.recover * dt);
       st.kick *= Math.exp(-C.eject.kickRecover * dt);
+      st.fronts = st.fronts.filter((f) => { f.in -= dt; if (f.in <= 0) shock(f.a); return f.in > 0; });
       st.trauma = Math.max(0, st.trauma - C.shake.decay * dt);
-      const rumble = view.reduceShake ? 0 : fall.speed ** 2 * OPENING.shake.fall + fall.thrust * OPENING.shake.brake;
-      const shake = st.trauma * st.trauma * steady() + rumble;
-      st.landed += dt;
-      const knees = OPENING.touch * st.landed * Math.exp(-st.landed / OPENING.knees); // starts at the speed of the fall
-
-      rig.yaw = view.yaw;
-      rig.pitch = world.opening ? clamp(view.pitch + fall.tilt, -MAX_PITCH, MAX_PITCH) : view.pitch;
-      const cy = Math.cos(rig.yaw), sy = Math.sin(rig.yaw), cp = Math.cos(rig.pitch);
-      base.set(p.x, ground + p.z + st.eye - st.dip - (st.land + knees) * steady(), p.y);
-      if (world.opening) {
-        base.x -= Math.cos(world.opening.yaw) * fall.behind;
-        base.y += fall.height;
-        base.z -= Math.sin(world.opening.yaw) * fall.behind;
+      if (st.hum) {
+        st.hum.t += dt;
+        const u = st.hum.t / st.hum.time;
+        if (u < 1) st.trauma = Math.max(st.trauma, st.hum.hum * Math.sin(Math.PI * u ** 0.7));
+        else st.hum = null;
       }
+      const jolt = st.trauma * st.trauma * steady(), shake = jolt + (view.reduceShake ? 0 : fall.thrust * OPENING.shake);
+      const turn = seat.falling ? 0 : jolt * C.shake.maxAngle; // the drop only trembles
+      if (st.landed >= 0) st.landed += dt;
+      const since = Math.max(0, st.landed), knees = OPENING.sink * since * Math.exp(-since / OPENING.knees); // starts at the speed at which it sinks in
+
+      base.set(p.x, ground + p.z + st.eye - st.dip - (st.land + knees) * steady(), p.y);
+      rig.yaw = view.yaw;
+      rig.pitch = view.pitch;
+      if (world.opening) {
+        base.y += fall.height + PLATFORM.deck;
+        turnHead(view.pitch, gazeAt(st.openT, st.extra, world.map.pall ? ASHPALL.descent.look : undefined));
+        sit(world.opening.yaw);
+      } else seat.falling = false;
+      const riding = !!world.lift?.from;
+      if (riding) {
+        riderAt(world.lift, world.ship, rider);
+        base.set(rider.x, rider.y + st.eye - st.dip, rider.z);
+      }
+      const cy = Math.cos(rig.yaw), sy = Math.sin(rig.yaw), cp = Math.cos(rig.pitch);
       fp.copy(base);
       fp.y += bobY;
       fp.x += -sy * sway - cy * cp * st.push;
@@ -156,17 +223,18 @@ export function createCameraRig(camera, ctx) {
       fp.x += noise(1) * shake * C.shake.maxOffset;
       fp.y += noise(2) * shake * C.shake.maxOffset;
       fp.z += noise(3) * shake * C.shake.maxOffset;
-      euler.set(rig.pitch + st.recoil + st.kick + noise(4) * shake * C.shake.maxAngle,
-        -rig.yaw - Math.PI / 2 + noise(5) * shake * C.shake.maxAngle,
-        Math.sin(phase) * B.roll * st.bob + noise(6) * shake * C.shake.maxAngle);
+      euler.set(rig.pitch + st.recoil + st.kick + noise(4) * turn,
+        -rig.yaw - Math.PI / 2 + noise(5) * turn,
+        Math.sin(phase) * B.roll * st.bob + noise(6) * turn);
       qFp.setFromEuler(euler);
 
       // while a new mech falls: from behind its landing spot, with the ship it comes from above
       if (world.respawn) {
-        const { x, y, t: left, total } = world.respawn, { ship } = world;
-        Object.assign(st, { dropX: x, dropY: y, dropAngle: Math.atan2(y - ship.z, x - ship.x) + C.drop.spin * (total / 2 - left) });
+        const { x, y, t: left, total } = world.respawn;
+        if (st.respawn !== world.respawn) Object.assign(st, { respawn: world.respawn, dropFrom: { x: world.ship.x, y: world.ship.z } }); // it may jump away meanwhile: the view does not go along
+        Object.assign(st, { dropX: x, dropY: y, dropAngle: Math.atan2(y - st.dropFrom.y, x - st.dropFrom.x) + C.drop.spin * (total / 2 - left) });
       }
-      st.drop += ((p.mode === 'dropping' && !world.opening ? 1 : 0) - st.drop) * approach(C.drop.blendRate, dt);
+      st.drop += ((p.mode === 'dropping' && !world.opening && !riding ? 1 : 0) - st.drop) * approach(C.drop.blendRate, dt);
       const k = smoothstep(0, 1, st.drop);
       if (k > 0.001) {
         const D = C.drop;
@@ -177,17 +245,28 @@ export function createCameraRig(camera, ctx) {
         qFp.slerp(qOrbit, k);
       }
 
-      if (st.override) {
-        fp.set(...st.override.pos);
-        qFp.setFromRotationMatrix(m.lookAt(fp, look.set(...st.override.look), up));
+      const found = regardOf(world.signal, world.time);
+      if (found > 0) { // the view goes to who has been found, and back
+        echoAt(world, ctx.heightAt, world.time, look).y += ECHO.span * 0.4;
+        qFp.slerp(qOrbit.setFromRotationMatrix(m.lookAt(fp, look, up)), found);
+      }
+
+      const pose = st.override ?? st.scene;
+      if (pose) {
+        fp.set(...pose.pos);
+        qFp.setFromRotationMatrix(m.lookAt(fp, look.set(...pose.look), up));
       }
       camera.position.copy(fp);
       camera.quaternion.copy(qFp);
+      ctx.env.apart = !!st.scene;
 
       const fov = (view.fov || C.fov) + (p.dashT > 0 ? C.dashFov : 0) + (view.reduceShake ? 0 : fall.speed ** 2 * OPENING.fov);
       st.fov += (fov - st.fov) * approach(C.fovRate, dt);
-      if (Math.abs(camera.fov - st.fov) > 0.01) {
-        camera.fov = st.fov;
+      const close = found > 0 ? (Math.atan2(ECHO.look.high / 2, fp.distanceTo(look)) * 360) / Math.PI : 0, seen = found > 0 ? st.fov * (close / st.fov) ** found ** 3 : st.fov; // it narrows once the view is all but there
+      const far = Math.max(ctx.env.far ?? camera.far, fall.height > 0 ? fall.height * OPENING.sight[0] + OPENING.sight[1] : 0); // from high up it sees the ground on every quality
+      if (Math.abs(camera.fov - seen) > 0.01 || camera.far !== far) {
+        camera.fov = seen;
+        camera.far = far;
         camera.updateProjectionMatrix();
       }
       camera.updateMatrixWorld();

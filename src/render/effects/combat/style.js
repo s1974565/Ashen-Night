@@ -1,6 +1,6 @@
 // Colours and styles of the combat effects: of a blast by its source, of an enemy's shell and ichor, of strikes and teams by name.
 import { ENEMIES, STRIKES, VISUALS, FX } from '../../../config/index.js';
-import { TAU } from '../../../core/math.js';
+import { GOLDEN, TAU } from '../../../core/math.js';
 import { rgb, blend, hash, memo } from '../util.js';
 
 const T = VISUALS.team;
@@ -16,7 +16,7 @@ export function resolveSource(source, own) {
   return {
     scale: o.scale ?? 1, glow: o.glow ?? 1, fire: o.fire ?? 1, column: o.column ?? 1,
     thin: o.thin ?? 1, linger: o.linger ?? 1, smoke: o.smoke ?? 1, dust: o.dust ?? 1, sparks: o.sparks ?? 1, debris: o.debris ?? 1,
-    ejecta: o.ejecta ?? 1, haze: o.haze ?? 1, crowd: o.crowd ?? 1, pops: !!o.pops,
+    ejecta: o.ejecta ?? 1, haze: o.haze ?? 1, crowd: o.crowd ?? 1, pops: !!o.pops, fountain: o.fountain,
     fire3: rgb(o.fireColor || X.fireColor, X.fire.gain),
     spark: rgb(tinted(o.sparkColor, X.sparkColor, K.spark), X.spark.gain),
     ember: rgb(tinted(o.emberColor, X.emberColor, K.ember), X.ember.gain),
@@ -26,8 +26,6 @@ export function resolveSource(source, own) {
     soot: rgb(o.smokeColor || X.smoke.color),
   };
 }
-
-const GOLDEN = 0.618034; // of a turn between two bomblets: they spread evenly over the circle
 
 /**
  * Where the bomblets of a round that comes down at sim (x, z) go off (`pops` of its source: { n, reach }), the same whenever it is asked:

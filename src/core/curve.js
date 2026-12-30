@@ -1,4 +1,4 @@
-// Smooth ways through the air.
+// Smooth ways, through the air and over the ground.
 
 /**
  * Point at share u of a cubic Hermite curve over T s from (x0, y0, z0) at velocity (vx0, vy0, vz0) to (x1, y1, z1) at (vx1, vy1, vz1),
@@ -14,4 +14,19 @@ export function hermite({ x0, y0, z0, vx0, vy0, vz0, x1, y1, z1, vx1, vy1, vz1, 
   out.dy = da * (y0 - y1) + db * vy0 + dd * vy1;
   out.dz = da * (z0 - z1) + db * vz0 + dd * vz1;
   return out;
+}
+
+/** Chaikin corner cutting (keeps the end points); what the points carry beyond their place is blended with it. */
+export function chaikin(pts, passes) {
+  let p = pts;
+  for (let k = 0; k < passes && p.length > 2; k++) {
+    const out = [p[0]];
+    for (let i = 0; i < p.length - 1; i++) {
+      const a = p[i], b = p[i + 1];
+      out.push(a.map((v, k) => v * 0.75 + b[k] * 0.25), a.map((v, k) => v * 0.25 + b[k] * 0.75));
+    }
+    out.push(p[p.length - 1]);
+    p = out;
+  }
+  return p;
 }

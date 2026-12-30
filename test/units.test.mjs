@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { ENEMIES, ALLIES, STRIKES, LOADING, VISUALS } from '../src/config/index.js';
 import { createWorld, stepWorld, emptyInput } from '../src/sim/world.js';
 import { heightAt } from '../src/sim/terrain.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
+import { spawnEnemy, updateStances } from '../src/sim/enemies.js';
 import { spawnAlly } from '../src/sim/allies.js';
 import { launchStrike } from '../src/sim/calls.js';
 import { explode, hurtPlayer, hitObstacle } from '../src/sim/combat.js';
@@ -17,10 +17,10 @@ import { buildEffects } from '../src/render/effects/index.js';
 const DT = 1 / 30, FAR = 1e5;
 
 /** Builds units and effects for a world; `slices` gets the ms of every step. */
-function stage(world, quality) {
-  const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-FAR, FAR, FAR, -FAR, -FAR, FAR); // sees everything
+function stage(world, quality, camera = new THREE.OrthographicCamera(-FAR, FAR, FAR, -FAR, -FAR, FAR)) { // it sees everything
+  const scene = new THREE.Scene();
   const renderer = { getDrawingBufferSize: (v) => v.set(1280, 720) };
-  const ctx = { scene, camera, renderer, env: { ship: { guns: restingGuns(), fire: 0, charge: 0, drawn: { value: { x: 1, y: 1 } }, berth: shipLeaves(0, Infinity, {}) } }, heightAt: (x, y) => heightAt(world.map, x, y), quality: { name: quality, shadows: true } };
+  const ctx = { scene, camera, renderer, env: { ship: { guns: restingGuns(), fire: 0, charge: 0, drawn: { value: { x: 1, y: 1 } }, berth: shipLeaves(0, Infinity, {}) }, seat: { falling: false }, stir: { share: 0, color: [0, 0, 0] } }, heightAt: (x, y) => heightAt(world.map, x, y), quality: { name: quality, shadows: true } };
   const slices = [], progress = [];
   const run = (steps) => {
     for (;;) {
@@ -108,6 +108,30 @@ test('a full batch grows in place: same meshes, no unit lost', () => {
   for (const i of [0, VISUALS.capacity.unit - 1, n - 1]) assert.ok(body.instanceMatrix.array[i * 16 + 15] === 1, `instance ${i}`);
 });
 
+test('the wreck of a colossus lies a while, falls to ash and is gone, also once the battle is over', () => {
+  const world = createWorld(1, { seed: 3 }), s = stage(world, 'low'), { stands, goes } = ENEMIES.colossus.lies, felt = [];
+  world.enemies = [];
+  const e = Object.assign(spawnEnemy(world, 'colossus', 600, 1200), { emerge: 0 });
+  const bodies = () => { let n = 0; s.scene.traverse((o) => { if (o.isInstancedMesh) n += o.count; }); return n; };
+  world.enemies = [];
+  frame(s, world, 0);
+  const none = bodies();
+  world.enemies = [e];
+  frame(s, world, 0);
+  world.enemies = [];
+  world.dawn = { t: 0, left: 0, quiet: 0 };
+  world.events.emit('kill', { x: e.x, y: e.y, enemy: 'colossus', id: e.id, radius: ENEMIES.colossus.radius });
+  for (const ev of world.events.drain()) s.units.handleEvent(ev);
+  for (let t = 0; t < stands + goes + 1; t += 0.1) {
+    s.units.sync(world, 0.1, t, { yaw: 0 });
+    felt.push(...s.units.felt.map((ev) => ({ ...ev, at: t })));
+    if (Math.abs(t - stands) < 0.05) assert.ok(bodies() > none, 'it lies there');
+  }
+  assert.deepEqual(felt.map((ev) => ev.type), ['crumble']);
+  assert.ok(Math.abs(felt[0].at - stands) < 0.5, `${felt[0].at} s`);
+  assert.equal(bodies(), none);
+});
+
 test('the feet of a giant are felt where and when they land, and its wreck once', () => {
   const world = createWorld(1, { seed: 3 });
   const s = stage(world, 'low'), speed = 62, felt = [];
@@ -117,7 +141,7 @@ test('the feet of a giant are felt where and when they land, and its wreck once'
   const start = e.x, seconds = 24;
   const step = (f) => { frame(s, world, f * DT); felt.push(...s.units.felt.map((ev) => ({ ...ev, at: f * DT }))); };
   let f = 0;
-  for (; f < seconds / DT; f++) { e.x += speed * DT; step(f); }
+  for (; f < seconds / DT; f++) { e.x += speed * DT; updateStances(world, DT); step(f); }
   const steps = felt.length / 3, walked = (e.x - start) / (2 * sweep);
   assert.ok(Math.abs(steps - walked) <= 1.5, `${steps} landings of three feet on ${walked.toFixed(1)} strides`);
   for (const ev of felt) assert.ok(ev.type === 'footfall' && Math.abs(ev.y - e.y) < ENEMIES.massif.radius * 1.2);
@@ -148,4 +172,37 @@ test('a base stands while its core lives, then comes down for good, and creates 
   for (let f = 3; f < 60 / DT; f++) frame(s, world, f * DT);
   assert.equal(drawn(), without);
   assert.deepEqual(gpuInventory(s.scene), before);
+});
+
+test('who stands right under a giant and looks up sees it: whatever is in view of a body is drawn', () => {
+  const eye = new THREE.PerspectiveCamera(75, 16 / 9, 1, 20000), at = new THREE.Matrix4(), view = new THREE.Frustum(), world = createWorld(2, { seed: 3 }), s = stage(world, 'low', eye), p = world.player;
+  const [x, y] = [p.x + 500, p.y], ground = heightAt(world.map, x, y);
+  function look(d, up, pitch) {
+    eye.position.set(x - d, ground + up, y);
+    eye.rotation.set(0, -Math.PI / 2, 0);
+    eye.rotateX((pitch * Math.PI) / 180);
+    eye.updateMatrixWorld();
+    view.setFromProjectionMatrix(at.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
+    updateStances(world, DT);
+    s.units.sync(world, DT, 1, { yaw: 0 });
+  }
+  const meshes = [];
+  s.scene.traverse((o) => o.isInstancedMesh && meshes.push(o));
+  for (const type of ['massif', 'colossus', 'brood']) {
+    world.enemies.length = 0;
+    look(5000, 600, 0);
+    const before = meshes.map((m) => m.count);
+    spawnEnemy(world, type, x, y);
+    for (let i = 0; i < 90; i++) look(5000, 600, 0); // one that has just come may still get up
+    const stands = (m) => { m.getMatrixAt(m.count - 1, at); return Math.hypot(at.elements[12] - x, at.elements[14] - y) < 60; };
+    const [mesh] = meshes.filter((m, i) => m.count > before[i] && stands(m)).sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count);
+    const body = mesh.geometry.attributes.position, points = [];
+    mesh.getMatrixAt(mesh.count - 1, at);
+    for (let i = 0; i < body.count; i += 7) points.push(new THREE.Vector3().fromBufferAttribute(body, i).applyMatrix4(at));
+    assert.ok(Math.max(...points.map((v) => v.y)) > ground + ENEMIES[type].height * 0.5, `the ${type} itself`);
+    for (let d = 200; d <= 900; d += 100) for (let pitch = 0; pitch <= 80; pitch += 10) {
+      look(d, 44, pitch);
+      if (points.some((v) => view.containsPoint(v))) assert.ok(mesh.count > 0, `${type} from ${d} off, ${pitch} degrees up`);
+    }
+  }
 });

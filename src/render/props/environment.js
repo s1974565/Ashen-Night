@@ -4,11 +4,12 @@ import { PROPS } from '../../config/index.js';
 const P = PROPS;
 const [x, y, z] = P.snowCover, SNOW = { x, y, z, w: 1 };
 
-/** Set the shading uniforms from biome, time of day and weather; returns the plume drift vector. */
-export function applyEnvironment(shading, map) {
+/** Set the shading uniforms from biome, time of day, weather and the ash that has settled there (RENDER.places[place].settled); returns the plume drift vector. */
+export function applyEnvironment(shading, map, settled = null) {
   const U = shading.uniforms;
   U.uPLit.value = P.litByTime[map.time] ?? P.windowLit;
-  const [hex, amount] = P.cover[map.biome] ?? P.cover.legacy;
+  const [hex, amount] = settled ? [settled.color, settled.amount] : P.cover[map.biome] ?? P.cover.legacy;
+  U.uPAsh.value = settled?.amount ?? 0;
   const snow = map.weather?.kind === 'snow' ? P.coverSnowWeather * (map.weather.intensity ?? 1) : 0;
   const lin = (byte) => { // as the shader does for vertex colours
     const c = (byte & 255) / 255;

@@ -10,9 +10,12 @@ export function fragmentPars(THREE, tex) {
   const sill = (k) => f(W[k][4]);
   const replace = TX.replace.map((k) => `pat == ${PAT[k]}`).join(' || ');
   return /* glsl */`
-uniform float uPTime; uniform float uPLit; uniform vec4 uPCover; uniform float uPWet; uniform float uPMoss;
+uniform float uPTime; uniform float uPLit; uniform vec4 uPCover; uniform float uPWet; uniform float uPMoss; uniform float uPAsh;
 uniform vec3 uPKey; uniform vec3 uPKeyCol;
-varying vec3 vPW; varying vec3 vPN; varying vec2 vPUv; varying vec4 vPMat; varying vec4 vPS; varying vec3 vPRM;
+#ifdef P_GROWN
+uniform sampler2D uPGrowth; uniform vec4 uPGrowAt;
+#endif
+varying vec3 vPW; varying vec3 vPN; varying vec2 vPUv; varying vec4 vPMat; varying vec4 vPS; varying vec3 vPRM; varying vec3 vPHeat;
 ${commonPars(tex)}
 #ifdef P_LOW
 float pFbm(vec3 p) { return pN3(p); }
@@ -111,6 +114,10 @@ float pShade(inout vec3 col, inout float rough, inout float metal, inout vec3 em
       h = q;
       col *= (0.72 + 0.28 * smoothstep(0.0, 0.3, q)) * (0.92 + 0.12 * pH3(vec3(floor(uv.y / ${f(P.siding)}), seed, 2.0)));
     }
+  } else if (pat == ${PAT.grate}) { // bars one looks through into the dark, seen on edge a plate
+      vec2 cell = uv / vec2(${P.grate.map(f).join(', ')}), w = fwidth(cell), at = abs(fract(cell) - 0.5);
+      float bar = max(mix(smoothstep(0.3 - w.x, 0.3 + w.x, at.x), 0.45, smoothstep(0.25, 0.7, w.x)), mix(smoothstep(0.42 - w.y, 0.42 + w.y, at.y), 0.16, smoothstep(0.25, 0.7, w.y)));
+      col *= 0.12 + 0.88 * bar;
   } else if (pat == ${PAT.corrugated} || pat == ${PAT.metal}) {
     if (!replaced) {
       if (pat == ${PAT.corrugated}) { h = 0.5 + 0.5 * sin(uv.x * ${f(6.2832 / P.rib)}); col *= 0.82 + 0.28 * h; }
@@ -301,8 +308,10 @@ float pShade(inout vec3 col, inout float rough, inout float metal, inout vec3 em
 `;
 }
 
-/** Cover, wet and damage after the pattern (albedo/roughness/emission); `flash` is the light of a hit `since` seconds ago. */
-export const finish = (flash) => /* glsl */`
+const COOK = PROPS.collapse.cook;
+
+/** Cover, wet, damage and heat after the pattern (albedo/roughness/emission); `flash` is the light of a hit `since` seconds ago; grown: see overgrowth. */
+export const finish = (flash, grown = null) => /* glsl */`
 {
   vec3 pn = vPN * inversesqrt(max(dot(vPN, vPN), 1e-8));
   int pat = int(vPMat.x + 0.5);
@@ -311,6 +320,16 @@ export const finish = (flash) => /* glsl */`
     float up = smoothstep(0.45, 0.85, pn.y);
     float cn = pFbm(vPW * 0.06);
     float cover = clamp(up * uPCover.a * (0.6 + 0.8 * cn) + (1.0 - up) * uPCover.a * 0.55 * (1.0 - smoothstep(0.0, 9.0, hb)) * cn, 0.0, 1.0);
+    if (uPAsh > 0.0) { // ash that has settled: thick, so it hangs over edges, lies up against the foot of walls and ends in a torn rim; nothing of the tiles or boards under it stands out
+      up = smoothstep(${f(PROPS.settled.slope[0])}, ${f(PROPS.settled.slope[1])}, pn.y);
+      float foot = (1.0 - up) * smoothstep(0.0, 0.25, 1.0 - hb / ${f(PROPS.settled.foot)} - (1.0 - cn) * 0.9);
+      float down = vPMat.z - vPUv.y, hang = min(${f(PROPS.settled.lip)}, vPMat.z * 0.45) * (0.25 + 1.3 * pN3(vec3(vPUv.x * 0.11, vPS.w, vPMat.w * 9.0)));
+      float lip = abs(pn.y) < 0.6 && vPMat.y > 0.5 && vPMat.z > 1.5 && vPMat.z < ${f(PROPS.settled.below)} && pat < ${PAT.rock} ? 1.0 - smoothstep(hang * 0.8, hang + 0.4, down) : 0.0;
+      cover = clamp(max(smoothstep(0.3, 0.55, up * (uPAsh * 1.05 + (cn - 0.5) * 0.9)), max(foot, lip) * min(1.0, uPAsh * 1.5)), 0.0, 1.0);
+      pHgt = pHgt * (1.0 - cover) + cover * ${f(PROPS.settled.relief)};
+      pNMask *= 1.0 - 0.9 * cover;
+    }
+    if (pat == ${PAT.grate}) cover *= ${f(PROPS.pattern.grateCover)}; // snow falls through
     diffuseColor.rgb = mix(diffuseColor.rgb, uPCover.rgb, cover);
     pRough = mix(pRough, 0.92, cover);
     pMetal *= 1.0 - cover;
@@ -332,10 +351,44 @@ export const finish = (flash) => /* glsl */`
       if (dmg > 0.6) pEmit += vec3(1.0, 0.3, 0.05) * crack * smoothstep(0.6, 1.0, dmg) * 1.0 * exp(-max(vPS.y, 0.0) / 12.0) * (0.5 + 0.5 * pN3(vec3(uPTime * 6.0, vPW.x * 0.05, vPW.z * 0.05)));
     }
   }
+${grown ? overgrowth(grown) : ''}
+  if (vPHeat.x > 0.0 && vPRM.y > 0.05 && pat < ${GLOW_FIRST}) { // steel about to go off
+    float hot = pow(vPHeat.x, ${f(COOK.ease)}) * mix(${f(COOK.far)}, 1.0, vPHeat.y * vPHeat.y) * exp(-abs(vPHeat.z - ${f(COOK.at)}) * ${f(COOK.fall)})
+      * (1.0 - ${f(COOK.blotch)} * pN3(vPW * 0.09));
+    diffuseColor.rgb *= 1.0 - ${f(COOK.scorch)} * smoothstep(0.0, 0.5, hot);
+    pEmit += mix(vec3(${COOK.dull.map(f).join(', ')}), vec3(${COOK.hot.map(f).join(', ')}), hot) * smoothstep(0.0, 0.35, hot) * (0.35 + 0.65 * hot);
+  }
   float since = vPS.y;
   if (since >= 0.0 && since < 0.5) pEmit += ${flash};
 }
 `;
+
+/**
+ * What the swarm grows over walls, rock and wrecks in a land it has taken (map.growth): strands that creep up from the ground, then a skin between them, the higher the farther
+ * the land is gone. look: RENDER.places[place].overgrown.
+ */
+const overgrowth = ({ colors, strand, glow, gain, climb }) => /* glsl */`
+  if (pat < ${GLOW_FIRST} && pat != ${PAT.leaf} && pat != ${PAT.needle} && pat != ${PAT.foliage} && pat != ${PAT.crop} && pat != ${PAT.chainlink} && pat != ${PAT.drift}) {
+    float g = texture2D(uPGrowth, (vPW.xz - uPGrowAt.xy) * uPGrowAt.zw).r;
+    if (g > 0.03) {
+      float n1 = pFbm(vPW * 0.034 + 9.0), high = max(vPW.y - vPS.z, 0.0);
+      float reach = 1.0 - smoothstep(0.3, 1.0, (high + (n1 - 0.5) * 50.0) / (mix(${f(climb[0])}, ${f(climb[1])}, g * g) * (0.45 + 1.1 * pN3(vec3(vPW.xz * 0.012, floor(vPS.w + 0.5))))));
+      float cov = smoothstep(-0.05, 0.1, reach * (0.18 + 0.85 * g) - n1 * 0.72);
+      float s = min(abs(pN3(vPW * vec3(0.036, 0.017, 0.036) + 3.0) - 0.5), abs(pN3(vPW * vec3(0.06, 0.03, 0.06) + 17.0) - 0.5) * 1.2);
+      float rope = (1.0 - smoothstep(0.012, 0.05, s)) * smoothstep(0.0, 0.3, reach) * smoothstep(0.03, 0.22, g);
+      vec3 flesh = mix(${lin(colors[0])}, ${lin(colors[1])}, clamp(n1 * 1.6 - 0.3, 0.0, 1.0));
+      diffuseColor.rgb = mix(mix(diffuseColor.rgb, flesh, cov * 0.92), ${lin(strand)}, rope * 0.85);
+      pRough = mix(pRough, 0.5, max(cov, rope));
+      pMetal *= 1.0 - max(cov, rope);
+      pNMask *= 1.0 - 0.7 * cov;
+      pHgt += rope * 1.6 + cov * n1 * 0.8;
+      pEmit *= 1.0 - max(cov, rope);
+      pEmit += ${lin(glow)} * ${f(gain)} * rope * rope * rope * cov * smoothstep(0.35, 0.9, g) * (0.6 + 0.4 * sin(uPTime * 0.9 + vPW.x * 0.021 + vPW.z * 0.017));
+    }
+  }`;
+/** A sRGB hex colour as a linear GLSL literal. */
+const lin = (hex) => `vec3(${[16, 8, 0].map((s) => f((((hex >> s) & 255) / 255) ** 2.2)).join(', ')})`;
+
 
 /**
  * Normals: library normal map through a derivative tangent frame, fake rounded vertical / top edges on box faces, then the

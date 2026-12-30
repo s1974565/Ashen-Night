@@ -4,6 +4,7 @@ import { SIDES, SIDE_RULES } from '../../config/index.js';
 import { dist2, norm } from '../../core/math.js';
 import { extents } from '../../core/geom.js';
 import { T } from '../../text/index.js';
+import { scaledForce } from '../../core/heads.js';
 import { joinSquad } from '../allies.js';
 import { launchStrike } from '../calls.js';
 import { handful, spawnEnemy } from '../enemies.js';
@@ -11,12 +12,18 @@ import { gainReinforcement } from '../perks.js';
 import { earn } from '../salvage.js';
 import { shieldOver } from '../shields.js';
 import { findSpot } from '../spawn.js';
+import { wakePosition } from './positions.js';
 
 /** What finishing a job gives, by reward.kind. Returns the reward as it turned out when that is not what was promised. */
 const PAY = {
   squad(world, s, r) {
-    const joined = joinSquad(world, 'trooper', r.amount, s.x, s.y, r.ring);
-    if (joined === r.amount) return r;
+    let wanted = 0, joined = 0, { ring } = r;
+    for (const [type, n] of Object.entries(scaledForce(r.force, world.swarm))) { // each kind within the one before
+      joined += joinSquad(world, type, n, s.x, s.y, ring, { woken: true });
+      wanted += n;
+      ring /= 2;
+    }
+    if (joined === wanted) return r;
     gainReinforcement(world);
     return { ...r, amount: joined, name: joined ? r.some.replace('{n}', joined) : r.none };
   },
@@ -33,6 +40,7 @@ const PAY = {
     earn(world, 'sides', r.amount);
   },
   reinforce(world, s, r) { gainReinforcement(world, r.amount); },
+  position(world, s) { wakePosition(world, s.kind); },
 };
 
 /** How far from its middle a strike still hurts. */
@@ -59,7 +67,8 @@ function sideBuilding(world) {
 }
 
 /** Where a job goes and how wide its circle is: [x, y, r] or null. */
-function sidePlace(world, def) {
+function sidePlace(world, def, kind) {
+  if (def.near === 'position') { const pos = world.positions?.find((q) => q.kind === kind); return pos ? [pos.box.x, pos.box.y, def.r] : null; }
   const p = world.player, b = def.near === 'building' && sideBuilding(world);
   if (b) return [b.x, b.y, Math.max(...extents(b)) + def.r];
   const spot = findSpot(world, p.x, p.y, SIDE_RULES.dist, SIDE_RULES.clear, SIDE_RULES.edge, 24);
@@ -68,11 +77,11 @@ function sidePlace(world, def) {
 
 /** Open a side objective of `kind` (SIDES); returns it, or null when no place fits. Emits sideStart. */
 export function startSide(world, kind) {
-  const def = SIDES[kind], place = sidePlace(world, def);
+  const def = SIDES[kind], place = sidePlace(world, def, kind);
   if (!place) return null;
   const [x, y, r] = place;
   const s = { id: world.nextId++, kind, name: def.name, x, y, r, state: 'active', progress: 0, t: def.limit, total: def.limit,
-    reward: def.reward, foes: 0, contested: false, holding: false, linger: SIDE_RULES.linger };
+    reward: def.reward, holding: false, linger: SIDE_RULES.linger };
   for (const type in def.guard) {
     for (let i = handful(world, def.guard[type]); i > 0; i--) {
       const spot = findSpot(world, x, y, SIDE_RULES.guardRing, 14, 20, 6);
@@ -84,15 +93,11 @@ export function startSide(world, kind) {
   return s;
 }
 
-/** Progress fills while the player stands in the circle, unless the swarm crowds it. */
+/** Progress fills while the player stands in the circle, and keeps what it has when they leave. */
 function hold(world, s, dt) {
-  const p = world.player, inside = (o) => dist2(o.x, o.y, s.x, s.y) < s.r * s.r;
-  let foes = 0;
-  world.forEnemiesNear(s.x, s.y, s.r, (e) => { if (!e.dead && inside(e)) foes++; });
-  s.foes = foes;
-  s.contested = foes >= SIDE_RULES.contest;
-  s.holding = p.mode !== 'dropping' && inside(p);
-  if (s.holding && !s.contested) s.progress = Math.min(1, s.progress + dt / SIDES[s.kind].hold);
+  const p = world.player;
+  s.holding = p.mode !== 'dropping' && dist2(p.x, p.y, s.x, s.y) < s.r * s.r;
+  if (s.holding) s.progress = Math.min(1, s.progress + dt / SIDE_RULES.hold);
 }
 
 function endSide(world, s, state) {

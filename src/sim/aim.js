@@ -3,8 +3,8 @@
 // (down at the feet, down a slope, up at a flyer). Pure sim, no DOM.
 import { PLAYER, ENEMIES } from '../config/index.js';
 import { shieldOver } from './shields.js';
-import { contactAt } from './combat.js';
-import { heightAt, shotBlocked } from './terrain.js';
+import { meetAt } from './combat.js';
+import { feetAt, heightAt, shotBlocked } from './terrain.js';
 
 /**
  * @returns {{x: number, y: number, z: number, d: number}} the point the crosshair meets (z is absolute height) and its
@@ -41,28 +41,16 @@ export function aimRay(world, p, yaw, pitch, range) {
   return { x: ex + dx * d, y: ey + dy * d, z: ez + dz * d, d };
 }
 
-/** Distance along the ray to the nearest enemy body (a vertical cylinder from its feet to its height), or Infinity. */
+/** Distance along the ray to the nearest enemy body (meetAt), or Infinity. */
 function enemyHit(world, ex, ey, ez, dx, dy, dz, range) {
   const h2 = dx * dx + dy * dy;
   if (h2 < 1e-9) return Infinity; // looking straight up or down: the ground march decides
   let best = Infinity;
-  const cx = ex + dx * range * 0.5, cy = ey + dy * range * 0.5;
+  const flat = Math.sqrt(h2), cx = ex + dx * range * 0.5, cy = ey + dy * range * 0.5;
   world.forEnemiesNear(cx, cy, range * 0.5 + 60, (e) => {
     if (e.dead) return;
-    const def = ENEMIES[e.type];
-    const ox = e.x - ex, oy = e.y - ey, r = def.radius;
-    const along = (ox * dx + oy * dy) / h2; // ray parameter of the closest approach in the ground plane
-    if (along <= 0 || along > best) return;
-    const cx2 = ox - dx * along, cy2 = oy - dy * along, off2 = cx2 * cx2 + cy2 * cy2;
-    if (off2 > r * r) return;
-    const s = along - Math.sqrt((r * r - off2) / h2); // where the ray enters the cylinder
-    const t = Math.max(s, 0);
-    const lean = def.flying ? PLAYER.aim.flyerLean : PLAYER.aim.lean;
-    const foot = heightAt(world.map, e.x, e.y) + (e.z || 0);
-    const zEnter = ez + dz * t, zExit = ez + dz * (2 * along - s);
-    const lo = Math.min(zEnter, zExit), hi = Math.max(zEnter, zExit);
-    if (hi < foot - lean || lo > foot + def.height + lean) return;
-    const flat = Math.sqrt(h2), met = Math.max(0, contactAt(def, along * flat, off2, ez - foot, dz / flat) / flat);
+    const ox = e.x - ex, oy = e.y - ey, foot = feetAt(world.map, e.x, e.y, ENEMIES[e.type].height) + (e.z || 0);
+    const met = meetAt(e, ox, oy, dx / flat, dy / flat, ez - foot, dz / flat, 0, Math.min(best, range) * flat).at / flat;
     if (met < best && met <= range) best = met;
   });
   return best;

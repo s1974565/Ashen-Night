@@ -1,11 +1,14 @@
 import { STRIKES } from '../config/index.js';
+import { createAgenda } from './strikes/agenda.js';
 import { createArrivals } from './strikes/arrivals.js';
 import { createBeacons } from './strikes/beacons.js';
 import { createFields } from './strikes/fields.js';
+import { createFleetSounds } from './strikes/fleet.js';
 import { createFlyby } from './strikes/flyby.js';
 import { createShipSounds } from './strikes/ship.js';
 import { placedVoices } from './playback.js';
 
+export { FLEET_SAMPLES } from './strikes/fleetsamples.js';
 export { STRIKE_SAMPLES } from './strikes/samples.js';
 
 /**
@@ -16,29 +19,34 @@ export function createStrikes({ E, S, blast, incoming }) {
   let arsenal = STRIKES; // the player's own, upgrades and all, from the first update on
   const defOf = (id) => arsenal[id];
   const at = placedVoices(E, S, { er: 0.4, bus: 'strikes' });
-  const ship = createShipSounds({ E, S, at });
+  const agenda = createAgenda({ E }), ship = createShipSounds({ E, S, at });
   const flyby = createFlyby({ E, S, at, ship, incoming, defOf });
-  const arrivals = createArrivals({ E, S, at, ship, flyby, incoming, defOf });
+  const arrivals = createArrivals({ E, S, at, ship, flyby, incoming, defOf, agenda }), fleet = createFleetSounds({ E, S, at, ship, flyby, incoming, agenda });
   const beacons = createBeacons({ E, S, at }), fields = createFields({ E, S, at });
 
   return {
     update(world) {
       ({ arsenal } = world);
       ship.follow(world);
-      arrivals.tend();
+      flyby.follow(world);
+      agenda.tend();
+      fleet.follow(world);
       beacons.follow(world.beacons);
       fields.follow(world.fields);
     },
-    postpone: arrivals.postpone,
+    postpone: agenda.postpone,
     /** Drop every field loop and everything still to come (mission end). */
     clear() {
       fields.clear();
       beacons.clear();
-      arrivals.clear();
+      fleet.clear();
+      agenda.clear();
     },
     on: {
+      ...ship.on,
       ...arrivals.on,
       ...fields.on,
+      ...fleet.on,
       jet: flyby.cross,
       throw() {
         const v = E.voice({ prio: 4, bus: 'strikes', len: 0.4 });
@@ -48,8 +56,8 @@ export function createStrikes({ E, S, blast, incoming }) {
         E.noise(v, v.t + 0.05, 0.22, { freq: 2400, type: 'bandpass', q: 2.5, peak: air, sweep: 0.4 });
         E.sample(v, 'hydraulic', v.t, { gain: arm, rate: 1.3 });
       },
-      strafe(ev) {
-        const v = at(ev.x, ev.y, 'large', 3, 0.6, { lag: true, er: 0.9 });
+      strafe(ev) { // one round of a gun run, heard as one sees it land
+        const v = at(ev.x, ev.y, 'large', 3, 0.6, { er: 0.9 });
         if (!v) return;
         E.sample(v, 'blastCrack', v.t, { gain: K.strafeHit, rate: 1.4 });
         E.sample(v, 'subThump', v.t, { gain: K.strafeHit * 0.8, rate: 1.5 });
@@ -66,14 +74,6 @@ export function createStrikes({ E, S, blast, incoming }) {
       emp(ev) {
         const v = at(ev.x, ev.y, 'large', 6, 2.6, { lag: true, er: 0.8 });
         if (v) E.sample(v, 'empZap', v.t, { gain: K.emp });
-      },
-      shieldUp(ev) {
-        const v = at(ev.x, ev.y, 'medium', 4, 1.5);
-        if (v) E.sample(v, 'shieldUp', v.t, { gain: K.shield });
-      },
-      shieldHit(ev) {
-        const v = at(ev.x, ev.y, 'medium', 2, 0.7);
-        if (v) E.sample(v, 'shieldDeflect', v.t, { gain: K.shieldHit });
       },
       pod(ev) {
         const v = blast(ev.x, ev.y, { radius: ev.big ? 140 : 75, big: !!ev.big, noDebris: !ev.big, bus: 'strikes' });

@@ -1,9 +1,9 @@
 // What the prop builder writes and the prop shader reads: pattern ids, the packing of the aMat attribute and the layout of
 // the per-object state texture.
 /** Pattern ids by name (aMat.y / 1024). Glows come last so `pattern >= GLOW_FIRST` means emissive. */
-const PATTERNS = ['plain', 'brick', 'siding', 'corrugated', 'panel', 'shingle', 'tile', 'plank', 'stone', 'metal', 'rust',
+const PATTERNS = ['plain', 'brick', 'siding', 'corrugated', 'panel', 'shingle', 'tile', 'plank', 'stone', 'metal', 'grate', 'rust',
   'winPlaster', 'winBrick', 'winStone', 'winPanel', 'winOffice', 'curtain', 'litwin', 'shopfront', 'billboard', 'stripes',
-  'canvas', 'sandbag', 'rock', 'bark', 'birch', 'foliage', 'leaf', 'needle', 'crop', 'hay', 'chainlink', 'glow', 'neon', 'blink', 'traffic', 'pulse'];
+  'canvas', 'sandbag', 'rock', 'bark', 'birch', 'foliage', 'leaf', 'needle', 'crop', 'hay', 'chainlink', 'drift', 'glow', 'neon', 'blink', 'traffic', 'pulse'];
 export const PAT = Object.fromEntries(PATTERNS.map((k, i) => [k, i]));
 export const SWAY_FIRST = PAT.bark, SWAY_LAST = PAT.hay, GLOW_FIRST = PAT.glow;
 /** Patterns whose param is the piece height (window masks, boards). */
@@ -21,4 +21,5 @@ export const GLOW_STEPS = 64, SWAY_STEPS = 16, BOARD_SPAN = 600;
 /** State texture layout: 3 RGBA float texels per object slot. */
 export const STATE_W = 1024, TEXELS = 3;
 /** Collapse modes stored in texel 1 .y */
+export const SETTLED = 0.05; // s a collapse takes that nobody is to see
 export const MODE = { none: 0, crumble: 1, topple: 2, appear: 3, burst: 4 };

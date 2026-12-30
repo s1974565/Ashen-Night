@@ -108,11 +108,25 @@ test('a wrong arrow counts as the first of the next try when typing goes on, and
   assert.equal(slow.count('codeFail'), 1);
 });
 
-test('an ejected pilot whose gauge is full sees the code of the drop', () => {
-  const ui = cockpit();
-  Object.assign(ui.world.player, { mode: 'pilot', recall: 1 });
+test('a pilot without a mech is told to call one, large and with its arrows, until it is thrown; the next loss as well', () => {
+  const ui = cockpit(), { world } = ui, { player: p } = world, told = () => [ui.root.querySelector('.hud-tray').classList.contains('mech'), ui.root.querySelector('.mech-call').classList.contains('on')];
   ui.wait(DT);
-  assert.ok(ui.slot('mechdrop'));
-  ui.enter(STRIKES.mechdrop.code);
-  assert.equal(ui.world.call.ready, 'mechdrop');
+  assert.deepEqual([...told(), !!ui.slot('mechdrop')], [false, false, false]);
+  for (let loss = 1; loss <= 3; loss++) {
+    Object.assign(p, { mode: 'pilot' });
+    ui.wait(2 * DT);
+    assert.ok(ui.slot('mechdrop'), `loss ${loss}: at once`);
+    assert.deepEqual(told(), [true, true]);
+    ui.enter(STRIKES.mechdrop.code);
+    assert.equal(world.call.ready, 'mechdrop');
+    assert.deepEqual(told(), [true, false], 'the caption of the throw stands there now');
+    ui.mouse('mousedown');
+    ui.wait(2 * DT);
+    ui.mouse('mouseup');
+    assert.ok(world.mechPending);
+    assert.deepEqual([...told(), !!ui.slot('mechdrop')], [false, false, false]);
+    Object.assign(p, { mode: 'mech' }); // aboard again
+    world.beacons.length = 0;
+    world.mechPending = false;
+  }
 });

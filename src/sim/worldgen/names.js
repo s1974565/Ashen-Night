@@ -1,21 +1,15 @@
-// Place names (a root and an ending by kind of place, T.places) and named zones: settlements, lakes, rivers, forests, fields,
-// the canyon, a hill and the open wastes.
+// The name of a whole field in free play (a root and a word for the kind of land, T.places; the nights have theirs from the story, T.maps) and its zones:
+// settlements, lakes, rivers, forests, fields, the canyon, a hill and the open wastes. A zone has no name: it is for the ear and for what the radio says of it.
 import { ZONES } from '../../config/worldgen.js';
 import { SLICE } from '../../config/game.js';
 import { T } from '../../text/index.js';
 import { polyDist } from './grid.js';
 import { inArena, perArea } from './context.js';
 
-/** A fresh name for a zone kind. */
-export function placeName(ctx, kind, ending) {
-  const { roots, endings, join } = T.places, rng = ctx.rng, used = (ctx.usedNames ??= new Set()), list = endings[kind] || endings.village;
-  for (let t = 0; t < 40; t++) {
-    const root = rng.pick(roots), name = join(root, ending ?? rng.pick(list));
-    if (used.has(root)) continue;
-    used.add(root);
-    return name;
-  }
-  return join(rng.pick(roots), list[0]);
+/** What the land of this map is called. */
+export function regionName({ rng, biomeId }) {
+  const { roots, regions, join } = T.places;
+  return join(rng.pick(roots), rng.pick(regions[biomeId]));
 }
 
 /** Greedy clusters of points: up to `max` centres with at least `min` points within `r`, `sep` apart. */
@@ -38,15 +32,13 @@ function* clusters(points, r, min, sep, max) {
   return out;
 }
 
-/** Build map.zones and name the settlements (site.name). */
+/** Build map.zones; every settlement and its zone get the same `place`, by which its guns know whose they are. */
 export function* buildZones(ctx) {
   const Z = ZONES, zones = [];
-  const add = (kind, x, y, r, name) => zones.push({
-    kind, name: name ?? placeName(ctx, kind), x: Math.round(x), y: Math.round(y), r: Math.round(r),
-  });
-  for (const s of ctx.sites) {
-    s.name = placeName(ctx, s.type, s.type === 'outpost' && ctx.biomeId === 'frost' ? T.places.research : undefined);
-    add(s.type, s.x, s.y, s.type === 'city' && s.metro ? Math.min(ctx.w, ctx.h) / 2 : s.r, s.name);
+  const add = (kind, x, y, r, place) => zones.push({ kind, place, x: Math.round(x), y: Math.round(y), r: Math.round(r) });
+  for (const [k, s] of ctx.sites.entries()) {
+    s.place = `site${k}`;
+    add(s.type, s.x, s.y, s.type === 'city' && s.metro ? Math.min(ctx.w, ctx.h) / 2 : s.r, s.place);
   }
   for (const l of ctx.lakes) add('lake', l.x, l.y, l.r);
   for (const rv of ctx.rivers) {

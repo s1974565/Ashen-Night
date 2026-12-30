@@ -90,6 +90,12 @@ export class Element {
       this.childNodes.push(node);
     }
   }
+  insertBefore(node, next) {
+    writes.count++;
+    detach(node);
+    node.parentNode = this;
+    this.childNodes.splice(next ? this.childNodes.indexOf(next) : this.childNodes.length, 0, node);
+  }
   prepend(...nodes) { const rest = [...this.childNodes]; this.append(...nodes, ...rest); }
   replaceChildren(...nodes) { for (const n of [...this.childNodes]) detach(n); this.append(...nodes); }
   remove() { writes.count++; detach(this); }

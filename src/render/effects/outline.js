@@ -4,7 +4,7 @@ import { TAU, clamp } from '../../core/math.js';
 
 const O = FX.outline;
 
-/** Returns {ring(...), lane(...)}: dashed outlines that follow the terrain under them. */
+/** Returns {ring(...), lane(...), cross(...), box(...)}: dashed outlines that follow the terrain under them. */
 export function createOutline(streaks, ground) {
   const dash = (ax, az, bx, bz, width, c, k) => streaks.add(ax, ground(ax, az) + O.lift, az, bx, ground(bx, bz) + O.lift, bz, width, c, k, 1);
 
@@ -58,5 +58,24 @@ export function createOutline(streaks, ground) {
     }
   }
 
-  return { ring, lane };
+  /** An X over (x, z), `half` long to each side: nothing called here gets through. */
+  function cross(x, z, half, c, k) {
+    for (let side = -1; side <= 1; side += 2) dash(x - half, z - half * side, x + half, z + half * side, O.width, c, k);
+  }
+
+  /** Around a wall at (x, z) that runs `half` to either side along `rot`, `deep` off its middle, with posts at its corners. */
+  function box(x, z, rot, half, deep, c, k, post, width = O.width) {
+    const ux = Math.cos(rot), uz = Math.sin(rot), at = (u, v) => [x + ux * u - uz * v, z + uz * u + ux * v];
+    const corners = [at(-half, -deep), at(half, -deep), at(half, deep), at(-half, deep)];
+    corners.forEach(([ax, az], i) => {
+      const [bx, bz] = corners[(i + 1) % 4], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / O.stride)), y = ground(ax, az) + O.lift;
+      for (let j = 0; j < n; j++) {
+        const s = j / n, e = (j + O.dash) / n;
+        dash(ax + (bx - ax) * s, az + (bz - az) * s, ax + (bx - ax) * e, az + (bz - az) * e, width, c, k);
+      }
+      streaks.add(ax, y + post, az, ax, y, az, width * O.post, c, k * O.postGain, 0);
+    });
+  }
+
+  return { ring, lane, cross, box };
 }

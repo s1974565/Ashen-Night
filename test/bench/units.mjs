@@ -2,7 +2,7 @@
 import { shipLeaves } from '../../src/core/opening.js';
 import { restingGuns } from '../../src/render/effects/gundeck.js';
 import * as THREE from 'three';
-import { ALLY_AI, ENEMY_AI, STRIKES } from '../../src/config/index.js';
+import { ALLY_AI, ENEMY_AI, TURRETS } from '../../src/config/index.js';
 import { buildUnits } from '../../src/render/units.js';
 import { buildEffects } from '../../src/render/effects/index.js';
 import { createWorld } from '../../src/sim/world.js';
@@ -13,7 +13,7 @@ import { killEnemy } from '../../src/sim/combat.js';
 import { bestBuild, buildReport } from '../lib/timing.mjs';
 
 const TYPES = ['mite', 'mite', 'mite', 'mite', 'leaper', 'beetle', 'spitter', 'bomber', 'charger', 'flyer', 'reaver', 'brood'];
-const ALLIES = ['trooper', 'trooper', 'launcher', 'walker', 'proxy'];
+const ALLIES = ['trooper', 'trooper', 'launcher', 'walker'];
 const MACHINES = +(process.env.CROWD ?? ENEMY_AI.maxAlive), SQUAD = ALLY_AI.maxAlive - 5, // a night starts with a few
   FRAMES = 600, WARM = 120, DT = 1 / 60;
 
@@ -22,7 +22,7 @@ function crowdedWorld() {
   for (let i = 0; i < MACHINES; i++) Object.assign(spawnEnemy(world, TYPES[i % TYPES.length], 500 + (i % 30) * 40, 500 + Math.floor(i / 30) * 40), { vx: 60, vy: 20 });
   world.allies = [];
   for (let i = 0; i < SQUAD; i++) Object.assign(spawnAlly(world, ALLIES[i % 5], 400 + i * 30, 300, { mode: 'hold' }), { vx: 40 + i, vy: 10 });
-  for (const side of [-60, 60]) world.sentries.push({ id: side, x: world.player.x + side, y: world.player.y - 60, kind: 'gun', def: STRIKES.sentry, ammo: 900, maxAmmo: 1800, spin: 1, firing: true });
+  for (const side of [-60, 60]) world.sentries.push({ id: side, x: world.player.x + side, y: world.player.y - 60, kind: 'gun', def: TURRETS.gun, ammo: 900, maxAmmo: 1800, spin: 1, firing: true });
   return world;
 }
 
@@ -41,7 +41,7 @@ function move(world, frame) {
 
 export default function run() {
   const world = crowdedWorld(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
-  const ctx = { THREE, scene, camera, renderer: { getDrawingBufferSize: (v) => v.set(1280, 720) }, env: { ship: { guns: restingGuns(), fire: 0, charge: 0, drawn: { value: { x: 1, y: 1 } }, berth: shipLeaves(0, Infinity, {}) } }, heightAt: (x, y) => heightAt(world.map, x, y), quality: { name: 'high', shadows: true } };
+  const ctx = { THREE, scene, camera, renderer: { getDrawingBufferSize: (v) => v.set(1280, 720) }, env: { seat: { falling: false }, ship: { guns: restingGuns(), fire: 0, charge: 0, drawn: { value: { x: 1, y: 1 } }, berth: shipLeaves(0, Infinity, {}) } }, heightAt: (x, y) => heightAt(world.map, x, y), quality: { name: 'high', shadows: true } };
   const units = bestBuild(() => buildUnits(ctx), 1), effects = bestBuild(() => buildEffects({ ...ctx, muzzleAt: units.muzzleAt }), 1);
   const parts = { units, effects }, ms = { units: 0, effects: 0 };
   camera.position.set(world.player.x, 40, world.player.y);

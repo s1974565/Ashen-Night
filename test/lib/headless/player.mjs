@@ -64,11 +64,11 @@ export function createPlayer(page, extra = []) {
 
   const press = async (words) => click(await until(`the button "${words}"`, () => button(words)));
 
-  /** Reads the story on until the button `words` is there; `answer` is the choice taken wherever there is one. */
+  /** Reads the story on until the button `words` is there, or without words until a battle loads; `answer` is the choice taken wherever there is one. */
   async function readTo(words, answer = 0) {
     let lines = 0;
-    await until(`the story to reach "${words}"`, () => {
-      if (button(words)) return true;
+    await until(`the story to reach "${words ?? 'a battle'}"`, () => {
+      if (words ? button(words) : all('.loading').length) return true;
       const choices = all('.choices .btn');
       if (choices.length) click(choices[Math.min(answer, choices.length - 1)]);
       else key('Space');

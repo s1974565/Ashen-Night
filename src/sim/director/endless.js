@@ -11,7 +11,6 @@ import { offerPicks } from './picks.js';
 import { startSide } from './sides.js';
 
 export function setupEndless(world) {
-  world.reinforce += ENDLESS.extraReinforce;
   world.endless = {
     wave: 0, phase: 'calm', t: ENDLESS.calm, rate: 0, ph: { rate: 0, mix: {} }, pushT: 0, surged: false, assaults: [], warned: false,
     bigN: 0, // walking hives and colossi so far

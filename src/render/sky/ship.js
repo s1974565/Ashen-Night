@@ -1,43 +1,40 @@
-// 등대 over the battlefield: its hull lit by the sky's key light and its own lamp, veiled by the air of the map's weather, lights that
+// 등대, or another ship of its kind, over the battlefield: its hull lit by the sky's key light and its own lamp, veiled by the air of the map's weather, lights that
 // glow through any of it, and the two slowly turning beams of the lamp. It stands at a fixed place of the arena (core/ship.js), and overhead
-// while the player's machine lets go of it.
-import { OPENING, RENDER, SHIP } from '../../config/index.js';
+// while the player's machine lets go of it. What one design has other than the next goes in as uniforms, so that all ships share their programs.
+import { ASHPALL, OPENING, RENDER, SHIP } from '../../config/index.js';
 import { clamp, lerp } from '../../core/math.js';
-import { aboard, shipAt, shipOver } from '../../core/ship.js';
+import { aboard, shipAt } from '../../core/ship.js';
 import { buildShipModel, shipLights } from '../models.js';
-import { mergeParts } from '../models/kit.js';
+import { mergeParts } from '../../models/kit.js';
 import { SKY_NOISE } from './noise.js';
 
-const L = SHIP.look, LAMP = SHIP.ports.lamp[0], G = SHIP.guns;
-const vec3 = (v) => `vec3(${v.map((x) => x.toFixed(3)).join(', ')})`;
-const f3 = (x) => x.toFixed(3);
+const L = SHIP.look, G = SHIP.guns, J = SHIP.jump, GUNS = G.mounts.length + 1, WASHES = 4;
+const f3 = (x) => x.toFixed(3), SPREAD = ASHPALL.ship.spread;
 
-const MOUNTS = [...G.mounts, G.rail.mount], TAU = Math.PI * 2;
-const ENDS = [[SHIP.ends.bow, 0], [SHIP.ends.stern, 0], [LAMP[0], LAMP[1] + 150]]; // the last is its top; [x, y]
+const TAU = Math.PI * 2;
 
 /**
  * Moves the parts of the ship that move. aShip: x: 1 turns with the lamp; y: on turret y (the last is the rail gun),
  * and then z: what of it: 0 only turns, 1 and 2 are its barrels, thrown back by a shot, 3 is what else lifts with them.
  */
 const POSED = `attribute vec4 aShip;
-  uniform float spin; uniform vec4 guns[${MOUNTS.length}];
-  const vec3 MOUNTS[${MOUNTS.length}] = vec3[${MOUNTS.length}](${MOUNTS.map(vec3).join(', ')});
+  uniform float spin; uniform vec4 guns[${GUNS}]; uniform vec3 mounts[${GUNS}], lampAt;
   void turn(inout vec2 v, float a) { float c = cos(a), s = sin(a); v = vec2(v.x * c + v.y * s, v.y * c - v.x * s); }
   void pose(inout vec3 p, inout vec3 n) {
     if (aShip.y > 0.5) {
       int i = int(aShip.y - 0.5);
       vec4 gun = guns[i];
-      p -= MOUNTS[i];
+      p -= mounts[i];
       if (aShip.z > 0.5) {
         p.z -= ${f3(G.recoil)} * (aShip.z < 1.5 ? gun.z : aShip.z < 2.5 ? gun.w : 0.0);
         turn(p.zy, gun.y); turn(n.zy, gun.y);
       }
       turn(p.xz, gun.x); turn(n.xz, gun.x);
-      p += MOUNTS[i];
+      p += mounts[i];
     } else if (aShip.x > 0.5) {
-      p.x -= ${f3(LAMP[0])};
+      p.x -= lampAt.x;
       turn(p.xz, spin); turn(n.xz, spin);
-      p.x += ${f3(LAMP[0])};
+      p.x += lampAt.x;
     }
   }`;
 
@@ -47,8 +44,7 @@ const POSED = `attribute vec4 aShip;
  * aShip.w: 1 on walls with rooms behind them, whose windows are drawn here, 2 on open machinery.
  */
 function hullMaterial(THREE, uniforms) {
-  const { light: L1, panel: P, wisps: W, windows: O } = L, { bays } = SHIP.ports;
-  const blastAt = G.mounts[G.mounts.length >> 1], bayAt = bays[bays.length >> 1], pane = new THREE.Color(O.color).multiplyScalar(O.gain).toArray();
+  const { light: L1, panel: P, wisps: W, windows: O } = L, pane = new THREE.Color(O.color).multiplyScalar(O.gain).toArray();
   return new THREE.ShaderMaterial({
     defines: { OCT: 3 }, uniforms, vertexColors: true, transparent: true, fog: false,
     vertexShader: `varying vec3 vN; varying vec3 vP; varying vec3 vCol; varying vec4 vPlate;
@@ -59,8 +55,8 @@ function hullMaterial(THREE, uniforms) {
         pose(vP, vN);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0);
       }`,
-    fragmentShader: `uniform vec3 keyDir, keyCol, skyCol, groundCol, lampCol, blastCol, bayCol, washCol, eye;
-      uniform float clarity, cover, time, blast, lamp;
+    fragmentShader: `uniform vec3 keyDir, keyCol, skyCol, groundCol, lampCol, blastCol, bayCol, washCol, eye, lampAt, blastAt, bayAt; uniform vec4 washes[${WASHES}];
+      uniform float clarity, cover, time, blast, lamp, soft;
       varying vec3 vN; varying vec3 vP; varying vec3 vCol; varying vec4 vPlate;
       ${SKY_NOISE}
       vec3 unit(vec3 v) { return v * inversesqrt(max(dot(v, v), 1e-8)); }
@@ -87,10 +83,10 @@ function hullMaterial(THREE, uniforms) {
           sparks = mix(0.012, step(0.985, skyHash(floor(g) + 3.0)), sharp);
         }
         vec3 light = keyCol * max(dot(n, keyDir), 0.0) * ${f3(L1.key)} + mix(groundCol * ${f3(L1.ground)}, skyCol * ${f3(L1.sky)}, n.y * 0.5 + 0.5);
-        light += lampCol * glowFrom(${vec3(LAMP)}, ${f3(L1.lampReach)}, n) * ${f3(L1.lamp)} * lamp;
-        light += blastCol * glowFrom(${vec3([blastAt[0], blastAt[1] - 90, blastAt[2] + 110])}, ${f3(L1.blastReach)}, n) * ${f3(L1.blast)} * blast;
-        light += bayCol * glowFrom(${vec3([bayAt[0], bayAt[1] - 50, bayAt[2] + 70])}, ${f3(L1.bayReach)}, n) * ${f3(L1.bay)};
-        ${L.washes.map(([x, y, z, reach]) => `light += washCol * glowFrom(${vec3([x, y, z])}, ${f3(reach)}, n) * ${f3(L1.wash)};`).join('\n        ')}
+        light += lampCol * glowFrom(lampAt, ${f3(L1.lampReach)}, n) * ${f3(L1.lamp)} * lamp;
+        light += blastCol * glowFrom(blastAt, ${f3(L1.blastReach)}, n) * ${f3(L1.blast)} * blast;
+        light += bayCol * glowFrom(bayAt, ${f3(L1.bayReach)}, n) * ${f3(L1.bay)};
+        for (int i = 0; i < ${WASHES}; i++) light += washCol * glowFrom(washes[i].xyz, washes[i].w, n) * ${f3(L1.wash)};
         float edge = 1.0 - max(dot(n, v), 0.0);
         vec3 c = albedo * light + keyCol * pow(edge, 4.0) * max(dot(n, keyDir) + 0.3, 0.0) * ${f3(L1.rim * 0.1)};
         c += vec3(${pane.map(f3).join(', ')}) * sparks;
@@ -102,6 +98,7 @@ function hullMaterial(THREE, uniforms) {
           c += vec3(${pane.map(f3).join(', ')}) * mix(in2.x * in2.y * lit, ${f3(O.lit * O.pane[0] * O.pane[1] * 0.78)}, blur);
         }
         float cloud = smoothstep(${f3(W.from)}, ${f3(W.from + W.soft)}, skyFbm(vP.xy * ${W.scale.toFixed(5)} + vec2(time * ${W.speed.toFixed(4)}, 3.0)));
+        c *= 1.0 - soft; // through thick ash only its shadow
         gl_FragColor = vec4(c, clarity * (1.0 - cloud * cover * ${f3(W.most)}));
         #include <colorspace_fragment>
       }`,
@@ -123,8 +120,8 @@ const glowMaterial = (THREE, uniforms) => new THREE.ShaderMaterial({
       vCol = color * (aShip.w > 1.5 ? 1.0 + push : aShip.w > 0.5 ? lamp : 1.0 + hot);
       gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     }`,
-  fragmentShader: 'uniform float clarity; varying vec3 vCol; '
-    + 'void main() { gl_FragColor = vec4(vCol, sqrt(clamp(clarity, 0.0, 1.0)));\n#include <colorspace_fragment>\n}',
+  fragmentShader: 'uniform float panes; varying vec3 vCol; '
+    + 'void main() { gl_FragColor = vec4(vCol, panes);\n#include <colorspace_fragment>\n}',
 });
 
 /** Position lights and the lamp's flare as points that never get smaller than a few pixels; haze spreads them into soft discs. */
@@ -132,20 +129,21 @@ function lightMaterial(THREE, uniforms) {
   const B = L.beacons;
   return new THREE.ShaderMaterial({
     uniforms, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-    vertexShader: `attribute vec3 blink; uniform float time, haze, focal, pixels, lamp, flare, seen; varying vec3 vCol;
+    vertexShader: `attribute vec3 blink; uniform float time, haze, focal, pixels, lamp, flare, seen, soft; varying vec3 vCol;
       void main() {
         bool isLamp = blink.y < 0.0;
         float on = blink.y > 0.0 ? mix(${f3(B.dim)}, 1.0, step(fract(time * blink.y + blink.z), ${f3(B.blinkOn)})) : 1.0;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        float px = blink.x * focal / max(gl_Position.w, 1.0) * (1.0 + haze * ${f3(B.haze)}) * (isLamp ? 1.0 + flare : 1.0);
+        if (isLamp) gl_Position = projectionMatrix * vec4((modelViewMatrix * vec4(position, 1.0)).xyz * (1.0 - 0.3 * soft), 1.0); // at the same place of the picture, but before the tower: its light is all around that
+        float px = blink.x * focal / max(gl_Position.w, 1.0) * (1.0 + haze * ${f3(B.haze)}) * (isLamp ? (1.0 + flare * seen) * (1.0 + soft * ${f3(SPREAD - 1)}) : 1.0);
         float least = ${f3(B.minPx)} * pixels;
         gl_PointSize = max(px, least);
         vCol = color * ${f3(B.gain)} * on * (isLamp ? lamp + flare * seen : seen) * mix(1.0, clamp(px / least, 0.0, 1.0), 0.5);
       }`,
-    fragmentShader: `varying vec3 vCol;
+    fragmentShader: `uniform float soft; varying vec3 vCol;
       void main() {
-        float r = clamp(length(gl_PointCoord * 2.0 - 1.0), 0.0, 1.0), soft = 1.0 - r;
-        gl_FragColor = vec4(vCol * (soft * soft * soft * 0.5 + 1.0 - smoothstep(0.12, 0.38, r)), 1.0);
+        float r = clamp(length(gl_PointCoord * 2.0 - 1.0), 0.0, 1.0), rim = 1.0 - r;
+        gl_FragColor = vec4(vCol * (rim * rim * rim * mix(0.5, rim * rim, soft) + (1.0 - smoothstep(0.12, 0.38, r)) * (1.0 - soft)), 1.0);
         #include <colorspace_fragment>
       }`,
   });
@@ -162,10 +160,10 @@ function beamMaterial(THREE, uniforms) {
         vN = normalMatrix * normal; vV = -at.xyz; vT = length(position) / ${f3(B.length)};
         gl_Position = projectionMatrix * at;
       }`,
-    fragmentShader: `uniform vec3 lampCol; uniform float haze, lamp; varying vec3 vN; varying vec3 vV; varying float vT;
+    fragmentShader: `uniform vec3 lampCol; uniform float haze, lamp, soft; varying vec3 vN; varying vec3 vV; varying float vT;
       void main() {
         float facing = abs(dot(vN, vV)) * inversesqrt(max(dot(vN, vN) * dot(vV, vV), 1e-8)), away = clamp(1.0 - vT, 0.0, 1.0);
-        gl_FragColor = vec4(lampCol * facing * facing * away * away * lamp * (${f3(B.gain)} + ${f3(B.haze)} * haze), 1.0);
+        gl_FragColor = vec4(lampCol * facing * facing * away * away * lamp * mix(1.0, ${f3(ASHPALL.ship.beams)}, soft) * (${f3(B.gain)} + ${f3(B.haze)} * haze), 1.0);
         #include <colorspace_fragment>
       }`,
   });
@@ -178,8 +176,8 @@ function* beamGeometry(THREE) {
     .translate(0, length / 2, 0).rotateZ(-Math.PI / 2 - tilt).rotateY(turn)));
 }
 
-function lightGeometry(THREE) {
-  const lights = [[...LAMP, L.lampGlow, 'lamp', -1, 0], ...shipLights()], color = new THREE.Color();
+function lightGeometry(THREE, design) {
+  const lights = [[...design.ports.lamp[0], L.lampGlow, 'lamp', -1, 0], ...shipLights(design)], color = new THREE.Color();
   const geometry = new THREE.BufferGeometry();
   const set = (name, of) => geometry.setAttribute(name, new THREE.Float32BufferAttribute(lights.flatMap(of), 3));
   set('position', ([x, y, z]) => [x, y, z]);
@@ -188,12 +186,23 @@ function lightGeometry(THREE) {
   return geometry;
 }
 
+/** What the shaders take of a design. The lights of the guns and of the bays hang under them, out over the flank that the guns face. */
+function fixed(THREE, { ports: { lamp: [lamp], bays }, guns: { mounts, rail, rest }, look }) {
+  const V = (v) => new THREE.Vector3(...v), out = Math.sign(Math.cos(rest[0])), gun = mounts[mounts.length >> 1], bay = bays[bays.length >> 1];
+  return {
+    lampAt: { value: V(lamp) }, mounts: { value: [...mounts, rail.mount].map(V) }, blastAt: { value: V([gun[0], gun[1] - 90, gun[2] + 110 * out]) },
+    bayAt: { value: V([bay[0], bay[1] - 50, bay[2] + 70 * out]) },
+    washes: { value: Array.from({ length: WASHES }, (_, i) => new THREE.Vector4(...(look.washes[i] ?? [0, 0, 0, 1e-3]))) },
+  };
+}
+
 /**
- * Made once per renderer: { group, build() (steps, once), setLook(look, arena), update(camera, time, flash), dispose() }.
- * ctx.env.ship = { fire, charge, berth } is what the effects make of it: gun flashes on its belly and the lamp feeding the sunlance, 0..1.
+ * Made once per renderer for each ship: { group, build() (steps, once), setLook(look), update(camera, time, flash, pall: sky/ashpall.js) }. design: SHIP or one of FLEET.ships.
+ * live says how it is now, and is live every frame: env.ship for our own, one of env.fleet.ships for the others (render/scenelook.js).
  */
-export function createShip(ctx) {
-  const { THREE, env } = ctx;
+export function createShip(ctx, design, live) {
+  const { THREE, env } = ctx, [LAMP] = design.ports.lamp;
+  const ends = [[design.ends.bow, 0], [design.ends.stern, 0], [LAMP[0], LAMP[1] + 150]]; // the last is its top; [x, y]
   const group = new THREE.Group(), beams = new THREE.Group();
   group.name = 'ship';
   beams.position.fromArray(LAMP);
@@ -201,23 +210,25 @@ export function createShip(ctx) {
   const u = {
     keyDir: { value: new THREE.Vector3(0, 1, 0) }, eye: { value: new THREE.Vector3() }, keyCol: c3(), skyCol: c3(), groundCol: c3(),
     lampCol: c3(L.palette.lamp), blastCol: c3(L.palette.glow), bayCol: c3(L.palette.bay), washCol: c3(L.palette.wash),
-    seen: num(1), clarity: num(1), cover: num(), haze: num(), time: num(), blast: num(), lamp: num(1), push: num(), flare: num(), spin: num(), guns: { value: MOUNTS.map(() => new THREE.Vector4()) }, focal: num(500), pixels: num(1),
+    seen: num(1), clarity: num(1), panes: num(1), soft: num(), cover: num(), haze: num(), time: num(), blast: num(), lamp: num(1), push: num(), flare: num(), spin: num(), guns: { value: Array.from({ length: GUNS }, () => new THREE.Vector4()) }, focal: num(500), pixels: num(1),
+    ...fixed(THREE, design),
   };
   const up = new THREE.Vector3(0, 1, 0), away = new THREE.Vector3(), size = new THREE.Vector2(), end = new THREE.Vector3();
   const at = { x: 0, y: 0, z: 0, yaw: 0 }; // where it is drawn
+  const jumpLight = new THREE.Color(OPENING.jump.color), tint = new THREE.Color();
   let clarity = 1, cloudy = 0, density = 0;
 
   return {
     group,
     * build() {
       if (group.children.length) return;
-      const model = yield* buildShipModel();
+      const model = yield* buildShipModel(design);
       const hull = hullMaterial(THREE, u), depth = hull.clone();
       depth.uniforms = u; // the same, not copies
       hull.depthWrite = depth.colorWrite = false;
       const parts = [
         new THREE.Mesh(model.body, depth), new THREE.Mesh(model.body, hull), new THREE.Mesh(model.glow, glowMaterial(THREE, u)),
-        new THREE.Mesh(yield* beamGeometry(THREE), beamMaterial(THREE, u)), new THREE.Points(lightGeometry(THREE), lightMaterial(THREE, u)),
+        new THREE.Mesh(yield* beamGeometry(THREE), beamMaterial(THREE, u)), new THREE.Points(lightGeometry(THREE, design), lightMaterial(THREE, u)),
       ];
       parts.forEach((part, i) => {
         part.renderOrder = -7 + i * 0.1;
@@ -226,30 +237,32 @@ export function createShip(ctx) {
       });
       group.add(beams);
     },
-    setLook(look, arena) {
+    setLook(look) {
       const C = L.clarity, thick = look.fogDensity / RENDER.fog.density - 1;
-      env.ship.now = shipOver(arena); // until a battle has its own there
       clarity = clamp(C.most * Math.exp(-C.fog * Math.max(0, thick)) * (1 - C.cloud * look.cloudy), C.least, C.most);
       cloudy = look.cloudy;
       density = look.fogDensity;
     },
-    update(camera, time, flash) {
-      const { berth, now: ship, guns } = env.ship;
+    update(camera, time, flash, pall = null) {
+      const { berth, now: ship, guns } = live;
       if (!ship) return;
       const { period, flare: [strength, sharp], charge } = L.lamp;
       shipAt(ship, berth, at);
       group.rotation.y = at.yaw;
       away.set(at.x, at.y, at.z).sub(camera.position);
-      const far = away.length(), clear = berth.over ? Math.max(clarity, OPENING.berth.clarity * Math.exp(-((density * far) ** 2))) : clarity;
+      const far = away.length(), clear = berth.over ? Math.max(clarity, OPENING.berth.clarity * Math.exp(-((density * far) ** 2))) : clarity * live.clear * (env.ark ? 1 / L.clarity.most : 1); // before the ark, not before the sky
+      const ash = pall?.ship(camera.position, at, time), through = ash?.through ?? 1, lampLeft = lerp(ash?.lamp ?? 1, 1, through);
       group.visible = berth.seen > 0;
-      u.seen.value = berth.seen;
-      u.clarity.value = clear * berth.seen;
-      u.haze.value = 1 - Math.min(1, clear / L.clarity.most);
-      u.cover.value = berth.over ? 0 : lerp(L.wisps.always, 1, cloudy);
+      u.seen.value = berth.seen * through;
+      u.clarity.value = berth.seen * lerp(ash?.shadow ?? 1, clear, through);
+      u.panes.value = Math.sqrt(clamp(clear, 0, 1)) * berth.seen * through;
+      u.soft.value = 1 - through;
+      u.haze.value = Math.max(1 - through, 1 - Math.min(1, clear / L.clarity.most));
+      u.cover.value = berth.over ? 0 : lerp(lerp(L.wisps.always, 1, cloudy), 1, u.soft.value);
       // where its far end would lie beyond the far plane it is drawn nearer and smaller, which looks the same
-      const reach = Math.max(...ENDS.map(([x, y]) => aboard({ x: away.x, y: away.y, z: away.z, yaw: at.yaw }, [x * berth.stretch, y, 0], end).length()));
+      const reach = Math.max(...ends.map(([x, y]) => aboard({ x: away.x, y: away.y, z: away.z, yaw: at.yaw }, [x * berth.stretch, y, 0], end).length()));
       const scale = Math.min(1, (camera.far * L.far) / reach);
-      env.ship.drawn.value.set(far, scale);
+      live.drawn.value.set(far, scale);
       group.position.copy(camera.position).addScaledVector(away, scale);
       group.scale.set(scale * SHIP.scale * berth.stretch, scale * SHIP.scale, scale * SHIP.scale);
       u.eye.value.copy(away).negate().applyAxisAngle(up, -at.yaw).divideScalar(SHIP.scale);
@@ -259,12 +272,13 @@ export function createShip(ctx) {
       u.keyCol.value.copy(key.color).multiplyScalar(key.intensity * (1 + flash.light));
       u.skyCol.value.copy(hemi.color).multiplyScalar(sky);
       u.groundCol.value.copy(hemi.groundColor).multiplyScalar(sky * (berth.over ? OPENING.berth.light : 1));
+      if (berth.glow) u.skyCol.value.add(tint.copy(jumpLight).multiplyScalar(berth.glow * J.light.hull));
       u.time.value = time;
-      u.blast.value = env.ship.fire;
-      u.lamp.value = (1 + env.ship.charge * charge) * berth.seen;
+      u.blast.value = Math.max(live.fire, berth.glow ?? 0);
+      u.lamp.value = (1 + live.charge * charge + (berth.glow ?? 0) * J.light.lamp) * berth.seen * lampLeft;
       u.push.value = L.push * Math.max(Math.abs(ship.swing.v) / SHIP.swing.rate, 2 * berth.engines);
       guns.lay.forEach(({ yaw, down }, i) => u.guns.value[i].set(yaw, down, guns.kick[i * 2] ** 2, (guns.kick[i * 2 + 1] ?? 0) ** 2));
-      beams.rotation.y = u.spin.value = ((time / period) % 1) * TAU;
+      beams.rotation.y = u.spin.value = ((time / period + (design.phase ?? 0)) % 1) * TAU;
       // a beam that sweeps across the viewer: the lamp flares up
       const toward = Math.abs(Math.cos(beams.rotation.y + Math.atan2(u.eye.value.z, u.eye.value.x)));
       u.flare.value = strength * toward ** sharp;

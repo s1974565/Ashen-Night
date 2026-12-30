@@ -66,6 +66,7 @@ function patternParam(patName, sf, sy, o) {
  */
 export function createBuilder(ctx, room = 512, wideOf = (chunk) => chunk) {
   const { THREE } = ctx;
+  const dark = !!ctx.env?.look?.B?.dark; // a land without people: not a lamp burns
   const U = unitTemplates(THREE);
   const buckets = new Map();
   const frame = new THREE.Matrix4(), frameRot = new THREE.Matrix4(), m = new THREE.Matrix4(), r = new THREE.Matrix4();
@@ -159,6 +160,7 @@ export function createBuilder(ctx, room = 512, wideOf = (chunk) => chunk) {
       bk.uv.a[(b0 + i) * 2 + 1] = T.uv[i * 2 + 1];
       bk.col.a.fill(255, j, j + 4);
     }
+    api.out.cones.push({ pid: cur.pid, chunk: cur.wide, from: b0, count: n });
     commit(bk, T);
   }
 
@@ -186,7 +188,7 @@ export function createBuilder(ctx, room = 512, wideOf = (chunk) => chunk) {
     get rocks() { return ctx.quality?.name === 'low' ? U.rocksLow : U.rocks; },
     /** Small stone chips (rubble, scree, debris): always the light templates. */
     get chips() { return U.rocksLow; },
-    out: { lights: [], halos: [], blinks: [], sparks: [], smokes: [], spinners: [] },
+    out: { lights: [], halos: [], blinks: [], sparks: [], smokes: [], steams: [], spinners: [], cones: [] },
     /** Set the local frame: ground point (x, y, z) in three.js space and yaw rotY. opts {cast, chunk, pid, seed}. */
     begin(x, y, z, rotY = 0, opts = {}) {
       frame.makeRotationY(rotY).setPosition(x, y, z);
@@ -204,6 +206,18 @@ export function createBuilder(ctx, room = 512, wideOf = (chunk) => chunk) {
       frameRot.multiply(m.makeRotationY(ry));
       yaw += ry;
       try { fn(); } finally { frame.copy(f0); frameRot.copy(r0); yaw = y0; }
+    },
+    /** Run fn in a sub-frame where everything is k times as large (lamps, halos and lights keep their size). */
+    scaled(k, fn) {
+      const f0 = frame.clone();
+      frame.multiply(m.makeScale(k, k, k));
+      try { fn(); } finally { frame.copy(f0); }
+    },
+    /** Run fn with what it adds in object slot `pid`. */
+    as(pid, fn) {
+      const own = cur.pid;
+      cur.pid = pid;
+      try { fn(); } finally { cur.pid = own; }
     },
     /** Deterministic 0..1 random from the current object's seed. */
     rand: next,
@@ -229,23 +243,26 @@ export function createBuilder(ctx, room = 512, wideOf = (chunk) => chunk) {
     toWorld(x, y, z) { const p = v.set(x, y, z).applyMatrix4(frame); return [p.x, p.y, p.z]; },
     /** Light candidate for the pooled point lights. */
     light(x, y, z, color, intensity = 1, distance = 1, flicker = false) {
+      if (dark) return;
       const [wx, wy, wz] = api.toWorld(x, y, z);
       api.out.lights.push({ x: wx, y: wy, z: wz, color, intensity, distance, flicker, pid: cur.pid });
     },
     /** Soft glow sprite. */
     halo(x, y, z, size, color, alpha = 0.7) {
+      if (dark) return;
       const [wx, wy, wz] = api.toWorld(x, y, z);
       api.out.halos.push({ x: wx, y: wy, z: wz, size, color, alpha, pid: cur.pid });
     },
     /** Warm bulb with a halo and (unless o.light === false) a light candidate. */
     lamp(x, y, z, size, o = {}) {
-      api.add(o.surf ?? 'lamp', U.ball6, x, y, z, size, size * 0.7, size, { cast: false, tint: o.tint });
+      api.add(o.surf ?? 'lamp', U.ball6, x, y, z, size, size * 0.7, size, { cast: false, tint: dark ? 0x14110e : o.tint });
       const color = o.color ?? PROPS.lamp.color;
       api.halo(x, y, z, size * (o.haloScale ?? 5), color, o.haloAlpha ?? 0.6);
       if (o.light !== false) api.light(x, y, z, color, o.intensity ?? 1, o.distance ?? 1);
     },
     /** Red aviation light that blinks in sync with every other one. */
     blink(x, y, z, size) {
+      if (dark) return;
       api.add('beacon', U.ball6, x, y, z, size, size, size, { cast: false });
       const [wx, wy, wz] = api.toWorld(x, y, z);
       api.out.blinks.push({ x: wx, y: wy, z: wz, size: size * 9, color: PROPS.blink.color, alpha: 0.8, pid: cur.pid });
@@ -256,7 +273,7 @@ export function createBuilder(ctx, room = 512, wideOf = (chunk) => chunk) {
     get cones() { return PROPS.quality[ctx.quality?.name]?.cones !== false; },
     /** Additive light cone from apex (ax, ay, az) to the centre of its base (bx, by, bz), base radius rad. */
     coneTo(ax, ay, az, bx, by, bz, rad) {
-      if (!api.cones) return;
+      if (!api.cones || dark) return;
       const len = poseBetween(bx, by, bz, ax, ay, az);
       if (len) emitCone(U.lightCone, m, r, rad * 2, len, rad * 2);
     },
@@ -264,6 +281,11 @@ export function createBuilder(ctx, room = 512, wideOf = (chunk) => chunk) {
     smoke(x, y, z, spread, rate = 1, fire = 0) {
       const [wx, wy, wz] = api.toWorld(x, y, z);
       api.out.smokes.push({ x: wx, y: wy, z: wz, h: 0, spread, smoke: rate, fire, pid: cur.pid });
+    },
+    /** Steam that rises as long as the power station runs. */
+    steam(x, y, z, spread, rate = 1) {
+      const [wx, wy, wz] = api.toWorld(x, y, z);
+      api.out.steams.push({ x: wx, y: wy, z: wz, h: 0, spread, rate, pid: cur.pid });
     },
     /** Part that spins about its local X axis (rotors): fn(b) models it around its hub; speed in rad/s. */
     spinner(x, y, z, speed, fn) {

@@ -1,9 +1,10 @@
 // The world reacting: chips by material, buildings groaning and crumbling with glass and dust, trees and towers
-// toppling, fuel tanks venting before they blow, chain blasts, car alarms, lightning and rolling thunder, supply caches,
+// toppling, fuel tanks venting before they blow, chain blasts, car alarms, supply caches,
 // defended structures and the convoy's engines.
 import { addBurst, addGrains, addThump, addModes, pinkGen, brownGen, Biquad, wander, ad, scatter, sat } from './dsp.js';
 import { obstacleMaterial } from '../config/catalog.js';
-import { clamp, smoothstep, TAU } from '../core/math.js';
+import { CONVOY } from '../config/index.js';
+import { clamp, lerp, TAU } from '../core/math.js';
 import { placedVoices } from './playback.js';
 import { LOW, mono } from './synth.js';
 
@@ -67,9 +68,10 @@ export const WORLD_SAMPLES = {
       addBurst(d, sr, t, { type: 'lp', f: f * 2, attack: 0.0005, decay: 0.01, gain: g * 0.6, gen: rnd });
     });
   }, LOW),
+  // panes that break and lie down: a crash with short hard bits in it, no chimes
   glassShatter: mono(1.6, 4, (d, sr, rnd) => {
     addBurst(d, sr, 0, { type: 'hp', f: 3000, attack: 0.0003, decay: 0.02, gain: 0.8, gen: rnd, drive: 2 });
-    scatter(rnd, 220, 0, 1.3, 2.2, (t, k, u) => addModes(d, sr, t, [[rnd.range(2500, 10500), rnd.range(0.004, 0.04), (1 - u * 0.9) * rnd.range(0.05, 0.3)]]));
+    scatter(rnd, 220, 0, 1.3, 2.2, (t, k, u) => addModes(d, sr, t, [[rnd.range(1800, 6500), rnd.range(0.002, 0.007), (1 - u * 0.9) * rnd.range(0.05, 0.3)]]));
   }),
   dustHiss: { ...LOW, seconds: 4.5, variants: 2, make([d], sr, rnd) {
     const pink = pinkGen(rnd), lp = new Biquad(sr);
@@ -128,23 +130,6 @@ export const WORLD_SAMPLES = {
       d[i] = horn.run(Math.sin(ph) + Math.sin(ph * 2) * 0.3 + Math.sin(ph * 3) * 0.15) * 1.2;
     }
   } },
-  thunderCrack: mono(1.6, 3, (d, sr, rnd) => {
-    addGrains(d, sr, rnd, 9, 0, 0.18, 1, (u, k) => ({
-      type: 'hp', f: rnd.range(1200, 3000), attack: 0.0003, decay: rnd.range(0.004, 0.015), gain: k ? rnd.range(0.4, 0.9) : 1, drive: 3,
-    }));
-    addThump(d, sr, 0.005, { f: 70, f2: 28, glide: 0.08, decay: 0.35, gain: 1, drive: 1.8 });
-    addBurst(d, sr, 0.01, { type: 'lp', f: 1500, attack: 0.002, decay: 0.25, gain: 0.7, gen: rnd, drive: 2 });
-  }),
-  thunderRoll: { ...LOW, seconds: 8, variants: 3, make([d], sr, rnd) {
-    const brown = brownGen(rnd), lp = new Biquad(sr).set('lp', 260, 0.6), mid = new Biquad(sr).set('bp', 500, 0.6);
-    const peaks = Array.from({ length: 5 }, () => [rnd.range(0.2, 5.5), rnd.range(0.3, 1), rnd.range(0.4, 1.2)]);
-    let e = 0;
-    for (let i = 0; i < d.length; i++) {
-      const t = i / sr;
-      if ((i & 63) === 0) { e = 0; for (const [p, g, w] of peaks) e += g * Math.exp(-(((t - p) / w) ** 2)); e *= ad(t, 0.1, 3); }
-      d[i] = (lp.run(brown()) * 1.5 + mid.run(rnd()) * 0.06) * e;
-    }
-  } },
   cacheSalvage: mono(0.8, 2, (d, sr, rnd) => {
     for (let k = 0; k < 5; k++) addModes(d, sr, k * 0.06 + rnd.range(0, 0.02), [[rnd.range(2400, 3400), 0.15, 0.3], [rnd.range(5000, 6000), 0.08, 0.15]]);
   }),
@@ -159,6 +144,16 @@ export const WORLD_SAMPLES = {
   cacheIntel: mono(0.8, 2, (d, sr) => {
     for (let k = 0; k < 6; k++) addModes(d, sr, k * 0.05, [[1800 + 300 * ((k * 3) % 5), 0.02, 0.3]]);
   }),
+  // a lorry's two-tone air horn, slightly out of tune
+  truckHorn: { seconds: 1.5, variants: 2, make([d], sr, rnd) {
+    const lp = new Biquad(sr).set('lp', 1700, 0.9), tones = [233, 277, 349].map((f) => f * rnd.range(0.985, 1.015)), ph = tones.map(() => rnd.range(0, 1));
+    for (let i = 0; i < d.length; i++) {
+      const t = i / sr, env = Math.min(1, t / 0.04) * (t < 1.1 ? 1 : Math.exp(-(t - 1.1) * 14));
+      let x = 0;
+      tones.forEach((f, k) => { ph[k] = (ph[k] + f * (1 - 0.03 * Math.exp(-t * 30)) / sr) % 1; x += ph[k] < 0.3 ? 1 : -0.43; });
+      d[i] = lp.run(x * 0.3) * env;
+    }
+  } },
   // diesel engine of a convoy truck (firing pulses through the block and exhaust)
   truckEngine: { ...LOW, seconds: 2, loop: 0.1, peak: 0.8, make([d], sr, rnd) {
     const lp = new Biquad(sr).set('lp', 500, 0.8), ex = new Biquad(sr).set('bp', 180, 1.5);
@@ -181,7 +176,6 @@ export function createWorldSounds({ E, S, space }) {
   const alarmed = new Set();
   const alarms = new Map(); // obstacle id -> voice
   const trucks = new Map(); // truck -> loop
-  const warns = new Map(); // lightning key -> loop
 
   const at = placedVoices(E, S, { lag: true, er: 0.6 });
   const glassy = (kind) => M.glassy.includes(kind);
@@ -213,6 +207,7 @@ export function createWorldSounds({ E, S, space }) {
   function collapse(ev) {
     const alarm = alarms.get(ev.id);
     if (alarm) E.release(alarm);
+    if (ev.stands) return; // it is heard with its blast
     const m = sizeOf(ev), mat = obstacleMaterial(ev.kind, ev.style);
     if (ev.topple) return topple(ev, mat, m);
     const v = at(ev.x, ev.y, m > 1 ? 'huge' : 'large', 3 + m * 2, 5 + m, { er: 1, wet: 1.3 });
@@ -256,14 +251,14 @@ export function createWorldSounds({ E, S, space }) {
     E.sample(w, 'dustHiss', w.t + 0.2, { gain: D.dust * 0.6, rate: 1.2 });
   }
 
-  /** A fuel tank about to blow: pressure venting, rising whistle, the shell creaking. */
+  /** A fuel tank about to blow: pressure venting, rising whistle, the shell knocking. */
   function tankWarn(ev) {
     const T = Math.max(0.3, ev.t || 1);
     const v = at(ev.x, ev.y, 'medium', 5, T + 0.3, { lag: false, track: true });
     if (!v) return;
     E.noise(v, v.t, 0.05, { freq: 3200, type: 'highpass', peak: D.tankHiss, attack: T });
     E.tone(v, v.t, 0.05, { freq: 420, type: 'triangle', peak: D.tankHiss * 0.35, attack: T, slide: 6 });
-    for (let i = 0; i < 3; i++) E.sample(v, 'creak', v.t + T * (0.1 + 0.3 * i), { gain: D.tankHiss * 0.8, rate: 0.5 + i * 0.15, dur: T * 0.3, fadeOut: 0.05 });
+    for (let i = 0; i < 3; i++) E.sample(v, 'ironSettle', v.t + T * (0.1 + 0.3 * i), { gain: D.tankHiss * 1.2, rate: 0.9 + i * 0.2 });
   }
 
   function chainBlast(ev) {
@@ -275,10 +270,8 @@ export function createWorldSounds({ E, S, space }) {
     E.sample(v, 'blastSub', v.t, { gain: D.chainSub * Math.min(1.4, k), rate: 0.7 });
     E.sample(v, 'debrisRain', v.t + 0.25, { gain: D.debris * Math.min(1.3, k), rate: 0.8 });
     E.sample(v, 'shrapnel', v.t + 0.05, { gain: D.debris * 0.7 });
-    if (M.vehicles.includes(ev.kind)) {
-      E.sample(v, 'metalCrash', v.t + 0.02, { gain: D.crumble });
-      E.sample(v, 'glassShatter', v.t + 0.03, { gain: D.glass });
-    }
+    if (fuel) E.sample(v, 'metalCrash', v.t + 0.02, { gain: D.crumble });
+    if (M.vehicles.includes(ev.kind)) E.sample(v, 'glassShatter', v.t + 0.03, { gain: D.glass });
     const pops = 2 + Math.floor(Math.random() * 3);
     for (let i = 0; i < pops; i++) E.sample(v, 'blastCrack', v.t + 0.3 + Math.random() * 1.2, { gain: D.chainPop, rate: 0.7 + Math.random() * 0.5, lp: 2500 });
     E.duck(S.duck.huge, 0.4, 1.4);
@@ -286,22 +279,12 @@ export function createWorldSounds({ E, S, space }) {
     if (near > 0) E.muffle(near);
   }
 
-  function lightning(ev) {
-    const key = `${Math.round(ev.x)}:${Math.round(ev.y)}`;
-    if (ev.phase === 'warn') {
-      const T = ev.t || 1;
-      const h = E.loop('arcBuzz', { x: ev.x, y: ev.y, range: S.ranges.medium, prio: 6, level: D.lightningWarn, er: 0.3 }, { fadeIn: T * 0.9 });
-      if (h) { warns.get(key) && E.stopLoop(warns.get(key), 0.05); warns.set(key, h); }
-      return;
-    }
-    const warn = warns.get(key);
-    if (warn) { E.stopLoop(warn, 0.05); warns.delete(key); }
-    const v = at(ev.x, ev.y, 'sky', 8, 9, { lagMax: D.thunderLag, er: 1.2, wet: 1.5, occlusion: false });
+  /** A carrier's horn; the one behind answers. */
+  function horn({ x, y }) {
+    const v = at(x, y, 'large', 5, 3);
     if (!v) return;
-    const near = 1 - smoothstep(0, D.thunderNear, v.dist);
-    E.sample(v, 'thunderCrack', v.t, { gain: D.thunderCrack * (0.3 + 0.7 * near) });
-    E.sample(v, 'thunderRoll', v.t + 0.05 + v.dist / D.rollSpread, { gain: D.thunderRoll, rate: 0.85 + Math.random() * 0.3 });
-    if (near > 0.4) { E.duck(S.duck.huge, 0.3, 1.5); E.muffle(near * 0.8); }
+    E.sample(v, 'truckHorn', v.t, { gain: D.horn });
+    E.sample(v, 'truckHorn', v.t + 0.7, { gain: D.horn * 0.5, rate: 0.89 });
   }
 
   /** Engines of the convoy trucks still driving (nearest few). */
@@ -312,11 +295,12 @@ export function createWorldSounds({ E, S, space }) {
     for (const t of keep) {
       let h = trucks.get(t);
       if (!E.alive(h)) {
-        h = E.loop('truckEngine', { x: t.x, y: t.y, range: S.ranges.medium, prio: 2, level: D.truck, er: 0.6 }, { rate: 0.9 + Math.random() * 0.2 });
+        h = E.loop('truckEngine', { x: t.x, y: t.y, range: S.ranges.medium, prio: 2, level: D.truck, er: 0.6 });
         if (!h) continue;
         trucks.set(t, h);
       }
       h.v.x = t.x; h.v.y = t.y;
+      h.src.playbackRate.setTargetAtTime((0.94 + (t.n % 3) * 0.06) * lerp(...D.revs, Math.abs(t.v) / CONVOY.drive.speed), E.ac.currentTime, 0.4); // no two alike, and they labour as they pull away
     }
     for (const [t, h] of trucks) if (!keep.has(t)) { E.stopLoop(h, 0.8); trucks.delete(t); }
   }
@@ -325,17 +309,16 @@ export function createWorldSounds({ E, S, space }) {
     update,
     clear() {
       for (const h of trucks.values()) E.stopLoop(h, 0.3);
-      for (const h of warns.values()) E.stopLoop(h, 0.3);
       for (const v of alarms.values()) E.release(v);
-      trucks.clear(); warns.clear(); alarms.clear(); alarmed.clear();
+      trucks.clear(); alarms.clear(); alarmed.clear();
     },
     on: {
-      obstacleHit, collapse, tankWarn, chainBlast, lightning,
+      obstacleHit, collapse, tankWarn, chainBlast,
       cache(ev) {
         const v = E.voice({ prio: 5, len: 1.2 });
         if (v) E.sample(v, CACHES[ev.kind] || 'cacheSalvage', v.t, { gain: D.cache });
       },
-      zoneEnter(ev) { space.setZone(ev.kind, ev.name); },
+      zoneEnter(ev) { space.setZone(ev.kind); },
       structureHit(ev) {
         if (ev.kind === 'gate') return; // gates.js
         const v = at(ev.x, ev.y, 'medium', 2, 0.8);
@@ -349,6 +332,8 @@ export function createWorldSounds({ E, S, space }) {
         const v = at(ev.x, ev.y, 'large', 5, 3);
         if (v) E.tone(v, v.t, 2.2, { freq: 120, type: 'sawtooth', peak: 0.08, slide: 0.25 }); // power dying
       },
+      /** The first of them sounds its horn as they pull away: from the start, and from a block that has fallen; and one that finds itself on marked ground. */
+      truck: horn, convoyGo: horn, convoyFlees: horn,
       truckLost(ev) {
         const v = at(ev.x, ev.y, 'large', 4, 3);
         if (!v) return;

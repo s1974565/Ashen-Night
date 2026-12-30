@@ -2,6 +2,7 @@
 import { FX } from '../../../config/index.js';
 import { clamp, TAU } from '../../../core/math.js';
 import { rgb, rand, pick, emits } from '../util.js';
+import { ventAngle } from '../../ventangle.js';
 import { MARK } from '../marks.js';
 import { createPool } from './pool.js';
 
@@ -23,7 +24,7 @@ export function createTankWarnings(fx, index) {
       const o = index.get(ev.id);
       w = Object.assign(warns.take(), {
         id: ev.id, x: ev.x, y: ev.y, kind: ev.kind || o?.kind || '', total: t, phase: 0,
-        r: o ? o.r || Math.min(o.hw, o.hh) || 20 : 20, h: o?.height || 50, a: ((ev.id ?? 0) * 2.399) % TAU,
+        r: o ? o.r || Math.min(o.hw, o.hh) || 20 : 20, h: o?.height || 50, a: ventAngle(ev.id),
         R: ev.radius || TW.radius[ev.kind || o?.kind] || TW.radius.default,
       });
     }

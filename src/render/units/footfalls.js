@@ -1,11 +1,12 @@
 // What the ground feels of the giants, read off the very poses that are drawn, so that dust, shake and picture agree:
 //   footfall {x, y, r, enemy}   a foot of radius r came down          giantDown {x, y, r, enemy}   a wreck hit the ground
+//   crumble {x, y, r, height, time}   a wreck begins to fall to ash, for so many s
 import { ENEMIES, VISUALS } from '../../config/index.js';
 import { TAU } from '../../core/math.js';
 
 const PI = Math.PI;
 
-/** Returns {events: this frame's, begin(), watch(unit, its track), fell(corpse)}; the renderer hands the events on. */
+/** Returns {events: this frame's, begin(), watch(unit, its track), fell(corpse), crumbles(corpse)}; the renderer hands the events on. */
 export function createFootfalls() {
   const events = [];
   return {
@@ -28,5 +29,6 @@ export function createFootfalls() {
       }
     },
     fell({ pose, key }) { events.push({ type: 'giantDown', x: pose.x, y: pose.z, r: ENEMIES[key].radius, enemy: key }); },
+    crumbles({ pose, key, height, goes }) { events.push({ type: 'crumble', x: pose.x, y: pose.z, r: ENEMIES[key].radius, height, time: goes }); },
   };
 }

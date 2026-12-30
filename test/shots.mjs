@@ -1,10 +1,10 @@
 // Pictures of the built game being played, its frame times and draw calls.
-// usage: node test/shots.mjs <night 1..7 | defence | biome[:weather[:time[:size]]]>[&seed=N] [action ...] → out/shots/<place>-<action>.png
+// usage: node test/shots.mjs <night 1..7 | biome[:weather[:time[:size]]]>[&seed=N] [action ...] → out/shots/<place>-<action>.png
 // actions, in order: still (default) | fight: a horde arrives, every strike is called | fire:<pitch>: a burst aimed up or down
 //   (radians, e.g. fire:-0.7) | collapse: the nearest big building comes down
 // env: HORDE = machines that arrive for `fight` (default 120), and those of page.mjs.
 import fs from 'node:fs';
-import { openGame, drop, launchButton } from './page.mjs';
+import { openGame, drop, launch } from './page.mjs';
 import { finish } from './lib/browser.mjs';
 
 const OUT = 'out/shots', HORDE = +(process.env.HORDE || 120);
@@ -13,9 +13,9 @@ const [place = '2', ...actions] = process.argv.slice(2);
 const night = !Number.isNaN(parseInt(place, 10));
 
 fs.mkdirSync(OUT, { recursive: true });
-const query = place.startsWith('defence') ? place : `${night ? 'night' : 'skirmish'}=${place}`;
+const query = `${night ? 'night' : 'skirmish'}=${place}`;
 const { browser, page, errors } = await openGame({ query });
-if (night) await launchButton(page).click();
+if (night) await launch(page);
 await drop(page);
 
 async function shoot(name) {

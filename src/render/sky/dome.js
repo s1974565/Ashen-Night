@@ -1,12 +1,12 @@
-// The sky dome: gradient, sun or moon, clouds, aurora, smoke over the distant fires and lightning glow.
-import { RENDER } from '../../config/index.js';
-import { clamp } from '../../core/math.js';
+// The sky dome: gradient, sun or moon, clouds, aurora, smoke over the distant fires and the glow of a flash.
+import { ASHPALL, RENDER } from '../../config/index.js';
+import { clamp, lerp } from '../../core/math.js';
 import { colorDial, dial } from '../dawn.js';
 import { unit3 } from '../look.js';
 import { HAZE, f4, hazeGLSL } from './haze.js';
 import { SKY_NOISE } from './noise.js';
 
-const A = RENDER.atmosphere, S = RENDER.sky;
+const A = RENDER.atmosphere, S = RENDER.sky, UNDER = ASHPALL.under;
 
 /** GLSL `float ashPlumes(vec2 h2, float h, float time)`: leaning, turbulent smoke columns rising from each horizon fire. */
 function plumesGLSL() {
@@ -35,12 +35,13 @@ export function skyDome(THREE, fogColor) {
   const u = {
     ...HAZE, fogCol: fogColor, time: { value: 0 },
     zenith: c3(), mid: c3(), horizon: c3(), moonCol: c3(), halo: c3(), sunCol: c3(), cloudUnder: c3(), cloudLit: c3(), aur1: c3(), aur2: c3(),
-    flashCol: { value: new THREE.Color(RENDER.weather.lightning.color) },
+    flashCol: { value: new THREE.Color(RENDER.weather.flash.color) },
     moonDir: { value: new THREE.Vector3(0, 1, 0) }, moonU: { value: new THREE.Vector3(1, 0, 0) }, moonV: { value: new THREE.Vector3(0, 0, 1) },
     moonCos: { value: Math.cos(S.moonSize) }, moonSin: { value: Math.sin(S.moonSize) },
     sunDir: { value: new THREE.Vector4(0, -1, 0, 0) }, // xyz, w = angular radius (0 = no disc)
     aurora: { value: new THREE.Vector2(0, 0) }, // strength, phase seed
     cloud: { value: new THREE.Vector4(C.cover, C.soft, C.density, 0) }, // cover threshold, softness, density, flash response
+    veil: { value: 0 }, // how much haze lies straight over the eye (sky/ashpall.js), as the exponent that is squared: toward the horizon the way through it is longer
     flash: { value: new THREE.Vector4(0, 1, 0, 0) }, // xyz direction of the brightest flash, w strength
   };
   const mat = new THREE.ShaderMaterial({
@@ -51,7 +52,7 @@ export function skyDome(THREE, fogColor) {
       uniform vec3 zenith, mid, horizon, fogCol, moonCol, halo, sunCol, cloudUnder, cloudLit, aur1, aur2, flashCol, moonDir, moonU, moonV;
       uniform vec4 sunDir, cloud, flash;
       uniform vec2 aurora;
-      uniform float moonCos, moonSin, time;
+      uniform float moonCos, moonSin, time, veil;
       varying vec3 vDir;
       ${hazeGLSL()}
       ${SKY_NOISE}
@@ -94,7 +95,7 @@ export function skyDome(THREE, fogColor) {
           float limb = sqrt(max(1.0 - r * r, 0.0));
           c = mix(c, moonCol * (0.55 + 0.45 * limb) * (0.78 + 0.22 * craters), (1.0 - smoothstep(0.94, 1.0, r)) * step(0.0, h));
         }
-        // low clouds on a plane overhead, lit by the key light above, the haze glow below and lightning inside
+        // low clouds on a plane overhead, lit by the key light above, the haze glow below and a flash inside
         float occ = 0.0;
         float fl = flash.w * (0.35 + 0.65 * pow(max(dot(d, flash.xyz), 0.0), 3.0));
         if (h > 0.0) {
@@ -110,6 +111,14 @@ export function skyDome(THREE, fogColor) {
           occ = cov;
         }
         c += flashCol * fl * 0.08;
+        // under the ash: no sky at all but its uneven gray, a little paler where the moon must be
+        if (veil > 0.0) {
+          float over = veil / max(h, 0.03), hidden = 1.0 - exp(-over * over);
+          float smear = h > 0.0 ? skyFbm(d.xz / max(h, 0.12) * ${UNDER.scale.toFixed(3)} + vec2(time * ${UNDER.drift.toFixed(4)}, 2.0)) : 0.5;
+          vec3 lid = (hz - hzSunCol.rgb * pow(max(dot(d, hzSun.xyz), 0.0), max(hzSun.w, 1.0)) * ${(1 - UNDER.scatter).toFixed(3)} * smoothstep(0.1, 0.45, h)) * ${UNDER.tone.toFixed(3)} * mix(1.0, 0.55 + 0.9 * smear, ${UNDER.smear.toFixed(3)} * smoothstep(0.02, 0.4, h)) + halo * pow(m, 6.0) * ${UNDER.moon.toFixed(3)} + flashCol * fl * 0.2;
+          c = mix(c, lid, hidden);
+          occ = max(occ, hidden);
+        }
         gl_FragColor = vec4(c, occ);
         #include <colorspace_fragment>
       }`,
@@ -149,8 +158,9 @@ export function skyDome(THREE, fogColor) {
       u.aur1.value.set(frost ? S.aurora.frost : S.aurora.color);
       u.aur2.value.set(frost ? S.aurora.frost2 : S.aurora.color2);
       u.aurora.value.set(Math.min(S.aurora.max, look.aurora), rnd(3) * 40);
-      u.cloud.value.set(clamp(C.cover - look.cloud * 0.55, 0.05, 0.9), C.soft * (1 + look.cloudy * 0.6), clamp(C.density + look.cloudy * 0.25, 0, 1), 0);
+      u.cloud.value.set(clamp(C.cover - look.cloud * 0.55, 0.05, 0.9), C.soft * (1 + look.cloudy * 0.6), look.heaps ? clamp(C.density + look.cloudy * 0.25, 0, 1) * lerp(S.overcast.thin, 1, look.cloudy) : 0, 0);
     },
+    veil(k) { u.veil.value = k; },
     update(time, flash) {
       u.time.value = time;
       u.flash.value.set(flash.dir.x, flash.dir.y, flash.dir.z, flash.sky);

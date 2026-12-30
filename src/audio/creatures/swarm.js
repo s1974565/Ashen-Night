@@ -1,6 +1,6 @@
 // The crowd as one texture: a bed of feet and one of wings that thicken with how many are near, and now and then the call of one of them.
 import { clamp } from '../../core/math.js';
-import { between, rightward } from '../playback.js';
+import { between, rightward, nearGround } from '../playback.js';
 
 /** Ambient call per type: [sample, gain, rate range]. */
 const CALLS = {
@@ -34,7 +34,7 @@ function createBed({ E, S }, name, loud) {
     },
     tend() {
       const n = Math.sqrt(weight), per = weight || 1;
-      follow(loud * n / (1 + n * C.skitterSoft), x / per, y / per, far / per);
+      follow(loud * n / (1 + n * C.skitterSoft) * nearGround(E, S), x / per, y / per, far / per);
       weight = x = y = far = 0;
     },
     clear() { E.stopLoop(h, C.clearFade); h = null; },

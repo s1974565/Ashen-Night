@@ -1,10 +1,12 @@
 // The place: looping beds (wind, howl, rain, rain on roofs and metal, rain on the canopy, city hum, industrial drone,
-// crickets, frogs, ash crackle, forest, water) mixed from biome, weather, time of day, zone and what is near the
+// crickets, ash crackle, forest, water) mixed from biome, weather, time of day, zone and what is near the
 // listener, cross-faded as they move; plus spot sounds at a distance (sirens, crows, owls, a bell, far battles,
-// steam, creaks, distant thunder) so the world goes on beyond the arena.
-import { addBurst, addGrains, addDrop, addModes, pinkGen, brownGen, Biquad, wander, scatter, onePole } from './dsp.js';
-import { clamp, TAU } from '../core/math.js';
-import { between } from './playback.js';
+// steam, iron that settles) so the world goes on beyond the arena. All but the weather, the water and the trees is heard only while
+// it is still (still.js).
+import { addBurst, addGrains, addDrop, addModes, addThump, pinkGen, brownGen, Biquad, wander, scatter, onePole } from './dsp.js';
+import { OPENING } from '../config/opening.js';
+import { clamp, lerp, smoothstep, TAU } from '../core/math.js';
+import { between, heightOf, nearGround } from './playback.js';
 import { LOW } from './synth.js';
 
 const stereo = (seconds, fn, extra = {}) => ({
@@ -77,8 +79,8 @@ export const AMBIENCE_SAMPLES = {
     scatter(rnd, 10, 0, 8, 1, (t) => addModes(d, sr, t, [[rnd.range(300, 900), 0.2, 0.06], [rnd.range(1200, 2200), 0.1, 0.03]])); // far clanks
   }, LOW),
   crickets: stereo(6, (d, sr, rnd) => {
-    for (let c = 0; c < 9; c++) {
-      const f = rnd.range(3800, 5200), period = rnd.range(0.45, 1.1), pulses = 3 + Math.floor(rnd.next01() * 3);
+    for (let c = 0; c < 6; c++) {
+      const f = rnd.range(3800, 5200), period = rnd.range(0.7, 1.6), pulses = 3 + Math.floor(rnd.next01() * 3);
       const rate = rnd.range(20, 30), amp = rnd.range(0.05, 0.3);
       for (let t0 = rnd.range(0, period); t0 < 6; t0 += period * rnd.range(0.93, 1.07)) {
         for (let k = 0; k < pulses; k++) {
@@ -87,20 +89,7 @@ export const AMBIENCE_SAMPLES = {
         }
       }
     }
-  }),
-  frogs: stereo(9, (d, sr, rnd) => {
-    for (let fr = 0; fr < 5; fr++) {
-      const bp = new Biquad(sr).set('bp', rnd.range(350, 900), 3), pr = rnd.range(30, 55), amp = rnd.range(0.3, 1);
-      for (let t0 = rnd.range(0, 1.5); t0 < 8.6; t0 += rnd.range(0.8, 2.2)) {
-        const dur = rnd.range(0.12, 0.3), i0 = Math.floor(t0 * sr), n = Math.floor(dur * sr);
-        let ph = 0;
-        for (let i = 0; i < n && i0 + i < d.length; i++) {
-          ph = (ph + pr * (1 + 0.2 * i / n) / sr) % 1;
-          d[i0 + i] += bp.run(Math.exp(-ph * 12)) * Math.sin(Math.PI * i / n) * amp;
-        }
-      }
-    }
-  }, LOW),
+  }, { peak: 0.55 }),
   ashCrackle: stereo(6, (d, sr, rnd) => {
     const lp = new Biquad(sr).set('lp', 400, 0.6), brown = brownGen(rnd), w = wander(rnd, sr, 0.5);
     for (let i = 0; i < d.length; i++) d[i] = lp.run(brown()) * 0.25 * w();
@@ -116,15 +105,20 @@ export const AMBIENCE_SAMPLES = {
       d[i] = lp.run(hp.run(rnd())) * (0.15 + 0.9 * g) * (0.6 + 0.8 * Math.abs(flick(rnd())));
     }
   }, LOW),
-  waterBed: stereo(6, (d, sr, rnd) => {
-    const lp = new Biquad(sr).set('lp', 700, 0.6), pink = pinkGen(rnd);
-    for (let i = 0; i < d.length; i++) d[i] = lp.run(pink()) * 0.5;
-    scatter(rnd, 1400, 0, 6, 1, (t) => {
-      const f = rnd.range(300, 1500), n = Math.floor(rnd.range(0.006, 0.02) * sr), i0 = Math.floor(t * sr), g = rnd.range(0.02, 0.2);
-      let ph = 0;
-      for (let i = 0; i < n && i0 + i < d.length; i++) { ph += TAU * f * (1 + 1.5 * i / n) / sr; d[i0 + i] += Math.sin(ph) * Math.sin(Math.PI * i / n) * g; }
-    });
-  }, LOW),
+  // water that runs: a broad soft rush, no single drop in it (they pop)
+  waterBed: stereo(9, (d, sr, rnd) => {
+    const pink = pinkGen(rnd), low = new Biquad(sr).set('lp', 900, 0.5), high = new Biquad(sr).set('hp', 160, 0.5), wash = wander(rnd, sr, 0.5);
+    for (let i = 0; i < d.length; i++) d[i] = low.run(high.run(pink())) * (0.8 + 0.4 * wash());
+  }, { ...LOW, peak: 0.4 }),
+  // iron that cools, or takes a load: a dull knock or two inside it. Nothing that sticks and slips, which has a throat
+  ironSettle: { ...LOW, seconds: 0.8, variants: 5, make([d], sr, rnd) {
+    const k = rnd.range(0.88, 1.12), knocks = [[0, 1], [rnd.range(0.12, 0.3), rnd.range(0.2, 0.5)]];
+    for (const [at, g] of knocks) {
+      addThump(d, sr, at, { f: 120 * k, f2: 64, glide: 0.02, attack: 0.002, decay: 0.09, gain: g });
+      addModes(d, sr, at, [[164 * k, 0.07, 0.3 * g], [271 * k, 0.045, 0.2 * g], [447 * k, 0.025, 0.1 * g]]);
+      addBurst(d, sr, at, { type: 'bp', f: 480 * k, q: 0.6, attack: 0.001, decay: 0.02, gain: 0.8 * g, gen: rnd });
+    }
+  } },
   crowCaw: { seconds: 1.4, variants: 4, make([d], sr, rnd) {
     const caws = 1 + Math.floor(rnd.next01() * 3);
     for (let k = 0; k < caws; k++) {
@@ -167,16 +161,16 @@ export const AMBIENCE_SAMPLES = {
 };
 
 /**
- * @param {{E: object, S: object, space: object}} ctx
+ * @param {{E: object, S: object, space: object, still: object}} ctx
  */
-export function createAmbience({ E, S, space }) {
+export function createAmbience({ E, S, space, still }) {
   const A = S.ambience;
   const beds = new Map(); // bed key -> {h, quietAt}
   const level = {};
   let nextAt = 0, cockpit = true, active = false;
 
   /** Bed levels for the listener's current place. */
-  function targets(st) {
+  function targets(st, after) {
     for (const k in A.beds) level[k] = 0;
     const add = (tbl, mul = 1) => { if (tbl) for (const k in tbl) level[k] = (level[k] || 0) + tbl[k] * mul; };
     add(A.biome[st.biome] || A.biome.ashplain);
@@ -187,47 +181,52 @@ export function createAmbience({ E, S, space }) {
       for (const k in wx.mul) level[k] *= wx.mul[k];
     }
     for (const k in A.time[st.time] || {}) level[k] *= A.time[st.time][k];
+    if (after) add(A.after);
     const wet = st.weather === 'rain' || st.weather === 'storm';
     if (wet) level.rainMetal = (level.rain || 0) * clamp(st.roofs * A.roofGain + A.rainMetalBase, 0, 1);
     level.canopy = wet && cockpit ? (level.rain || 0) * A.canopy : 0;
     level.water = Math.max(level.water || 0, st.water * A.waterNear);
-    if (st.time !== 'dusk' && !['snow'].includes(st.weather) && st.biome !== 'frost') level.frogs = (level.frogs || 0) + st.water * A.frogsNearWater;
     level.forest = (level.forest || 0) + st.trees * A.treesGain;
     level.city = (level.city || 0) + (['metro', 'township'].includes(st.biome) ? st.density * A.densityHum : 0);
+    const up = heightOf(E), { high, wet: drops, rests } = A.above, { low, half } = OPENING.clouds;
+    const down = nearGround(E, S), under = 1 - smoothstep(low.at - half, low.at, up), foot = 1 - smoothstep(...rests, up);
+    for (const k in level) level[k] *= drops.includes(k) ? lerp(high[k] ?? 0, 1, foot) * under : lerp(high[k] ?? 0, 1, down);
     const windK = A.windFloor + clamp(st.wind / A.windRef, 0, 1) * (1 - A.windFloor);
     level.wind *= windK * (cockpit ? 1 : A.exposed);
     level.howl *= windK;
     return level;
   }
 
-  function apply(st, dt) {
-    const now = E.ac.currentTime;
-    targets(st);
+  function apply(st, dt, after) {
+    const now = E.ac.currentTime, quiet = still.share();
+    targets(st, after);
     for (const k in A.beds) {
-      const g = level[k] * A.gain;
+      const idle = A.idle.includes(k), g = level[k] * A.gain * (idle ? quiet : 1);
       let b = beds.get(k);
       if (g > A.minGain && !b) {
         const h = E.bed(A.beds[k], { gain: 0 });
         if (h) { b = { h, quiet: 0 }; beds.set(k, b); }
       }
       if (!b) continue;
-      b.h.g.gain.setTargetAtTime(g, now, A.fade);
+      b.h.g.gain.setTargetAtTime(g, now, idle && quiet < 1 ? A.every : A.fade);
       b.quiet = g > A.minGain ? 0 : b.quiet + dt;
       if (b.quiet > A.dropAfter) { b.h.stop(1); beds.delete(k); }
     }
   }
 
-  function spots(st, dt) {
+  function spots(st, dt, after, won) {
+    const quiet = still.share();
+    if (!quiet) return;
     for (const name in A.spots) {
       const sp = A.spots[name];
+      if ((sp.after && !after) || (sp.after === false && won)) continue;
       if (sp.biomes && !sp.biomes.includes(st.biome) && !(sp.zones && sp.zones.includes(st.zoneKind))) continue;
       if (sp.times && !sp.times.includes(st.time)) continue;
-      if (sp.weathers && !sp.weathers.includes(st.weather)) continue;
       if (sp.notWeathers && sp.notWeathers.includes(st.weather)) continue;
       if (Math.random() > (sp.perMin / 60) * dt) continue;
       const a = Math.random() * TAU, dist = between(sp.dist);
       const v = E.voice({ x: E.L.x + Math.cos(a) * dist, y: E.L.y + Math.sin(a) * dist, range: S.ranges.sky, prio: 0.3, bus: 'amb',
-        len: sp.dur || 4, wet: sp.wet ?? 1.4, er: 0.2, occlusion: false });
+        len: sp.dur || 4, wet: sp.wet ?? 1.4, er: 0.2, occlusion: false, level: quiet });
       if (!v) continue;
       const { gain, dur, fadeIn, rate = [0.9, 1.1] } = sp;
       for (const s of [].concat(sp.sample)) {
@@ -237,16 +236,16 @@ export function createAmbience({ E, S, space }) {
   }
 
   return {
-    /** Per-frame: re-mix beds a few times a second, roll the dice for spot sounds. inMech: the cockpit shell is around us. */
-    update(dt, inMech) {
+    /** Per-frame: re-mix beds a few times a second, roll the dice for spot sounds. inMech: the cockpit shell is around us; won: nothing can lose the night any more; after: and all is quiet. */
+    update(dt, inMech, after = false, won = after) {
       active = true;
       cockpit = inMech;
       const st = space.state;
       if (E.ac.currentTime >= nextAt) {
         nextAt = E.ac.currentTime + A.every;
-        apply(st, A.every);
+        apply(st, A.every, after);
       }
-      spots(st, dt);
+      if (nearGround(E, S)) spots(st, dt, after, won);
     },
     /** Fade every bed out (mission end, menus). */
     clear(fade = 2) {

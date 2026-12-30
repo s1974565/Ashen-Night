@@ -1,8 +1,6 @@
 // Layout of the height grid and of the ground chunks laid over it.
 import { RENDER } from '../../config/index.js';
-
-/** World bounds {x0, y0, x1, y1} of a {x0, y0, cell, cols, rows} grid. */
-export const gridBounds = (g) => ({ x0: g.x0, y0: g.y0, x1: g.x0 + (g.cols - 1) * g.cell, y1: g.y0 + (g.rows - 1) * g.cell });
+import { gridBounds } from '../../core/valley.js';
 
 /** Ground chunks over a height grid: nx × ny of them, each w × h units from (x0, y0). */
 export function chunkLayout(grid) {

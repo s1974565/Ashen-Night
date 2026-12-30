@@ -7,22 +7,30 @@
 // env describes the current map's look and is live every frame: see scenelook.js.
 import * as THREE from 'three';
 import { RENDER, LOADING } from '../config/index.js';
+import { blackout } from '../core/capital.js';
+import { fleetComes } from '../core/fleet.js';
 import { heightAt } from '../sim/terrain.js';
 import { part } from '../core/tasks.js';
 import { createGpu, createGpuTimer, gpuName } from './gpu.js';
-import { createMaterials } from './materials.js';
+import { createMaterials, disposeTree } from './materials.js';
 import { createTextureLibrary } from './textures.js';
 import { buildTerrain } from './terrain3d.js';
+import { createHush } from './sky/hush.js';
 import { createSky, installAtmosphere } from './sky.js';
+import { createCloudDeck } from './sky/clouddeck.js';
+import { createArk } from './sky/ark.js';
+import { createFleetShips } from './sky/fleet.js';
 import { createWeather } from './weather.js';
 import { resolveLook } from './look.js';
 import { createEnv, createSceneLook } from './scenelook.js';
 import { createLights } from './lights.js';
 import { createCameraRig } from './camera.js';
+import { buildTide } from './tide.js';
 import { createPost } from './post.js';
 import { createProjection } from './projection.js';
 import { createDynamicResolution } from './resolution.js';
 import { buildProps } from './props/index.js';
+import { buildRoof } from './roof.js';
 import { buildUnits } from './units.js';
 import { buildEffects } from './effects/index.js';
 import { warmUp, holdMaterials } from './warmup.js';
@@ -75,6 +83,14 @@ export function createRenderer(canvas, opts = {}) {
   const lights = (env.lights = createLights(scene, camera));
   const sky = createSky(ctx);
   for (const g of sky.groups) scene.add(g);
+  const deck = createCloudDeck(ctx);
+  scene.add(deck.group);
+  const fleet = createFleetShips(ctx);
+  scene.add(fleet.group);
+  let heldArk = null;
+  const ark = createArk(ctx);
+  scene.add(ark.group);
+  const hush = createHush(ctx);
   const weather = createWeather(ctx);
   scene.add(weather.group);
   env.flash = weather.flash;
@@ -113,7 +129,7 @@ export function createRenderer(canvas, opts = {}) {
     lights.applyQuality(Q);
     sky.setQuality(Q);
     screenRatio = 0;
-    camera.far = Q.far;
+    camera.far = env.far = Q.far;
     post?.dispose();
     post = createPost(renderer, scene, camera, Q);
     postLinked = false;
@@ -157,6 +173,9 @@ export function createRenderer(canvas, opts = {}) {
     scene.environment = envMap.texture;
     weather.setLook(look, map, ctx.heightAt);
     sceneLook.measureDawn(look);
+    yield* deck.build(world, look, ctx.heightAt);
+    yield* fleet.build(world, look);
+    if (fleetComes(world)) ark.build();
   }
 
   /** Steps that do not depend on a map: textures and post-processing programs. Run once per quality, best while a menu is open. */
@@ -168,7 +187,7 @@ export function createRenderer(canvas, opts = {}) {
   }
 
   /**
-   * Replace the scene by a world's, as loading stages in the order of LOADING.phases: [[phase id, step generator]]. Needs
+   * Replace the scene by a world's, as loading stages in this order: [[phase id, step generator]]. Needs
    * prepare(). After the last one the first frame is drawn and every program and buffer a fight can need is on the GPU.
    */
   function buildScene(w) {
@@ -186,10 +205,15 @@ export function createRenderer(canvas, opts = {}) {
       ['props', function* props() {
         content.props = yield* buildProps(ctx, w);
         scene.add(content.props.group);
+        content.terrain.lit(content.props.lamps);
+        const roof = yield* buildRoof(ctx, w);
+        if (roof) scene.add((content.roof = roof).group);
       }],
       ['units', function* units() {
         content.units = yield* part(buildUnits(ctx), 0, progress.units);
-        content.effects = yield* part(buildEffects({ ...ctx, muzzleAt: content.units.muzzleAt }), progress.units, 1);
+        const tide = yield* buildTide(ctx, w);
+        if (tide) scene.add((content.tide = tide).group);
+        content.effects = yield* part(buildEffects({ ...ctx, muzzleAt: content.units.muzzleAt, fleet: fleetComes(w) }), progress.units, 1);
       }],
       ['shaders', function* shaders() {
         rig.reset(w);
@@ -204,18 +228,35 @@ export function createRenderer(canvas, opts = {}) {
     ].map(([id, steps]) => [id, steps()]);
   }
 
+  /** A great blast lights the land and the clouds as a far flash does, where it is the brighter of the two; softer for whoever wants less flashing. */
+  function outshine(flash, glare, calm) {
+    const k = calm ? RENDER.glareCalm : 1;
+    if (!glare || glare.light * k < flash.light) return;
+    Object.assign(flash, { light: glare.light * k, sky: Math.max(flash.sky, glare.sky * k) });
+    flash.at.set(glare.x, glare.y, glare.z);
+    flash.dir.copy(flash.at).sub(camera.position).normalize();
+  }
+
   /** Move everything to the world's current state, without drawing. */
   function update(w, view, dt) {
     time += dt;
     rig.update(w, view, dt);
     sceneLook.dawn(w.dawn);
-    lights.update(w, rig, ctx, weather.flash);
-    weather.update(camera, time, dt, lights.beam);
+    lights.update(w, rig, ctx, weather.flash, env.ark);
+    weather.update(w, camera, time, dt, lights.beam);
+    outshine(weather.flash, content.effects.glare(), view.reduceShake);
     sceneLook.update(time);
     ctx.env.ship.now = w.ship;
-    sky.update(camera, time, scene.fog, weather.flash);
+    sky.update(camera, time, scene.fog, weather.flash, blackout(w));
+    deck.update(w, camera, time, scene.fog, weather.flash, ctx.heightAt);
+    fleet.update(w, camera, time, weather.flash);
+    ark.place(world, heldArk);
+    ark.update(camera, time, weather.flash);
+    hush.update(w);
     content.terrain.update(time, camera.position);
     content.props.update(w, dt, time);
+    content.tide?.update(w);
+    content.roof?.update(w, dt, time);
     content.units.sync(w, dt, time, view);
     for (const ev of content.units.felt) {
       rig.handleEvent(ev, w);
@@ -242,11 +283,16 @@ export function createRenderer(canvas, opts = {}) {
     content?.units?.handleEvent(ev);
     content?.effects?.handleEvent(ev);
     content?.props?.handleEvent(ev);
+    content?.roof?.handleEvent(ev);
   }
 
   function dispose() {
     disposeContent();
     sky.dispose();
+    deck.dispose();
+    disposeTree(fleet.group);
+    disposeTree(ark.group);
+    hush.dispose();
     weather.dispose();
     envMap?.dispose();
     post.dispose();
@@ -269,5 +315,9 @@ export function createRenderer(canvas, opts = {}) {
     intact: (quality = ctx.quality.name) => whole && ctx.quality.name === quality,
     /** Dev only: force a camera pose {pos: [X, Y, Z], look: [X, Y, Z]} (three.js space), or null to return to the rig. */
     debugCamera: (pose) => rig.override(pose),
+    /** Dev only: the ships of the fleet as they are drawn (env.fleet). */
+    debugFleet: () => env.fleet,
+    /** Dev only: the ark held as env.ark would have it (sky/ark.js), or null to let it follow the battle. */
+    debugArk: (held) => { heldArk = held; },
   };
 }

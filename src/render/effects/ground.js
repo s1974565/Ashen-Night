@@ -60,25 +60,25 @@ export function createGround(fx) {
     }
   }
 
-  /** The thrusters of a mech that boosts itself up in the air, `height` above the ground. */
-  function thrust({ x, y: z, height }) {
-    const g = ground(x, z), y = g + height, a = fx.world?.player.aim ?? 0, [smoke, size, life] = BO.smoke;
+  /** The thrusters of a mech or a pilot who leaps by them, `height` above the ground. */
+  function thrust({ x, y: z, height, mode }) {
+    const g = ground(x, z), y = g + height, a = fx.world?.player.aim ?? 0, [smoke, size, life] = BO.smoke, k = BO.power[mode], wide = Math.sqrt(k);
     for (let side = -1; side <= 1; side += 2) {
       const px = x - Math.sin(a) * BO.side * side, pz = z + Math.cos(a) * BO.side * side;
-      for (let i = 0; i < BO.flames; i++) {
-        fireball(px, y, pz, rand(-18, 18), -pick(BO.speed), rand(-18, 18), C.thrust, 1, BO.size[0], BO.size[1], pick(BO.life), 0, 3, i * 0.02, g);
+      for (let i = 0; i < BO.flames * k; i++) {
+        fireball(px, y, pz, rand(-18, 18), -pick(BO.speed), rand(-18, 18), C.thrust, 1, BO.size[0] * wide, BO.size[1] * wide, pick(BO.life), 0, 3, i * 0.02, g);
       }
-      for (let i = count(BO.sparks * em, 2); i > 0; i--) {
+      for (let i = count(BO.sparks * k * em, 2); i > 0; i--) {
         spark(px, y, pz, rand(-60, 60), -pick(BO.speed), rand(-60, 60), C.thrust, 1.5, pick(BO.sparkLife), 0.7, 0.2, 200, 1, 0.04, g + 0.5);
       }
-      for (let i = 0; i < smoke; i++) {
-        droplet(px, y - 6, pz, rand(-24, 24), rand(-90, -30), rand(-24, 24), stepStyle('ash').c, size * 0.3, size, life * rand(0.7, 1.3), 4, 2, 0.03, g,
+      for (let i = 0; i < smoke * k; i++) {
+        droplet(px, y - 6, pz, rand(-24, 24), rand(-90, -30), rand(-24, 24), stepStyle('ash').c, size * 0.3 * wide, size * wide, life * rand(0.7, 1.3), 4, 2, 0.03, g,
           0, null, GL.dustAlpha);
       }
     }
-    fx.lights.pulse(x, y, z, BO.color, BO.light, BO.lightReach, 0.2);
+    fx.lights.pulse(x, y, z, BO.color, BO.light * k, BO.lightReach * wide, 0.2);
     const near = 1 - height / BO.reach;
-    if (near > 0) dustRing(x, z, g, BO.dust[0], count(BO.dust[1] * near * em, 1), stepStyle(fx.surface(x, z)));
+    if (near > 0) dustRing(x, z, g, BO.dust[0] * wide, count(BO.dust[1] * k * near * em, 1), stepStyle(fx.surface(x, z)));
   }
 
   /** How a surface answers a bullet: FX.groundHit style with its dust, spray and clod colours. */
@@ -142,7 +142,8 @@ export function createGround(fx) {
         C.water, R * B.size[0], R * B.size[1], pick(B.life), 0, 0.9, rand(0, 0.08), y, 0, 600);
     }
     fx.sparkBurst(x, y + 6, z, count(B.spray * em, 6), R * 4, C.drop, 1.1, 0.7, 800, 0.03, y, 0.6);
-    for (let i = 0; i < B.ripples; i++) ripple(x, y + 0.4, z, R * 0.2, R * (1.5 + i * 0.6), 2.2 + i * 0.4, C.water, 0.7, 0.12, i * 0.2);
+    const { n, reach, life, alpha, band } = B.ripples;
+    for (let i = 0; i < n; i++) ripple(x, y + 0.4, z, R * 0.2, R * (reach[0] + i * reach[1]), life + i * 0.4, C.water, alpha, band, i * 0.2);
   }
 
   /** Rings behind anything wading (and a slow ring while it stands), foam when it pushes through fast. */

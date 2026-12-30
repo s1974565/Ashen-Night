@@ -2,7 +2,7 @@
 // projected into the view (the effects draw only a flare and downwash there).
 // Reads world.extract and world.canExtract (gameplay, sim/director.js).
 import { CONTROLS, OBJECTIVE_UI } from '../../config/index.js';
-import { clamp, dist } from '../../core/math.js';
+import { clamp, clipSegment, dist } from '../../core/math.js';
 import { clock } from '../../core/text.js';
 import { T } from '../../text/index.js';
 import { h, createDiff, keyLabel } from '../dom.js';
@@ -44,7 +44,7 @@ export function createExtractPanel() {
 /** The landing zone's boundary on the ground near the player, projected each frame into an SVG overlay. */
 export function createGroundRings(svg) {
   const NS = 'http://www.w3.org/2000/svg';
-  const pool = [], q0 = {};
+  const pool = [], even = {}, odd = {};
   let used = 0;
   /** A dashed line over a wider dark one: a shadow filter would be redrawn on the CPU each frame. */
   const ring = (i) => {
@@ -57,19 +57,26 @@ export function createGroundRings(svg) {
     }
     return pool[i];
   };
-  /** Draw the ring of each landing zone within OBJECTIVE_UI.ring.near; project(x, y, h, out) from the renderer. */
+  /**
+   * Draw the ring of each landing zone within OBJECTIVE_UI.ring.near; project(x, y, h, out) from the renderer. Only what lies on the screen is drawn: right beside the eye a point is
+   * millions of pixels off, and the browser would lay every dash on the way there.
+   */
   function update(w, targets, project) {
-    const { points, near } = OBJECTIVE_UI.ring, p = w.player;
+    const { points, near, margin } = OBJECTIVE_UI.ring, p = w.player;
     let n = 0;
     for (const o of targets) {
-      if (o.kind !== 'extract' || dist(p.x, p.y, o.x, o.y) > near + o.r) continue;
-      let d = '', pen = false;
+      if ((o.kind !== 'extract' && o.kind !== 'lift') || dist(p.x, p.y, o.x, o.y) > near + o.r) continue;
+      let d = '', from = null, end = '';
       for (let i = 0; i <= points; i++) {
-        const a = (i / points) * Math.PI * 2;
-        const q = project(o.x + Math.cos(a) * o.r, o.y + Math.sin(a) * o.r, 1, q0);
-        if (!(q.inFront ?? q.visible)) { pen = false; continue; } // off-screen points in front still draw (SVG clips)
-        d += `${pen ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
-        pen = true;
+        const a = (i / points) * Math.PI * 2, q = project(o.x + Math.cos(a) * o.r, o.y + Math.sin(a) * o.r, 1, i % 2 ? odd : even);
+        const line = from?.inFront && q.inFront && clipSegment(from, q, -margin, q.w + margin, -margin, q.h + margin);
+        if (line) {
+          const start = `${line[0].toFixed(1)} ${line[1].toFixed(1)}`;
+          if (start !== end) d += `M${start}`;
+          end = `${line[2].toFixed(1)} ${line[3].toFixed(1)}`;
+          d += `L${end}`;
+        }
+        from = q;
       }
       const { el, lines } = ring(n++);
       for (const line of lines) line.setAttribute('d', d);

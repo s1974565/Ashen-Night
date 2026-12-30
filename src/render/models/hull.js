@@ -1,6 +1,6 @@
 // The player's own mech below the eye, seen when looking down: the chest it sits in and the legs that carry it.
 import { VISUALS } from '../../config/index.js';
-import { box, collect, cyl, loft, plate, slab } from './kit.js';
+import { box, collect, cyl, loft, plate, slab } from '../../models/kit.js';
 import { ARM, friendly } from './paint.js';
 
 const PI = Math.PI;

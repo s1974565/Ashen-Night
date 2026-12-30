@@ -6,6 +6,7 @@
 //   x, y     the player's place; yaw, pitch, fov (degrees): the player's view; cam=X,Y,Z,X,Y,Z (three.js space): from, to
 //   then     afterwards, in order: a quality to switch to, a night to load, dispose
 import { createRenderer } from '../../src/render/renderer3d.js';
+import { updateStances } from '../../src/sim/enemies.js';
 import { createWorld, stepWorld, emptyInput } from '../../src/sim/world.js';
 import { RENDER } from '../../src/config/index.js';
 import { query, number, list, prepare, showWorld } from '../lib/scene.js';
@@ -52,6 +53,7 @@ function stepStill({ world, p, drift }) {
   p.walk += Math.hypot(p.vx, p.vy) * DT;
   for (const b of world.beacons) if (b.timer > 0.1) b.timer -= DT * 0.2;
   world.enemies = world.enemies.filter((e) => !e.dead);
+  updateStances(world, DT);
 }
 
 /** A sheet over the page that takes a small copy of every drawn frame, with its time: keep(time). */

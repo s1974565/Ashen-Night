@@ -202,10 +202,10 @@ export function createMech({ E, S, space }) {
     E.sample(v, ev.height > 0 ? P.perch : stepSample(ev), v.t, { gain: (pilot ? P.pilotStep : P.material) * k, rate: pilot ? P.pilotRate : 1 });
   }
 
-  /** Thrusters lift the mech once more in mid-air. */
-  function thrust() {
+  /** Thrusters lift the mech once more in mid-air, or the pilot. */
+  function thrust({ mode }) {
     const v = E.voice({ prio: 6, len: 1.4, er: 0.8 });
-    if (v) for (const [name, gain, rate] of P.boost) E.sample(v, name, v.t, { gain, rate });
+    if (v) for (const [name, gain, rate] of P.boost[mode]) E.sample(v, name, v.t, { gain, rate });
   }
 
   /** The dashing mech rams a machine. */
@@ -262,7 +262,7 @@ export function createMech({ E, S, space }) {
     clear() { E.stopLoop(servo, 0.2); E.stopLoop(hum, 0.4); servo = hum = null; mode = null; lastYaw = null; stage = 0; E.setCockpit(false); },
     on: {
       footstep, hurt, shove,
-      jump: (ev) => (ev.boost ? thrust() : leap(ev, P.jump, 1)),
+      jump: (ev) => (ev.boost ? thrust(ev) : leap(ev, P.jump, 1)),
       land: (ev) => leap(ev, P.land, ev.impact),
       dash(ev) {
         const v = E.voice({ prio: 6, len: 1, er: 0.8 });

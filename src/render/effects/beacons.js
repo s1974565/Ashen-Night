@@ -1,12 +1,13 @@
 // Strike beacons: the thrown head with its glowing arc and the marker where it will come down, the landing, the pillar of light while
-// its timer runs, and the reticle on the machine a railgun has picked. All in the colour of the strike; the head, the trail and the
-// pillar shine through fog and keep a least size on screen, so that a throw can be followed to the far end of its range.
+// its timer runs, and the reticle on the machine a railgun has picked. That of the fleet (FX.beacon.great) is far brighter, and burns on.
+// All in the colour of the strike; the head, the trail and the pillar shine through fog and keep a least size on screen, so that a throw can be followed to the far end of its range.
 import { ENEMIES, FX } from '../../config/index.js';
 import { TAU, clamp, lerp } from '../../core/math.js';
 import { rand, pick, count, emits } from './util.js';
 import { MARK } from './marks.js';
 
-const B = FX.beacon;
+const B = FX.beacon, G = B.great, GREAT = { ...B, head: { ...B.head, ...G.head }, trail: { ...B.trail, ...G.trail }, pillar: { ...B.pillar, ...G.pillar } };
+const looksOf = (def) => (def.kind === G.kind ? GREAT : B);
 const LIFT = FX.telegraph.lift;
 
 /** Beacon effects on the shared toolkit; ground(x, y): how high whatever stands there is met. */
@@ -27,8 +28,8 @@ export function createBeacons(fx, ground) {
   }
 
   /** The way it has flown, each piece glowing for `linger` s after the head went through. */
-  function drawTrail(b, c) {
-    const T = B.trail, flown = Math.min(1, b.t / b.flight);
+  function drawTrail(b, def, c) {
+    const T = looksOf(def).trail, flown = Math.min(1, b.t / b.flight);
     let old = 0;
     arc(b, 0, before);
     for (let i = 0; i < T.segments * flown; i++) {
@@ -46,7 +47,7 @@ export function createBeacons(fx, ground) {
 
   /** The spinning head: a glow around a white core and two arms that turn across the flight. */
   function drawHead(b, def, c) {
-    const H = B.head, S = B.sparks, { x, y, z } = arc(b, Math.min(1, b.t / b.flight), at);
+    const H = looksOf(def).head, S = B.sparks, { x, y, z } = arc(b, Math.min(1, b.t / b.flight), at);
     const r = seen(H.size, distance(x, y, z), H), g = ground(x, z);
     tracers.glow(x, y, z, r * (1 + H.beat[0] * Math.sin(b.t * H.beat[1])), c, H.gain);
     tracers.glow(x, y, z, r * H.core, C.white, H.gain);
@@ -73,7 +74,7 @@ export function createBeacons(fx, ground) {
 
   /** The pillar over a beacon that has landed, bursting out wide at first, and the ring that fills as its timer runs down. */
   function drawPillar(b, def, c) {
-    const P = B.pillar, g = ground(b.x, b.y), d = distance(b.x, g, b.y), prog = clamp(1 - b.timer / b.delay, 0, 1);
+    const P = looksOf(def).pillar, g = ground(b.x, b.y), d = distance(b.x, g, b.y), prog = clamp(1 - b.timer / b.delay, 0, 1);
     const beat = 0.8 + 0.2 * Math.sin(fx.now * (6 + prog * 16)), flare = 1 + P.flare[0] * clamp(1 - (b.delay - b.timer) / P.flare[1], 0, 1);
     const w = seen(P.width, d, P) * flare, r = markerRadius(d);
     tracers.add(b.x, g + P.height, b.y, b.x, g, b.y, w, c, P.gain * beat, 0);
@@ -81,7 +82,11 @@ export function createBeacons(fx, ground) {
     tracers.glow(b.x, g + 4, b.y, w * P.foot, c, P.footGain * beat);
     marks.add(MARK.RING, b.x, g + LIFT, b.y, 0, r, r, prog, c, 1.6, 0.25, 6 + prog * 16);
     marks.add(MARK.GLOW, b.x, g + LIFT, b.y, 0, r * 1.6, r * 1.6, 0, c, 0.5, 0, 6 + prog * 16);
+    if (P === GREAT.pillar) shine(b.x, g, b.y, def, 1);
   }
+
+  /** The light of the fleet's beacon on the ground around it, at `k` of its strength. */
+  const shine = (x, y, z, def, k) => lights.pulse(x, y + G.light.up, z, def.color, G.light.level * k, G.light.reach, 0.15, G);
 
   const facing = { x: 0, y: 0, z: 0, across: 0, along: 0 }; // a disc square to the view: its middle and the way to its right
   /** Point of that disc at angle a, `far` from its middle. */
@@ -116,7 +121,7 @@ export function createBeacons(fx, ground) {
   return {
     /** A beacon in the air or on the ground, without the area of its strike. */
     draw(b, def, c) {
-      if (b.flight) drawTrail(b, c); // a strike nobody threw has no way behind it
+      if (b.flight) drawTrail(b, def, c); // a strike nobody threw has no way behind it
       if (!b.landed) {
         drawHead(b, def, c);
         drawMarker(b, c);
@@ -125,10 +130,20 @@ export function createBeacons(fx, ground) {
       drawPillar(b, def, c);
       if (b.prey) drawReticle(b.prey, c, clamp(1 - b.timer / b.delay, 0, 1));
     },
+    /** The fleet's beacon goes on burning at (x, y) while its guns fire, t s after they began. */
+    burn({ x, y, t }, def, c) {
+      if (t >= G.burns) return;
+      const P = GREAT.pillar, g = ground(x, y), k = clamp((G.burns - t) / G.fades, 0, 1), w = seen(P.width, distance(x, g, y), P) * (0.4 + 0.6 * k);
+      tracers.add(x, g + P.height, y, x, g, y, w, c, P.gain * k, 0);
+      tracers.add(x, g + P.height * 0.6, y, x, g, y, w * P.core, C.white, P.coreGain * k, 0);
+      tracers.glow(x, g + 4, y, w * P.foot, c, P.footGain * k);
+      shine(x, g, y, def, k * (G.light.rest + (1 - G.light.rest) * Math.exp(-t / G.pillar.flare[1] / 3)));
+    },
     /** It has come down at (x, y): a flash, a shock ring and sparks. */
     land({ x, y }, def, c) {
       const L = B.landing, g = ground(x, y), d = distance(x, g, y);
       flash(x, g + L.lift, y, seen(L.flash, d, L), c, L.gain, L.flashLife, 1.6);
+      if (def.kind === G.kind) flash(x, g + L.lift, y, seen(G.blind.size, d, G.blind), C.white, G.blind.gain, G.blind.life, 1.2);
       transient('shock', x, y, g, Math.max(L.ring, markerRadius(d) * 2), L.life, c, L.ringGain);
       sparkBurst(x, g + 4, y, count(L.sparks * fx.em, 6), L.speed, c, 0.6, 1.1, 600, 0.05, g + 0.5, 0.5);
       lights.pulse(x, g + L.lift * 2, y, def.color, L.light, L.reach, L.life);

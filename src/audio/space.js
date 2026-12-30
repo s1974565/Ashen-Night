@@ -93,7 +93,7 @@ export function createSpace(engine, S) {
   const A = S.acoustics;
   let world = null, map = null, rev = -1, grid = null, byId = new Map(), nextAt = 0, occCache = new Map(), occAt = 0, pending = null;
   const state = {
-    env: 'open', openness: 1, density: 0, trees: 0, water: 0, roofs: 0, zone: null, zoneKind: null,
+    env: 'open', openness: 1, density: 0, trees: 0, water: 0, roofs: 0, zoneKind: null,
     biome: 'ashplain', weather: 'clear', intensity: 0, wind: 0, time: 'night', surface: 'ash',
   };
 
@@ -170,7 +170,6 @@ export function createSpace(engine, S) {
     state.trees = clamp(sum(grid.trees, x, y, A.radius) / A.forestTrees, 0, 1.5);
     state.roofs = clamp(sum(grid.mass, x, y, A.radius * 0.6) / (area * 0.36) / A.denseFrac, 0, 1);
     const z = zoneAt(x, y);
-    state.zone = z?.name || null;
     state.zoneKind = z?.kind || null;
     state.water = waterNear(x, y);
     state.surface = SURFACE[surfaceAt(map, x, y)] || 'ash';
@@ -217,6 +216,6 @@ export function createSpace(engine, S) {
       occCache.clear();
       classify();
     },
-    setZone(kind, name) { state.zoneKind = kind; state.zone = name; nextAt = 0; },
+    setZone(kind) { state.zoneKind = kind; nextAt = 0; },
   };
 }

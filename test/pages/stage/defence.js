@@ -1,24 +1,28 @@
-// The three-line defence: its gates whole, worn, waiting and falling, its turrets and the mast behind the last line.
+// The defence of the dam: its gates whole, worn, waiting and falling, its turrets and the tower behind the last line.
 import { ASSAULT, DEFENCE } from '../../../src/config/index.js';
+import { besideGate } from '../../../src/core/gate.js';
 import { query, number, list } from '../../lib/scene.js';
 import { SOUTH } from './director.js';
 
 const HORDE = ['mite', 'mite', 'mite', 'leaper', 'beetle', 'spitter', 'charger'];
 
 /** Machines pressing toward a gate, from right at it to `deep` in front of it. */
-function press({ enemy }, { x, y, half }, count, deep) {
+function press({ enemy }, gate, count, deep) {
   for (let i = 0; i < count; i++) {
     const far = 40 + Math.random() ** 1.5 * deep;
-    enemy(HORDE[i % HORDE.length], [x + (Math.random() * 2 - 1) * (half + far * 0.3), y - far], { facing: SOUTH });
+    enemy(HORDE[i % HORDE.length], besideGate(gate, (Math.random() * 2 - 1) * (gate.half + far * 0.3), -far), { facing: SOUTH });
   }
 }
 
+/** The point beside gate g, `high` up: [x, y up, z]. */
+const at = (g, u, v, high) => { const [x, y] = besideGate(g, u, v); return [x, high, y]; };
+
 /** Where the camera stands, seen from gate g. */
 const VIEWS = {
-  post: (S, g) => Object.assign(S.p, { x: g.x + number('side', 0), y: g.y + number('back', DEFENCE.rally) }),
-  eye: (S, g) => S.look([g.x + number('side', 0), 58, g.y + number('back', DEFENCE.rally)], [g.x, 58, g.y - 400]),
-  north: (S, g) => S.look([g.x + number('side', 120), number('high', 90), g.y - number('back', 420)], [g.x, 60, g.y]),
-  high: (S, g) => S.look([g.x + number('side', 380), number('high', 330), g.y + number('back', 520)], [g.x, 30, g.y - 60]),
+  post: (S, g) => { [S.p.x, S.p.y] = besideGate(g, number('side', 0), number('back', 330)); },
+  eye: (S, g) => S.look(at(g, number('side', 0), number('back', 330), 58), at(g, 0, -400, 58)),
+  north: (S, g) => S.look(at(g, number('side', 120), -number('back', 420), number('high', 90)), at(g, 0, 0, 60)),
+  high: (S, g) => S.look(at(g, number('side', 380), number('back', 520), number('high', 330)), at(g, 0, -60, 30)),
   core: (S) => S.look([DEFENCE.core.x + number('side', 160), number('high', 60), DEFENCE.core.y - number('back', 420)], [DEFENCE.core.x, number('aim', 110), DEFENCE.core.y]),
 };
 

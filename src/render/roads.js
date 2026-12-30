@@ -6,6 +6,7 @@ import { clamp, segDist } from '../core/math.js';
 import { Grow, finishGeometry, indexAttribute } from './geometry.js';
 import { GROUND_COMMON, armLayers } from './groundglsl.js';
 import { channels } from './look.js';
+import { ribbonLeft } from './terrain/farroads.js';
 
 const R = RENDER.roads;
 const LAYERS = ['asphalt', 'concreteFlat', 'dirt', 'gravel']; // library textures the road shader reads
@@ -13,10 +14,10 @@ const SKIP = new Set([SURFACE_ID.bridge, SURFACE_ID.water, SURFACE_ID.shallow]);
 const hex3 = (h) => `vec3(${channels(h).map((v) => ((v / 255) ** 2.2).toFixed(4)).join(', ')})`;
 
 /**
- * Step generator: the group of road meshes for one map. helpers: { hAt, sAt, env, texSet } (ground height, surface id, shared
- * ground uniforms, ground texture arrays or null).
+ * Step generator: the group of road meshes for one map. helpers: { hAt, sAt, env, texSet, arena, broken } (ground height, surface id, shared
+ * ground uniforms, ground texture arrays or null, the battlefield { w, h }, is the paving at (x, y) gone).
  */
-export function* buildRoads(ctx, roads, { hAt, sAt, env, texSet }) {
+export function* buildRoads(ctx, roads, { hAt, sAt, env, texSet, arena, broken }) {
   const { THREE, materials } = ctx;
   const group = new THREE.Group();
   group.name = 'roads';
@@ -28,11 +29,22 @@ export function* buildRoads(ctx, roads, { hAt, sAt, env, texSet }) {
     const K = R.kinds[road.kind] || R.kinds.dirt;
     yield (ri / roads.length) * 0.6;
     for (const strip of samplePath(road, sAt, Math.max(R.step, ctx.quality.terrainCell / 2))) {
-      yield* addRibbon(ribbon, strip, road, K, (p) => junctionFactor(segs, ri, p, road.half), hAt);
+      yield* addRibbon(ribbon, strip, road, K, (p) => junctionFactor(segs, ri, p, road.half), hAt, (p) => ribbonLeft(road, arena, p.x, p.y), broken);
       if (road.kind === 'rail') { yield* addRails(rails, strip, K, hAt); addSleepers(sleepers, strip, K, hAt); }
     }
   }
   yield 0.6;
+  let paving = null;
+  /** The ground in this box has given way (map.regraded): the paving that went with it is gone. */
+  group.regrade = (box) => {
+    if (!paving) return;
+    const { position: { array: P }, rinfo: { array: I } } = paving.attributes;
+    for (let i = 0; i < P.length; i += 3) {
+      if (P[i] < box.x0 || P[i] > box.x1 || P[i + 2] < box.y0 || P[i + 2] > box.y1) continue;
+      I[(i / 3) * 4 + 3] = +!broken(P[i], P[i + 2]);
+    }
+    paving.attributes.rinfo.needsUpdate = true;
+  };
   const add = (mesh, name) => {
     mesh.name = name;
     mesh.receiveShadow = true;
@@ -41,7 +53,8 @@ export function* buildRoads(ctx, roads, { hAt, sAt, env, texSet }) {
   };
   if (ribbon.index.length) {
     const material = armRoads(ctx, texSet, env);
-    for (const geo of yield* splitByTile(THREE, yield* buildGeometry(THREE, ribbon), R.tile)) {
+    paving = yield* buildGeometry(THREE, ribbon);
+    for (const geo of yield* splitByTile(THREE, paving, R.tile)) {
       add(new THREE.Mesh(geo, material), 'road-ribbons').renderOrder = -1.5;
     }
   }
@@ -142,17 +155,17 @@ function profile(road, K) {
   return [[-W, 0], [-1, 0], [-0.5, 0], [0, 0], [0.5, 0], [1, 0], [W, 0]];
 }
 
-/** Cross-sections along a strip, joined into a ribbon; junction(p) fades the paint. Yields every few points. */
-function* addRibbon(buf, strip, road, K, junction, hAt) {
+/** Cross-sections along a strip, joined into a ribbon; junction(p) fades the paint, left(p) all of it, and it breaks off where it is broken(x, y). Yields every few points. */
+function* addRibbon(buf, strip, road, K, junction, hAt, left, broken) {
   const prof = profile(road, K), cols = prof.length, kind = ROAD_KINDS.indexOf(road.kind);
   const lift = R.lift + Math.max(0, kind) * 0.05;
   for (const [i, p] of strip.entries()) {
-    const base = buf.pos.length / 3, nx = -p.ty, ny = p.tx, junc = junction(p);
+    const base = buf.pos.length / 3, nx = -p.ty, ny = p.tx, junc = junction(p), rest = left(p);
     for (const [u, dz] of prof) {
       const off = u * road.half * p.miter, x = p.x + nx * off, y = p.y + ny * off;
       buf.pos.push(x, hAt(x, y) + lift + dz, y);
       buf.uv.push(u, p.v);
-      buf.info.push(kind, junc);
+      buf.info.push(kind, junc, rest, +!broken(x, y));
     }
     if (i) for (let c = 0; c < cols - 1; c++) { // columns run along (-ty, tx): this winding faces up
       const a = base - cols + c, b = base + c;
@@ -226,7 +239,7 @@ function* buildGeometry(THREE, buf) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(buf.pos.trimmed(), 3));
   if (buf.uv) geo.setAttribute('ruv', new THREE.BufferAttribute(buf.uv.trimmed(), 2));
-  if (buf.info) geo.setAttribute('rinfo', new THREE.BufferAttribute(buf.info.trimmed(), 2));
+  if (buf.info) geo.setAttribute('rinfo', new THREE.BufferAttribute(buf.info.trimmed(), 4));
   yield;
   geo.setIndex(indexAttribute(THREE, buf.index, buf.pos.length / 3));
   yield;
@@ -260,16 +273,22 @@ function roadMaterial(THREE, env) {
     Object.assign(sh.uniforms, env, uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>',
-        '#include <common>\nattribute vec2 ruv;\nattribute vec2 rinfo;\nvarying vec2 vRUv;\nvarying vec2 vRInfo;\nvarying vec3 vRPos;')
+        '#include <common>\nattribute vec2 ruv;\nattribute vec4 rinfo;\nvarying vec2 vRUv;\nvarying vec4 vRInfo;\nvarying vec3 vRPos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvRUv = ruv;\nvRInfo = rinfo;\nvRPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec2 vRUv;
-        varying vec2 vRInfo;
+        varying vec4 vRInfo;
         varying vec3 vRPos;
         uniform highp sampler2DArray gTexA, gTexD;
         ${GROUND_COMMON}
-        float band(float x, float a, float b) { return smoothstep(a - 0.012, a, x) * (1.0 - smoothstep(b, b + 0.012, x)); }
+        // how much of a pixel lies between a and b, w: how wide it is there; so lines pale with the distance instead of breaking up into dots
+        float bandOf(float x, float a, float b, float w) { return clamp((min(x + w * 0.5, b) - max(x - w * 0.5, a)) / w, 0.0, 1.0); }
+        float band(float x, float a, float b) { return bandOf(x, a, b, max(0.012, fwidth(x))); }
+        float dashes(float v, float on, float every) {
+          float w = max(1.0, fwidth(v)), at = mod(v, every);
+          return mix(max(bandOf(at, 0.0, on, w), bandOf(at - every, 0.0, on, w)), on / every, smoothstep(0.4, 1.0, w / every));
+        }
         uniform float rLayer[${LAYERS.length}], rScale[${LAYERS.length}]; // texture layer, tiles per unit
         uniform vec3 rMean[${LAYERS.length}];
         // a ground texture (index into LAYERS) at world p: albedo / its mean (a = height), detail (normal xy, roughness, ao)
@@ -295,7 +314,7 @@ function roadMaterial(THREE, env) {
         // repair patches: rectangles of darker, smoother fresh asphalt along the carriageway
         vec2 pc = vec2(v / ${W.patch[0].toFixed(1)}, u * ${W.patch[1].toFixed(2)});
         vec2 pf = abs(fract(pc) - 0.5);
-        float patchM = step(${(1 - W.patchChance).toFixed(3)}, gHash(floor(pc) + 3.1)) * (1.0 - smoothstep(0.36, 0.4, max(pf.x * 0.9, pf.y)));
+        float patchM = step(${(1 - W.patchChance).toFixed(3)}, gHash(floor(pc) + 3.1)) * (1.0 - smoothstep(0.36, 0.4, max(pf.x * 0.9, pf.y))) * (1.0 - smoothstep(0.2, 0.7, fwidth(v) / ${W.patch[0].toFixed(1)}));
         vec3 c = vec3(0.3);
         float rough = 0.85, alpha = 1.0, porous = 1.0, rut = 0.0, clean = 0.0;
         vec2 tilt = vec2(0.0);
@@ -303,7 +322,7 @@ function roadMaterial(THREE, env) {
         if (kind == 0) {
           c = ${hex3(H.color)} * ta.rgb * mix(1.0, td.a, 0.7);
           float lane = fract(au * ${H.lanes.toFixed(1)});
-          float wheel = (band(lane, 0.2, 0.32) + band(lane, 0.68, 0.8)) * step(au, 1.0);
+          float laneW = max(0.012, fwidth(au) * ${H.lanes.toFixed(1)}), wheel = (bandOf(lane, 0.2, 0.32, laneW) + bandOf(lane, 0.68, 0.8, laneW)) * step(au, 1.0);
           c *= (1.0 - wheel * ${W.wheelDark.toFixed(2)} * ${H.wear.toFixed(2)}) * (1.0 - patchM * ${W.patchDark.toFixed(2)});
           rough = ${H.rough.toFixed(2)} + (td.b - 0.85) * 0.8 - wheel * 0.15 - patchM * 0.08;
           rut = wheel * 0.6;
@@ -313,7 +332,7 @@ function roadMaterial(THREE, env) {
           // paint flakes off the aggregate's high points and fades where traffic runs over it
           float wear = clamp(smoothstep(0.25, 0.75, gNoise(p * 0.09 + 11.0)) * ${H.wear.toFixed(2)} + (1.0 - smoothstep(0.3, 0.55, ta.a)) * ${W.paintFlake.toFixed(2)} + patchM, 0.0, 1.0);
           float paint = band(au, 0.86, 0.91);
-          float dash = step(mod(v, ${(H.dash[0] + H.dash[1]).toFixed(1)}), ${H.dash[0].toFixed(1)});
+          float dash = dashes(v, ${H.dash[0].toFixed(1)}, ${(H.dash[0] + H.dash[1]).toFixed(1)});
           for (float k = 1.0; k < ${H.lanes.toFixed(1)}; k += 1.0) paint += band(au, k / ${H.lanes.toFixed(1)} - 0.02, k / ${H.lanes.toFixed(1)} + 0.02) * dash;
           float yel = band(au, 0.015, 0.05);
           paint *= paintOk * (1.0 - wear * 0.7);
@@ -330,7 +349,7 @@ function roadMaterial(THREE, env) {
           c = ${hex3(St.color)} * ta.rgb * mix(1.0, td.a, 0.7) * (1.0 - patchM * ${W.patchDark.toFixed(2)});
           rough = ${St.rough.toFixed(2)} + (td.b - 0.85) * 0.8 - patchM * 0.08;
           tilt += (td.rg * 2.0 - 1.0) * ${W.normal.toFixed(2)} * near * step(au, 1.0);
-          float dash = step(mod(v, ${(St.dash[0] + St.dash[1]).toFixed(1)}), ${St.dash[0].toFixed(1)});
+          float dash = dashes(v, ${St.dash[0].toFixed(1)}, ${(St.dash[0] + St.dash[1]).toFixed(1)});
           float paint = band(au, 0.0, 0.035) * dash * paintOk * (1.0 - smoothstep(0.4, 0.8, gNoise(p * 0.1)) * 0.6) * smoothstep(0.3, 0.55, ta.a) * (1.0 - patchM);
           c = mix(c, ${hex3(St.centre)}, paint * 0.8);
           float gutter = band(au, 0.86, 1.0);
@@ -340,7 +359,7 @@ function roadMaterial(THREE, env) {
           float walk = step(1.0, au);
           vec2 sg = vec2((au - 1.0) * 8.0, v / 14.0);
           vec2 sf = abs(fract(sg) - 0.5);
-          float joint = smoothstep(0.44, 0.5, sf.y);
+          float joint = smoothstep(0.44, 0.5, sf.y) * (1.0 - smoothstep(0.2, 0.6, fwidth(sg.y)));
           vec4 tw; vec4 cw = rTex(${TC}, p, tw);
           vec3 wc = ${hex3(St.walk)} * cw.rgb * mix(1.0, tw.a, 0.6) * (0.88 + 0.2 * gHash(floor(sg))) * (1.0 - joint * 0.35);
           c = mix(c, wc, walk);
@@ -384,11 +403,12 @@ function roadMaterial(THREE, env) {
           rPud *= 1.0 - sn;
         }
         diffuseColor.rgb = c;
-        diffuseColor.a = clamp(alpha, 0.0, 1.0);`)
+        diffuseColor.a = clamp(alpha, 0.0, 1.0) * smoothstep(0.0, 1.0, vRInfo.z);
+        if (vRInfo.w < 0.2 + 0.6 * gHash(floor(p / ${W.shards.toFixed(1)}))) discard; // it broke off with the wall, in shards`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, 0.03, 1.0);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = gApplyNormal(normal, tilt, rPud, vRPos, near);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gSheen(normal, vViewPosition, rPud, rWet);');
   };
-  mat.customProgramCacheKey = () => 'ash-roads-v6';
+  mat.customProgramCacheKey = () => 'ash-roads-v8';
   return mat;
 }

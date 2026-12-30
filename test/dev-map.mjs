@@ -3,5 +3,5 @@
 import { shootScenarios } from './lib/stage.mjs';
 import { BIOMES } from '../src/config/catalog.js';
 
-const places = process.argv.length > 2 ? process.argv.slice(2) : [1, 2, 3, 5, 6, 7, 'defence', 'breach', ...BIOMES].map(String);
+const places = process.argv.length > 2 ? process.argv.slice(2) : [1, 2, 3, 4, 5, 6, 7, 'defence', 'breach', ...BIOMES].map(String);
 await shootScenarios('test/pages/map.js', places.map((place) => `${place.replace(/[^\w-]+/g, '-')}=place=${place}`), { view: '1300x1390' });

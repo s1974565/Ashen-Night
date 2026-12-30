@@ -23,22 +23,28 @@ function setOff(world, n, mix, x, y) {
   world.events.emit('pack', { a: Math.atan2(y - p.y, x - p.x), x, y, n });
 }
 
+/** Whom a pack is after: any of a convoy's carriers, so that it is pressed along all of its length, else the player. */
+function quarry({ rng, trucks, player }) {
+  const left = trucks.filter((t) => t.state === 'driving');
+  return left.length ? rng.pick(left) : player;
+}
+
 /** The next pack sets off: from world.heads (headFor, the rest in turn), or a few in a row from world.front. */
 function release(world, s, n, mix) {
-  const { rng, player: p, heads } = world;
+  const { rng, heads } = world;
   if (heads) return setOff(world, n, mix, ...headFor(world, () => heads[s.turn++ % heads.length]));
   if (s.left-- <= 0) {
     turnFront(world);
     s.left = rng.int(...PACKS.perSide) - 1;
   }
-  const a = world.front + rng.range(-PACKS.jitter, PACKS.jitter), d = Math.min(rng.range(...PACKS.dist), roomToward(world, a));
+  const p = quarry(world), a = world.front + rng.range(-PACKS.jitter, PACKS.jitter), d = Math.min(rng.range(...PACKS.dist), roomToward(world, a, p));
   setOff(world, n, mix, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d);
 }
 
 /** Save up `rate` machines a second from `mix`; every `size` ([least, most], before difficulty) of them set off as a pack. */
 export function updatePacks(world, { rate, mix, size }, dt) {
-  const s = world.packs, flow = rate * crowding(world) * dt;
-  s.next ||= Math.round(world.rng.range(...size) * crowding(world));
+  const s = world.packs, many = crowding(world, mix), flow = rate * many * dt;
+  s.next ||= Math.round(world.rng.range(...size) * many);
   if (s.pool < 0) s.pool = s.next * PACKS.head;
   s.pool += flow * (1 - PACKS.stray);
   s.strays += flow * PACKS.stray;

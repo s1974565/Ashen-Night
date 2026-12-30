@@ -1,19 +1,23 @@
 // Crosshair: a thin cockpit reticle with feedback for hits (by how much got through the armour), weak points and kills, a multi-kill
 // count. Styles live in page.html (.hud-xhair). The DOM is written only while something changes.
-import { HUD, RETICLE } from '../../config/index.js';
+import { HUD, PLAYER, RETICLE } from '../../config/index.js';
 import { lerp } from '../../core/math.js';
+import { inFlight } from '../../sim/player.js';
+import { T } from '../../text/index.js';
 import { h, createDiff } from '../dom.js';
+import { createMechCall } from './calltray.js';
 
-/** Creates the reticle; `el` goes into the HUD, `armLbl` is the strike landing caption under it. */
+/** Creates the reticle; `el` goes into the HUD, `armLbl` is the strike landing caption under it, `armOurs` the line below on whom of the player's side it would hit. */
 export function createReticle() {
   const set = createDiff();
   const hitm = h('i', { class: 'hitm' });
   const bloom = h('i', { class: 'bloom' });
   const streak = h('b', { class: 'streak' });
-  const armLbl = h('div', { class: 'arm-lbl' });
+  const armLbl = h('div', { class: 'arm-lbl' }), armOurs = h('div', { class: 'arm-lbl ours' }), thrusts = h('div', { class: 'arm-lbl' }); // thrusts: the leaps a pilot in the air has left
+  const mechCall = createMechCall();
   const el = h('div', { class: 'hud-xhair' }, h('i', { class: 'ring' }), h('i', { class: 'dot' }),
     h('i', { class: 't n' }), h('i', { class: 't e' }), h('i', { class: 't s' }), h('i', { class: 't w' }),
-    hitm, bloom, streak, armLbl);
+    hitm, bloom, streak, armLbl, armOurs, thrusts, mechCall.el);
   const s = { hitUntil: 0, how: '', critUntil: 0, killUntil: 0, killAt: -1e9, lastKill: -1e9, count: 0, countedAt: -1e9, bloomOn: false };
 
   /** A player's shot landed: on a weak point (`ev.crit`), in full, in part (`ev.part`) or off the armour (`ev.bounce`). */
@@ -37,6 +41,11 @@ export function createReticle() {
 
   function update(world, now) {
     const p = world.player;
+    set('thrusts', inFlight(p) ? p.thrusts : -1, (n) => {
+      thrusts.textContent = n < 0 ? '' : T.hud.reticle.thrusts(n, PLAYER.pilot.jump.leaps);
+      thrusts.classList.toggle('on', n >= 0);
+    });
+    mechCall.update(world);
     set('pilot', p.mode === 'pilot', (v) => el.classList.toggle('pilot', v));
     set('hit', now < s.hitUntil, (v) => hitm.classList.toggle('on', v));
     set('how', now < s.killUntil ? '' : s.how, (v) => {
@@ -69,6 +78,6 @@ export function createReticle() {
     bloom.style.transform = `scale(${lerp(a, b, Math.sqrt(k)).toFixed(3)})`;
   }
 
-  return { el, armLbl, hit, kill, update };
+  return { el, armLbl, armOurs, hit, kill, update };
 }
 

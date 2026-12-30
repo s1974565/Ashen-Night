@@ -4,15 +4,14 @@
 // still at the rally point; two that meet before the same goal become one.
 import { ALLY_AI } from '../../config/index.js';
 import { dist, lerp, norm } from '../../core/math.js';
-import { shutGates } from '../sites.js';
+import { fallOver } from '../roof.js';
+import { hasWay, shutGates } from '../sites.js';
+import { overlapsObstacle } from '../terrain.js';
 import { giantNear } from './giants.js';
 import { freeSlot, takePlace } from './ranks.js';
 import { addGroup, isCalm, squadState } from './state.js';
 
-const P = ALLY_AI.push;
-
-/** How many machines are on the push. */
-export const pushing = (world) => world.allies.reduce((n, a) => n + (a.mode === 'push' && !a.dead), 0);
+const P = ALLY_AI.push, V = ALLY_AI.give;
 
 const companies = (sq) => [...sq.groups].filter(([, g]) => g.company);
 
@@ -21,8 +20,8 @@ export function companyAt(world, x, y) {
   const sq = squadState(world), near = companies(sq).find(([, g]) => g.company.n < P.most && dist(g.cx, g.cy, x, y) < P.join);
   if (near) return near[0];
   const id = addGroup(world, x, y);
-  // goal: of world.breach.aims; way: the flow field there (nav.toward), going: it reaches this far; hx, hy: where it faces; n: its machines
-  sq.groups.get(id).company = { goal: null, way: null, going: false, hx: 0, hy: -1, n: 0 };
+  // goal: of world.breach.aims; way: the flow field there (nav.toward), going: it reaches this far; hx, hy: where it faces; n: its machines; back: see giveGround
+  sq.groups.get(id).company = { goal: null, way: null, going: false, hx: 0, hy: -1, n: 0, back: { left: 0, gave: 0, lookT: 0, calmT: 0, stoodT: 0, n: 0, countT: 0, lost: 0 } };
   return id;
 }
 
@@ -35,7 +34,7 @@ export function joinCompany(world, a) {
 /** The way to `goal`, shared by all who go there. */
 function wayTo(world, sq, goal) {
   sq.ways ??= new Map();
-  if (!sq.ways.has(goal)) sq.ways.set(goal, world.nav.toward(goal, shutGates(world)));
+  if (!sq.ways.has(goal)) sq.ways.set(goal, world.nav.toward(goal, shutGates(world).filter((g) => g !== goal)));
   return sq.ways.get(goal);
 }
 
@@ -71,10 +70,44 @@ function haltOf(sq, g) {
   return (goal.kind === 'gate' ? P.gate : P.near) + ahead * P.behind;
 }
 
+/** Can the middle of a company fall back to (x, y)? */
+function isOpenBehind(world, x, y) {
+  const taken = world.breach.lines.findLast(hasWay), start = world.breach.camps[0]?.y ?? Infinity;
+  return y < (taken ? taken.y - V.wall : start) && !fallOver(world, x, y) && !overlapsObstacle(world.map, x, y, V.step / 2);
+}
+
+/**
+ * A company that is pushed falls back a little at a time (ALLY_AI.give). back: {left (of this step), gave (since it last went on), lookT (s until it looks again), calmT, stoodT (s at rest, s at the end of what it gives), n, countT (its machines
+ * as the count began, s of it left), lost (share within the last count)}. Returns whether it is at that, and does not go on.
+ */
+function giveGround(world, g, { crew, pressed }, dt) {
+  const c = g.company, b = c.back;
+  if ((b.countT -= dt) <= 0) {
+    b.lost = b.n ? Math.max(0, 1 - crew / b.n) : 0;
+    b.n = crew;
+    b.countT = V.within;
+  }
+  if (b.left > 0) {
+    const d = Math.min(b.left, V.pace * dt), x = g.cx - c.hx * d, y = g.cy - c.hy * d;
+    if (isOpenBehind(world, x, y)) { g.cx = x; g.cy = y; b.left -= d; } else b.left = 0;
+    b.lookT = V.look;
+    return true;
+  }
+  if ((b.lookT -= dt) > 0) return true;
+  if (pressed >= V.on || b.lost >= V.lost || giantNear(g.cx, g.cy, V.giant)) {
+    b.calmT = 0;
+    b.lost = 0;
+    if (b.gave < V.most) { b.left = V.step; b.gave += V.step; return true; }
+    if ((b.stoodT += dt) < V.stand) return true;
+  } else if (b.gave && (b.calmT += dt) < V.calm) return true;
+  if (b.gave) Object.assign(b, { gave: 0, stoodT: 0, calmT: 0 });
+  return false;
+}
+
 /** The middle of a company goes on, the slower the more of it has something to shoot at, unless its machines are left behind. */
-function march(sq, g, { lag, busy }, dt) {
-  const c = g.company;
-  if (!c.goal) return;
+function march(world, sq, g, state, dt) {
+  const c = g.company, { lag, busy } = state;
+  if (giveGround(world, g, state, dt) || !c.goal) return;
   c.going ||= c.way.ready(g.cx, g.cy);
   if (!c.going) return;
   const n = c.way.dir(g.cx, g.cy), turn = Math.min(1, P.turn * dt), [hx, hy] = norm(lerp(c.hx, n[0], turn), lerp(c.hy, n[1], turn));
@@ -87,18 +120,14 @@ function march(sq, g, { lag, busy }, dt) {
 
 const BEYOND = 120; // how far behind an open gate the way through it ends
 
-/**
- * The way for machine a through a broken wall that lies between it and `y` and still has gates shut (they do not stop its eyes): through the nearest
- * one that is open. Null: nothing in between.
- */
+/** The way for machine a through a wall between it and `y` that some gates of are open and others may be shut (they do not stop its eyes): through the nearest open one. Null: nothing in between. */
 export function wayThrough(world, a, y) {
   let wall = null;
-  for (let i = 0; i < (world.breach?.index ?? 0); i++) {
-    const line = world.breach.lines[i];
-    if ((a.y - line.y) * (y - line.y) < 0 && line.gates.some((g) => !g.dead) && (!wall || Math.abs(a.y - line.y) < Math.abs(a.y - wall.y))) wall = line;
+  for (const line of world.breach?.lines ?? []) {
+    if ((a.y - line.y) * (y - line.y) < 0 && hasWay(line) && line.gates.some((g) => g.shield) && (!wall || Math.abs(a.y - line.y) < Math.abs(a.y - wall.y))) wall = line;
   }
   if (!wall) return null;
-  const gate = wall.gates.reduce((best, g) => (g.dead && (!best || Math.abs(g.x - a.x) < Math.abs(best.x - a.x)) ? g : best), null);
+  const gate = wall.gates.reduce((best, g) => (!g.shield && (!best || Math.abs(g.x - a.x) < Math.abs(best.x - a.x)) ? g : best), null);
   const ways = (squadState(world).through ??= new Map()), key = `${gate.x}:${wall.y}:${Math.sign(y - wall.y)}`;
   if (!ways.has(key)) ways.set(key, world.nav.toward({ x: gate.x, y: wall.y + Math.sign(y - wall.y) * BEYOND }, shutGates(world)));
   return ways.get(key);
@@ -117,7 +146,7 @@ export function updatePush(world, sq, list, dt) {
   for (const [id, crew] of crews) {
     if (!crew.length) continue;
     const g = sq.groups.get(id), c = g.company;
-    march(sq, g, stateOf(crew, c), dt);
+    march(world, sq, g, stateOf(crew, c), dt);
     const mid = { x: g.cx, y: g.cy, hx: c.hx, hy: c.hy };
     for (const a of crew) {
       a.ai.way = c.way;
@@ -126,12 +155,13 @@ export function updatePush(world, sq, list, dt) {
   }
 }
 
-/** How far the machines of a company are behind their places on average, along the way it faces, and the share that has something to shoot at. */
+/** How far the machines of a company are behind their places on average, along the way it faces, the share that has something to shoot at and that of those with several on top of them, and how many they are. */
 function stateOf(crew, { hx, hy }) {
-  let lag = 0, busy = 0;
+  let lag = 0, busy = 0, pressed = 0;
   for (const { x, y, ai } of crew) {
     lag += (ai.postX - x) * hx + (ai.postY - y) * hy;
     busy += !!ai.target;
+    pressed += ai.close >= V.close;
   }
-  return { lag: lag / crew.length, busy: busy / crew.length };
+  return { lag: lag / crew.length, busy: busy / crew.length, pressed: pressed / crew.length, crew: crew.length };
 }

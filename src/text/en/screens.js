@@ -11,10 +11,23 @@ export default {
 
   title: {
     start: 'Start story', resume: 'Continue', restart: 'New game', locked: 'Finish the story to unlock', headphones: 'Headphones recommended',
+    newer: (version) => `Version ${version} is out`, toNewer: 'Play it',
     /** What each mode beside the story is about. */
-    modes: { defence: 'Hold the gates until dawn', breach: 'Break through three enemy walls', replay: 'Play any night of the story again', skirmish: 'Endless night on ground you pick' },
+    modes: { replay: 'Play any night of the story again', skirmish: 'Endless night on ground you pick' },
   },
-  difficulties: { story: 'Fewer, weaker enemies', normal: 'Best for a first run', hard: 'More, tougher enemies' },
+  credits: {
+    title: 'Credits',
+    /** What stands before and after the name of the author. */
+    made: ['Designed and directed by ', ', who decided the balance, staging, terrain, story and more. It was finished through constant playtesting and the valuable feedback of players. Most of the code was made with Claude Opus 5.6, with help from OpenAI Astra 6.3.'],
+    about: "This is just a hobby. I'm throwing in everything I find fun: Titanfall 2, Helldivers 2 and whatever comes next. It's heavily inspired by Helldivers 2.",
+    unofficial: "It's unofficial, noncommercial, and not affiliated with the makers of those games.",
+    newest: 'Newest version', here: (version) => `You are playing ${version}`,
+    source: 'GitHub', tell: 'Leave bugs and ideas in Issues.',
+    license: 'License', terms: (name) => `Free for noncommercial use with credit (${name}).`,
+    uses: 'Built with', song: 'humming recorded by nayruslove', notices: 'Full list',
+    thanks: 'Special thanks',
+  },
+  difficulties: { story: 'Fewer, weaker enemies', normal: 'Best for a first run', hard: 'Tougher enemies, more of the special ones' },
   /** The table of controls: what each does, and how its keys are said around them. */
   keys: {
     rows: {
@@ -26,39 +39,40 @@ export default {
     hold: (key) => `Hold ${key}`, afterCode: (key) => `${key} after the code`,
   },
   pause: { title: 'Paused', resume: 'Resume', restart: 'Restart this night' },
-  fail: { title: 'The pilot is down', retry: 'Try again', ease: 'Try again, one step easier' },
+  fail: { lost: { pilot: 'The pilot is down', dam: 'The dam is gone', refuge: 'The shelter has fallen', convoy: 'The convoy is lost' }, own: 'You were caught in your own strike or rockets', ownSite: 'What you had to hold fell to your own strike', retry: 'Try again', ease: 'Try again, one step easier' },
   ending: {
-    end: 'The end', names: { purge: 'Purge', lullaby: 'Lullaby', refuse: 'The road away' }, one: 'One of three endings', opened: 'The other modes are open now',
+    end: 'The end', opened: 'The other modes are open now',
   },
 
   options: {
     language: 'Language', play: 'Controls', sensitivity: 'Mouse sensitivity', invertY: 'Invert vertical look', fullscreen: 'Full screen on drop',
     screen: 'Display', fov: 'Field of view', quality: 'Graphics', qualities: { low: 'Low', medium: 'Medium', high: 'High' },
-    swarm: 'Enemy numbers', swarmNote: 'If the game stutters, lower enemy numbers or graphics', reduceShake: 'Less shaking and flashing', perf: 'Show performance',
+    swarm: 'Enemies and allies', swarmNote: 'If the game stutters, lower the number of machines or graphics', reduceShake: 'Less shaking and flashing', perf: 'Show performance',
     sound: 'Sound', master: 'Volume', music: 'Music', weapons: 'Your weapons', strikes: 'Strikes', sfx: 'Other effects', ambience: 'Ambience',
-    game: 'Game', nextDifficulty: 'Difficulty from the next drop', allModes: 'Unlock all modes',
+    game: 'Game', nextDifficulty: 'Difficulty from the next drop', allModes: 'Unlock all modes', teachAgain: 'Hear all the tips again', teachesAgain: 'You will hear every tip again from now on',
   },
 
   story: { next: 'Click or Space', stopped: 'This choice matters', skip: 'Skip' },
-  /** What the story changed for a night, on the preparation screen. */
+  /** What the player did on the nights before, and what it brings for this one, on the screens before a mission: "deed: gain, gain" (story/consequences.js). */
   mods: {
-    clinic: 'To protect: the clinic', generator: 'To protect: the power plant', trucks: (n) => `${n} trucks`, townSentries: 'Two village guns join',
-    pilot: 'Pain patch: more pilot health and recovery', cooldown: 'Relay tower repaired: strikes ready sooner', boss: 'Lullaby: weaker Massif and Colossi',
-    frontGate: 'Front gate held: fewer enemies', earlyBridge: 'Escape route open: fewer enemies', escort: (n) => `${n} light mechs lead the way`,
-    salvaged: (n) => `${n} repaired light mech${n === 1 ? ' joins' : 's join'}`, walkers: 'A Sentinel joins', proxy: "Dara's remote mech joins",
+    deeds: { survivors: 'Back from the breakthrough', reserve: 'Reserve from the Lighthouse', frontGate: 'Front floodgate held', trucks: (n) => `${n} carrier${n === 1 ? '' : 's'} escorted`, power: 'Power complex defended' },
+    returned: (name, n) => `${name} ×${n}`,
+    gains: {
+      frontGate: 'fewer enemies', escort: (n) => `${n} light mechs join`, walkers: (n) => `${n} heavy mechs join`, townSentries: (n) => `${n} more turrets at Reedwater`, trucks: (n) => `${n} carriers to escort`,
+    },
   },
 
   prep: {
-    title: 'Preparation', ground: 'Ground', parts: 'Parts', price: (n) => `${n} parts`, short: (n) => `${n} short`, max: 'Maxed',
+    ground: 'Ground', parts: 'Parts', price: (n) => `${n} parts`, short: (n) => `${n} short`, max: 'Maxed',
     shop: 'Workshop', abilities: 'Mech abilities', upgrades: 'Mech upgrades', unlock: 'New strikes',
+    pickMore: (n) => `Pick ${n} more strike${n > 1 ? 's' : ''}`,
     reset: 'Reset purchases', refund: (n) => `Get ${n} parts back`, nothingBought: 'Nothing bought yet',
   },
   cards: {
-    damage: 'Damage', area: 'Area', ap: 'Pierce', stay: 'Duration', wait: 'Cooldown', rate: 'Rate', hit: 'Per shot', range: 'Range',
-    mag: 'Magazine', noMag: 'never reloads', magOf: (rounds, s) => `${rounds}-round burst, ${s} s reload`,
-    none: (meter) => `${meter}: none`, weak: 'Weak vs', story: 'Story',
-    unlocked: 'New', equipped: 'Equipped', opensAt: (night) => `Opens on the ${night.toLowerCase()}`, needs: (ability) => `Needs ${ability}`,
-    armor: 'Enemy armor', armorRule: (percent) => `Pierce equal to armor does ${percent}% damage; anything lower bounces off`,
+    damage: 'Damage', area: 'Area', ap: 'Pierce', stay: 'Duration', wait: 'Cooldown', hit: 'Per shot', dps: 'Per second', range: 'Range',
+    story: 'Story', closed: 'Unavailable tonight', refunded: (n) => `${n} parts returned`,
+    equipped: 'Equipped',
+    armor: 'Enemy armor',
   },
   free: {
     options: { biome: 'Region', settlement: 'Settlement', size: 'Size', weather: 'Weather', time: 'Time' },
@@ -71,45 +85,27 @@ export default {
   },
 
   results: {
-    title: 'Results', won: 'Success', half: 'Partial success', lost: 'Failed', extracted: 'Extracted', endless: 'Endless night',
+    title: 'Results', won: 'Success', half: 'Partial success', extracted: 'Extracted', endless: 'Endless night',
     /** What the battle was about. */
+    evacuated: 'People evacuated', leftBehind: 'Left at the station',
     survived: 'Time survived', building: 'Building held', buildingLost: 'Building', collapsed: 'Lost', nests: 'Nests destroyed', lines: 'Lines held',
-    walls: 'Walls broken', base: 'Large base', baseStands: 'Standing', baseDown: 'Destroyed', trucks: 'Trucks across', boss: 'Massif and Colossi', bossDown: 'Killed',
+    walls: 'Walls broken', base: 'Large base', baseStands: 'Standing', baseDown: 'Destroyed', trucks: 'Carriers in', boss: 'Massif and Colossi', bossDown: 'Killed',
     score: 'Score', newRecord: 'New record', previous: 'Previous best', best: 'Best', wave: 'Wave reached', kills: 'Kills', gained: 'Parts earned',
     fight: 'Battle', time: 'Time taken', strikes: 'Strikes called', byStrikes: 'Kills by strikes', byTurrets: 'Kills by turrets', byAllies: 'Kills by allies', byEscorts: 'Kills by escorts',
-    lostAllies: 'Allies lost', machines: (n) => `${n}`, ejects: 'Ejections', times: (n) => `${n}`, wrecked: 'Buildings wrecked', caches: 'Supplies found',
-    ledger: 'Parts', copy: 'Copy', again: 'Play again', samePlace: 'Same place again', setup: 'Change setup',
+    lostAllies: 'Allies lost', machines: (n) => `${n}`, people: 'Dead', persons: (n) => n.toLocaleString(), ejects: 'Ejections', times: (n) => `${n}`, wrecked: 'Buildings wrecked', caches: 'Supplies found',
+    ledger: 'Parts', copy: 'Copy', samePlace: 'Same place again', setup: 'Change setup',
   },
-  /** What a record of the two walled battles calls their walls. */
-  walls: { defence: 'Lines', breach: 'Walls' },
 
   lock: 'Click to take the seat',
   loading: {
-    title: 'Drop', preparing: 'Preparing the drop', ready: 'Ready', drop: 'Click to drop', failed: "Couldn't prepare the drop", back: 'Go back',
+    failed: "Couldn't prepare the drop", back: 'Go back', drop: 'Click to drop',
+    landing: 'Drop', // beside its mark on the drawing
     why: 'Something went wrong while loading the battlefield. If it happens again, reload the page or change the graphics in Settings.',
     again: 'Preparing again', redraw: 'Redrawing the battlefield',
     phases: {
       map: 'Shaping the ground', textures: 'Painting surfaces', terrain: 'Laying land and water', sky: 'Setting sky and weather',
       props: 'Raising buildings and trees', units: 'Placing troops and enemies', shaders: 'Warming up lights and blasts', sounds: 'Tuning sounds',
     },
-    tips: [
-      'Get out before a red mark fills up.',
-      'An amber hit mark means you found a weak spot.',
-      'If shots bounce, aim for the back or whatever glows.',
-      'Break heavy armor with rockets.',
-      'Guns barely scratch the Massif. Save up your strikes.',
-      'Nothing can hurt you for a moment while you dash.',
-      'You can enter strike codes while walking and shooting.',
-      'Throw beacons far, before the swarm is on you.',
-      'Fuel tanks go up in a big blast.',
-      'Lost your mech? Stay alive and you can call another.',
-      'Stand in the circle of a supply station to repair armor.',
-      'Fighting beside the village guns is easier.',
-      'Supply caches are hidden deep inside villages.',
-      'Destroy the furnaces behind an orange screen to shut it off.',
-      'Marks on the rim of the radar show where the next pack comes from.',
-      'Bases and side jobs pay the most parts.',
-    ],
   },
 
   app: {
@@ -131,8 +127,8 @@ export default {
     notes: {
       explosion: 'explosion', beacon: 'beacon', jet: 'Aircraft', rail: 'orbital shot', emp: 'EMP', field: 'field', collapse: 'building collapse',
       wave: 'enemy pack', assault: 'assault', bossArrive: 'boss arrives', summon: 'summoning', extractArrive: 'dropship lands', embark: 'boarding', eject: 'ejection',
-      truckLost: 'truck explodes', structureDown: 'building destroyed', lineFall: 'line falls', lineBreak: 'wall breaks', gateOpen: 'gate opens', furnaceDown: 'furnace explodes', coreBared: 'base screen gone', shieldDown: 'base shield broken',
-      lightning: 'lightning', picksOffer: 'upgrade choice', pack: 'enemy pack', raid: 'raid', baseAlert: 'base found', baseDown: 'base destroyed', dawn: 'dawn',
+      truckLost: 'carrier explodes', structureDown: 'building destroyed', lineFall: 'line falls', lineBreak: 'wall breaks', gateOpen: 'gate opens', furnaceDown: 'furnace explodes', coreBared: 'base screen gone', shieldDown: 'base shield broken',
+      picksOffer: 'upgrade choice', pack: 'enemy pack', raid: 'raid', baseAlert: 'base found', baseDown: 'base destroyed', dawn: 'dawn',
       titanWarn: 'Massif announced', volley: 'Massif strike', giantHurt: 'Massif hull plate destroyed',
     },
   },

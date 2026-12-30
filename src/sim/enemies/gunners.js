@@ -3,8 +3,9 @@ import { ENEMY_AI as AI } from '../../config/index.js';
 import { TAU, dist2, norm } from '../../core/math.js';
 import { extents } from '../../core/geom.js';
 import { lineOfSight, obstaclesNear } from '../terrain.js';
-import { fireBolt, lob } from './attacks.js';
+import { ahead, fireBolt, lob } from './attacks.js';
 import { restState, roll, setState } from './body.js';
+import { latch } from '../grip.js';
 import { seek, seen, sidestep, steer } from './senses.js';
 
 const air = { spit: 0, shell: 0 }; // artillery in flight, recounted each step
@@ -33,6 +34,7 @@ export function spitter(world, e, def, dt) {
   lob(world, e, seen.x + (t.vx || 0) * def.flight * def.lead, seen.y + (t.vy || 0) * def.flight * def.lead,
     def.splash, def.flight, def.shotDamage, 'spit');
   air.spit++;
+  latch(world, e);
   setState(e, 'fire', def.fireAnim);
 }
 
@@ -96,6 +98,7 @@ export function thorn(world, e, def) {
 /** Start the visible charge before a burst once the target is in reach and in sight. */
 function takeAim(world, e, def) {
   if (e.cd > 0 || !seen.ok || seen.d >= def.rangeMax || !lineOfSight(world.map, e.x, e.y, seen.x, seen.y, seen.t.z)) return;
+  latch(world, e);
   setState(e, 'charge', def.aim);
   world.events.emit('charge', { x: e.x, y: e.y, enemy: e.type, phase: 'aim' });
 }
@@ -121,9 +124,8 @@ export function mortar(world, e, def) {
   if (e.cd > 0 || !seen.ok || seen.d < lo || seen.d > hi || air.shell + def.shells > AI.maxShellsInAir) return;
   e.cd = def.reload * roll(world, def.vary);
   for (let k = 0; k < def.shells; k++) {
-    const a = world.rng.next() * TAU, r = world.rng.next() * def.scatter;
-    lob(world, e, seen.x + Math.cos(a) * r, seen.y + Math.sin(a) * r, def.splash, def.flight + k * def.stagger,
-      def.shotDamage, 'shell');
+    const a = world.rng.next() * TAU, r = world.rng.next() * def.scatter, flight = def.flight + k * def.stagger, at = ahead(flight * def.leads[k], def.lead);
+    lob(world, e, at.x + Math.cos(a) * r, at.y + Math.sin(a) * r, def.splash, flight, def.shotDamage, 'shell');
   }
   air.shell += def.shells;
   setState(e, 'fire', def.fireAnim);

@@ -11,7 +11,7 @@ const STEM = rgb(CB.stem.color), CAP = rgb(CB.cap.color), HULL = rgb(CB.car.colo
 
 /** burner: that of burners.js; endNear: that of tankwarnings.js. Returns chainBlast(ev). */
 export function createChainBlast(fx, { burner, endNear }) {
-  const { em, ground, discGround, fireball, smokePuff, dustRing, transient, decals, debris, lights, varied } = fx;
+  const { em, ground, fireball, smokePuff, dustRing, transient, decals, debris, lights, varied } = fx;
 
   function mushroom(x, z, g, R) {
     const FB = CB.fireball;
@@ -63,6 +63,6 @@ export function createChainBlast(fx, { burner, endNear }) {
     burner(x, z, R * CB.fire.radius, pick(CB.fire.life));
     const L = CB.light;
     lights.pulse(x, g + R * 0.6, z, L.color, L.level, R * L.reach, L.life);
-    decals.add(x, discGround(x, z, R * 0.5) + FX.decal.lift, z, R * 0.7, DECAL.EMBER, fx.now);
+    decals.add(x, z, R * 0.7, DECAL.EMBER, fx.now);
   };
 }

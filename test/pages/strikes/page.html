@@ -139,8 +139,8 @@ button:hover { border-color: #6b7885; }
     rebuild();
   });
   for (const job of new Set(strikes.map((s) => s.job))) {
-    $('calls').append(el('div', { className: 'group' }, el('span', { textContent: job }), ...strikes.filter((s) => s.job === job).map(({ id, name, role, icon }) => {
-      const b = el('button', { className: 'call', value: id, title: role ?? '', onclick() { state.speed ||= 1; call(id); } });
+    $('calls').append(el('div', { className: 'group' }, el('span', { textContent: job }), ...strikes.filter((s) => s.job === job).map(({ id, name, desc, icon }) => {
+      const b = el('button', { className: 'call', value: id, title: desc ?? '', onclick() { state.speed ||= 1; call(id); } });
       b.innerHTML = icon;
       if (palettes.length > 1) b.append(el('i'));
       b.append(name);

@@ -45,7 +45,7 @@ function softPointsMaterial(ctx, { additive, color = 0xffffff, state = null }) {
       void main() {
         float a = texture2D(map, gl_PointCoord).a * vAlpha * gain;
         vec3 c = uTint * vColor;
-        gl_FragColor = ${additive ? 'vec4(c * a, 1.0)' : 'vec4(c, a)'};
+        gl_FragColor = vec4(c, a); // added light too: the haze then colours the glow and not the square around it
         #include <fog_fragment>
       }`,
     transparent: true, depthWrite: false, fog: true, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,

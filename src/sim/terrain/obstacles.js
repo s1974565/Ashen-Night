@@ -2,7 +2,6 @@
 // with live counts), so lookups stay O(1) and a destroyed obstacle leaves its buckets without a rebuild. Obstacle ids are stable
 // and never reused.
 import { MAP_RULES } from '../../config/index.js';
-import { segDist } from '../../core/math.js';
 import { shapeDist } from '../../core/geom.js';
 
 export const G = 9; // geometry stride: x, y, cos, sin, hw, hh, r (circle radius, 0 for boxes), blocksShots, height
@@ -18,26 +17,42 @@ export function geoExtents(g, i) {
   return [c * g[i + 4] + s * g[i + 5], s * g[i + 4] + c * g[i + 5]];
 }
 
-/** Does segment (x0,y0)-(x1,y1) touch obstacle i? Circle: distance to centre; box: slab clip in local space. */
-export function segHits(g, i, x0, y0, x1, y1) {
+const SPAN = [0, 0]; // segSpan's answer (reused)
+
+/** The part [from, to] of segment (x0,y0)-(x1,y1), as shares of it, that lies over obstacle i, or null. Box: slab clip in local space. */
+export function segSpan(g, i, x0, y0, x1, y1) {
   const ox = g[i], oy = g[i + 1], r = g[i + 6];
-  if (r > 0) return segDist(ox, oy, x0, y0, x1, y1) <= r;
+  let t0 = 0, t1 = 1;
+  if (r > 0) {
+    const dx = x1 - x0, dy = y1 - y0, fx = x0 - ox, fy = y0 - oy, a = dx * dx + dy * dy, b = fx * dx + fy * dy, c = fx * fx + fy * fy - r * r;
+    if (a < 1e-9) return c <= 0 ? span(0, 1) : null;
+    const q = b * b - a * c;
+    if (q < 0) return null;
+    t0 = Math.max(0, (-b - Math.sqrt(q)) / a);
+    t1 = Math.min(1, (-b + Math.sqrt(q)) / a);
+    return t0 > t1 ? null : span(t0, t1);
+  }
   const c = g[i + 2], s = g[i + 3], hw = g[i + 4], hh = g[i + 5];
   const ax = (x0 - ox) * c + (y0 - oy) * s, ay = (y0 - oy) * c - (x0 - ox) * s;
   const dx = (x1 - x0) * c + (y1 - y0) * s, dy = (y1 - y0) * c - (x1 - x0) * s;
-  let t0 = 0, t1 = 1;
   for (let k = 0; k < 2; k++) {
     const p = k ? ay : ax, d = k ? dy : dx, e = k ? hh : hw;
     if (Math.abs(d) < 1e-9) {
-      if (p < -e || p > e) return false;
+      if (p < -e || p > e) return null;
       continue;
     }
     const ta = (-e - p) / d, tb = (e - p) / d;
     t0 = Math.max(t0, Math.min(ta, tb));
     t1 = Math.min(t1, Math.max(ta, tb));
-    if (t0 > t1) return false;
+    if (t0 > t1) return null;
   }
-  return true;
+  return span(t0, t1);
+}
+
+function span(from, to) {
+  SPAN[0] = from;
+  SPAN[1] = to;
+  return SPAN;
 }
 
 // ---------- obstacle index ----------

@@ -6,8 +6,8 @@
 const before = {
   id: 'before', name: '바꾸기 전',
   colors: {
-    strafe: '#ffe81a', cluster: '#5cff1f', barrage: '#ff9d00', napalm: '#ff7d66', sentry: '#8ff5c0', shield: '#66ccff', airstrike: '#a640ff',
-    railgun: '#cff6ff', rocketSentry: '#9db0ff', sunlance: '#ffe9a8', emp: '#2673ff', stasis: '#00e0c6', resonance: '#ff66e0', resupply: '#a6ffb8',
+    strafe: '#ffe81a', cluster: '#5cff1f', barrage: '#ff9d00', napalm: '#ff7d66', sentry: '#8ff5c0', airstrike: '#a640ff',
+    railgun: '#cff6ff', sunlance: '#ffe9a8', emp: '#2673ff', resupply: '#a6ffb8',
     squad: '#7ab8ff', wing: '#46e6ff', mechdrop: '#ffe066',
   },
   apply(FX) {

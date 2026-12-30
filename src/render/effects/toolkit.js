@@ -3,13 +3,14 @@
 import * as THREE from 'three';
 import { VISUALS, FX } from '../../config/index.js';
 import { TAU } from '../../core/math.js';
-import { surfaceAt } from '../../sim/terrain.js';
+import { stillness } from '../../sim/enemies.js';
+import { surfaceAt, waterAt } from '../../sim/terrain.js';
 import { qualityOf } from '../units.js';
 import { rgb, rand, pick, memo, surfaceName, emits } from './util.js';
-import { waterLevelAt } from '../water.js';
 import { buildNoiseTexture } from './noise.js';
 import { createFire, createRipples, createSmoke, createSparks } from './particles.js';
 import { createSmokeLight } from './smokelight.js';
+import { createStir } from './stir.js';
 import { createStreaks } from './streaks.js';
 import { createMarks, MARK } from './marks.js';
 import { createDecals } from './decals.js';
@@ -19,6 +20,7 @@ import { createDebris } from './debris.js';
 import { createLights } from './lightpool.js';
 import { createAsh } from './ash.js';
 import { createEmitters } from './emitters.js';
+import { createTrails } from './trails.js';
 import { createTransients } from './transients.js';
 
 const X = FX.explosion;
@@ -30,7 +32,7 @@ const ONE_PX = new THREE.Vector2(1, 1);
 function fxQuality(ctx) {
   const q = ctx.quality;
   const name = typeof q === 'string' ? q : q?.name;
-  return { ...(FX.quality[name] || FX.quality.medium), shadows: qualityOf(ctx).shadows };
+  return { name, ...(FX.quality[name] || FX.quality.medium), shadows: qualityOf(ctx).shadows };
 }
 
 /** Uniform objects shared by reference, so one update per frame reaches every material. */
@@ -54,13 +56,14 @@ export function* buildToolkit(ctx) {
   yield 0.4;
   // transparent meshes of one renderOrder are sorted by the order they are added in
   const U = createUniforms(noise, ctx.env);
-  const lights = createLights(scene, Q.lights);
+  const lights = createLights(scene, Q.lights, camera.position);
   const smokeLight = createSmokeLight(ctx);
   const detail = Q.detail ? { DETAIL: '' } : {};
   const fire = createFire(scene, Q.fire, U, detail);
   yield;
   const [smoke, splash] = [Q.smoke, Q.splash].map((size) => createSmoke(scene, size, { ...U, ...smokeLight.uniforms, ...lights.uniforms },
     lights.size ? { ...detail, FX_LIGHTS: lights.size } : detail));
+  const trails = createTrails(scene, FX.trail.max, { ...U, ...smokeLight.uniforms });
   yield;
   const sparks = createSparks(scene, Q.sparks, U);
   yield 0.7;
@@ -68,7 +71,7 @@ export function* buildToolkit(ctx) {
   const streaks = createStreaks(scene, FX.strike.streakMax, U);
   const tracers = createStreaks(scene, FX.strike.fromShip.max, U, true);
   const marks = createMarks(scene, FX.strike.markMax, U);
-  const decals = createDecals(scene, FX.decal.max, U), splats = createDecals(scene, FX.decal.splats, U); // stains of the swarm apart from blasts
+  const decals = createDecals(scene, FX.decal.max, U, heightAt), splats = createDecals(scene, FX.decal.splats, U, heightAt); // stains of the swarm apart from blasts
   yield;
   const domes = createDomes(scene, FX.strike.domeMax, U);
   const debris = createDebris(scene, Q.debris, Q.shadows);
@@ -81,11 +84,30 @@ export function* buildToolkit(ctx) {
   const { fireball, smokePuff, spark } = emitters;
   const transients = createTransients({ streaks, tracers, marks, domes });
 
-  /** Highest ground under a disc, so large flat marks never sink into the terrain. */
+  const { look: LOOK, cliff: CLIFF } = FX.telegraph;
+  /** Highest ground on the way from (x, z), `far` along (ux, uz), up to the first cliff or wall that rises there; Infinity if one does and `all` of the way is asked for. */
+  function highest(x, z, ux, uz, far, all = false) {
+    const n = Math.ceil(far / LOOK), step = far / n;
+    let h = heightAt(x, z);
+    for (let i = 1, last = h; i <= n; i++) {
+      const g = heightAt(x + ux * step * i, z + uz * step * i);
+      if (g - last > step * CLIFF) return all ? Infinity : h;
+      h = Math.max(h, last = g);
+    }
+    return h;
+  }
+
+  /** Highest ground under a disc, so that large flat marks never sink into the terrain; one at the foot of a wall lies there and not up on it. */
   function discGround(x, y, r) {
     let h = heightAt(x, y);
-    if (r > 40) for (let k = 0; k < 4; k++) h = Math.max(h, heightAt(x + Math.cos(k * 1.57) * r, y + Math.sin(k * 1.57) * r));
+    if (r > 40) for (const [ux, uz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) h = Math.max(h, highest(x, y, ux, uz, r));
     return h;
+  }
+
+  /** Does a cliff or a wall rise between (x0, z0) and (x, z)? */
+  function isWalled(x0, z0, x, z) {
+    const far = Math.hypot(x - x0, z - z0);
+    return far > 0 && highest(x0, z0, (x - x0) / far, (z - z0) / far, far, true) === Infinity;
   }
 
   const dustRing = (x, z, y, r, n, style = DUST.base) => emitters.dustRing(x, z, y, r, n, style);
@@ -125,7 +147,7 @@ export function* buildToolkit(ctx) {
   /** Surface name under sim (x, z) on the current map. */
   const surface = (x, z) => (fx.map ? surfaceName(surfaceAt(fx.map, x, z)) : 'ash');
   /** Height of water (or the ground where none) at sim (x, z): ripples and splashes sit on it. */
-  const waterY = (x, z) => Math.max(heightAt(x, z), waterLevelAt(fx.map, x, z) ?? -Infinity);
+  const waterY = (x, z) => Math.max(heightAt(x, z), (fx.map && waterAt(fx.map, x, z)) ?? -Infinity);
   /** Dust colour of a surface (FX.surfaces). */
   const surfaceDust = memo((name) => rgb(FX.surfaces[name]?.dust || X.dust.color));
   /** Blast dust tinted by the surface under it. */
@@ -142,8 +164,8 @@ export function* buildToolkit(ctx) {
   }
   let now = 0, dtLast = 1 / 60;
   const fx = {
-    scene, camera, muzzleAt: ctx.muzzleAt, env: ctx.env, Q, em: Q.emitScale, U, C, DUST, ground: heightAt, discGround,
-    fire, smoke, sparks, ripples, streaks, tracers, marks, decals, splats, domes, debris, lights, ash,
+    scene, camera, muzzleAt: ctx.muzzleAt, env: ctx.env, Q, em: Q.emitScale, U, C, DUST, ground: heightAt, discGround, isWalled,
+    fire, smoke, sparks, ripples, streaks, tracers, trails, marks, decals, splats, domes, debris, lights, ash,
     ...emitters, outline: createOutline(streaks, heightAt), dustRing, transient: transients.start, flameField, surface,
     waterY, surfaceDust, blastDust, varied, wind,
     camPos, through, world: null, map: null,
@@ -162,12 +184,12 @@ export function* buildToolkit(ctx) {
       camera.updateMatrixWorld();
       camera.getWorldPosition(camPos);
       smokeLight.update(camera);
-      streaks.begin(); tracers.begin(); marks.begin(); domes.begin();
+      streaks.begin(); tracers.begin(); trails.begin(time); marks.begin(); domes.begin();
     },
     /** Closes the per-frame batches and advances the pools (call last in sync). */
     end(dt, time, onTrail, onLand) {
       transients.draw(dt);
-      streaks.end(); tracers.end(); marks.end(); domes.end();
+      streaks.end(); tracers.end(); trails.end(); marks.end(); domes.end();
       fire.update(time);
       smoke.update(time);
       splash.update(time);
@@ -177,12 +199,14 @@ export function* buildToolkit(ctx) {
       splats.update();
       debris.update(dt, camPos, onTrail, onLand);
       lights.update(dt);
-      ash.update(camPos);
+      ash.update(camPos, dt, stillness(fx.world, camPos.x, camPos.z));
+      fx.stir.update(dt);
     },
     dispose() {
-      for (const s of [fire, smoke, splash, sparks, ripples, streaks, tracers, marks, decals, splats, domes, debris, lights, ash]) s.dispose();
+      for (const s of [fire, smoke, splash, sparks, ripples, streaks, tracers, trails, marks, decals, splats, domes, debris, lights, ash]) s.dispose();
       noise.dispose();
     },
   };
+  fx.stir = createStir(fx);
   return fx;
 }

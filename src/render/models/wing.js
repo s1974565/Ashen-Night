@@ -1,6 +1,6 @@
 // The flying escort: a wide duct with one rotor in it, a slim hull slung beneath and a gun under its nose. Mostly seen from below, so the
 // lamps sit on the duct's lower rim. Metres, +X forward; the origin is in the middle of the rotor, which turns as the `torso`.
-import { around, ball, box, collect, cone, cyl, ring, wedge } from './kit.js';
+import { around, ball, box, collect, cone, cyl, ring, wedge } from '../../models/kit.js';
 import { friendly } from './paint.js';
 
 const PI = Math.PI;

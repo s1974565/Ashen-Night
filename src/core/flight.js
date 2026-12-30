@@ -3,7 +3,7 @@
 import { SHIP } from '../config/ship.js';
 import { hermite } from './curve.js';
 import { angleDiff, clamp, lerp, smoothstep } from './math.js';
-import { fromHangar, toHangar } from './ship.js';
+import { asOf, fromHangar, toHangar } from './ship.js';
 
 const A = SHIP.aircraft;
 const STEP = 1 / 40; // s between two points of a turn
@@ -41,7 +41,8 @@ const ahead = {}; // scratch
 
 /**
  * The way of the planes of one pass, whose middle flies `run` (jetRun of the sim) at the height `y`; they leave the hangar `out` s before the run
- * begins and are back in it SHIP.aircraft.home s after its end, wherever the ship has sailed by then. Returns at(t, side, at): the place, t s after
+ * begins and are back in it SHIP.aircraft.home s after its end, wherever the ship has sailed by then; one that has jumped away meanwhile is only followed by those that
+ * have not turned for home yet. Returns at(t, side, at): the place, t s after
  * the run began (< 0: before it), of the plane `side` to the right of the middle, with its velocity (dx, dy, dz), how fast it turns (turn, rad/s)
  * and its bank (radians, > 0 to the right).
  */
@@ -49,7 +50,8 @@ export function planFlight({ x0, y0, x1, y1, dur }, ship, y, out) {
   const vx = (x1 - x0) / dur, vz = (y1 - y0) / dur, speed = Math.hypot(vx, vz), heading = Math.atan2(vz, vx), door = { ...ship.ports.hangar[0] };
   const turnIn = turnToShip(ship, x0, y, y0, heading + Math.PI, speed), turnOut = turnToShip(ship, x1, y, y1, heading, speed); // the one in is made from the lane backward
   const { end } = turnIn, wayIn = fromHangar(ship, { ...end, dx: -end.dx, dy: -end.dy, dz: -end.dz }, Math.max(out - turnIn.time, STEP), {});
-  const wayHome = toHangar(ship, turnOut.end, A.home - turnOut.time, {});
+  const wayHome = toHangar(ship, turnOut.end, A.home - turnOut.time, {}), left = ship.jumps;
+  let homeward = left; // jumps the ship had made as they turned for home
 
   /** On a turn, t s from the lane; sense: -1 on the way in, against its direction. */
   function onTurn(turn, t, sense, at) {
@@ -61,7 +63,7 @@ export function planFlight({ x0, y0, x1, y1, dur }, ship, y, out) {
 
   /** On a way between a turn and the hangar, `t` s from the turn. Returns how far it is on it: 0 at the turn, 1 at the hangar. */
   function onWay(way, t, sense, at) {
-    const far = clamp(t / way.T, 0, 1), u = sense > 0 ? far : 1 - far, [now] = ship.ports.hangar, aboard = smoothstep(0, 1, far);
+    const far = clamp(t / way.T, 0, 1), u = sense > 0 ? far : 1 - far, [now] = asOf(ship, sense > 0 ? homeward : left).ports.hangar, aboard = smoothstep(0, 1, far);
     hermite(way, Math.min(1, u + LOOK / way.T), ahead);
     hermite(way, u, at);
     at.turn = clamp(angleDiff(Math.atan2(at.dz, at.dx), Math.atan2(ahead.dz, ahead.dx)) / LOOK, -A.rate, A.rate) * smoothstep(0, A.roll, t);
@@ -70,6 +72,7 @@ export function planFlight({ x0, y0, x1, y1, dur }, ship, y, out) {
   }
 
   return (t, side, at) => {
+    if (t < dur + turnOut.time) homeward = ship.jumps;
     const off = t < 0 ? -t : t - dur, sense = t < 0 ? -1 : 1, turn = t < 0 ? turnIn : turnOut;
     let apart = side; // they come out of the hangar one behind another and spread out on their way
     if (off <= 0) Object.assign(at, { x: x0 + vx * t, y, z: y0 + vz * t, dx: vx, dy: 0, dz: vz, turn: 0 });

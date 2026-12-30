@@ -2,10 +2,14 @@
 // night recipes and skirmish options. Every tuning number used by src/sim/worldgen/** lives here.
 // Units are sim units (~10 cm). Fractions (`at`, anchors) are of the arena size. Ranges [a, b] are picked uniformly.
 import { T, worded } from '../text/index.js';
+import { CANYON } from './canyon.js';
+import { CONVOY } from './convoy.js';
+import { RINGS } from './finale.js';
 
 /** Grid and global rules. */
 export const WORLDGEN = {
   margin: 1400, // height/surface grids reach this far outside the arena
+  onward: 1500, // and that much farther south where the capital lies there, so that roads and tracks to it do not end in sight, or a lake behind a dam
   cell: 20, // grid cell size
   refSide: 2800, // counts given per map (craters, rocks, wrecks, lakes, zones) are meant for an arena this big and grow with it
   maxSlope: 0.3, // slope clamp target inside the arena (chamfer metric; true gradient stays under ~0.33)
@@ -32,10 +36,10 @@ export const FLOOR_KINDS = ['house', 'shop', 'apartment', 'highrise', 'building'
 
 /** Default footprint (r or hw/hh ranges), height range and shot blocking per obstacle kind. */
 export const OBSTACLE_SIZE = {
-  rock: { r: [22, 60], h: [40, 110] }, cliff: { r: [70, 110], h: [180, 300] }, tree: { r: [10, 16], h: [120, 220] },
+  rock: { r: [22, 60], h: [40, 110] }, crag: { r: [60, 60], h: [400, 400] }, cliff: { r: [70, 110], h: [180, 300] }, tree: { r: [10, 16], h: [120, 220] },
   bush: { r: [16, 24], h: [22, 34], shots: false }, boulder: { r: [40, 66], h: [50, 90] }, mesa: { r: [150, 240], h: [220, 330] },
   icewall: { hw: [60, 140], hh: [14, 22], h: [60, 110] },
-  spire: { r: [22, 34], h: [230, 380] }, eggs: { r: [20, 32], h: [26, 40] }, rib: { r: [18, 18], h: [300, 300] },
+  pillar: { r: [38, 62], h: [120, 340] }, spire: { r: [22, 34], h: [230, 380] }, eggs: { r: [20, 32], h: [26, 40] }, rib: { r: [18, 18], h: [300, 300] },
   scutes: { hw: [24, 36], hh: [9, 11], h: [18, 24] },
   house: { hw: [44, 66], hh: [34, 50], h: [60, 92] }, barn: { hw: [70, 95], hh: [46, 60], h: [80, 110] },
   church: { hw: [46, 58], hh: [80, 104], h: [120, 160] }, shop: { hw: [36, 56], hh: [30, 42], h: [44, 66] },
@@ -46,10 +50,13 @@ export const OBSTACLE_SIZE = {
   watertower: { r: [30, 38], h: [190, 250] }, tank: { r: [44, 78], h: [60, 110] }, tower: { r: [30, 36], h: [300, 360] },
   pylon: { r: [14, 18], h: [220, 280], shots: false }, turbine: { r: [12, 16], h: [380, 440], shots: false },
   chimney: { r: [18, 26], h: [300, 420] }, warehouse: { hw: [120, 190], hh: [70, 105], h: [100, 140] },
-  factory: { hw: [140, 210], hh: [96, 140], h: [140, 200] }, crane: { hw: [26, 32], hh: [26, 32], h: [340, 420] },
+  factory: { hw: [140, 210], hh: [96, 140], h: [140, 200] }, crane: { hw: [14, 17], hh: [14, 17], h: [340, 420] },
   piperack: { hw: [80, 170], hh: [12, 15], h: [50, 70], shots: false }, wagon: { hw: [62, 70], hh: [14, 16], h: [40, 50] },
   container: { hw: [46, 50], hh: [20, 22], h: [48, 52] }, rig: { hw: [40, 58], hh: [34, 46], h: [110, 160] },
   conveyor: { hw: [50, 120], hh: [12, 15], h: [30, 44], shots: false }, minemouth: { hw: [330, 330], hh: [110, 110], h: [360, 420] },
+  floodgate: { hw: [62, 62], hh: [135, 135], h: [330, 330] }, dam: { hw: [80, 80], hh: [1750, 1750], h: [3400, 3400] },
+  coolingtower: { r: [124, 124], h: [470, 470] }, transformer: { hw: [24, 24], hh: [17, 17], h: [44, 44] },
+  excavator: { hw: [700, 700], hh: [175, 175], h: [780, 780] },
   wreck: { hw: [40, 120], hh: [18, 42], h: [30, 90] }, car: { hw: [20, 24], hh: [10, 12], h: [14, 18] },
   bus: { hw: [52, 58], hh: [13, 15], h: [32, 36] }, truck: { hw: [36, 44], hh: [13, 15], h: [34, 40] },
   wall: { hw: [30, 60], hh: [6, 9], h: [26, 34] }, fence: { hw: [30, 60], hh: [3, 4], h: [20, 26], shots: false },
@@ -64,7 +71,7 @@ export const DECOR_SCALE = {
   rubble: [0.7, 1.5], crop: [0.85, 1.15], flowers: [0.7, 1.3], bench: [1, 1], hydrant: [1, 1], trafficlight: [1, 1], mailbox: [1, 1],
   trash: [0.8, 1.2], puddle: [0.6, 1.8], neon: [0.8, 1.3], powerpole: [0.95, 1.1], haybale: [0.8, 1.2], log: [0.7, 1.3],
   skeleton: [0.95, 1.05], cone: [0.9, 1.1], tire: [0.8, 1.2], reeds: [0.7, 1.4],
-  egg: [0.7, 1.4], resin: [0.6, 1.7], root: [0.7, 1.5], husk: [0.8, 1.3],
+  egg: [0.7, 1.4], resin: [0.6, 1.7], root: [0.7, 1.5], husk: [0.8, 1.3], shroud: [0.9, 1.2], vine: [0.8, 1.6], floodmast: [0.9, 1.15], busstop: [1, 1], shed: [1, 1], platform: [1, 1], buffer: [1, 1], boards: [0.9, 1.15], shelter: [0.92, 1.12], campfire: [1, 1], aid: [1, 1], desk: [1, 1], cistern: [1, 1], leftbehind: [0.95, 1.1], leftcar: [1, 1], speaker: [1, 1], laundry: [1, 1], swings: [1, 1], bed: [0.9, 1.1], stopwreck: [1, 1], luggage: [0.9, 1.1], doorlight: [1, 1], canopy: [1, 1], blaze: [0.8, 1.3], catenary: [1, 1],
 };
 
 // ---------- biomes ----------
@@ -191,17 +198,67 @@ export const RELIEF = {
   padBlend: 0.85, padLevel: 0.75, padSkirt: 220,
 };
 
-/** Surface painting outside the arena: slope for bare rock, height for high ground and snow, noise on both edges. */
-export const SURFACE_PAINT = { steep: 0.75, steepNoise: 0.4, high: 300, highNoise: 120, snowMin: 380, snowNoise: 140, highScale: 300 };
+/**
+ * An open-pit mine in place of the mountains (recipe.special.pit, sim/worldgen/pitwalls.js). A low step runs along the edge of the arena, `start` outside it (step: about so high and wide, ragged: how far it strays; heaps: of what lies
+ * behind it). The great walls begin farther out. outline: how far they stand back in the middle of each side (`bulge`), less and less toward the corners (round: the higher, the squarer), and how they wind there (each scale and amount), so that from
+ * above nothing of the arena's rectangle is left. They climb by a slope between the two of `steep` from place to place, but steeply enough to be at the rim within `reach`, in benches of one of two heights whose faces take from face[0] to
+ * face[1] of the way from one to the next. `wave` moves their edges (wide and small), `tilt` their levels, `slide` lets some go down in scree (at: noise from where to where; most: how far), `rimRough` the rim, and spoil: flat heaps tipped on it.
+ * bend, wander: how the steps of the floor lag behind at the sides and stray. pass: how steeply a way out climbs. bay: its corners, how ragged its edge is, share of the bulge that is left behind it.
+ * haul: half-width of a haul road and of the bank beside it, units between its lamps,
+ * trucks at these shares of its length. foot: how high the first face climbs. mouth: the gate of the mine at the end of a cut `cut` long, its block. litter: puddles, trucks left within `edge` of
+ * the sides, stones within `scatter`. paint: slopes from which a face or a step inside is bare, noise from which a bench is dirt or dust; track: the way the trucks took over the floor, half as wide as that, and share of it that the ash has left.
+ */
+export const PIT = {
+  start: 12, foot: 70, step: { high: 52, wide: 90, ragged: 340, heaps: 170 }, outline: { bulge: { w: 400, e: 400, n: 170, s: 560 }, round: 2.4, winds: [{ scale: 1300, amount: 260 }, { scale: 470, amount: 90 }] },
+  steep: [0.7, 1.05], reach: 1550, benches: [165, 235], face: [0.24, 0.44], rimRough: 170, tilt: 150, bend: 90, wander: { scale: 620, amount: 150 }, pass: 0.05,
+  wave: [{ scale: 560, amount: 260 }, { scale: 150, amount: 90 }], slide: { scale: 330, at: [0.55, 0.7], most: 0.9 }, spoil: { scale: 620, at: [0.52, 0.62], high: 80 },
+  bay: { corner: 190, ragged: 170, behind: 0.35 },
+  haul: { half: 44, bank: 44, lamps: [210, 430], trucks: [0.1, 0.22, 0.31, 0.58, 0.8] },
+  mouth: { cut: 170, hw: 215, hh: 880, height: 860 },
+  litter: { puddles: 34, trucks: 9, edge: [90, 460], stones: 230, scatter: 620 },
+  paint: { face: 0.62, step: 0.15, dirt: 0.5, dust: 0.63, track: { half: 34, left: 0.5 } },
+  // of the swarm's roof (sim/worldgen/pillars.js): how many in the field under each section, at least `apart`, `lip` from its ends and `edge` from the sides; one `every` so far beside it, `out` beyond its edge. How thick and how high
+  // the stump is that outlasts the roof: OBSTACLE_SIZE.pillar, half as high for a share `low`; twin, steel: shares that are two, that have grown round old steel
+  pillars: { field: [6, 9], apart: 420, lip: 110, edge: 150, every: [300, 520], out: [70, 250], low: 0.25, twin: 0.35, steel: 0.3 },
+  // what stands in for the groves and clutches of the swarm's land where nothing of it grows, weights; masts of floodlights to both sides of the way down, as far as y `to`
+  bare: { relics: { truck: 3, container: 2, spoil: 4 } }, masts: { every: [330, 520], off: 330, to: 5700 },
+};
+
+/**
+ * The swarm's growth over a land it takes over (sim/worldgen/growth.js). wander: how much its border strays; climb: up to `from` above the floor it goes with
+ * the ground, higher it loses 1 per so many units (weakest, strongest); coarse: cells of the height grid to one of map.growth. patch, vein: size of its patches
+ * and strands on the ground, how soft and torn their edges are. rock: stone is overgrown from this value on. shroud: chance by the value that something left there is grown over, and spires and vines
+ * on the walls per edge of the arena.
+ */
+export const GROWTH = {
+  wander: { scale: 520, amount: 0.5 }, climb: { from: 60, per: [160, 1700] }, coarse: 4,
+  patch: { scale: 250, fine: 46, edge: 0.07, torn: 0.2 }, vein: { scale: 330, width: 0.017 },
+  rock: 0.34, shroud: { from: 0.32, full: 0.75 }, walls: { vines: 46, off: [60, 760] },
+  left: ['truck', 'container', 'tank', 'silo', 'factory', 'warehouse', 'conveyor', 'rig', 'crane', 'wagon', 'excavator', 'watertower', 'wreck'], // what it drapes itself over
+  homes: ['house', 'barn', 'church', 'shop', 'apartment', 'building', 'ruin', 'bunker', 'watchtower'], // and what it climbs, in a valley people lived in (OVERRUN)
+};
+
+/**
+ * What the years have made of a valley the swarm has driven its people out of (sim/worldgen/abandoned.js), by its growth there [at 0, at 1]: fallen: chance that one of `falls` has
+ * fallen in, and to which share of its height (stump); worn: damage of what stands, `most` at most. Then how many groves and heaps of eggs stand where the growth is at `least` that,
+ * and how much creeps over the ground (counted like rocks).
+ */
+export const OVERRUN = {
+  falls: ['house', 'shop', 'barn', 'greenhouse', 'apartment', 'building'], fallen: [0.12, 0.6], stump: [0.55, 0.85], worn: [0.42, 0.95], most: 0.85,
+  least: { grove: 0.5, clutch: 0.42 }, groves: 9, clutches: 12, creep: 130,
+};
+
+/** Surface painting outside the arena: slope for bare rock, height for high ground and snow, noise on both edges. thins: the biome's patches grow rare between two distances from the arena, torn by so much over `size` units; by: added to the noise a patch takes. */
+export const SURFACE_PAINT = { steep: 0.75, steepNoise: 0.4, high: 300, highNoise: 120, snowMin: 380, snowNoise: 140, highScale: 300, thins: { at: [-100, 1000], torn: 900, size: 520, by: 0.4 } };
 
 /** Rivers and lakes. */
 export const WATER = {
   step: 40, // river centreline sample spacing
   carveStep: 140, reachIn: 320, reachOut: 760, // carve stamping: segment length, valley reach inside / outside the arena
   meander: [110, 220], wavelength: [900, 1400], // lateral swing amplitude and wavelength
-  pinTaper: 420, // a pinned crossing (night 4 bridge) straightens the river over this distance
+  pinTaper: 420, // a pinned crossing (the convoy's bridge) straightens the river over this distance
   rim: 26, // shallow band inside the water edge
-  depth: 22, lakeDepth: 34, // bed depth below the water level at the middle
+  depth: 22, ford: 9, lakeDepth: 34, // bed depth below the water level at the middle
   bankRise: 4, // ground at the water edge stands this high above the level
   innerSlope: 0.28, outerSlope: 1.1, // valley wall slope inside / outside the arena
   lakeRadius: [220, 420], lakeLobes: 0.32, lakePoints: 40, pondShrink: 0.55, // crowded maps settle for a pond
@@ -306,7 +363,7 @@ export const HIVE = {
   grove: { spires: [2, 3], lean: 0.8, eggs: [1, 4], shrink: [0.55, 0.8] }, // spires standing against each other (lean: share of their radii), each next one smaller, eggs at their feet
   clutch: { eggs: [3, 6], near: 0.85, strewn: [2, 5] }, // eggs in a heap (near: share of their radii), small ones around it
   creep: { egg: 1, resin: 2.5, root: 3, husk: 1 }, // what lies about, weights
-  outside: { off: [120, 760], r: [30, 52], h: [340, 640] },
+  outside: { off: [120, 760], r: [30, 52], h: [340, 640], least: 0.45 }, // least: growth of the land they need
 };
 
 /** Crop fields (decor 'crop' rows), their fences and hay. */
@@ -360,7 +417,7 @@ export const CITY = {
 
 /** Industrial: lots with warehouses, a factory with chimneys, tank farms, cranes over container yards, rail yards. */
 export const INDUSTRIAL = {
-  radius: [700, 1000], lot: [[170, 230], [140, 190]], lotGap: 112, fence: 'chain',
+  radius: [700, 1000], lot: [[170, 230], [140, 190]], fence: 'chain',
   tankR: [40, 54], tankGap: 70, containerRows: [2, 4], wagonsPerTrack: [3, 6], tracks: [2, 4], trackStep: 104,
   chimneys: [1, 3], pylonStep: 360,
 };
@@ -388,7 +445,6 @@ export const SETPIECES = {
   fuelstop: { off: 100, tries: 12 },
   laststand: { radius: 90, sandbags: 6, gapArc: 1.2, skeletons: [2, 4] },
   carSkeleton: 0.12, // chance a parked or abandoned car carries a skeleton
-  conveyor: { seg: 110, run: 3, gap: 130 }, // night-5 conveyor line: segment length, segments per run, gap between runs
 };
 
 /** Supply caches hidden in settlements. */
@@ -405,109 +461,149 @@ export const ZONES = { river: 300, forest: { r: 380, min: 8, sep: 900, max: 3 },
 // ---------- night recipes ----------
 
 /**
+ * Reedwater, the fortress town on the road to the city, for an arena of 5400 x 7200: everything of a recipe that is the place and not the night. It stands on high
+ * ground; the enemy climbs up out of the plain in the north, the city lies in the south; its rampart (special.rampart, RAMPART) has a gate wherever a road goes
+ * through.
+ */
+const REEDWATER = {
+  biome: 'township', water: { lakes: 0, rivers: 0 }, relief: { amp: 6 },
+  sites: [
+    { type: 'farmstead', at: [0.8, 0.1], r: 260, small: true, deserted: true }, // no gun out on the plain: whoever comes from the horizon would turn aside to it
+  ],
+  roads: [
+    { kind: 'highway', from: [0.5, 0.93], exit: 's' },
+    // out of the north gate straight down the slope, then in one wide bend to the west, where the villages are
+    { kind: 'street', from: [0.5, 0.93], via: [[0.5, 0.72], [0.5, 0.565]], sweep: { ahead: 700, r: 1500, turn: -62 }, steep: 0.23 },
+    { kind: 'dirt', from: [0.8, 0.1], to: [0.17, 0.211] }],
+  special: {
+    // the town on top, the rampart (r 2450) where it gets steep, the plain 680 below; felled: no trees between these distances, for the guns and for the view of the city from the yard
+    plateau: { at: [0.5, 0.895], bends: [[1000, 0.12], [2560, 0.27], [3700, 0.15], [4960, 0]], round: 120, felled: [500, 5300] },
+    landingField: { at: [0.705, 0.93], r: 250 }, quarters: true, // the settlement within the walls (QUARTERS)
+  },
+};
+
+/**
  * Night recipes keyed by mission id. Anchors are fractions of the arena. `sites` are the settlements a night is about
  * ({type, at, r?, style?, main?}); planCountry settles the land around them. `roads` lists explicit roads ({kind, pts as
- * fractions} or {kind, through: true}); `setpieces` ({kind, at, rot?}); `clear` extra open circles; `special` drives
+ * fractions} or {kind, through: true}; sweep {ahead, r, turn}: from its last point the road runs straight on for `ahead`, turns by `turn` degrees (< 0: to the left) on a curve of radius r and leaves the field that way; steep: how steeply it may climb, where not as ROADS.profileSlope); `setpieces` ({kind, at, rot?}); `clear` extra open circles; `special` drives
  * night-specific pieces; `bases` lists the sizes (BASES.sizes) of the swarm bases to find a place for; anchors.bases [[x, y, size]] sets one down itself.
  */
 export const NIGHT_RECIPES = worded({
-  1: {
-    biome: 'ashplain', weather: { kind: 'ash', intensity: 0.55 }, time: 'dusk', bases: ['small'],
-    anchors: { player: [0.5, 0.52], allies: [[0.464, 0.496], [0.536, 0.496], [0.5, 0.568]] },
-    relief: { amp: 12 },
-    sites: [{ type: 'outpost', at: [0.65, 0.38], r: 260, main: true, tower: true }, { type: 'ruins', at: [0.32, 0.66], r: 360 }],
-    roads: [
-      { kind: 'dirt', exit: 'e', via: [[0.65, 0.38]] },
-      { kind: 'dirt', from: [0.5, 0.52], to: [0.65, 0.38] },
-      { kind: 'dirt', from: [0.32, 0.66], exit: 's' },
-      { kind: 'dirt', from: [0.32, 0.66], exit: 'w' }],
-    setpieces: [{ kind: 'dropship', at: [0.36, 0.36], rot: 0.42 }, { kind: 'laststand', at: [0.38, 0.555] }, { kind: 'convoy', on: 2 }],
-    special: { landingPad: { r: 200 } },
-    water: { lakes: 0, rivers: 0 },
+  1: { // Reedwater as it was built
+    ...REEDWATER, weather: { kind: 'ash', intensity: 0.4 }, time: 'dusk', bases: [], country: false, poles: false,
+    // the shelter before the town: what the night is lost with; pickup: the edge of the square, among the people one has saved
+    anchors: { player: [0.4815, 0.832], again: [0.546, 0.5625], structures: { refuge: [0.5325, 0.7964] }, pickup: [0.566, 0.819] },
+    setpieces: [], special: { ...REEDWATER.special, rampart: { damage: 0 } },
   },
-  2: {
-    biome: 'township', weather: { kind: 'rain', intensity: 0.7 }, time: 'night', bases: ['medium', 'small'],
-    anchors: {
-      player: [0.5, 0.512], structures: { clinic: [0.418, 0.429], generator: [0.588, 0.583] },
-      allies: [[0.464, 0.488], [0.536, 0.536], [0.5, 0.464]],
-    },
+  2: { // Newfield, a village around the last station before the city
+    biome: 'township', weather: { kind: 'rain', intensity: 0.55 }, time: 'night', bases: ['small'], relief: { amp: 10 },
+    // landing: at the back of the ground one holds, clear of the crowd, which stands all the way from there to the station
+    anchors: { player: [0.5, 0.318], landing: [0.398, 0.68], structures: { clinic: [0.5, 0.415] }, allies: [[0.455, 0.325], [0.545, 0.325], [0.5, 0.34]] },
     sites: [
-      { type: 'town', at: [0.5, 0.5], r: 900, main: true, rich: true },
-      { type: 'farmstead', at: [0.27, 0.74], r: 240, small: true },
-      { type: 'village', at: [0.72, 0.29], r: 380 },
+      { type: 'village', at: [0.2, 0.44], r: 400, main: true },
+      { type: 'village', at: [0.8, 0.42], r: 400 },
+      { type: 'farmstead', at: [0.3, 0.78], r: 240, small: true },
+      { type: 'industrial', at: [0.76, 0.74], r: 380, small: true }, // the goods yard
     ],
     roads: [
-      { kind: 'highway', exit: 'w', via: [[0.5, 0.5]], to: 'e' },
-      { kind: 'dirt', from: [0.27, 0.74], link: true },
-      { kind: 'dirt', from: [0.72, 0.29], link: true },
-      { kind: 'dirt', from: [0.72, 0.29], exit: 'n' }],
-    setpieces: [{ kind: 'barricade', near: 'player' }, { kind: 'bus' }, { kind: 'convoy', on: 0 }],
-    water: { lakes: 1, rivers: 0 },
+      { kind: 'highway', exit: 'w', via: [[0.2, 0.31], [0.5, 0.26], [0.8, 0.3]], to: 'e' },
+      { kind: 'street', from: [0.2, 0.44], link: true },
+      { kind: 'street', from: [0.8, 0.42], link: true },
+      { kind: 'dirt', from: [0.3, 0.78], link: true },
+      { kind: 'dirt', from: [0.76, 0.74], link: true },
+      { kind: 'dirt', from: [0.5, 0.26], exit: 'n' }, { kind: 'street', from: [0.5, 0.3], to: [0.5, 0.26] }],
+    setpieces: [{ kind: 'bus' }, { kind: 'convoy', on: 0 }],
+    special: { station: true, ward: true }, water: { lakes: 0, rivers: 0 },
   },
-  3: {
-    biome: 'badlands', weather: { kind: 'fog', intensity: 0.5 }, time: 'night', bases: ['medium', 'small'],
-    anchors: { player: [0.5, 0.8], nests: [[0.19, 0.22], [0.82, 0.25], [0.5, 0.16]], allies: [[0.47, 0.776], [0.53, 0.776], [0.5, 0.836]] },
+  3: { // the canyon the swarm has held for years: ash hangs over it like a lid (special.pall, ASHPALL), and its growth creeps over the hamlets people fled from (special.overrun)
+    biome: 'badlands', place: 'ashvalley', weather: { kind: 'ash', intensity: 0.75 }, time: 'night', country: false,
+    anchors: { player: [0.5, 0.82], rooms: CANYON.rooms, bases: [[0.17, 0.82, 'medium'], [0.86, 0.845, 'small']],
+      nests: [[0.375, 0.462, 'nest'], [0.625, 0.462, 'nest'], [0.142, 0.592, 'nest'], [0.864, 0.602, 'nest'], [0.168, 0.186, 'greatnest'], [0.832, 0.186, 'greatnest'], [0.5, 0.145, 'mothernest']],
+      allies: [[0.47, 0.796], [0.53, 0.796], [0.5, 0.856]] },
     sites: [
-      { type: 'mining', at: [0.35, 0.6], r: 300, main: true },
-      { type: 'mining', at: [0.65, 0.63], r: 280 },
-      { type: 'outpost', at: [0.5, 0.48], r: 230 },
+      { type: 'village', at: [0.5, 0.616], r: 290, small: true, main: true, deserted: true, infill: [6, 9] },
+      { type: 'mining', at: [0.272, 0.606], r: 230 },
+      { type: 'mining', at: [0.728, 0.616], r: 230 },
+      { type: 'outpost', at: [0.5, 0.43], r: 230 },
+      { type: 'village', at: [0.16, 0.402], r: 260, small: true, deserted: true, infill: [6, 9] }, // on the way to each of the great nests
+      { type: 'village', at: [0.842, 0.41], r: 260, small: true, deserted: true, infill: [6, 9] },
+      { type: 'village', at: [0.46, 0.294], r: 190, small: true, deserted: true, infill: [5, 7] },
+      { type: 'farmstead', at: [0.79, 0.79], r: 220, small: true, deserted: true },
     ],
     roads: [
-      { kind: 'dirt', exit: 's', via: [[0.5, 0.8], [0.5, 0.48]], to: [0.5, 0.27] },
-      { kind: 'dirt', from: [0.35, 0.6], link: true },
-      { kind: 'dirt', from: [0.65, 0.63], link: true },
-      { kind: 'dirt', from: [0.35, 0.6], to: [0.21, 0.31] }, { kind: 'dirt', from: [0.65, 0.63], to: [0.8, 0.34] }],
-    setpieces: [{ kind: 'convoy', on: 0 }, { kind: 'laststand', at: [0.572, 0.752] }],
-    special: { canyon: { ridges: [[[0.3, 1.03], [0.25, 0.68], [0.36, 0.42], [0.3, -0.03]], [[0.7, 1.03], [0.75, 0.7], [0.64, 0.44], [0.71, -0.03]]],
-      gaps: [[0.2, 0.27], [0.42, 0.5], [0.69, 0.75]], cliffR: [62, 96], pocketR: 270, pocketOpen: 1.5 }, mesas: 10 },
+      { kind: 'dirt', from: [0.5, 0.86], via: [[0.494, 0.714], [0.5, 0.616], [0.508, 0.52], [0.5, 0.43]], to: [0.494, 0.338] },
+      { kind: 'dirt', from: [0.5, 0.616], via: [[0.38, 0.602], [0.266, 0.606], [0.202, 0.504]], to: [0.16, 0.402] },
+      { kind: 'dirt', from: [0.5, 0.616], via: [[0.622, 0.624], [0.734, 0.616], [0.802, 0.512]], to: [0.842, 0.41] },
+      { kind: 'dirt', from: [0.16, 0.402], to: [0.168, 0.3] }, { kind: 'dirt', from: [0.842, 0.41], to: [0.834, 0.302] }],
+    setpieces: [{ kind: 'convoy', on: 0 }],
+    special: { canyon: CANYON, positions: true, pall: true, signal: true, overrun: { least: 0.17, bases: [760, 0.4] } },
     water: { lakes: 0, rivers: 0 },
   },
   5: {
-    biome: 'farmland', weather: { kind: 'storm', intensity: 0.7 }, time: 'night', bases: ['medium', 'small'],
-    anchors: { player: [0.415, 0.561], road: { y: 0.5, x0: 0.08, x1: 0.92 }, allies: [[0.439, 0.537], [0.39, 0.543], [0.451, 0.585]] },
+    biome: 'farmland', weather: { kind: 'storm', intensity: 0.7 }, time: 'night', bases: [],
+    anchors: { player: [CONVOY.start, 0.5], landing: [CONVOY.start, 0.645], /* beside the road, the column in view */ road: CONVOY.way, bases: CONVOY.bases.map(({ at, size }) => [...at, size]), allies: [[0.13, 0.47], [0.13, 0.53], [0.095, 0.45]] },
     sites: [
-      { type: 'village', at: [0.317, 0.348], r: 520, main: true },
-      { type: 'village', at: [0.67, 0.658], r: 480 },
-      { type: 'farmstead', at: [0.67, 0.33], r: 360 },
-      { type: 'farmstead', at: [0.293, 0.683], r: 320 }],
-    roads: [{ kind: 'highway', convoy: true }, { kind: 'dirt', from: [0.317, 0.348], link: true }, { kind: 'dirt', from: [0.67, 0.658], link: true },
-      { kind: 'dirt', from: [0.67, 0.33], link: true },
-      { kind: 'dirt', from: [0.293, 0.683], link: true },
-      { kind: 'dirt', from: [0.317, 0.348], exit: 'n' },
-      { kind: 'dirt', from: [0.67, 0.658], exit: 's' }],
-    setpieces: [{ kind: 'convoy', on: 0, side: 'east' }, { kind: 'laststand', at: [0.537, 0.573] }],
-    special: { convoyRiver: true },
+      { type: 'village', at: [0.05, 0.22], r: 460, main: true }, // where they come from
+      { type: 'village', at: [0.2, 0.74], r: 480 },
+      { type: 'farmstead', at: [0.325, 0.18], r: 340 },
+      { type: 'farmstead', at: [0.6, 0.17], r: 330 },
+      { type: 'village', at: [0.565, 0.84], r: 440 },
+      { type: 'village', at: [0.855, 0.18], r: 440 }],
+    roads: [{ kind: 'highway', convoy: true }, ...[[0.05, 0.22], [0.2, 0.74], [0.325, 0.18], [0.6, 0.17], [0.565, 0.84], [0.855, 0.18]].map((from) => ({ kind: 'dirt', from, link: true })),
+      { kind: 'dirt', from: [0.2, 0.74], exit: 's' }],
+    setpieces: [{ kind: 'laststand', at: [0.38, 0.72] }],
+    clear: [{ at: [0.135, 0.56], r: 300 }, { at: [0.175, 0.62], r: 300 }], // no wood between the start and the lights of the city
+    special: { convoyRiver: true, roadblocks: true, arrival: true },
     water: { lakes: 1, rivers: 1 },
   },
-  7: {
-    biome: 'industrial', weather: { kind: 'ash', intensity: 0.85 }, time: 'predawn', bases: ['large', 'medium'],
-    anchors: { player: [0.5, 0.5], bossSpawn: [0.5, 0.104], allies: [[0.464, 0.476], [0.536, 0.476], [0.5, 0.536]] },
-    clear: [{ at: [0.5, 0.3], r: 420 }],
-    sites: [{ type: 'industrial', at: [0.308, 0.31], r: 520, main: true, refinery: true }, { type: 'industrial', at: [0.692, 0.322], r: 500 },
-      { type: 'mining', at: [0.3, 0.1], r: 300, noMouth: true }],
-    roads: [{ kind: 'street', exit: 's', via: [[0.5, 0.5]], to: [0.5, 0.12] }, { kind: 'rail', exit: 'w', via: [[0.32, 0.536], [0.68, 0.536]], to: 'e' },
-      { kind: 'street', from: [0.308, 0.31], link: true },
-      { kind: 'street', from: [0.692, 0.322], link: true },
-      { kind: 'dirt', from: [0.3, 0.1], link: true }],
-    setpieces: [{ kind: 'convoy', on: 0 }, { kind: 'laststand', at: [0.416, 0.45] }],
-    special: {
-      minemouth: { at: [0.5, 0.015] }, conveyor: [[0.44, 0.042], [0.38, 0.072], [0.344, 0.18]],
-      slag: [[0.38, 0.192, 150, 26], [0.632, 0.18, 170, 30], [0.572, 0.468, 130, 22], [0.25, 0.7, 170, 28], [0.75, 0.8, 160, 26]],
-    },
-    water: { lakes: 0, rivers: 0 },
+  7: { // Reedwater dug in behind its mended rampart and two rings more
+    ...REEDWATER, weather: { kind: 'clear', intensity: 0.3 }, time: 'predawn', moon: { dir: [-0.62, 0.46, -0.64], gain: 1.7 }, bases: [], country: false, poles: false, // moon: over the lowland, so that it lies on the broken face of the wall
+    anchors: { player: [0.5, 0.6225], bossSpawn: [0.5, 0.28], allies: [[0.464, 0.62], [0.536, 0.62], [0.5, 0.648]] },
+    clear: [{ at: [0.5, 0.42], r: 420 }, { at: [0.5, 0.7145], r: 300 }, { at: [0.5, 0.8048], r: 230 }], // in front, and where everybody falls back to
+    setpieces: [], hidesNothing: true, special: { ...REEDWATER.special, rampart: { damage: 1 }, rings: RINGS.rows }, // nobody looks for supplies any more
   },
 }, () => T.maps.nights);
+
+/** The maps of a night by the building the player chose to stand by (mission.defendTarget). */
+export const NIGHT_PLACES = {
+  2: {
+    clinic: NIGHT_RECIPES[2],
+    generator: worded({ // the power complex, out in the fields
+      biome: 'farmland', weather: { kind: 'clear', intensity: 0.4 }, time: 'night', relief: { amp: 10 },
+      anchors: { player: [0.5, 0.294], structures: { generator: [0.5, 0.56] }, allies: [[0.44, 0.34], [0.56, 0.34]], bases: [[0.1, 0.1, 'small']] },
+      sites: [
+        { type: 'farmstead', at: [0.11, 0.76], r: 240, small: true },
+        { type: 'village', at: [0.29, 0.93], r: 320, small: true },
+        { type: 'farmstead', at: [0.9, 0.78], r: 240, small: true },
+      ],
+      roads: [
+        { kind: 'highway', exit: 'w', via: [[0.36, 0.88], [0.5, 0.86], [0.72, 0.87]], to: 'e' },
+        { kind: 'street', from: [0.5, 0.63], to: [0.5, 0.86] },
+        { kind: 'dirt', from: [0.11, 0.76], link: true },
+        { kind: 'dirt', from: [0.29, 0.93], link: true },
+        { kind: 'dirt', from: [0.9, 0.78], link: true }],
+      setpieces: [{ kind: 'convoy', on: 0 }],
+      special: { powerplant: true, ward: true }, water: { lakes: 1, rivers: 0 },
+    }, () => T.maps.complex),
+  },
+};
 
 /** Walls with gates and what stands around these (sim/worldgen/stronghold.js); where the lines run is DEFENCE's and BREACH's business. */
 export const STRONGHOLD = {
   cliffR: [70, 100], jitter: 0.12,
   way: 300, // half-width of the open ground in front of a gate and around the mast
-  // [beside the gate's middle, behind the wall]
-  yard: { bunker: [215, 205], sandbags: { x: [70, 150], y: 96 }, lamp: [150, 130], stores: [300, 260], litter: 9 },
+  /**
+   * A flood door of the player's side (sim/worldgen/doors.js). way: half-width of the open ground toward the enemy. abutment: the wall that holds the hill back from the river, `hh` half its thickness, `behind` its length
+   * behind the bridge; wing: the walls beside the opening, `hw` half their depth, `long` their length, their tops `over` the bridge, too high even from the ledges of the rock beside them; piers: the legs of the tower at their ends, `at` so far behind the line. post: what stands behind it, [beyond the end of the opening, behind the line]; foot: radius of the open ground before a ramp.
+   */
+  door: {
+    way: 170, abutment: { hh: 13, behind: 170, parts: 5, kerb: 9, wing: { hw: 11, long: 190, over: 75 }, spur: { from: 150, hw: 38, hh: 10 }, piers: { at: [-11, 141], hw: 17, hh: 22, height: 356 } },
+    post: { foot: 110, shelter: [178, 560], stores: [178, 625], lamps: [[150, 124], [150, 300], [178, 470]] },
+  },
   // cover: [beside the gate's middle, in front of the wall, length]; arches of ribs: so far beside the middle, at these distances in front of
-  // the wall and behind it, and `apart` along the way from the next line's gates
+  // the wall and behind it, and `apart` along the way from the next line's gates, only where the swarm's growth is at `least` so strong
   approach: {
-    cover: [[-230, 400, 120], [230, 400, 120], [0, 610, 180]], litter: 10, clear: 560, arches: { off: 285, apart: 650, at: [250, 530, 810, -330, -610] },
+    cover: [[-230, 400, 120], [230, 400, 120], [0, 610, 180]], litter: 10, clear: 560, arches: { off: 285, apart: 650, at: [250, 530, 810, -330, -610], least: 0.45 },
   },
   barricade: { hw: 27, hh: 8, height: 16, style: 'barricade', shots: false }, // a piece of those a camp is given (BREACH.camps)
 };

@@ -9,16 +9,16 @@ const MARGIN = 1400, CELL = 20;
 
 /** Size for a kind in the showcase (half sizes for boxes, radius for circles) and height. */
 const SIZE = {
-  rock: [40, 70], cliff: [90, 240], tree: [14, 180], bush: [20, 30], boulder: [55, 90], mesa: [160, 260], icewall: [[120, 18], 90],
+  floodgate: [[62, 135], 330], rock: [40, 70], cliff: [90, 240], tree: [14, 180], bush: [20, 30], boulder: [55, 90], mesa: [160, 260], icewall: [[120, 18], 90],
   house: [[60, 45], 70], barn: [[80, 55], 90], church: [[70, 110], 120], shop: [[55, 40], 50], apartment: [[110, 60], 220],
   highrise: [[80, 80], 600], building: [[90, 70], 140], ruin: [[70, 50], 60], greenhouse: [[70, 30], 40], kiosk: [[18, 14], 30],
   gasstation: [[90, 60], 55], silo: [40, 180], watertower: [36, 220], tank: [70, 90], tower: [34, 330], pylon: [16, 250],
   turbine: [14, 420], chimney: [22, 360], warehouse: [[160, 90], 120], factory: [[180, 120], 160], crane: [[30, 30], 380],
   piperack: [[140, 14], 60], wagon: [[70, 15], 45], container: [[48, 21], 50], rig: [[50, 40], 130], conveyor: [[60, 14], 40],
-  minemouth: [[330, 110], 380], wreck: [[60, 30], 60], car: [[22, 11], 16], bus: [[55, 14], 34], truck: [[40, 14], 36],
+  coolingtower: [124, 470], transformer: [[24, 17], 44], minemouth: [[330, 110], 380], excavator: [[340, 84], 380], wreck: [[60, 30], 60], car: [[22, 11], 16], bus: [[55, 14], 34], truck: [[40, 14], 36],
   wall: [[40, 8], 30], fence: [[40, 4], 24], sandbag: [[30, 8], 14], bunker: [[50, 40], 34], watchtower: [[18, 18], 140],
   crate: [[16, 16], 20], haystack: [20, 22], billboard: [[50, 6], 90],
-  spire: [28, 320], eggs: [28, 34], rib: [18, 300], scutes: [[30, 10], 22],
+  pillar: [50, 240], spire: [28, 320], eggs: [28, 34], rib: [18, 300], scutes: [[30, 10], 22],
 };
 
 function grid(x0, y0, cols, rows, Arr) {
@@ -84,10 +84,10 @@ export function makeSampleMap({ w = 3000, h = 3000, biome = 'township', seed = 7
     if (shape === 'circle') o.r = sz; else { o.hw = sz[0]; o.hh = sz[1]; }
     if (kind === 'tank' || kind === 'car') o.explosive = true;
     if (kind === 'apartment' || kind === 'highrise' || kind === 'house') o.floors = Math.max(1, Math.round(height2 / 34));
-    if (['rock', 'cliff', 'mesa', 'minemouth', 'tower', 'bunker'].includes(kind)) o.hp = o.maxHp = Infinity;
+    if (['rock', 'cliff', 'mesa', 'minemouth', 'excavator', 'tower', 'bunker'].includes(kind)) o.hp = o.maxHp = Infinity;
     obstacles.push(o);
   };
-  const kinds = Object.keys(OBSTACLE_SHAPES).filter((k) => k !== 'minemouth');
+  const kinds = Object.keys(OBSTACLE_SHAPES).filter((k) => !['minemouth', 'excavator', 'crag', 'dam', 'coolingtower', 'transformer'].includes(k));
   kinds.forEach((kind, n) => {
     const styles = STYLES[kind] || [undefined];
     const col = n % 6, row = Math.floor(n / 6);
@@ -95,6 +95,8 @@ export function makeSampleMap({ w = 3000, h = 3000, biome = 'township', seed = 7
     styles.forEach((st, k) => add(kind, bx + k * 70, by + (k % 2) * 30, rng.range(-0.3, 0.3), st));
   });
   add('minemouth', w * 0.5, 40, 0, undefined);
+  add('coolingtower', w * 0.93, h * 0.62, 0, undefined);
+  add('transformer', w * 0.93, h * 0.55, 0, undefined);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) add(rng.pick(['house', 'shop', 'apartment']), w * 0.6 + i * 170, h * 0.55 + j * 150, 0, undefined);
 
   const decor = DECOR_LIST.map((kind, n) => ({ kind, x: w * 0.3 + (n % 8) * 60, y: h * 0.62 + Math.floor(n / 8) * 60, rot: n * 0.7, scale: 1,

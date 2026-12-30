@@ -1,19 +1,21 @@
-// The gates of a walled pass, the defence's and the swarm's: pylons with a curtain of light between them. All pylons are one mesh in the
-// shared prop material (an object slot each for the mast that breaks off, the foot that stays and the rubble), with the spikes along the
-// swarm's walls (swarmgates.js); all curtains with their glow on the ground and the gauges on the pylons are a second one, whose shader
-// reads every gate's state from uniforms.
-import { PROPS } from '../../config/index.js';
+// The gates that are fought over: the flood doors of the player's side (doors.js), and those of the swarm's walls, two claws (swarmgates.js; the shield over them: effects/gatedomes.js). All of it that can fall is
+// in the shared prop material, with an object slot for each piece: the claw or the hoist that comes down, the foot that stays, the rubble, the spikes along the swarm's walls, and of a door the leaf,
+// the bridge and the truss. The leaf is a mesh of its own, since it goes up and down. The gauges are one more mesh (gategauge.js), whose shader reads every gate's state from uniforms.
+import { DEFENCE, PROPS } from '../../config/index.js';
+import { besideGate, frontOf } from '../../core/gate.js';
 import { approach, clamp, lerp } from '../../core/math.js';
+import { deckOf } from '../../sim/terrain.js';
 import { createFalter, lagOf } from '../screens.js';
 import { createBuilder, meshesFrom } from './builder.js';
-import { gateCurtain } from './gatecurtain.js';
+import { bridge, hoist, leaf, stump, truss } from './doors.js';
+import { doorClocks } from './doorclock.js';
+import { gateGauges } from './gategauge.js';
 import { createHalos } from './lights.js';
-import { MODE } from './patterns.js';
+import { MODE, SETTLED } from './patterns.js';
 import { rubbleModel } from './rubble.js';
 import { clawFoot, clawMast, spikesOf, wallSpike } from './swarmgates.js';
 
-const P = PROPS, G = P.gate, SIDES = [-1, 1], LAMPS = G.hostile.lamps, SLOTS_PER_GATE = 6;
-const SETTLED = 0.05; // s a collapse takes that nobody is to see
+const P = PROPS, G = P.gate, D = G.door, SIDES = [-1, 1], LAMPS = G.hostile.lamps, SLOTS_PER_GATE = 8;
 
 export const isGate = (s) => s.half > 0;
 
@@ -25,27 +27,32 @@ export function gateSlots(map, sites) {
 
 /**
  * Step generator: every gate among `sites` in one go. Returns view(site) -> its per-frame update (st, dt, time, emitters, lights),
- * the same as other structures have, touch(ev) for whoever leans on a curtain, and update() for what they share.
+ * the same as other structures have, and update() for what they share.
  */
 export function* buildGates({ ctx, shading, slots, parent, map }, sites) {
   const gates = sites.filter(isGate);
   if (!gates.length) return null;
-  const b = createBuilder(ctx), pylons = new Map(), spikes = new Map();
+  const b = createBuilder(ctx), pylons = new Map(), spikes = new Map(), beams = new Map();
   for (const s of gates) {
-    pylons.set(s, SIDES.map((side) => pylon(b, ctx, slots, s, side)));
+    pylons.set(s, SIDES.map((side) => (s.hostile ? pylon : doorEnd)(b, ctx, slots, map, s, side)));
+    if (!s.hostile) beams.set(s, between(b, slots, map, s, gates.indexOf(s)));
     spikes.set(s, spikesOf(map, gates, s).map((o) => spike(b, ctx, slots, o)));
     yield;
   }
-  for (const m of meshesFrom(ctx, shading, yield* b.buildGeometries())) parent.add(m);
-  const curtain = yield* gateCurtain(ctx, gates);
+  const leaves = new Map(); // site -> the meshes of its leaf, which goes up and down
+  for (const m of meshesFrom(ctx, shading, yield* b.buildGeometries())) {
+    parent.add(m);
+    const i = /^props:leaf(\d+):/.exec(m.name)?.[1];
+    if (i) leaves.set(gates[i], [...leaves.get(gates[i]) ?? [], m]);
+  }
+  const clocks = doorClocks(ctx, gates.filter((s) => s.door), (s) => sillOf(map, s));
+  if (clocks) parent.add(clocks.mesh);
+  const gauges = yield* gateGauges(ctx, gates, map);
   const halos = createHalos(ctx, b.out.halos, shading, 'gateHalos');
-  parent.add(curtain.mesh, halos);
+  parent.add(gauges.mesh, halos);
   return {
-    view: (s) => createView(ctx, slots, curtain, s, gates.indexOf(s), pylons.get(s), spikes.get(s)),
-    touch({ x, y }) {
-      const i = gates.findIndex((s) => s.hostile && !s.dead && Math.abs(x - s.x) <= s.half && Math.abs(y - s.y) < G.hostile.touch);
-      if (i >= 0) curtain.strike(curtain.states[i], x - gates[i].x);
-    },
+    view: (s) => createView(ctx, slots, gauges, s, gates.indexOf(s), pylons.get(s), spikes.get(s), beams.get(s), leaves.get(s)),
+    clock: (run, time) => clocks?.update(run, liftOf, time),
     update() { halos.material.setScale(); },
   };
 }
@@ -57,61 +64,70 @@ function spike(b, ctx, slots, o) {
   return { slot, x: o.x };
 }
 
-/** One pylon, its front to the opening, and what is left of it later. */
-function pylon(b, ctx, slots, s, side) {
-  const x = s.x + side * (s.half + G.pylon.outside), base = ctx.heightAt(x, s.y) - 2, turn = side > 0 ? Math.PI : 0;
-  const [mast, foot, rubble] = [G.pylon.height, G.pylon.foot, G.pylon.foot].map((h) => slots.alloc(x, base, s.y, h));
+/** The object slots of what stands on one side of a gate, up to `foot` and `height` high, and its rubble, which waits. */
+function standSlots(slots, x, base, y, height, foot) {
+  const [mast, stump, rubble] = [height, foot, foot].map((h) => slots.alloc(x, base, y, h));
   slots.collapse(rubble, MODE.appear, 1e9, 0, P.collapse.appear.dur, 0);
+  return { mast, foot: stump, rubble };
+}
+
+/** One claw of the swarm's, its front to the opening, and what is left of it later. */
+function pylon(b, ctx, slots, map, s, side) {
+  const x = s.x + side * (s.half + G.pylon.outside), base = ctx.heightAt(x, s.y) - 2, turn = side > 0 ? Math.PI : 0;
+  const { mast, foot, rubble } = standSlots(slots, x, base, s.y, G.pylon.height, G.pylon.foot);
   const frame = (pid, ry = turn) => b.begin(x, base, s.y, ry, { pid, chunk: 'gates', cast: true, seed: pid + 3 });
-  (s.hostile ? clawFoot : footModel)(frame(foot));
-  (s.hostile ? clawMast : mastModel)(frame(mast));
-  rubbleModel(frame(rubble, 0), { kind: 'building', style: s.hostile ? 'metal' : 'concrete', ...G.pylon.rubble }, null);
-  return { mast, foot, rubble, side, emitter: { x, y: base, z: s.y, h: G.pylon.height, spread: G.pylon.spread, smoke: 0, fire: 0 } };
+  clawFoot(frame(foot));
+  clawMast(frame(mast));
+  rubbleModel(frame(rubble, 0), { kind: 'building', style: 'metal', ...G.pylon.rubble }, null);
+  return { mast, foot, rubble, side, high: G.pylon.foot, emitter: { x, y: base, z: s.y, h: G.pylon.height, spread: G.pylon.spread, smoke: 0, fire: 0 } };
 }
 
-/** What stands to the end: a concrete block with the lower projector. */
-function footModel(b) {
-  b.add('concreteDark', b.U.taper, -4, 10, 0, 78, 36, 84);
-  b.box('concrete', -4, 20, 0, 48, 18, 54);
-  b.box('hazard', -4, 33, 0, 49, 4, 55, { cast: false });
-  b.box('metalDark', 26, -4, 0, 24, 14, 22);
-  for (const s of SIDES) {
-    b.beam('metalDark', -34, 6, s * 26, -14, 62, s * 12, 7);
-    b.box('metal', 10, 0, s * 34, 26, 22, 10, { tint: 0x8a94a0 });
-  }
+/** The ground behind a flood door: what stands there is measured from it. */
+const sillOf = (map, s) => deckOf(map, s).top - DEFENCE.barrage.over;
+
+/** How far the leaf of a door is drawn up: all the way, down, or on its way, faster and faster. */
+const liftOf = (s) => (s.open ? 1 - (s.shut ?? 0) ** 1.6 : 0) * D.leaf.lift;
+
+/** The end of a flood door's truss at one side of the opening, and what is left there of its bridge later. */
+function doorEnd(b, ctx, slots, map, s, side) {
+  const [x, y] = besideGate(s, side * s.half), base = sillOf(map, s);
+  const { mast, foot, rubble } = standSlots(slots, x, base, y, D.tower.high, DEFENCE.barrage.over);
+  const frame = (pid, h = base) => b.begin(x, h, y, -frontOf(s), { pid, chunk: 'gates', cast: true, seed: pid + 3 });
+  stump(frame(foot), -side);
+  hoist(frame(mast), -side);
+  rubbleModel(frame(rubble, base + D.bed), { kind: 'building', style: 'metal', ...G.pylon.rubble }, null);
+  return { mast, foot, rubble, side, high: DEFENCE.barrage.over, emitter: { x, y: base, z: y, h: D.tower.high, spread: D.spread, smoke: 0, fire: 0 } };
 }
 
-/** The mast: a dark core in bolted armour, the rail the light hangs from and the upper projector. */
-function mastModel(b) {
-  const H = G.pylon.height;
-  b.box('metalDark', -4, 30, 0, 24, H - 38, 28);
-  b.box('metalLight', 10, 34, 0, 5, H - 46, 10);
-  for (const s of SIDES) {
-    for (let i = 0; i < 3; i++) b.box('metal', -4, 42 + i * 33, s * 15.5, 27 - i * 2, 28, 5, { tint: 0x8f9cab });
-    b.beam('metalLight', 13, 36, s * 9, 13, H - 14, s * 9, 2.5, { cast: false });
-    b.beam('rubber', -18, 34, s * 8, -18, H - 20, s * 6, 3, { cast: false });
-  }
-  for (let y = 38; y < H - 16; y += 33) b.box('metalDark', -4, y, 0, 31, 4, 40);
-  for (let i = 0; i < 4; i++) b.box('steel', -20, 52 + i * 9, 0, 8, 4, 22, { cast: false });
-  b.add('metal', b.U.taper, -4, H - 2, 0, 40, 14, 46, { tint: 0x7c8794 });
-  b.box('metalDark', 20, H - 22, 0, 26, 13, 20);
-  b.box('metalLight', 32, H - 24, 0, 6, 17, 14);
-  b.beam('metalDark', -10, H, 10, -10, H + 26, 10, 1.6);
-  b.add('beacon', b.U.ball6, -10, H + 27, 10, 3.5, 3.5, 3.5, { cast: false });
+/** What spans the opening: the leaf, a mesh of its own, the bridge behind it and the truss over them. Their slots. */
+function between(b, slots, map, s, index) {
+  const base = sillOf(map, s), parts = { leaf: slots.alloc(s.x, base + D.bed, s.y, D.leaf.top - D.bed), bridge: slots.alloc(s.x, base, s.y, DEFENCE.barrage.over), truss: slots.alloc(s.x, base, s.y, D.truss.from + D.truss.high) };
+  const frame = (pid, chunk = 'gates') => b.begin(s.x, base, s.y, -frontOf(s), { pid, chunk, cast: true, seed: pid + 3 });
+  leaf(frame(parts.leaf, `leaf${index}`), s.half, s.line + 1);
+  bridge(frame(parts.bridge), s.half);
+  truss(frame(parts.truss), s.half);
+  return parts;
 }
 
 /** Follows one gate: wear, blows, the wait for its line, and its end. */
-function createView(ctx, slots, curtain, s, index, pylons, spikes) {
-  const look = curtain.states[index], falter = createFalter(index);
+function createView(ctx, slots, gauges, s, index, pylons, spikes, door, leaves) {
+  const look = gauges.states[index], falter = createFalter(index);
   const light = { x: s.x, y: ctx.heightAt(s.x, s.y) + G.light.height, z: s.y, color: look.color, intensity: 0, distance: G.light.distance };
-  let sealed = s.sealed, downAt = null, met = false; // downAt: when it falls, met: seen for the first time
+  let sealed = s.sealed, downAt = null, met = false, up = null, held = 1, jolt = 0; // downAt: when it falls, met: seen for the first time, up: how far its leaf is drawn up, held: share of its hull at the last look, jolt: 1 as a giant strikes it, then less
 
   /** It goes down at `at`, and the spikes of its stretch of wall one after another. */
   function breakDown(at) {
     const { crumble, appear } = P.collapse;
     downAt = at;
+    if (door) { // the leaf is thrown out over the swarm
+      slots.collapse(door.truss, MODE.crumble, at + D.fall.truss, frontOf(s), D.fall.dur, crumble.tilt);
+      slots.collapse(door.bridge, MODE.crumble, at + D.fall.bridge, frontOf(s), D.fall.dur, crumble.tilt);
+      slots.collapse(door.leaf, MODE.topple, at + D.fall.leaf, frontOf(s), D.fall.dur, 0, D.fall.linger);
+    }
     for (const p of pylons) {
-      slots.collapse(p.mast, MODE.crumble, at + G.fall.masts[p.side > 0 ? 1 : 0], p.side > 0 ? 0 : Math.PI, G.fall.dur, crumble.tilt);
+      const k = p.side > 0 ? 1 : 0;
+      if (s.hostile) slots.collapse(p.mast, MODE.crumble, at + G.fall.masts[k], p.side > 0 ? 0 : Math.PI, G.fall.dur, crumble.tilt);
+      else slots.collapse(p.mast, MODE.topple, at + D.fall.leaves[k], frontOf(s), D.fall.dur, 0, D.fall.linger);
       slots.collapse(p.rubble, MODE.appear, at + G.fall.dur * appear.crumbleDelay, 0, appear.dur, 0);
     }
     for (const { slot, x } of spikes) slots.collapse(slot, MODE.crumble, at + Math.abs(x - s.x) / LAMPS.speed, x > s.x ? 0 : Math.PI, LAMPS.dur, LAMPS.tilt);
@@ -121,6 +137,7 @@ function createView(ctx, slots, curtain, s, index, pylons, spikes) {
   /** One that lay open before anybody saw it: no fall, only what is left. */
   function layOpen(time) {
     downAt = time - G.smoke.settle;
+    if (door) for (const slot of Object.values(door)) slots.collapse(slot, MODE.crumble, 0, 0, SETTLED, 0);
     for (const p of pylons) {
       slots.collapse(p.mast, MODE.crumble, 0, 0, SETTLED, 0);
       slots.collapse(p.rubble, MODE.appear, 0, 0, SETTLED, 0);
@@ -132,11 +149,12 @@ function createView(ctx, slots, curtain, s, index, pylons, spikes) {
   function ruin() {
     for (const p of pylons) {
       slots.setDamage(p.foot, 1);
-      p.emitter.h = G.pylon.foot;
+      p.emitter.h = p.high;
     }
   }
 
   function wear(st, share) {
+    if (door) for (const slot of Object.values(door)) slots.setDamage(slot, 1 - share);
     for (const p of pylons) {
       slots.setDamage(p.mast, 1 - share);
       slots.setDamage(p.foot, 1 - share);
@@ -144,7 +162,6 @@ function createView(ctx, slots, curtain, s, index, pylons, spikes) {
       p.emitter.smoke = share < P.damage.smokeBelow ? G.smoke.worn * (1 - share / P.damage.smokeBelow) : 0;
       p.emitter.fire = share < P.damage.fireBelow ? G.smoke.wornFire : 0;
     }
-    if (st.flash > 0 && look.ripple > G.curtain.ripple.every) curtain.strike(look, (Math.random() * 2 - 1) * s.half);
   }
 
   /** Burning ruins: thick at first, a thin thread later on. */
@@ -156,29 +173,43 @@ function createView(ctx, slots, curtain, s, index, pylons, spikes) {
     }
   }
 
-  /** What its light and its sheet are to be: the defence's stands by until its turn, the swarm's is shut tight and then lives off its furnaces. */
+  /** What its light is to be: it stands by until its line's turn, and the swarm's lives off its furnaces. */
   function power(st, dt, time) {
-    const ease = approach(G.curtain.ease, dt);
-    if (!st.hostile) look.power += ((sealed ? G.curtain.standby : 1) - look.power) * ease;
+    if (!st.hostile || sealed) look.power += ((sealed ? G.standby : 1) - look.power) * approach(G.ease, dt);
     else if (!st.dead) look.power = falter(st.lit, st.furnaces.length, dt, time);
-    look.cover += ((sealed && st.hostile ? G.hostile.sealed.cover : 0) - look.cover) * ease;
+  }
+
+  /** The leaf where its door has it (`liftOf`); a giant's blow drives it in and it shudders. */
+  function hang(st, share, dt) {
+    const to = liftOf(st), S = D.struck;
+    if (held - share > S.from) jolt = 1;
+    if (!leaves || (to === up && held === share && !jolt)) return;
+    [up, held] = [to, share];
+    jolt = Math.max(0, jolt - dt / S.time);
+    const back = (1 - share) * S.bent + S.swing * jolt ** 2 * Math.cos((1 - jolt) * S.beats * Math.PI * 2); // what is struck in stays in
+    const [x, y] = besideGate({ x: 0, y: 0, rot: s.rot }, 0, back);
+    for (const m of leaves) {
+      m.position.set(x, to, y);
+      m.updateMatrix();
+      m.updateMatrixWorld(true);
+    }
   }
 
   return (st, dt, time, emitters, lights) => {
     const share = st.maxHp > 0 ? clamp(st.hp / st.maxHp, 0, 1) : 0;
+    hang(st, share, dt);
     if (share <= 0 && downAt === null) {
       if (met) breakDown(time + lagOf(st));
       else layOpen(time);
     }
     met = true;
     const standing = downAt === null || time < downAt;
-    if (sealed && !st.sealed) curtain.strike(look, 0); // its line is in the fight: the light comes up in a wave
     if (standing) wear(st, share);
     else smolder(time - downAt);
     ({ sealed } = st);
-    look.share += (share - look.share) * approach(G.curtain.ease, dt);
+    look.share += (share - look.share) * approach(G.ease, dt);
     power(st, dt, time);
-    curtain.write(look, index, dt, time, standing ? 0 : time - downAt);
+    gauges.write(look, index, standing ? 0 : time - downAt);
     const cam = ctx.camera.position;
     for (const { emitter: e } of pylons) if ((e.smoke || e.fire) && Math.hypot(e.x - cam.x, e.z - cam.z) < P.damage.range) emitters.push(e);
     light.intensity = G.light.intensity * look.power;

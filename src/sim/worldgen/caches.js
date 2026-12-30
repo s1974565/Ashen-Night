@@ -7,6 +7,7 @@ import { objDist } from '../../core/geom.js';
 import { M, maskAt, inArena, perArea } from './context.js';
 import { occNear } from './occupancy.js';
 import { reachable } from '../terrain.js';
+import { onRock } from './valley.js';
 
 /** Distance from (x, y) to the nearest placed obstacle within `r` (Infinity if none). */
 function nearestObstacle(ctx, x, y, r) {
@@ -21,16 +22,17 @@ function cachesOf(ctx, site) {
   return site.metro ? perArea(ctx, n) : n;
 }
 
-/** Hide caches in every settlement (ctx.caches). */
+/** Hide caches in every settlement (ctx.caches), unless the recipe says that it `hidesNothing`. */
 export function* hideCaches(ctx) {
   const rng = ctx.rng, C = CACHES, [px, py] = ctx.anchors.player;
+  if (ctx.recipe.hidesNothing) return;
   let id = 0;
   for (const s of ctx.sites) {
     yield;
     for (let k = 0, n = cachesOf(ctx, s), t = 0; k < n && t < C.tries * n; t++) {
       const a = rng.next() * TAU, d = Math.sqrt(rng.next()) * s.r * 0.9, x = s.x + Math.cos(a) * d, y = s.y + Math.sin(a) * d;
       if (!inArena(ctx, x, y, 80) || maskAt(ctx, x, y) & (M.WATER | M.ROAD)) continue;
-      if (Math.hypot(x - px, y - py) < MAP_RULES.startClear) continue;
+      if (Math.hypot(x - px, y - py) < MAP_RULES.startClear || onRock(ctx, x, y)) continue;
       const near = nearestObstacle(ctx, x, y, 140);
       if (near < C.clear || near > C.tuck) continue;
       if (ctx.caches.some((c) => Math.hypot(c.x - x, c.y - y) < C.spacing)) continue;

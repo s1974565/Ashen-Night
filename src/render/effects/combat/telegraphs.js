@@ -1,14 +1,15 @@
 // The danger marks on the ground (world.hazards) and what flies or shines over them: enemy globs and beams.
-import { ENEMIES, VISUALS, FX } from '../../../config/index.js';
+import { ENEMIES, FX } from '../../../config/index.js';
 import { clamp } from '../../../core/math.js';
 import { hullTop } from '../../../sim/hull.js';
 import { memo, rand, rgb, NO_FLOOR } from '../util.js';
+import { mawOf } from '../../units/maw.js';
 import { MARK } from '../marks.js';
 
 const TG = FX.telegraph;
 
-/** C: palette of combat.js. Returns drawHazards(world), called once a frame. */
-export function createTelegraphs(fx, C) {
+/** C: palette of combat.js; waves: groundwave.js. Returns drawHazards(world), called once a frame. */
+export function createTelegraphs(fx, C, waves) {
   const { em, ground, discGround, fireball, spark, sparkBurst, puff, streaks, marks, lights } = fx;
   /** How a shot of this source looks in the air (FX.telegraph.glob, globs). */
   const globOf = memo((source) => {
@@ -38,42 +39,100 @@ export function createTelegraphs(fx, C) {
   }
 
   const from = [0, 0, 0];
-  /** Where a beam starts (a scratch array): a giant's maw, or the common height of its source over the hazard's start. */
+  /** Where a beam starts (a scratch array): the mouth of its source, or the common height of one over the hazard's start. */
   function emitter(h) {
-    const e = h.owner, giant = VISUALS.giants[e?.type];
-    const size = giant ? ENEMIES[e.type].radius * VISUALS.enemies[e.type].scale : 0;
-    const ahead = giant ? giant.maw[0] * size : 0;
-    from[0] = h.x + Math.cos(e?.facing ?? 0) * ahead;
-    from[1] = ground(h.x, h.y) + (giant ? giant.maw[1] * size : TG.beamHeight[h.source] ?? TG.beamHeight.default);
-    from[2] = h.y + Math.sin(e?.facing ?? 0) * ahead;
+    const maw = h.owner && mawOf(h.owner);
+    if (maw) return maw;
+    from[0] = h.x;
+    from[1] = ground(h.x, h.y) + (TG.beamHeight[h.source] ?? TG.beamHeight.default);
+    from[2] = h.y;
     return from;
   }
 
-  /** A charging beam: a thin red sight line from the emitter that brightens and flickers until it fires. */
-  function drawBeamWindup(h, prog, y) {
-    const [ax, ay, az] = emitter(h);
-    const W = TG.windup;
-    const flick = 0.7 + 0.3 * Math.sin(fx.now * (20 + prog * 40));
-    streaks.add(ax, ay, az, h.x2, y + 2, h.y2, W.width * (0.4 + prog), C.beam, W.gain * prog * flick, 1);
+  /** A strip along the line of a hazard, piece by piece, so that a long one follows the ground; where that breaks off or rises like a wall another piece begins. */
+  function strip(h, L, hw, prog, color, gain, edge, pulse, stripes) {
+    const n = Math.ceil(L / TG.look), step = L / n, ux = (h.x2 - h.x) / L, uz = (h.y2 - h.y) / L, a = Math.atan2(uz, ux);
+    let from = 0, last = ground(h.x, h.y), top = last;
+    const lay = (to) => {
+      const long = to - from, mid = (from + to) / 2;
+      if (long > 0) marks.add(MARK.STRIP, h.x + ux * mid, top + TG.lift, h.y + uz * mid, a, long / 2, hw, clamp((prog * L - from) / long, 0, 1), color, gain, edge, pulse, 0, stripes && long / TG.stripe);
+      from = to;
+    };
+    for (let i = 1; i <= n; i++) {
+      const g = ground(h.x + ux * step * i, h.y + uz * step * i), rise = g - last;
+      if (Math.abs(rise) > step * TG.cliff) {
+        lay(step * (rise > 0 ? i : i - 1)); // the lower one goes on into the wall
+        top = g;
+      } else top = Math.max(top, g);
+      last = g;
+      if (i === n || step * (i + 1) - from > TG.piece) {
+        lay(step * i);
+        top = g;
+      }
+    }
   }
 
-  function drawBeam(h, hw, y) {
-    const [ax, ay, az] = emitter(h);
-    const gain = TG.beamIntensity * Math.min(1, TG.beamSpan / (hw * 2));
-    streaks.add(ax, ay, az, h.x2, y, h.y2, hw * TG.beamWidth, C.beam, gain, 1);
-    streaks.add(ax, ay, az, h.x2, y, h.y2, hw * 0.3, C.flash, gain, 1);
-    const dx = h.x2 - h.x, dz = h.y2 - h.y;
-    marks.add(MARK.STRIP, (h.x + h.x2) / 2, y, (h.y + h.y2) / 2, Math.atan2(dz, dx), Math.hypot(dx, dz) / 2, hw, 1, C.beam, 1.2, 0.3, 30, 0.01, 0);
-    const u = Math.random();
-    const px = h.x + dx * u, pz = h.y + dz * u, g = ground(px, pz);
-    sparkBurst(px, g + 2, pz, Math.ceil(3 * em), 240, C.beam, 0.5, 1, 600, 0.04, g + 0.5);
-    if (Math.random() < 0.3) fireball(px, g + 6, pz, 0, 20, 0, C.beam, 0.8, hw * 0.6, hw * 1.4, 0.6, 30, 1.5, 0, g);
-    if (Math.random() < 0.2) puff(px, g, pz, 1, hw * 1.5, C.smoke, 2.5, 30, 0.5);
-    lights.pulse(h.x2, y + 30, h.y2, TG.beamColor, TG.beamLight, 400, 0.15, h);
+  /** A charging beam: a thin red sight line from the mouth to where it will come down first, and the light that gathers there. */
+  function drawBeamWindup(h, told, prog) {
+    const [ax, ay, az] = emitter(h), W = TG.windup, x = told ? h.x : h.till.x, z = told ? h.y : h.till.y, y = told ? ground(x, z) + TG.lift : h.till.z;
+    const flick = 0.7 + 0.3 * Math.sin(fx.now * (20 + prog * 40));
+    streaks.add(ax, ay, az, x, y + 2, z, W.width * (0.4 + prog), C.beam, W.gain * prog * flick, 1);
+    glare(h, ax, ay, az, prog * flick);
+  }
+
+  /** The light in the mouth it comes from. */
+  function glare(h, x, y, z, k) {
+    const { size, gain, core } = TG.maw, r = size * (ENEMIES[h.owner?.type]?.radius ?? h.w);
+    streaks.glow(x, y, z, r * (0.5 + 0.5 * k), C.beam, gain * k);
+    streaks.glow(x, y, z, r * core, C.flash, gain * k);
+  }
+
+  function shine(ax, ay, az, x, y, z, hw) {
+    const less = Math.min(1, TG.beamSpan / (hw * 2));
+    streaks.add(ax, ay, az, x, y, z, hw * TG.beamWidth, C.beam, TG.beamGlow * less, 1);
+    streaks.add(ax, ay, az, x, y, z, hw * 0.3, C.flash, TG.beamCore * less, 1);
+  }
+
+  /** What burns at (px, pz), where a beam `hw` to each side meets the ground. */
+  function scorch(px, pz, hw) {
+    const g = ground(px, pz);
+    sparkBurst(px, g + 2, pz, Math.ceil(9 * em), 240, C.beam, 0.5, 1, 600, 0.04, g + 0.5);
+    if (Math.random() < 0.9) fireball(px, g + 6, pz, 0, 20, 0, C.beam, 0.8, hw * 0.6, hw * 1.4, 0.6, 30, 1.5, 0, g);
+    if (Math.random() < 0.6) puff(px, g, pz, 1, hw * 1.5, C.smoke, 2.5, 30, 0.5);
+  }
+
+  /** The line of a hazard from (x, y) on, no farther than it gets (h.till): {x, y, x2, y2}, or null where nothing of it is left. */
+  function lineFrom({ x: x0, y: y0, x2, y2, till }, x, y) {
+    const end = till ?? { x: x2, y: y2 };
+    return (end.x - x) * (x2 - x0) + (end.y - y) * (y2 - y0) > 1 ? { x, y, x2: end.x, y2: end.y } : null;
+  }
+
+  function mark(line, hw, prog) {
+    strip(line, Math.hypot(line.x2 - line.x, line.y2 - line.y), hw, prog, C.danger, TG.alpha, Math.min(0.5, TG.edge / hw), TG.rimPulse, 1);
+  }
+
+  /** A beam that burns: one ray from the mouth to its foot, or to what stops it before; what of its line is still before it stays marked. */
+  function drawBeam(h, hw) {
+    const { spot, stop } = h, { x, y: z, z: height } = stop ?? spot, [ax, ay, az] = emitter(h), left = lineFrom(h, spot.x, spot.y), g = ground(x, z) + TG.lift, y = Math.max(height, g);
+    if (left) mark(left, hw, 0);
+    shine(ax, ay, az, x, y, z, hw);
+    glare(h, ax, ay, az, 1);
+    lights.pulse(x, y + 30, z, TG.beamColor, TG.beamLight * 1.5, 520, 0.15, h);
+    if (y > g + hw) { // on a wall, a gun or a dome
+      streaks.glow(x, y, z, hw * 2.4, C.beam, 1.2);
+      sparkBurst(x, y, z, Math.ceil(4 * em), 260, C.beam, 0.5, 1, 500, 0.04);
+      return;
+    }
+    marks.add(MARK.GLOW, x, g, z, 0, hw * 1.5, hw * 1.5, 1, C.beam, TG.burning * 1.6);
+    scorch(x + rand(-0.5, 0.5) * hw, z + rand(-0.5, 0.5) * hw, hw);
   }
 
   return function drawHazards(w) {
     for (const h of w.hazards) {
+      if (h.kind === 'ring') {
+        waves.ring(h);
+        continue;
+      }
       const prog = clamp(1 - h.t / (h.total || 1), 0, 1);
       if (h.kind === 'circle') {
         if (!(h.r > 0)) continue;
@@ -85,16 +144,12 @@ export function createTelegraphs(fx, C) {
         marks.add(MARK.DISC, h.x, y, h.y, 0, h.r, h.r, prog, C.danger, TG.alpha, Math.min(0.5, (TG.edge * (h.big ? 1.6 : 1)) / h.r), TG.rimPulse, 1 / TG.hatch);
         if (h.ox !== undefined) drawGlob(h, prog);
       } else if (h.kind === 'line') {
-        const dx = h.x2 - h.x, dz = h.y2 - h.y;
-        const L = Math.hypot(dx, dz);
-        if (!(L > 0)) continue;
         const hw = (h.w || 30) / 2;
-        const cx = (h.x + h.x2) / 2, cz = (h.y + h.y2) / 2;
-        const y = Math.max(ground(h.x, h.y), ground(cx, cz), ground(h.x2, h.y2)) + TG.lift;
-        if (h.firing) drawBeam(h, hw, y);
+        if (h.firing) drawBeam(h, hw);
         else {
-          marks.add(MARK.STRIP, cx, y, cz, Math.atan2(dz, dx), L / 2, hw, prog, C.danger, TG.alpha, Math.min(0.5, TG.edge / hw), TG.rimPulse, 0.02, L / 60);
-          if (h.source === 'beam') drawBeamWindup(h, prog, y);
+          const line = lineFrom(h, h.x, h.y);
+          if (line) mark(line, hw, prog);
+          if (h.active) drawBeamWindup(h, line, prog);
         }
       }
     }

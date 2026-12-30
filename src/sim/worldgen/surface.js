@@ -1,6 +1,7 @@
 // Ground surfaces: biome base with noise patches, steep rock and high snow outside the arena, water and bank classes.
 import { SURFACE_ID } from '../../config/catalog.js';
 import { SURFACE_PAINT } from '../../config/worldgen.js';
+import { smoothstep } from '../../core/math.js';
 import { fbm } from '../../core/noise.js';
 import { everyCell, stampShape } from './grid.js';
 import { W, outside } from './context.js';
@@ -9,11 +10,11 @@ import { W, outside } from './context.js';
 export function* paintBase(ctx) {
   const g = ctx.grid, H = ctx.height, S = ctx.surface, B = ctx.biome.surface, P = SURFACE_PAINT;
   const base = SURFACE_ID[B.base], patches = B.patches.map(([s, t, sc], k) => [SURFACE_ID[s], t, sc, ctx.seed + 300 + k]);
-  const frozen = ctx.biome.water.frozen;
+  const frozen = ctx.biome.water.frozen && !ctx.valley; // the river below the dam runs
   yield* everyCell(g, (i, x, y) => {
+    const od = outside(ctx, x, y), out = od > 0 ? smoothstep(...P.thins.at, od + (fbm(x / P.thins.size, y / P.thins.size, ctx.seed + 79, 2) - 0.5) * P.thins.torn) * P.thins.by : 0; // fewer and fewer patches out there, or their end would show the map's rectangle from high up
     let s = base;
-    for (const [id, t, sc, sd] of patches) if (fbm(x / sc, y / sc, sd, 2) > t) s = id;
-    const od = outside(ctx, x, y);
+    for (const [id, t, sc, sd] of patches) if (fbm(x / sc, y / sc, sd, 2) > t + out) s = id;
     if (od > 0) {
       const c = i % g.cols, r = (i / g.cols) | 0;
       const gx = c > 0 && c < g.cols - 1 ? (H[i + 1] - H[i - 1]) / (2 * g.cell) : 0;

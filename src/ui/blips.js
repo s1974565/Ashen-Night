@@ -14,7 +14,6 @@ const DIAMOND = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const TRIANGLE = [[0, -1], [1, 0.8], [-1, 0.8]];
 const POST = [[-1, -0.8], [1, -0.8], [1, 0.2], [0, 1.1], [-1, 0.2]]; // a shield
 const HEXAGON = Array.from({ length: 6 }, (_, i) => [Math.cos((i / 6) * TAU), Math.sin((i / 6) * TAU)]);
-
 const GATE = [[-1, -0.9], [1, -0.9], [1, 0.9], [0.45, 0.9], [0.45, -0.1], [-0.45, -0.1], [-0.45, 0.9], [-1, 0.9]]; // two posts and a lintel
 const FURNACE = [[-0.35, -1.2], [0.35, -1.2], [0.4, -0.3], [1, 0.4], [0.7, 1], [-0.7, 1], [-1, 0.4], [-0.4, -0.3]]; // a belly under its chimney
 
@@ -39,7 +38,7 @@ const INSIDE = {
 
 /** The glyph of t {shape, color, blip, done?} at (x, y); one that is done stays as a dim, crossed-out outline. */
 export function paintBlip(ctx, t, x, y, r = t.blip) {
-  const hollow = t.done || INSIDE[t.shape]
+  const hollow = t.done || INSIDE[t.shape];
   ctx.beginPath();
   SHAPES[t.shape](ctx, x, y, r);
   ctx.strokeStyle = HALO;

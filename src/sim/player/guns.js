@@ -1,8 +1,9 @@
 // What the player shoots with: the mech's main gun (WEAPONS), its rockets and the pilot's rifle.
-import { ABILITIES, ENEMIES, MAG_REST, PLAYER, STRIKE_RULES } from '../../config/index.js';
+import { ABILITIES, ENEMIES, MAG_REST, PLAYER } from '../../config/index.js';
 import { aimRay, muzzlePoint } from '../aim.js';
-import { bodyMiddle, canHurt, spawnBullet } from '../combat.js';
-import { heightAt } from '../terrain.js';
+import { canHurt, markOn, spawnBullet } from '../combat.js';
+import { boostOf, loadOf, paceOf } from '../overcharge.js';
+import { feetAt, heightAt } from '../terrain.js';
 
 const SEEKER = ABILITIES.seeker;
 
@@ -14,14 +15,14 @@ export function fillMagazine(world, p) {
 
 /** One step of the main gun's magazine: a spent one loads for its time, one with rounds left fills up while the trigger rests. */
 export function feedMagazine(world, p, dt) {
-  const { id, mag, reload } = world.weapon, fed = dt * world.cannonRateMult;
+  const { id, mag, reload, rate } = world.weapon, fed = dt * world.cannonRateMult * loadOf(p);
   if (!mag) return;
   if (p.reload > 0) {
     p.reload -= fed;
     if (p.reload > 0) return;
     fillMagazine(world, p);
     world.events.emit('reloaded', { x: p.x, y: p.y, gun: id });
-  } else if (p.rounds < mag && p.fireT > MAG_REST) p.rounds = Math.min(mag, p.rounds + (mag / reload) * fed);
+  } else if (p.rounds < mag && p.fireT > 1 / rate + MAG_REST) p.rounds = Math.min(mag, p.rounds + (mag / reload) * fed);
 }
 
 /** Is there a round to fire? The gatling and the pilot's rifle always have one. */
@@ -30,7 +31,7 @@ export const loaded = (p) => p.mode !== 'mech' || !(p.reload > 0);
 /** The next shot of held fire: the mech's barrels take turns. The last of a magazine sets off the reload. */
 export function fire(world, p, k, input) {
   const mech = p.mode === 'mech', gun = mech ? world.weapon : k.gun;
-  p.fireCd += 1 / (gun.rate * (mech ? world.cannonRateMult : 1));
+  p.fireCd += 1 / (gun.rate * (mech ? world.cannonRateMult : 1) * (mech && gun.mag ? 1 : paceOf(p)));
   p.side = -p.side;
   const side = mech ? p.side : 0;
   fireGun(world, p, gun, input, side);
@@ -50,16 +51,16 @@ function fireGun(world, p, gun, input, side) {
   const yaw = p.aim, hit = aimRay(world, p, yaw, input.pitch ?? 0, gun.range); // p.aim follows the crosshair (input.ax, ay)
   const m = muzzlePoint(world, p, yaw, side);
   const dx = hit.x - m.x, dy = hit.y - m.y, dz = hit.z - m.z, len = Math.hypot(dx, dy, dz) || 1;
-  const boost = (p.mode === 'mech' ? world.cannonMult : 1) * (p.overcharge > 0 ? STRIKE_RULES.station.boost : 1);
+  const boost = (p.mode === 'mech' ? world.cannonMult : 1) * boostOf(p);
   const stray = () => (world.rng.next() - 0.5) * 2 * gun.spread;
   const shot = { x: m.x, y: m.y, z: m.z, side, goal: Math.hypot(dx, dy) || 1 };
   for (let i = gun.pellets ?? 1; i > 0; i--) {
     const sx = dx / len + stray(), sy = dy / len + stray(), sz = dz / len + stray() * 0.5;
     const k = gun.speed / (Math.hypot(sx, sy, sz) || 1);
     spawnBullet(world, {
-      x: m.x, y: m.y, z: m.z, vx: sx * k, vy: sy * k, vz: sz * k, gun: gun.id, life: (gun.range * 1.15) / gun.speed,
+      x: m.x, y: m.y, z: m.z, vx: sx * k, vy: sy * k, vz: sz * k, gun: gun.id, life: gun.range / gun.speed, fades: gun.fades,
       damage: gun.damage * boost, ap: gun.ap, radius: gun.radius, knock: gun.knock, pierce: gun.pierce, through: gun.through,
-      splash: gun.splash, blast: gun.blast && gun.blast * boost, source: gun.source, burn: gun.burn, burnMult: boost, shot,
+      splash: gun.splash, blast: gun.blast && gun.blast * boost, source: gun.source, shot,
     });
   }
 }
@@ -90,9 +91,12 @@ function clearWay(world, p, dx, dy, dz, near) {
   return aimRay(world, p, Math.atan2(dy, dx), Math.atan2(dz, flat), far).d > far - near;
 }
 
+/** The point `far` along the way the player looks, from the height z. */
+const ahead = (p, pitch, far, z) => ({ x: p.x + Math.cos(p.aim) * Math.cos(pitch) * far, y: p.y + Math.sin(p.aim) * Math.cos(pitch) * far, z: z + Math.sin(pitch) * far });
+
 /**
  * The next rocket of the salvo leaves, in 3D like the main gun's rounds: at a machine of its own if it seeks one, or somewhere
- * around what the crosshair meets as it leaves. With nothing there it flies on the way the player looks.
+ * around what the crosshair meets as it leaves. With nothing there, or with something right at the eyes, it flies on the way the player looks.
  */
 export function launchSalvo(world, p, dt, input) {
   p.rocketTimer -= dt;
@@ -102,10 +106,15 @@ export function launchSalvo(world, p, dt, input) {
   p.rocketQueue--;
   const prey = p.rocketPrey[p.rocketQueue]; // the others fall around the aimed spot
   let tx, ty, tz, open = false;
-  if (prey) ({ x: tx, y: ty } = prey), tz = bodyMiddle(world, prey);
-  else {
+  if (prey) {
+    const mark = markOn(prey, 'bulk');
+    tx = prey.x + mark.x;
+    ty = prey.y + mark.y;
+    tz = feetAt(map, prey.x, prey.y, ENEMIES[prey.type].height) + mark.up;
+  } else {
     const spot = aimRay(world, p, p.aim, input.pitch ?? 0, r.range), stray = () => (world.rng.next() - 0.5) * r.scatter;
-    open = spot.d >= r.range;
+    open = spot.d >= r.range || spot.d < r.close;
+    if (spot.d < r.close) Object.assign(spot, ahead(p, input.pitch ?? 0, r.range, z));
     ({ x: tx, y: ty, z: tz } = spot);
     const sx = tx + stray(), sy = ty + stray(), sz = open ? tz : tz + heightAt(map, sx, sy) - heightAt(map, tx, ty); // as far above the ground
     // one whose own way ends early, at a house beside the crosshair, goes for the spot itself
@@ -113,7 +122,7 @@ export function launchSalvo(world, p, dt, input) {
   }
   const dx = tx - x, dy = ty - y, dz = tz - z, len = Math.hypot(dx, dy, dz) || 1, v = r.speed / len;
   spawnBullet(world, {
-    x, y, z, vx: dx * v, vy: dy * v, vz: dz * v, damage: r.damage, ap: r.ap, radius: r.radius, life: (len / r.speed) * 1.15, knock: r.knock,
-    splash: r.splash, rocket: true, tx: open ? undefined : tx, ty: open ? undefined : ty, prey,
+    x, y, z, vx: dx * v, vy: dy * v, vz: dz * v, damage: r.damage * boostOf(p), ap: r.ap, apBlast: r.apBlast, radius: r.radius, life: (len / r.speed) * 1.15, knock: r.knock,
+    splash: r.splash, rocket: true, shoulder: true, tx: open ? undefined : tx, ty: open ? undefined : ty, prey,
   });
 }

@@ -1,12 +1,15 @@
 // Destruction: collapses and hits from world events or hp polling, rubble piles that rise as their object goes down, and
 // smoke and fire for damaged objects and fresh ruins.
-import { PROPS } from '../../config/index.js';
+import { FAIRNESS, PROPS } from '../../config/index.js';
 import { clamp, dist2 } from '../../core/math.js';
+import { breachAt } from '../../sim/terrain.js';
+import { ventAngle } from '../ventangle.js';
 import { MODE } from './patterns.js';
+import { eachSlot, shed, showScars, wound } from './wallscars.js';
 import { buildRubblePool } from './rubblepool.js';
 
 const C = PROPS.collapse, D = PROPS.damage, S = C.smolder;
-const TOPPLE = new Set(C.topple.kinds), BURST = new Set(C.burst.kinds), LYING = new Set(C.topple.lying), NO_SMOLDER = new Set(S.never);
+const TOPPLE = new Set(C.topple.kinds), BURST = new Set(C.burst.kinds), LYING = new Set(C.topple.lying), NO_SMOLDER = new Set(S.never), WALLS = new Set(['rampart', 'gatehouse', 'barbette']);
 const FOREVER = 1e6, NEVER = 1e9;
 
 /** Seconds a collapse takes for an object of height H. */
@@ -16,7 +19,7 @@ const scaledDur = ({ dur, refHeight, durScale }, H) => dur * clamp(Math.sqrt(H /
 const fireLight = (x, y, z, { intensity, distance }) => ({ x, y, z, color: PROPS.wreck.fireLight, intensity, distance, flicker: true });
 
 /**
- * Destruction for one map; `records` is what place.js returns. Handles 'collapse' and 'obstacleHit'
+ * Destruction for one map; `records` is what place.js returns. Handles 'collapse', 'obstacleHit' and 'plateFalls'
  * events, polls hp for damage without an event, raises rubble, and keeps the smoke/fire emitters and lights of the frame.
  */
 export function* buildDestruction(ctx, map, shading, slots, records, group, chunkOf) {
@@ -40,14 +43,18 @@ export function* buildDestruction(ctx, map, shading, slots, records, group, chun
       const dur = scaledDur(C.topple, H);
       slots.collapse(rec.slot, MODE.topple, time, dir, dur, 0, LYING.has(k) ? FOREVER : C.topple.linger);
       delay = dur * C.appear.toppleDelay;
-    } else if (BURST.has(k)) {
+    } else if (BURST.has(k) && !rec.o.swept) { // swept: nothing of it may stay where it stood
       slots.setDamage(rec.slot, 1);
       slots.collapse(rec.slot, MODE.burst, time, dir, C.burst.dur, C.burst.roll * (0.6 + 0.8 * ((rec.slot * 0.37) % 1)));
       delay = C.burst.dur * C.appear.burstDelay;
+    } else if (rec.o.blast?.stands && !rec.o.swept) {
+      const wait = Math.max(FAIRNESS.minTelegraph, rec.o.blast.delay);
+      slots.collapse(rec.slot, MODE.crumble, time + wait, ventAngle(rec.o.id), C.cook.dur, C.crumble.tilt, wait);
+      delay = wait + C.cook.dur * C.appear.crumbleDelay;
     } else {
       const small = H < C.crumble.smallBelow;
       const dur = small ? C.crumble.smallDur : scaledDur(C.crumble, H);
-      slots.collapse(rec.slot, MODE.crumble, time, dir, dur, C.crumble.tilt * (0.5 + ((rec.slot * 0.61) % 1)));
+      eachSlot(rec, (slot) => slots.collapse(slot, MODE.crumble, time, dir, dur, C.crumble.tilt * (0.5 + ((rec.slot * 0.61) % 1))));
       delay = dur * C.appear.crumbleDelay;
     }
     recent.push({ x: rec.o.x, y: rec.o.y, rec, start: time + delay, dir, len: topple?.len ?? rec.o.topple?.len ?? H });
@@ -59,6 +66,7 @@ export function* buildDestruction(ctx, map, shading, slots, records, group, chun
     if (!rec.watched) { rec.watched = true; damaged.push(rec); }
     if (!(o.maxHp < Infinity) || !(o.maxHp > 0)) return;
     const d = clamp(1 - o.hp / o.maxHp, 0, 1);
+    if (rec.thirds) showScars(rec, slots, time);
     if (d > rec.dmg + 1e-4) {
       slots.hit(rec.slot, time, Math.min(1, (d - rec.dmg) / PROPS.flash.full));
       rec.dmg = d;
@@ -90,13 +98,14 @@ export function* buildDestruction(ctx, map, shading, slots, records, group, chun
       const e = list[known];
       const ri = recent.findIndex((c) => Math.abs(c.x - e.x) < 1 && Math.abs(c.y - e.y) < 1);
       const info = ri >= 0 ? recent.splice(ri, 1)[0] : null;
+      if (e.swept) continue;
       const base = ctx.heightAt(e.x, e.y);
       const slot = slots.alloc(e.x, base, e.y, Math.max(4, e.height ?? 20));
       if (info) {
         slots.collapse(slot, MODE.appear, info.start, 0, C.appear.dur, 0);
         if (!NO_SMOLDER.has(e.kind)) smolder.push(smolderOf(e, base, info));
       }
-      rubble.add(e, slot, base, info, info?.start ?? time);
+      rubble.add(e, slot, base, info, info?.start ?? time, WALLS.has(e.style) ? breachAt(map.breaches, e.x, e.y) : null);
     }
   }
 
@@ -112,6 +121,7 @@ export function* buildDestruction(ctx, map, shading, slots, records, group, chun
       if (rec.dmg < D.smokeAbove || dist2(rec.cx, rec.cz, cam.x, cam.z) > r2) continue;
       const e = rec.em ??= { x: rec.cx, y: rec.base, z: rec.cz, h: rec.H * D.plume.height,
         spread: Math.min(D.plume.maxSpread, rec.R * D.plume.spread), smoke: 0, fire: 0 };
+      if (rec.thirds) Object.assign(e, wound(rec));
       e.smoke = clamp((rec.dmg - D.smokeAbove) / (1 - D.smokeAbove) + D.plume.base, 0, 1);
       e.fire = rec.dmg > D.fireAbove ? 1 : 0;
       emitters.push(e);
@@ -135,11 +145,12 @@ export function* buildDestruction(ctx, map, shading, slots, records, group, chun
     emitters, lights,
     /** World events (forwarded by the renderer when it does). */
     handleEvent(ev) {
-      if (ev.type === 'campUp') ev.ids.forEach((id, i) => slots.collapse(byId.get(id).slot, MODE.appear, time + i * C.raise.apart, 0, C.raise.dur, 0));
+      if (ev.type === 'campUp') ev.ids.forEach((id, i) => slots.collapse(byId.get(id).slot, MODE.appear, time + i * C.raise.apart, 0, ev.dur ?? C.raise.dur, 0));
       const rec = byId.get(ev.id);
       if (!rec) return;
       if (ev.type === 'collapse') collapse(rec, ev.topple);
       else if (ev.type === 'obstacleHit') syncHp(rec);
+      else if (ev.type === 'plateFalls') shed(rec, slots, ev, time);
     },
     /** Poll hp, take new rubble, feed plumes. */
     update(t, dt, cam) {

@@ -7,7 +7,7 @@ import { openPage } from './lib/stage.mjs';
 import { finish } from './lib/browser.mjs';
 
 const MAX_VOICES = 48;
-const DRAWN = ['shot:mech', 'explosion:@250', 'explosion:@2400', 'collapse:apartment', 'collapse:tree', 'jet:strafe', 'lightning:strike:@600', 'rail',
+const DRAWN = ['shot:mech', 'explosion:@250', 'explosion:@2400', 'collapse:apartment', 'collapse:tree', 'jet:strafe', 'rail',
   'footstep:mech:concrete', 'kill:charger', 'chainBlast', 'hurt'];
 const [what = 'all', filter = ''] = process.argv.slice(2);
 const { browser, page, errors, out: OUT } = await openPage('test/pages/audio.js');

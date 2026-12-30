@@ -84,8 +84,8 @@ export function createAttacks({ E, S, at, giants }) {
       },
       telegraph(ev) {
         const t = ev.t || 1;
-        if (ev.source === 'slam') giants.slam(ev, t);
-        else if (ev.source === 'beam') giants.beam(ev, t);
+        if (ev.source === 'slam' || ev.source === 'quake') giants.slam(ev, t);
+        else if (ev.source === 'beam' || ev.source === 'sweep') giants.beam(ev, t);
         else if (C.incoming[ev.source]) incoming(ev.x, ev.y, t, C.incoming[ev.source]);
       },
     },

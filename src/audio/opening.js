@@ -1,7 +1,6 @@
 // The opening drop, heard from the seat: the clamp letting go, the air that rises with the fall, the brake burning, the feet coming
 // down, and the ship that jumps to its place.
 import { OPENING_TIME, dropAt } from '../core/opening.js';
-import { OPENING } from '../config/opening.js';
 import { lerp } from '../core/math.js';
 import { playScore } from './playback.js';
 import { towardShip } from './strikes/ship.js';
@@ -24,15 +23,17 @@ export function createOpeningSounds({ E, S }) {
       ship = its;
       if (!opening) { if (air) hush(); return; }
       if (!E.alive(air)) air = E.loop(W.sample, { prio: 8, level: 0 }, { lp: W.cut });
+      const { speed } = dropAt(Math.min(opening.t, OPENING_TIME), fall, opening.extra), now = E.ac.currentTime;
       if (!air) return;
-      const { speed } = dropAt(Math.min(opening.t, OPENING_TIME), OPENING.height.most, fall), now = E.ac.currentTime;
       air.v.spat.gain.setTargetAtTime(lerp(...W.level, speed * speed), now, 0.06);
       air.src.playbackRate.setTargetAtTime(lerp(...W.rate, speed), now, 0.06);
     },
     clear: hush,
     on: {
       dropRelease: () => play(O.release),
+      dropClouds: () => play(O.clouds),
       dropBrake: () => play(O.brake),
+      dropFree: () => play(O.free),
       dropLand() {
         play(O.land);
         play(O.jump);

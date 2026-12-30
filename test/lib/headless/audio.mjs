@@ -87,6 +87,10 @@ export class AudioStandIn {
   async resume() { this.state = 'running'; }
   async suspend() { this.state = 'suspended'; }
   createBuffer(channels, length, rate) { return new Buffer(channels, length, rate); }
+  async decodeAudioData(bytes) {
+    if (!(bytes instanceof ArrayBuffer && bytes.byteLength)) throw new Error('decodeAudioData: no bytes');
+    return this.createBuffer(2, this.sampleRate * 14, this.sampleRate);
+  }
   createBufferSource() { return new Source(this, { playbackRate: 1, detune: 0 }, { buffer: null, loop: false }); }
   createOscillator() { return new Source(this, { frequency: 440, detune: 0 }, { type: 'sine' }); }
   createGain() { return new Node(this, { gain: 1 }); }

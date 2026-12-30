@@ -1,6 +1,7 @@
 // What the renderer remembers of a unit between frames.
 import { VISUALS } from '../../config/index.js';
 import { TAU, dist2 } from '../../core/math.js';
+import { newStance } from '../../sim/enemies.js';
 import { newPose } from './pose.js';
 
 /**
@@ -16,8 +17,8 @@ export function createTrack() {
       let t = map.get(id);
       if (!t) {
         t = {
-          phase: Math.random() * TAU, age: 0, state, stateT: 0, z: 0, half: undefined, seen: 0, yaw: null, lean: 0, atk: 0,
-          act: 'attack', wade: 0, stride: 1, crouch: 1, pitch: 0, char: 0, taken: false,
+          phase: Math.random() * TAU, stance: newStance(Math.random() * TAU, state), age: 0, state, stateT: 0, half: undefined, seen: 0, yaw: null, atk: 0,
+          wade: 0, stride: 1, char: 0, taken: false,
           key: null, batch: null, px: null, py: null, vx: 0, vy: 0, twist: 0, tilt: 0, struck: 0, seed: Math.random(), pose: newPose(),
         };
         map.set(id, t);

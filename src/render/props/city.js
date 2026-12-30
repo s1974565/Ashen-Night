@@ -1,5 +1,8 @@
 // City blocks: apartments (panel, brick, balcony), highrises (glass, concrete, tiered), buildings (office, block,
 // hall, clinic) and ruins. Facades use the shader's window patterns, so tall buildings stay a handful of boxes.
+import { stationWing } from './newfield.js';
+import { quartersBuilding } from './quarters.js';
+import { commandTower } from './rampart.js';
 import { PROPS } from '../../config/index.js';
 import { clamp } from '../../core/math.js';
 import { HALF_PI, walls, pick, range, chance, flatRoof, antenna, door, gableRoof, neonBoard, ladder } from './parts.js';
@@ -111,7 +114,10 @@ const BLDG_TINTS = [0xffffff, 0xe8e0d4, 0xd8dde2, 0xc9c2b6, 0xb7bcc2];
 export function building(b, k) {
   const W = k.W - 2, D = k.D - 2, H = k.H;
   if (k.style === 'hall') return hall(b, k);
+  if (k.style === 'wing') return stationWing(b, k);
+  if (quartersBuilding(k.style)) return quartersBuilding(k.style)(b, k);
   const surf = k.style === 'office' ? 'officeWin' : 'plasterWin';
+  if (k.style === 'command') return commandTower(b, k);
   const tint = k.style === 'clinic' ? 0xf2efe8 : pick(b, BLDG_TINTS);
   b.box('concreteDark', 0, -8, 0, W * 2 + 2, 12, D * 2 + 2);
   b.box(surf, 0, 4, 0, W * 2, H - 4, D * 2, { tint });

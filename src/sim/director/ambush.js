@@ -1,5 +1,6 @@
 // Small groups with a place of their own: newcomers and big machines of the script, flanking pincers and burrowers.
 import { ENEMIES, ENEMY_AI } from '../../config/index.js';
+import { scaled } from '../../core/heads.js';
 import { TAU } from '../../core/math.js';
 import { spawnCrowd } from '../crowd.js';
 import { handful } from '../enemies.js';
@@ -11,7 +12,7 @@ import { bringBosses } from './bosses.js';
 export function spawnGroup(world, type, count, at = 'front') {
   if (at === 'flank') return flankPack(world, { [type]: 1 }, count);
   if (at === 'burrow') return queueBurrow(world, { [type]: 1 }, count);
-  if (ENEMIES[type].boss) return bringBosses(world, type, count);
+  if (ENEMIES[type].boss) return bringBosses(world, type, scaled(count, world.swarm));
   const n = handful(world, count);
   spawnCrowd(world, n, { [type]: 1 }, () => spawnPoint(world, at), { worth: count / n });
   world.events.emit('wave', { spawn: type, count: n });
@@ -22,7 +23,7 @@ export function spawnGroup(world, type, count, at = 'front') {
  * in from the sides. Emits `flank {x, y, n, side}` per pack so the radio can shout it.
  */
 export function flankPack(world, mix, size) {
-  const F = ENEMY_AI.flank, p = world.player, rng = world.rng, count = handful(world, size);
+  const F = ENEMY_AI.flank, p = world.player, rng = world.rng, count = handful(world, size, mix);
   const sides = count >= F.split ? [-1, 1] : [rng.chance(0.5) ? 1 : -1];
   const back = p.aim + Math.PI;
   for (const side of sides) {
@@ -36,7 +37,7 @@ export function flankPack(world, mix, size) {
 
 /** Burrowers: a dust ring near the player (telegraph) and, after the warning, a pack climbing out of it. */
 export function queueBurrow(world, mix, size) {
-  const B = ENEMY_AI.burrow, p = world.player, count = handful(world, size);
+  const B = ENEMY_AI.burrow, p = world.player, count = handful(world, size, mix);
   const spot = findSpot(world, p.x, p.y, B.dist, B.radius, 40);
   if (!spot) return;
   const [x, y] = spot;

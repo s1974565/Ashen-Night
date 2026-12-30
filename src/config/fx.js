@@ -2,6 +2,9 @@
 // Distances are sim units (≈10 cm); times are seconds; colours are CSS hex strings. Counts are per explosion of radius 100
 // (scaled by radius and the quality's emitScale). Particle velocities are units/s; gravity > 0 falls, < 0 rises.
 
+/** How something that the swarm has grown over goes up (FX.explosion.sources). */
+const GROWTH = { scale: 0.55, fire: 1.2, dust: 1.4, ejecta: 2, debris: 2, fireColor: '#ffb888', sparkColor: '#ff7a2a', smokeColor: '#3a3024' };
+
 export const FX = {
   /**
    * Per-quality pool sizes (GPU ring buffers: billowing fire, lit smoke, splash = short-lived droplets and thrown dirt, spark/ember
@@ -34,7 +37,7 @@ export const FX = {
      * Smoke is lit like a volume: the map's key light (wrapped diffuse, self-shadowed by its own density, a silver rim when
      * backlit), the sky/ground hemisphere and ambient (from the live look; the colours here are the fallback without one),
      * the pooled effect lights (blasts and fires light nearby smoke) and its own heat from below while young.
-     * envGain scales the look's light levels; flashGain: how much lightning brightens the sky's part; shadow: how much a thick core
+     * envGain scales the look's light levels; flashGain: how much a flash brightens the sky's part; shadow: how much a thick core
      * darkens its unlit side; scatter: backlit rim.
      */
     smoke: {
@@ -47,6 +50,12 @@ export const FX = {
     fireCover: 0.8, // how much a fire sprite hides what is behind it (0 = purely additive)
     deadMargin: 0.05, // seconds a dead particle is still drawn, against rounding between the CPU's clock and the shader's
   },
+
+  /**
+   * The ribbons of smoke behind engines and rockets (effects/trails.js). max: pieces that hang in the air at once; step: least s between two of them; apart: how far along the noise two
+   * trails may lie; waver: [slow, quick turn (rad per unit of way), how far it strays (× its last half width), units/s it rises]; curl: [turns of the noise per unit along it, across it, how much of it].
+   */
+  trail: { max: 6144, step: 1 / 30, apart: 4000, waver: [0.006, 0.017, 0.35, 4], curl: [0.0016, 0.12, 0.85] },
 
   /** Randomness and shape of the shared emitters (effects/emitters.js). Spins in rad/s either way; [a, b] are random ranges. */
   emit: {
@@ -92,16 +101,29 @@ export const FX = {
     // the dirt crown: stretched clumps thrown up in a cone (speed × R per s, cone: horizontal share), falling back to the ground
     // (height: how high they climb × R, so the crown keeps its shape at any size)
     ejecta: { height: [0.5, 1.4], cone: 0.42, gravity: 620, size: [0.05, 0.13], stretch: 1.7, life: [1.1, 1.9], tint: 0.62, mist: 0.5 },
+    /**
+     * The fountain of a heavy shell in the ground (effects/combat/fountain.js), for the sources with a `fountain`: { height × R, jets, dust: × the skirt, big: one in so many
+     * (share) is so much larger (scale) }. jet: clumps on a string that begins `string` slower than its tip and thins by `thin`; foot: the stout part below; skirt: loose
+     * dust, snow or grass blown outward low over the ground; tone: × that earth's colour; vary: how much they differ in size. Counts are per blast, whatever its size.
+     * speed: what it takes to climb H units against gravity and drag: the first + the second × H; earth: the brightness that the ground's dust is drawn toward, and how far
+     * (0..1), so that dark soil shows against the night and snow does not dazzle.
+     */
+    fountain: {
+      gravity: 420, drag: 2, speed: [195, 2.6], vary: [0.8, 1.2], earth: [0.27, 0.6],
+      jet: { clumps: 5, height: [0.45, 1], lean: 0.42, string: 0.55, thin: 0.5, size: [0.09, 0.19], grow: [0.5, 1.4], life: [1.2, 1.8], stretch: 1.8, tone: [0.9, 1.45] },
+      foot: { count: 5, height: [0.12, 0.55], size: [0.18, 0.4], life: [1.2, 1.9], opacity: 0.85, stretch: 0.5, tone: [0.9, 1.3] },
+      skirt: { count: 7, speed: [1.6, 2.4], drag: 4.5, size: [0.1, 0.3], life: [0.6, 1.1], opacity: 0.4, flat: -0.5 },
+    },
     haze: { size: [1.6, 2.6], life: [14, 22], rise: 3, wind: 0.6, delay: [0.8, 2.2], opacity: 0.32 }, // × R; drifts with the wind
     bigRadius: 100, // at or above this radius a blast gets a fire column, a smoke column and a shock dome
     // ground rings: gain for cue rings (FX.bursts, impacts), blast: a big blast's fast ring, which ends at its damage radius;
     // domeGain: the rail's shock shell
     shock: { life: 0.24, gain: 2, blast: 0.45, domeGain: 0.6 },
     // Blasts that overlap in time share the light: each one adds its share of the view to a crowd that settles within `settle` s;
-    // a blast's flash and light are divided by 1 + crowd × flash, its counts by 1 + crowd × count, its smoke by 1 + crowd × smoke, so
+    // a blast's flash and light are divided by 1 + crowd × flash, its counts by 1 + crowd × count, its smoke by 1 + crowd × smoke, its fountain likewise, so
     // that the swarm still shows behind it. near: a flash closer than
     // this × its radius is dimmed in proportion, down to `floor`.
-    crowd: { settle: 0.8, flash: 0.45, count: 0.22, smoke: 0.7, reach: 4, near: 3.2, floor: 0.3 },
+    crowd: { settle: 0.8, flash: 0.45, count: 0.22, smoke: 0.7, fountain: 0.08, reach: 4, near: 3.2, floor: 0.3 },
     fireColor: '#ffffff', sparkColor: '#ffd49a', emberColor: '#ff8a3a', flashColor: '#fff4e0', ringColor: '#c8b49a',
     // how much of its strike's colour (STRIKES[id].color) a called-in blast takes on: a hint in its flash, light and sparks; fire, embers and
     // smoke stay as they are, whoever called it
@@ -119,29 +141,36 @@ export const FX = {
     },
     /**
      * Per-source overrides: scale (visual radius ×), fire/column/smoke/dust/sparks/debris (count ×, 0: none), glow (flash and light ×), pops (it goes off as several small ones),
+     * fountain (it throws up a fountain of earth, see above),
      * thin and linger (opacity and life of the smoke ×), crowd (how much it counts toward the crowd below ×) and colours.
      */
     sources: {
       rocket: { smoke: 0.15, column: 0, ejecta: 0.5, haze: 0.2, dust: 0.7, thin: 0.6, linger: 0.4 },
-      barrage: { scale: 2, smoke: 0.16, column: 0.4, ejecta: 0.9, haze: 0.15, thin: 0.6, linger: 0.35 },
-      rocketSentry: { scale: 1.6, smoke: 0.15, column: 0.3, ejecta: 0.7, haze: 0.2, dust: 0.8, thin: 0.6, linger: 0.4 },
+      barrage: { scale: 2, smoke: 0.16, column: 0.4, ejecta: 0.45, debris: 1.3, haze: 0.15, thin: 0.6, linger: 0.35, fountain: { height: 1.45, jets: 10, dust: 1, big: { share: 0.2, scale: 1.5 } } },
+      turretRocket: { scale: 1.6, smoke: 0.15, column: 0.3, ejecta: 0.7, haze: 0.2, dust: 0.8, thin: 0.6, linger: 0.4 },
       bomber: { smoke: 0.25, haze: 0.4, thin: 0.7, linger: 0.5 },
       pod: { fire: 0.35, dust: 2.2, debris: 1.6, smoke: 0.7, ejecta: 1.5 },
-      railgun: { scale: 2.7, sparks: 2, debris: 2 },
-      airstrike: { scale: 1.9, column: 2, sparks: 1.6, debris: 1.6, ejecta: 1.6, smoke: 0.8 }, // the heaviest there is: a wall of fire and earth
+      railgun: { scale: 2.7, sparks: 2, debris: 2, fountain: { height: 1.7, jets: 10, dust: 1 } },
+      // the fleet of the last night: dozens a second, so little smoke; its rail guns; the bombs of its planes
+      fleet: { scale: 1.45, smoke: 0.12, column: 0.4, ejecta: 0.9, haze: 0.1, thin: 0.6, linger: 0.35, crowd: 0.7 },
+      siege: { scale: 1.15, smoke: 0.2, column: 0.6, haze: 0.2, thin: 0.6, linger: 0.4, crowd: 0.7 },
+      fleetRail: { scale: 3, sparks: 2, debris: 2, smoke: 0.4, haze: 0.3 },
+      fleetBomb: { scale: 1.35, smoke: 0.3, column: 0.6, ejecta: 1.3, haze: 0.15, dust: 1, thin: 0.6, linger: 0.5, crowd: 0.7 },
+      airstrike: { scale: 1.9, column: 2, sparks: 1.6, debris: 1.6, ejecta: 1, smoke: 0.8, fountain: { height: 1.45, jets: 14, dust: 1 } }, // the heaviest there is: a wall of fire and earth
       // every round goes off as `pops.n` bomblets (n, reach: spread as far as this around the spot it is aimed at, gap: s between them, size: × its radius), each a small blast
       // (FX.explosion.pop): a carpet of hundreds in a moment
       cluster: { crowd: 0.06, pops: { n: 11, reach: 118, gap: 0.011, size: 0.4 } },
       // a canister of fuel: hardly a bang, but a ball of fire that rolls out and up, black smoke on top
       napalm: { scale: 1.5, glow: 1.2, fire: 2.2, column: 1.5, sparks: 1.3, smoke: 0.4, dust: 0.4, ejecta: 0.3, debris: 0.3, haze: 0.1, thin: 0.8, linger: 0.7, fireColor: '#ffc9a0', smokeColor: '#262220' },
-      // several a second, or a dozen at once: a shell that cracks into splinters, not a bomb: no ball of fire as the rockets have, gone in a moment
+      // a heavy shell: a hard flash, a short ball of fire and earth thrown up all around, and gone before the next one
       autocannon: {
-        glow: 1.5, fire: 0, column: 0, sparks: 3.4, smoke: 0.14, dust: 0.35, ejecta: 0.7, debris: 0.4, haze: 0, thin: 0.5, linger: 0.25,
+        scale: 1.15, glow: 2, fire: 0.7, column: 0, sparks: 4, smoke: 0.3, dust: 1.1, ejecta: 1.6, debris: 1, haze: 0, thin: 0.5, linger: 0.35, fountain: { height: 0.9, jets: 6, dust: 0.5 },
         sparkColor: '#e2ff9a', emberColor: '#a8e04a', flashColor: '#efffc8',
       },
       mine: { glow: 0.8, fire: 0.5, column: 0, sparks: 1.1, smoke: 0.12, dust: 0.4, ejecta: 0.4, debris: 0.3, haze: 0, thin: 0.6, linger: 0.4,
         fireColor: '#ffb0c8', sparkColor: '#ff8fb4', emberColor: '#ff4f8a', flashColor: '#ffd4e2' },
       stomp: { glow: 0, fire: 0, sparks: 0, smoke: 0, dust: 2.6, ejecta: 0.6, debris: 0.4, haze: 0 }, // a mech coming down hard: earth and dust, no fire
+      rampart: { scale: 1.3, ground: 'concrete', glow: 0, fire: 0, column: 0, sparks: 0, smoke: 0, dust: 1.4, ejecta: 0.45, debris: 3, haze: 0 }, // tons of concrete coming down at once
       strafe: { scale: 0.45, glow: 0.5, fire: 0, column: 0, smoke: 0, haze: 0, sparks: 0.8, debris: 0.4, ejecta: 1.6 }, // rounds, not bombs: earth spurting up, no fire
       kill: { debris: 0.4, ejecta: 0.3, smoke: 0.6, linger: 0.6, smokeColor: '#3e3a2a' }, // a big body bursting: greasy yellow-brown smoke
       structure: { scale: 1.2, debris: 2 },
@@ -151,7 +180,10 @@ export const FX = {
         smokeColor: '#38302a',
       },
       chain: { smokeColor: '#262220', smoke: 1.3, ejecta: 0.4 }, // fuel: black oily smoke
-      truck: { smokeColor: '#262220', smoke: 1.3 },
+      // a carrier of the convoy and a heap on its road going up (CONVOY.burst), and what feeds a nest's shield: the blast reaches far, the fire in its middle does not; the road behind a heap has to be seen soon
+      truck: { scale: 0.5, smokeColor: '#262220', smoke: 1.3, debris: 1.6 },
+      heap: { ...GROWTH, column: 0.8, smoke: 0.3, thin: 0.45, linger: 0.45 },
+      gland: { ...GROWTH, column: 1.4, smoke: 0.5, thin: 0.7, linger: 0.6 },
       spit: { fireColor: '#ff9a70', sparkColor: '#ff7a3a', smoke: 0.5, ejecta: 0.2, smokeColor: '#4a4a32' },
       // the giant's strikes (GIANT.volley)
       spore: { fire: 0.3, column: 0, sparks: 0.7, smoke: 0.35, ejecta: 0.4, debris: 0.2, haze: 0.1, thin: 0.6, linger: 0.5, fireColor: '#ff9a70', sparkColor: '#ff8a4a', smokeColor: '#5a4632' },
@@ -160,15 +192,15 @@ export const FX = {
       husk: { glow: 0.5, fire: 0.25, column: 0, sparks: 0.5, smoke: 0.5, dust: 2, ejecta: 1.4, debris: 1.8, thin: 0.7, linger: 0.5, smokeColor: '#4a3a2c' },
       emp: { fire: 0.15, ejecta: 0, haze: 0, fireColor: '#7fc8ff', sparkColor: '#b8e8ff', flashColor: '#dff4ff' },
     },
-    structureRadius: 160, truckRadius: 110,
+    structureRadius: 160,
     chain: { minRadius: 80, count: 4, gap: 0.22, scatter: 0.6, size: 0.55 }, // huge kills set off delayed secondary blasts
   },
 
   /**
    * Bullet hits ('hit' events). On enemies: a pin-prick flash, a spurt of ichor in the enemy's colour (lit droplets thrown
    * back toward the shooter and falling, a fine mist), less of it where only a part got through ('part'); off the armour ('bounce')
-   * nothing but a fan of sparks; a crit ('crit': a weak point) adds a
-   * sharp white spark star and a torn chunk. On the ground the surface decides (FX.groundHit); on cover, sparks and dust.
+   * a fan of sparks, and the round itself flies off, still glowing (`off`: speed, up: how steeply, astray: rad to either side; both grow by the distance / `far`, up to `most`, so that one sees it from where one shoots at a giant); a crit ('crit': a weak point) adds a
+   * sharp white spark star, which grows with the distance like that, and a torn chunk. On the ground the surface decides (FX.groundHit); on cover, sparks and dust.
    */
   hit: {
     // probe: radius to find the enemy struck
@@ -179,8 +211,8 @@ export const FX = {
     },
     sparks: { count: 2, speed: 300, life: 0.16, width: 0.45, color: '#ffe6c0', gain: 2.2 }, // chitin pinging
     part: 0.5, // × the fluid
-    bounce: { sparks: 6, speed: 460, life: 0.2, width: 0.5, flash: 2.4 },
-    crit: { sparks: 7, speed: 560, life: 0.13, width: 0.5, flash: 5.5, gain: 3, drops: 2.4, chunk: [1, 2.2], color: '#ffffff' },
+    bounce: { sparks: 9, speed: 520, life: 0.26, width: 0.6, flash: 3, far: 260, most: 4, off: { speed: [620, 980], up: [0.05, 0.75], astray: 0.45, life: [0.3, 0.55], width: 1, gravity: 520, trail: 0.055, gain: 3.4, color: '#ffd98a' } },
+    crit: { sparks: 7, speed: 560, life: 0.13, width: 0.5, flash: 5.5, far: 220, most: 6, gain: 3, drops: 2.4, chunk: [1, 2.2], color: '#ffffff' },
     wall: { sparks: 3, dust: 1, dustColor: '#6a6158', chips: 1 },
     // full effects per second [rate, burst] for the player's hits, all others and shots into the ground, and how far away; past that a
     // pin-prick or one puff
@@ -189,15 +221,13 @@ export const FX = {
   /** Enemy fluid by type (drops, mist, kill bursts); bugs bleed dark amber, the spitter acid green. */
   ichor: {
     default: '#6a5420', mite: '#6e5a22', leaper: '#704a20', beetle: '#5e4e24', spitter: '#6c7a26', bomber: '#946016',
-    charger: '#6a4a1e', flyer: '#5a5636', reaver: '#5c3e22', mortar: '#5a4a28', brood: '#7a6a36', nest: '#6a5a34', colossus: '#4e3a1e',
-    massif: '#5a4634', thorn: '#5e4a44', mine: '#4a423e', furnace: '#4e3524',
+    charger: '#6a4a1e', flyer: '#5a5636', reaver: '#5c3e22', mortar: '#5a4a28', brood: '#7a6a36', nest: '#6a5a34', greatnest: '#7a4038', mothernest: '#7a4038', gland: '#8a4a3a', colossus: '#4e3a1e',
+    massif: '#5a4634', thorn: '#5e4a44', heap: '#5a4a40', mine: '#4a423e', furnace: '#4e3524', greatfurnace: '#4e3524',
   },
   kill: {
     chunks: 5, chunksPerRadius: 0.22, glowBits: 4, smoke: 2, ichor: 12, mist: 3, flash: 0.55, splat: 1.1,
     body: '#3a3633', glow: '#ff8a3a', bodyGain: 1.3, glowGain: 1.2, crit: 1.6, // crit: ichor × on a weak-point kill
     thrown: { share: 0.55, max: 520 }, // chunks fly on with this share of the knock it died of, which counts up to `max` units/s
-    // one that dies burning bursts in flame (sizes × its radius)
-    burning: { flames: 3, size: [0.5, 1.5], speed: 40, rise: 50, life: [0.25, 0.5], sparks: 4, sparkSpeed: 210 },
     bigRadius: 40, blast: 1.5, // bodies at least this big burst into a real explosion this many × their radius
   },
   /**
@@ -227,7 +257,6 @@ export const FX = {
    */
   bursts: {
     allyHit: { color: 'allyGlow', height: 12, sparks: [4, 300, 0.3, 0.8, 500] },
-    shieldHit: { color: 'stunTint', height: 20, sparks: [8, 220, 0.4, 1, 300], flash: [18, 1.5, 0.12] },
     allyDown: { color: 'allyGlow', height: 10, sparks: [16, 240, 0.7, 1.2, 600], flash: [24, 1.5, 0.15], smoke: [3, 20, 2, 25] },
     spawn: { color: 'enemyRim', dust: [1.2, 3] },
     leap: { color: 'enemyRim', dust: [18, 4] },
@@ -254,11 +283,12 @@ export const FX = {
    * screen: the dome over a core that furnaces still shut off (× the nest's radius and height), tear: s it takes to go, flare: how it flashes then.
    */
   base: {
-    max: 4,
+    max: 10,
     sizes: {
       small: { light: 0.6, column: 0.5, embers: 0.5, lanterns: false },
       medium: { light: 1, column: 1, embers: 1, lanterns: false },
       large: { light: 1.6, column: 1.8, embers: 2, lanterns: true },
+      brood: { light: 0.8, column: 0.9, embers: 0.6, lanterns: false }, plated: { light: 1.2, column: 1.4, embers: 1.2, lanterns: false }, // seen from the convoy's road
     },
     lantern: { size: 0.13, gain: 0.45 }, ground: { size: 0.8, gain: 0.09 },
     screen: { r: 1.28, h: 1.45, color: '#ff7a24', gain: 1.1, floor: 0.35, tear: 1.3, flare: 2.2, sparks: 60, shock: 420, light: 1.4, reach: 700 },
@@ -283,16 +313,28 @@ export const FX = {
     max: 2, cells: 11, under: 0.12, color: '#ff6a1f', hot: '#ffc98a', floor: 0.4, hits: [12, 5],
     look: { body: 0.035, rim: 0.7, seam: 0.05, seamGain: 0.42, foot: 34, footGain: 0.22, behind: 0.45, dead: 0.85, crack: 1.1 },
     hit: { life: 0.6, reach: 95, gain: 1.1 }, force: { at: 150, range: [0.45, 3.2] },
-    falter: { from: 0.45, rate: 11, depth: 0.7 },
+    falter: { from: 0.45, rate: 11, depth: 0.7 }, blow: { from: 0.1, flash: 420, wave: 1.7, sparks: 180, speed: 520, light: 2.6 }, // blow: a loss of so large a share of its strength at once shows on all of it
     shard: { spread: 0.45, scatter: 0.3, life: 1.5, last: 2.3, spin: 9, speed: 210, gravity: 260, gain: 0.5 },
     spark: { count: 3, speed: [60, 220], side: 90, life: [0.25, 0.6], width: 1.3, gain: 2, flash: 16 },
     burst: { sparks: 220, speed: [80, 360], life: [0.8, 2.2], width: 2, gravity: 220, flash: 1.1, wave: 2, shell: 1.5, light: 1.8, reach: 3 },
   },
 
   /**
+   * The nests of the canyon (effects/nests.js), the glands' part of it nearer than `range`. feed: the duct from a gland to the shield (arch: how high it bows; it meets the shield at BASES.shield.fed), beads that run along it, the glow of its sac.
+   */
+  nests: {
+    range: 3000, color: '#ff8a3a', hot: '#ffd08a',
+    feed: { arch: 70, bends: 8, width: 3.2, gain: 0.4, bead: 15, beadGain: 1.1, beads: 3, pace: 0.45, sac: 95, sacGain: 0.2, spores: 3, floor: 0.25 },
+    crack: { sparks: 46, speed: 260, dust: 12, color: '#4a3436' }, burst: 120,
+    // a nest or the core of a base that is attacked: it lights up while it swells (sizes × its radius, sparks a second), and what pours out of it throws up dust
+    stir: { color: '#ff5a2a', size: 2.6, gain: 0.55, ground: 3.4, groundGain: 0.75, floor: 0.4, beat: 26, sparks: 70, shock: 3.2 },
+    pour: { sparks: 60, speed: 340, dust: 26, spread: [0.8, 2.2], push: [40, 130], size: 34, grow: [90, 170], life: [1.6, 3], color: '#4a3a34', flash: 1.6, shock: 3.6 },
+  },
+
+  /**
    * Furnaces (effects/furnaces.js) nearer than `range`. chimney and belly: size and gain of their glow (floor: as in giants.halo); smoke and
    * embers per second; feed: the line of light from the chimney to the screen it burns for and the sparks of
-   * light that run along it, `beads` a second; asleep: × all of it while its wall is not the player's turn yet. down: what one leaves as it bursts.
+   * light that run along it, `beads` a second; stream: the broad one from a great furnace into the shield of the last base, its core and its glow, `crown`: where it goes in, tears: s in which it is gone from the furnace on once that is out, with `sparks` along it; asleep: × all of it while its wall is not the player's turn yet. down: what one leaves as it bursts.
    */
   furnace: {
     range: 2600, asleep: 0.5, floor: 0.3, color: '#ff7a28', hot: '#ffb25a',
@@ -300,13 +342,17 @@ export const FX = {
     smoke: { rate: 1.3, up: [40, 70], size: [15, 62], life: [4, 6.5], rise: 28, color: '#37302b', heat: 0.5, opacity: 0.6 },
     embers: { rate: 5, up: [50, 120], life: [1.6, 3], width: 1.5, gain: 2 },
     feed: { width: 2.2, gain: 0.5, bead: 9, beadGain: 1.3, beads: 0.8 },
+    stream: {
+      floor: 0.5, core: { width: 9, gain: 1.1 }, glow: { width: 34, gain: 0.32 }, run: { beads: 5, bead: 34, beadGain: 1, pace: 0.5 },
+      crown: { size: 130, gain: 0.7 }, tears: 0.9, sparks: 90,
+    },
     down: { blast: 105, lift: 55, fountain: 70, speed: 460, life: 2.4, flash: 150, shock: 330, light: 1.6, reach: 760, lightLife: 0.9, scorch: 80,
       embers: { count: 34, spread: 50, up: [60, 210], life: [2.5, 5], width: 1.6 } },
   },
 
   /**
    * The gigantic ones (effects/giants.js; places on them in VISUALS.giants). Rates per second, sizes and speeds in sim units.
-   * halo: the glow of the furnaces in the haze (floor: at least this share of it comes through the fog), states: × while it does something,
+   * halo: the glow of the furnaces in the haze (floor: at least this share of it comes through the fog), states: × while it does something, bared: the maw grows by this share with every slab it has lost,
    * lightFrom: lights the ground only where the quality has more pooled lights than this; omen: the horizon it comes from (from: how far
    * beyond the border it starts, every: s between steps, clouds of lit dust over 2 × bank); fall: until it is down (gap: s between
    * blasts, first and last), then burn s.
@@ -316,34 +362,40 @@ export const FX = {
       rate: 1.1, up: [50, 90], drift: 10, wind: 1, grow: [5, 8], life: [7, 11], rise: 26, drag: 0.35, color: '#3a3531', heat: 0.35,
       opacity: 0.8, sparks: 1.6, sparkColor: '#ff8a3a',
     },
-    slag: { rate: 8, color: '#ff7a24', gain: 2.4, width: [5, 10], gravity: 420, trail: 0.09, splash: 0.35, drops: 5, throw: 110, pool: [10, 24] },
-    halo: { size: 520, color: '#ff6a24', gain: 0.12, maw: 150, mawColor: '#ffb060', mawGain: 0.16, breath: 0.12, rate: 1.3, floor: 0.16,
-      ground: 420, groundGain: 0.16, light: 0.5, lightUp: 230, reach: 900, lightFrom: 2, states: { beam: 1.9, slam: 1.25, summon: 1.6, stagger: 0.5 } },
+    slag: { rate: 10, color: '#ff7a24', gain: 2.4, width: [5, 10], gravity: 420, trail: 0.09, splash: 0.35, drops: 5, throw: 110, pool: [10, 24] },
+    halo: { size: 760, color: '#ff6a24', gain: 0.12, maw: 220, shut: 0.45, bared: 0.3, mawColor: '#ffb060', mawGain: 0.16, breath: 0.12, rate: 1.3, floor: 0.16,
+      ground: 620, groundGain: 0.16, light: 0.5, lightUp: 340, reach: 1300, lightFrom: 2, states: { beam: 1.65, sweep: 1.65, slam: 1.25, quake: 1.25, summon: 1.6, stagger: 0.5 } },
     step: { ring: 2.4, puffs: 16, shock: 3.2, clods: 6, release: 420 },
     dust: { speed: [0.5, 1.1], up: [0.03, 0.16], size: [0.28, 0.6], life: [5, 9], rise: 9, drag: 0.9, opacity: 0.85 },
     // a round leaves its mortars: at most `most` flashes at once, never smaller than `least` of the way to the camera
     launch: { most: 4, flash: 70, least: 0.035, sparks: 8, smoke: 3 },
     /**
-     * A slab of its hull breaks away: blasts all over it (r at random), then `pour` s of rubble (fall.shed). wounds: where each slab was,
-     * [ahead, up, right] in model units; what is laid bare there glows and smokes for the rest of the night.
+     * A slab of its hull breaks away: blasts all over it (r at random), then `pour` s of rubble (fall.shed). wound: what is laid bare there (VISUALS.giants `wounds`) smokes and smoulders for the rest of the night.
      */
     hurt: {
-      blasts: 6, blast: [130, 260], sparks: 120, pour: 3, dust: 620, puffs: 40, smoke: 0.7,
-      wounds: [[1.1, 6.1, 1.5], [-1.2, 5.4, -1.6], [0.4, 7, -0.9]], wound: { size: 150, gain: 0.3, color: '#ff7a2a', rate: 2.2, up: [40, 90], size0: 60, size1: [150, 260], life: [5, 8] },
+      blasts: 6, blast: [180, 380], sparks: 120, pour: 3, dust: 900, puffs: 44, smoke: 0.7,
+      wound: { size: 120, gain: 0.12, color: '#c0301a', rate: 2.2, up: [40, 90], size0: 60, size1: [150, 260], life: [5, 8] },
     },
+    // what shows how large it is, places in model units: haze about its waist (off: from its middle); ash and snow that slide off its back at every step, nearer than `within`
+    // (out: how far from its middle, at the least and the greatest height); the ship's searchlight that wanders up it (pace: rad/s; width: at the lamp and on it)
+    mist: { rate: 1.1, off: [1.6, 3.4], up: [2.7, 4.4], size: [300, 520], drift: 14, life: [8, 12], color: '#6f7b8e', opacity: 0.2 },
+    rise: { shed: 1.6, slides: 5, walls: 2.6, breaks: 0.4, whole: 4, dust: [420, 900], puffs: 14, // while it gets up: × the rubble of its fall, sheets of earth and walls of dust a second, how far those reach; breaks: share of the time in which the ground over one that lay out of sight bursts (`heave`), whole: × the walls of dust around it, for it comes up out of flat ground in plain sight
+      heave: { dust: 16, clods: 60, wide: 240, size: [180, 280, 400], up: 420 } }, // before that, over its bed, at the end of it: walls of dust and clods a second, how far from the middle, how large, how fast the clods fly up
+    slide: { within: 5200, places: 3, puffs: 7, up: [5.6, 8.4], out: [2.3, 0.9], wide: 0.35, size: [50, 130], speed: 90, fall: 130, life: [2.2, 3.8], color: '#b9bec8', opacity: 0.55 },
+    search: { from: 5200, pace: 0.23, up: [1.2, 9.5], parts: 5, width: [10, 80], color: '#cfe2ff', gain: 0.05, pool: 190, poolGain: 0.16, light: 1.5, reach: 620 },
     slagWithin: 2600, // from the camera: farther off its slag is too small to be seen
     // On the horizon the sky glows behind it, smoke stands over it and lit dust leaps up at every step. away: camera distances over which
     // all this comes in; behind: how far beyond it the glow stands; show: s until it is all there; jump: s a leap takes to settle
     omen: {
-      away: [1700, 4200], behind: 500, show: 7, jump: 2.4, up: 330, size: 1000, color: '#ff5a1e', core: '#ffa050', gain: 0.16, coreGain: 0.22, bank: 900, clouds: 9, cloud: 330,
+      away: [1700, 4200], behind: 500, show: 7, jump: 2.4, up: 480, size: 1500, color: '#ff5a1e', core: '#ffa050', gain: 0.16, coreGain: 0.22, bank: 1300, clouds: 9, cloud: 470,
       cloudGain: 0.13, wide: 260, smoke: 2.4, soot: '#3a322c', dust: 420, puffs: 14,
     },
     fall: {
-      breach: [1.6, 4.65, 0.6], flash: 520, sparks: 90, gap: [0.75, 0.22], rush: 5, blast: [110, 220], burn: 34, smoke: 2,
+      breach: [1.6, 4.65, 0.6], flash: 760, sparks: 110, gap: [0.75, 0.2], rush: 5, blast: [160, 330], burn: 34, smoke: 2,
       pyres: [[1.2, 0.8, 120], [-0.9, -1.1, 150], [-1.6, 1, 100]],
-      wall: 900, puffs: 90, crash: 5, crashBlast: 260, fountain: 260, debris: 70, rubble: '#4b443d', light: 1.8,
+      wall: 1350, puffs: 100, crash: 6, crashBlast: 380, scorch: 0.9, fountain: 300, debris: 80, rubble: '#4b443d', light: 1.8,
       // what pours off it on the way down
-      shed: { rate: 16, size: [120, 260], drift: 40, drop: 110, life: [3, 5.5], color: '#5a4c42', opacity: 0.75, rubble: 0.5 } },
+      shed: { rate: 18, size: [170, 380], drift: 40, drop: 110, life: [3, 5.5], color: '#5a4c42', opacity: 0.75, rubble: 0.5 } },
   },
 
   /**
@@ -355,15 +407,35 @@ export const FX = {
     drift: 22, rise: 16, drag: 1.4, life: [1.6, 3], opacity: 0.7, stretch: 0.7,
   },
   /**
-   * A gate giving way (effects/gates.js): blast radius at each pylon, shreds of its curtain, their flash; blast of a turret given up.
+   * A gate giving way (effects/gates.js): blast radius at each pylon, shreds of light, their flash; blast of a turret given up.
    * hostile: shreds of the swarm's; line: what runs along a wall of theirs as it falls: a flash, a wave over the ground (r) and embers off the
    * whole wall, `speed` units a second out from the gate that opened; touch: sparks where the player leans on one, over his height.
    */
+  /**
+   * The pit of the breakthrough (render/effects/pit.js). Where the roof comes down: `pieces` that land under a panel, their size, dust each throws out (ring, puffs) and
+   * how it moves, s until the last lies; crack: before that, crumbs from so many places a second, the share of them within r of the player; hit: a strike on the roof; wave: the dust that a cry from below drives over the ground: how fast and far, puffs per s, how wide its front; breath: warm dust out of
+   * the open mine, from `after` s after the base on, how wide and high it comes, × more while it cries.
+   */
+  pit: {
+    dust: '#6b5648', lit: '#a8795a', ember: '#ff8a48', pieces: 80, size: [110, 330], trail: 9, ring: 9, puffs: 4, crack: { n: [7, 24], near: 0.6, r: 420 }, rise: [16, 46], life: [3, 6], opacity: 0.8, settle: 5,
+    land: { speed: 1.1, size: [0.3, 0.8], life: [1.6, 3], drag: 1.4 },
+    wave: { speed: 620, reach: 4200, rate: 130, wide: 90, push: 190, up: [30, 90], life: [1.8, 3.4], opacity: 0.6 },
+    // a strike that bursts on the roof. top: earth thrown up out of its back: clods, how hard and wide, chunks of crust, fire, dust; under: what it shakes loose from the ceiling below: it falls from up to `wide` × the radius
+    // around, crumbs and veils of dust, so many a second at most
+    hit: {
+      top: { clods: 9, up: [260, 620], out: 150, size: [5, 13], life: [1.4, 2.4], gravity: 620, fire: [2, 0.55], smoke: 3, dark: '#3a2c26' },
+      under: { crumbs: 20, veils: 5, wide: 1.3, size: [6, 19], fall: 430, dust: '#d0ab88', life: [2.6, 4.2], opacity: 0.9, most: 34 },
+    },
+    breath: { after: 6.5, rate: 5, wide: 480, high: 420, push: 70, life: [7, 11], opacity: 0.4, cry: 3 },
+  },
   gate: {
-    blast: 95,
+    // where a giant has struck a door the steel glows for `life` s, at most `most` places at once, `out` before the line and `high` up the leaf (share); what flies off it
+    struck: { life: 6, size: 95, gain: 0.8, color: '#ff6a22', hot: '#ffd090', flash: 190, sparks: 70, speed: 330, wave: 420, dust: 260, puffs: 14, chunks: 14, out: 18, high: 0.4, most: 6 },
+    blast: 95, door: { blast: 210, slam: { out: 120, wave: 620, life: 0.9, dust: 330, ring: 22, puffs: 26 } }, // slam: so far in front of the door the great leaf hits the ground
     shreds: { count: 90, color: '#7fd0ff', gain: 1.6, speed: 90, life: [0.7, 1.6], width: 1.6, gravity: 260 },
     light: 1.6, reach: 520, lightLife: 0.5,
-    turret: 38, turretLift: 14, hostile: '#ff8a34',
+    hostile: '#ff8a34',
+    dome: { color: '#ff6a1f', warnColor: '#ff2c10', gain: 1.35, locked: 0.7, touch: 150 }, // the shield over one of the swarm's (its look: energyDome); gain: × its light; locked: the same while its wall's turn has not come; touch: how hard a body that leans on it counts
     line: {
       flash: 420, wave: 760, waveLife: 1.1, sparks: 60, speed: 1900, reach: 680, embers: 90, up: [40, 190], height: [30, 230],
       life: [2.2, 4.6], width: 2, dust: 260, puffs: 14, light: 2, lightReach: 1600, color: '#ff7a28',
@@ -371,13 +443,35 @@ export const FX = {
     touch: { sparks: 9, back: 16, side: 34, height: [10, 62], speed: 130, life: [0.2, 0.5], width: 0.9, flash: 26, color: '#ff9a4a' } },
 
   /**
+   * Guns that people have mounted (render/effects/mounts.js). end: the blast as one is destroyed, by kind, and of every other turret: {size, lift, chunks}. plate: as one of its plates comes off. smoke: of one without plates, of one with less than half of its own hull (`dying`,
+   * which burns too), and of a wreck for `burns` s: puffs a second, size, life (s), rise, colour, opacity, by the scale of the gun; great: how large that is on a great one; range: from how far that is seen, and of a small one.
+   * shot: what a great one does to the air about it. breech: the smoke and the case as it opens. struck: a giant that one of its shells has met; weak: × on its weak point.
+   */
+  mounts: {
+    end: { siege: { size: 190, lift: 60, chunks: 26, size2: 9 }, turret: { size: 70, lift: 24, chunks: 9, size2: 4 }, other: { size: 38, lift: 14, chunks: 0, size2: 3 } },
+    plate: { sparks: 16, speed: 210, puffs: 4, flash: 26, color: '#ffc070', dust: '#7a7268' },
+    smoke: {
+      hurt: { rate: 3, size: [5, 20], life: [2, 3.4], rise: 42, color: '#6b6761', opacity: 0.5 }, dying: { rate: 7, size: [7, 32], life: [2.8, 4.8], rise: 58, color: '#26221f', opacity: 0.85 },
+      wreck: { rate: 3.4, size: [6, 30], life: [3, 5.5], rise: 46, color: '#2b2724', opacity: 0.7 }, great: 2.3, range: [3200, 1300], burns: 45, sparks: 1.6, fire: { rate: 9, size: [5, 13], life: [0.35, 0.7], rise: 60, glow: 46, gain: 0.55, color: '#ff8a32' },
+    },
+    shot: { puffs: 12, size: [30, 120], speed: [90, 380], life: [1.6, 3.2], color: '#8d857a', dust: 230, ring: 14, light: 5, reach: 1300,
+      // fire out of the muzzle: a tongue ahead and one out of each side of the brake, count, speed, size from, to, life; flash: size, gain, life
+      fire: { color: '#ffb056', ahead: 9, aside: 3, speed: [260, 900], size: [16, 62], life: [0.16, 0.4], gain: 1.7, drag: 4.5 }, flash: [190, 1.9, 0.13] },
+    // the same for a small one on the wall, seen from no farther than `range`
+    small: { fire: { color: '#ffb056', ahead: 4, aside: 1, speed: [120, 420], size: [5, 20], life: [0.08, 0.17], gain: 1.8, drag: 5 }, flash: [46, 1.7, 0.07], range: 1500 },
+    breech: { at: [-3.1, 0.2], puffs: 7, size: [8, 34], life: [0.9, 1.9], color: '#b9b2a6', opacity: 0.55, case: 9, brass: '#b08a45', range: 1500 },
+    struck: { flash: 150, sparks: 46, speed: 620, chunks: 9, size: [4, 11], shock: 260, color: '#ffd9a0', steel: '#5a5450', weak: 1.6 },
+  },
+  /** The shells of the great guns on a fortress' walls (effects/siegeshells.js): colour among those of the player's shells (STRIKE_COLORS), trail: s of its way that glow behind it, shell: look as of the salvos in strike.fromShip, most: its head is never larger than so many radians, for some fly low over the player. */
+  siege: { color: '#f7a312', trail: 0.23, shell: { width: 11, head: 44, gain: 1.8, thread: 0.07, body: 80 }, most: 0.06 },
+  /**
    * World muzzle flashes (allies, rocket sentries): brief and different every shot (size, tongue, side prongs), a wisp of smoke
    * after. ally: size × per type; rich: flashes per second [rate, burst] with prongs, sparks and smoke within `range`, the rest
    * are a tongue and a glow.
    */
   muzzleFx: {
-    life: [0.025, 0.05], size: [5.5, 9.5], length: [1.2, 2.8], prongs: 0.45, sparks: 1, rocket: 1.8,
-    ally: { trooper: 0.9, launcher: 1.7, proxy: 1.2, walker: 1.3, tank: 3.4 }, town: 1, wing: 0.75,
+    life: [0.025, 0.05], size: [5.5, 9.5], length: [1.2, 2.8], prongs: 0.45, sparks: 1, rocket: 1.8, siege: 9,
+    ally: { trooper: 0.9, launcher: 1.7, walker: 1.3, tank: 3.4 }, town: 1, wing: 0.75,
     gain: 2.4, smoke: 0.3, smokeColor: '#8c8780', smokeSize: [2, 7], smokeLife: [0.6, 1.1], rich: [70, 20], range: 800,
     backblast: { count: 3, speed: 90, size: [4, 16], life: [0.8, 1.5] }, // smoke out of the back of a rocket launcher
   },
@@ -390,66 +484,54 @@ export const FX = {
     heat: 0.7, cool: 2.6, smoke: { hot: 5, after: 16, size: [2.2, 13], life: [1.1, 2.2], rise: 26, opacity: 0.4, color: '#a9a6a0' },
   },
   /**
-   * The shell of a tank: a thick line from its muzzle that hangs in the air for `life` s after it (half width, white core × that, at most `max`
-   * lines), its head × width; flash [size, gain, life] and smoke [count, size, life] at the muzzle; hit: flash and ring [size, life] where it goes into a giant.
+   * The shell of a tank: a thick teal line, no longer than `len` behind it, fading to `tail` at its end, that hangs in the air for `life` s after it (half width, white core × that, at most `max`
+   * lines; the player's piercing gun leaves a thin deep blue one), its head × width; flash [size, gain, life] and smoke [count, size, life] at the muzzle; hit: flash and ring [size, life] where it goes into a giant.
    */
-  cannon: { color: '#8fd8ff', width: 7, core: 0.4, head: 3.4, life: 0.75, tail: 0.35, gain: 2.4, max: 8, flash: [58, 1.7, 0.12], smoke: [9, 34, 1.9],
+  cannon: { color: '#2fe0c4', width: 5, core: 0.22, head: 3.4, len: 450, life: 0.4, tail: 0.15, gain: 1.2, max: 10, flash: [58, 1.7, 0.12], smoke: [9, 34, 1.9],
     hit: { flash: [120, 1.8, 0.14], ring: [170, 0.45] } },
   /**
    * The mech's main guns (effects/maingun.js), by WEAPONS id and in that gun's colour; the gatling's rounds are the plain tracers.
-   * round: how one looks in flight (half widths, head and core sizes, gain; len: s of its flight that glow behind it; wisps of flame or smoke
-   * every so many units of the way); muzzle: beyond the view model's own flash, fan [count, speed, spread, life, width] of sparks,
+   * round: how one looks in flight (half widths, core sizes, gain; len: s of its flight that glow behind it);
+   * muzzle: beyond the view model's own flash, fan [count, speed, spread, life, width] of sparks,
    * flash [size, gain, life], flame [count, speed, size0, size1, life] of fire blown ahead, smoke [count, size, life];
-   * vent: smoke [count, size, life] that rolls out of both barrels as it starts to load; brass: size of the casing ×, 0: none.
+   * vent?: smoke [count, size, life] that rolls out of both barrels as it starts to load; brass: size of the casing ×, 0: none.
    */
   guns: {
     gatling: { brass: 1 },
-    incendiary: {
-      brass: 0, round: { size: 7.5, core: 0.42, gain: 2.2, len: 0.034, width: 3.6, tail: 0.1, coreColor: '#ffe2a8',
-        flame: { every: 20, size: [3.4, 10], life: [0.18, 0.34], rise: 14 },
-        smoke: { every: 70, size: [2, 9], life: [0.5, 0.9], color: '#4a4440', opacity: 0.45 } },
-      muzzle: { flash: [8, 1.3, 0.06], flame: [3, [170, 420], 4, 15, [0.12, 0.24]], smoke: [1, 11, 0.7] },
-      // where one bursts (sizes × the radius it sets alight)
-      burst: {
-        flames: 9, size: [0.28, 0.72], rise: 46, life: [0.35, 0.75], spread: 0.8, out: 1.7, sparks: 10, sparkSpeed: 240, flash: 0.6, glow: 1.5,
-        glowGain: 1.3, glowLife: 0.6, light: 0.8, reach: 5,
-      },
-    },
     scatter: {
       brass: 1.5, round: { width: 1.15, len: 0.028, gain: 2.4, tail: 0.25 },
       muzzle: { fan: [24, [480, 1150], 0.4, [0.06, 0.14], 0.9], flash: [15, 1.6, 0.07], flame: [6, [220, 640], 6, 22, [0.1, 0.2]], smoke: [3, 20, 1.1] },
       vent: [7, 15, 1.2],
     },
     piercing: {
-      // a deep blue, for paler ones blow out to white; life: s its line hangs in the air after it, of at most `max` lines
-      brass: 1.4, round: { color: '#2f86dc', width: 1, core: 0.2, gain: 0.8, life: 0.26, tail: 0.3, max: 16 },
-      muzzle: { fan: [10, [700, 1400], 0.1, [0.06, 0.12], 0.6], flash: [9, 0.8, 0.05] },
-      vent: [4, 9, 0.8],
-      puncture: { flash: [6, 1.1, 0.07], sparks: 9, speed: [480, 1000], spread: 0.2, life: [0.12, 0.26], width: 0.8 }, // sparks out of the far side
+      // a deep blue, for paler ones blow out to white; life: s its line hangs in the air after it, long enough to see the lane it has cut, of at most `max` lines
+      brass: 2, round: { color: '#2f86dc', width: 3.4, core: 0.26, gain: 1.5, life: 0.8, tail: 0.3, max: 6 },
+      muzzle: { fan: [34, [700, 1900], 0.16, [0.08, 0.2], 1.1], flash: [22, 1.5, 0.09], smoke: [4, 24, 1.4] },
+      vent: [8, 13, 1.2],
+      puncture: { flash: [9, 1.3, 0.08], sparks: 7, speed: [480, 1100], spread: 0.22, life: [0.12, 0.3], width: 1 }, // sparks out of the far side
     },
     autocannon: {
       // a solid shell: a long hard line with a white core and no smoke, in a green that no rocket, fire or enemy has
-      brass: 1.9, round: { width: 2.1, core: 0.45, gain: 3, len: 0.075, tail: 0 },
-      burst: { ring: 0.95, life: 0.16, gain: 1.5, rays: 7, ray: [0.5, 1.15] }, // a hard ring and rays of splinters, sizes × the radius it bursts
-      muzzle: { fan: [10, [320, 700], 0.24, [0.07, 0.14], 0.8], flash: [14, 1.6, 0.07], flame: [4, [180, 460], 6, 20, [0.12, 0.24]], smoke: [2, 19, 1.1] },
-      vent: [8, 16, 1.4],
+      brass: 2.4, round: { width: 3.4, core: 0.45, gain: 3, len: 0.075, tail: 0 },
+      burst: { ring: 1.1, life: 0.3, gain: 2.1, rays: 12, ray: [0.5, 1.25] }, // a hard ring and rays of splinters, sizes × the radius it bursts
+      // fire that is gone, and smoke that leaves the crosshair free, before the next shell
+      muzzle: { fan: [26, [420, 1250], 0.3, [0.07, 0.16], 1.2], flash: [22, 1.6, 0.07], flame: [9, [260, 960], 8, 26, [0.1, 0.2]], smoke: [2, 22, 0.9] },
+      vent: [9, 15, 1.4],
     },
   },
   /** What shows on single machines (effects/afflictions.js) within `range` of the camera; em scales the numbers a second. */
   afflictions: {
     range: 1300,
-    // machines on fire: flames a second for each and for all together at `most`, and a glow on the first `glows` of them; sizes × their radius
-    burning: {
-      each: 9, most: 620, size: [0.4, 1.25], least: 5, life: [0.3, 0.55], rise: 34, up: [0.35, 1], carry: 0.7, color: '#ffb488', gain: 1.1,
-      sparks: 0.2,
-      glows: 130, glow: 1.25, glowGain: 0.55, glowColor: '#ff7a30' },
-    // shells opened by the lullaby: flecks of light in its colour that lift off them
+    // shells that an EMP has softened: flecks of light in its colour that lift off them
     bare: { each: 3, most: 260, speed: [25, 70], life: [0.4, 0.8], width: 0.9, gain: 1.8 },
+    // on what listens to a sound (TRANCE): motes of its light that rise off it slowly
+    rapt: { each: 0.9, most: 240, rise: [12, 34], drift: 7, life: [1.4, 2.6], width: 1.5, gain: 1.7 },
     // a gun that gathers light before it fires, by enemy: size and gain of the glow [first, last], motes drawn in a second and from how far
     charge: { thorn: { color: '#ff4f8a', size: [5, 17], gain: [0.6, 2.6], motes: 46, from: 34, life: 0.24, width: 0.9 } },
   },
-  /** Second jump of a mech in the air: flames and smoke straight down from under its feet, and dust where that is near enough (`reach`) to the ground. */
+  /** Second jump of a mech in the air, and a pilot's leaps: flames and smoke straight down from under the feet, and dust where that is near enough (`reach`) to the ground. power: × how much of it and how large. */
   boost: {
+    power: { mech: 1.8, pilot: 0.7 },
     side: 9, flames: 4, size: [3, 12], speed: [170, 300], life: [0.16, 0.3], sparks: 7, sparkLife: [0.2, 0.4], smoke: [3, 18, 0.9],
     color: '#a8d8ff', gain: 1.3, light: 0.7, lightReach: 240, dust: [46, 9], reach: 170,
   },
@@ -500,7 +582,7 @@ export const FX = {
     colors: { thorn: '#ff4f8a' } }, // by the enemy that fired it, others: VISUALS.team.enemyShot
 
   telegraph: {
-    lift: 1.2, rimPulse: 7, alpha: 0.9, edge: 4, hatch: 14, // hatch: sim units between warning stripes
+    lift: 1.2, rimPulse: 7, alpha: 0.9, edge: 4, hatch: 14, stripe: 60, piece: 240, look: 24, cliff: 2, // hatch, stripe: sim units between warning stripes; piece: a long strip follows the ground in pieces of this length; cliff: ground that climbs steeper than this, looked for every `look` units, is a wall: no mark climbs it
     // what flies to its circle: size (at least `least` of the way to the camera, so that it shows from afar), its glow, arc (height ×
     // the distance flown, within minArc and maxArc), trail: s between two puffs of it; sources: other than these, by hazard source
     glob: { size: 7, least: 0, gain: 3, arc: 0.35, minArc: 80, maxArc: 1500, trail: 0.02, color: '#ff6a2a' },
@@ -511,9 +593,23 @@ export const FX = {
       husk: { size: 20, least: 0.005, trail: 0.035, color: '#b8401c', gain: 1.8 },
     },
     pool: { alpha: 0.6, fadeOut: 1.2 }, // ground that goes on burning (a circle with `active`): its red ring (as long as it hurts), s the flames take to die
-    // beamSpan: a beam wider than this glows less by the same share, or it would hide its source
-    beamWidth: 1, beamIntensity: 3, beamSpan: 64, beamColor: '#ff5030', beamLight: 0.6, windup: { width: 1.2, gain: 2.5 },
+    // beamCore, beamGlow: the white line and the red around it, just bright enough to burn white, since bloom spreads the rest over the picture; beamSpan: a beam wider than this glows less by the same share, or it would hide its source
+    beamWidth: 1, beamCore: 1.2, beamGlow: 1, beamSpan: 64, beamColor: '#ff5030', beamLight: 0.52, burning: 1.05, windup: { width: 1.2, gain: 2.5 },
+    maw: { size: 0.34, gain: 1.1, core: 0.3 }, // the light in the mouth of what fires it: size × its radius
     beamHeight: { beam: 115, default: 32 }, // sim units above ground per hazard source
+  },
+
+  /**
+   * The wave that a giant's stamp sends over the ground (effects/combat/groundwave.js). profile: what it is like from front to back, [how far behind its foot (× its width), height (× `height`), row]; ragged: from so much of that to so much more, by the
+   * column, another after every `boils` units of its way; grows: radius at which it is as high as that; cliff: it ends where the ground breaks off by more than this, or by that share of the way to the next column; columns: round it; tile: units after which its pattern repeats; color, foot, crest: its bright edges; lit: how much of the sky's light the thrown earth takes; wide: × the width in which it strikes; fade: share of
+   * its way in which it dies; quick, thick: s in which one that strikes its circle at once is out at the rim, and its width; clods: a second from each column, nearer than `within`; cracks: patches that stay, in rings, [how many, how far out, how large (× the circle's radius)]; dust: radius of its cloud × that, puffs.
+   */
+  groundWave: {
+    most: 3, columns: 192, order: 2, tile: 480, height: 46, ragged: [0.75, 0.5], boils: 34, grows: 200, cliff: [40, 1], lift: 1, wide: 1.9, fade: 0.2, opacity: 0.92, lit: 0.42, color: '#ff5a26', foot: 2.2, crest: 0.5,
+    profile: [[-0.1, 0, 0], [0.04, 0.06, 0.12], [0.18, 0.55, 0.3], [0.36, 1, 0.48], [0.62, 0.62, 0.7], [1, 0, 1]],
+    quick: 0.5, thick: 90, within: 1500, clods: 3.4, clod: { speed: [110, 240], size: [2.5, 7] },
+    cloud: { speed: 60, up: [20, 60], size: [0.35, 0.95], life: [0.9, 1.8], rise: 10, opacity: 0.6 },
+    cracks: [[1, 0, 0.34], [7, 0.36, 0.3], [11, 0.68, 0.24]], dust: [0.5, 12],
   },
 
   /**
@@ -539,6 +635,15 @@ export const FX = {
     },
     // flare: this much wider as it lands, over so many s
     pillar: { height: 1500, width: 4.4, least: 0.0036, gain: 1, core: 0.32, coreGain: 1.2, foot: 3.2, footGain: 2.4, flare: [3, 0.35] },
+    /**
+     * The one that sets the whole fleet off (kind 'armada'): over the numbers above, and once its timer has run out it goes on burning until `burns` s after it, the last `fades` of them weaker and
+     * weaker. light: over the ground around it, down to `rest` of it as it burns on; blind: a glare where it lies for so many s as it lands, no larger than `most`; land: how much it lights the whole land and the clouds (as a far flash does) from `up` over it, dying away within `life` s.
+     */
+    great: {
+      kind: 'armada', head: { size: 22, least: 0.03, gain: 4.2 }, trail: { width: 8, least: 0.009, gain: 3.6 },
+      pillar: { height: 30000, width: 26, least: 0.011, most: 0.05, gain: 2.2, core: 0.4, coreGain: 3, foot: 7, footGain: 4, flare: [3, 0.8] },
+      burns: 34, fades: 10, light: { level: 3.4, rest: 0.3, reach: 2600, up: 90 }, blind: { size: 420, least: 0.1, most: 0.5, gain: 4, life: 0.55 }, land: { light: 0.9, sky: 0.5, life: 2.2, up: 1500 },
+    },
     // around the machine a railgun has picked: size × half of the machine, open: how much wider it starts; ticks from `tick` × the
     // radius, brackets of ± bracket radians
     reticle: { size: 1.3, least: 0.03, open: 0.9, turn: 0.9, tick: 1.35, bracket: 0.42, segments: 2, width: 1.4, line: { least: 0.0018 }, gain: 2, feet: 1.6 },
@@ -551,7 +656,11 @@ export const FX = {
   strike: {
     // the edge of what a strike covers: brightness before the throw, while its beacon flies and once it is down, rad/s of a circle, units/s along a lane; a scattered
     // salvo's beats (gain [mean, swing], pulses/s) and stands on posts
-    area: { aim: 0.6, ahead: 0.45, alpha: 1, turn: 0.1, slide: 150, gain: [1.1, 0.35], pulse: 1.6, posts: 34 },
+    area: {
+      barred: 0xff5a2a, bar: 60, // over a roof that stops it: colour, half length of the cross
+      ours: { color: 0x3fc4ff, gain: 2.4, pulse: 2.2, room: 9, post: 50, width: 2.4, tall: 40, over: 20, lamp: 7, near: 170 }, // around whoever of the player's side would be hit: brightness, beats a second, how far off them, height of the posts, half width; a light of radius `lamp` so far over their heads (tall: a turret); no posts nearer than `near`
+      aim: 0.6, ahead: 0.45, alpha: 1, turn: 0.1, slide: 150, gain: [1.1, 0.35], pulse: 1.6, posts: 34,
+    },
     fieldEdge: 1.1, // brightness of the edge of a field that lasts
     shellStreak: { life: 0.25, height: 520, width: 9, intensity: 1.5, sources: ['barrage'] }, // what hangs in the air after an impact
     // What comes down from the ship (effects/fromship.js). Per kind: half width and head size (units), brightness of the tail and of the thread
@@ -568,21 +677,24 @@ export const FX = {
       },
       pod: { width: 8, head: 26, gain: 1.7, thread: 0.3, flash: 0.7 },
       canister: { width: 6, head: 22, gain: 1.7, thread: 0.3, flash: 0.6 },
-      guide: { lead: 1.1, width: 1.6, gain: 0.9 }, // the thin beam that finds the spot before the sunlance or the lullaby: s before it, look
+      guide: { lead: 1.1, width: 1.6, gain: 0.9 }, // the thin beam that finds the spot before the sunlance: s before it, look
     },
-    // altitude: over the highest ground under their lane, and `over` whatever machine of at least `tall` is on the field; looks: points at which they feel for it, and for mountains as far as they fly in
-    // `beyond` s past its ends; pool: planes in the air at once, on their way in and off too; catchUp: 1/s at which they make up for frames
+    // How high they fly is FLIGHT's (config/ship.js). pool: planes in the air at once, on their way in and off too; catchUp: 1/s at which they make up for frames
     // that took too long
-    jet: { altitude: 420, over: 150, tall: 250, looks: 20, beyond: 1, clear: 100, catchUp: 4, fade: 0.2, scale: 2.4, color: '#9ad8ff', engine: '#ffc070', contrail: '#9aa0a8', nav: ['#ff4040', '#40ff80'], navBlink: 1.4,
-      pool: 24, roughness: 0.5, metalness: 0.6, glowGain: 3,
-      // every: s between two puffs of a plane's contrail (bombers come in numbers); where the engines (`out` to either side) and the wingtips sit on each model; these and the sizes below × scale
-      craft: { fighter: { every: 0.006, tail: 16, out: [0], wing: { back: 6, half: 19.5 } }, bomber: { every: 0.014, tail: 22, out: [-13, 13], wing: { back: 10, half: 29 } } },
-      flame: { len: 30, width: 2.2, gain: 2, glow: 5, glowGain: 2.5 },
-      navLight: { lift: 0.5, size: 1.6, gain: 2, on: 0.15, dim: 0.15 }, // on: lit share of a blink; dim: brightness in between
-      puff: { size: [4, 14], life: 2.5, drag: 0.5, drift: 5, before: 0.6, after: 1.8, fade: 0.8 }, // from s before a plane's run until s after it, thinner over `fade` s at both ends
+    jet: { catchUp: 4, fade: 0.2, engine: '#8fc4ff', contrail: '#c3ccd9', nav: ['#ff4040', '#40ff80'], navBlink: 1.4,
+      pool: 24, roughness: 0.55, metalness: 0.35, self: 0.2, glowGain: 3, // self: share of its paint that shows without any light on it
+      // the planes (render/models/strikeplanes.js), 32 and 41 m long: scale: size; light: that of the lights, flames and contrail below; apart: units between two that fly abreast,
+      // farther than their rows of bombs, so that there is air between their wings; where on the model the mouths of the engines (`tail` behind, `out` to either side) and the wingtips are
+      craft: {
+        fighter: { scale: 1, light: 3.8, tail: 128, out: [-34, 34], wing: { back: 82, half: 126, lift: -4 } },
+        bomber: { scale: 1, light: 5.6, apart: 540, tail: 134, out: [-98, 98], wing: { back: 82, half: 232, lift: 22 } },
+      },
+      flame: { len: 30, width: 2, gain: 1.4, glow: 4.5, glowGain: 1.3 },
+      navLight: { size: 1.6, least: 0.0022, gain: 2, on: 0.15, dim: 0.15 }, // least: half width in radians; on: lit share of a blink; dim: brightness in between
+      smoke: { width: [2.6, 15], opacity: 0.95, gain: 2, life: 3.2, before: 0.6, after: 1.8, fade: 0.8 }, // the contrail (FX.trail), from s before a plane's run until s after it, thinner over `fade` s at both ends
       far: { seconds: 0.45, segments: 6, width: 5, gain: 1.4, least: 0.006, back: 1 } }, // the way behind it away from its lane, in the strike's colour; back: s it takes to glow again
-    // glow, core: sizes of its light and the white in it; trail: s of its fall that glow behind it
-    bomb: { fall: 0.9, width: 16, glow: 46, core: 16, gain: 1.6, trail: 0.12 },
+    // glow, core: sizes of its light and the white in it; trail: s of its fall (FLIGHT.bomb) that glow behind it; least: thinnest half width in radians; lights: s after it is let go until all of it shines
+    bomb: { lights: 0.35, width: 16, glow: 52, core: 18, gain: 1.6, trail: 0.12, least: 0.004 },
     // A carrier that opens in the air: open: flash [size, gain, life], ring of pressure [size, life], sparks [count, speed, life, width], smoke [puffs, spread, life],
     // light [level, reach, life]; bomblet: its streak (trail: s of its way that glow behind it, least: thinnest half width in radians), throw: how hard it is flung
     // outward at first, drop: how late it falls (1 evenly); wave: what a whole pass strikes with: the ring over its area (life, gain), light [level, height, reach, life]
@@ -594,7 +706,7 @@ export const FX = {
     // Flying escorts between the ship and the player: the light under them and the way of `seconds` behind it, dark within `fade` s of
     // their slot
     escort: { glow: 9, width: 3.2, seconds: 0.4, segments: 5, gain: 1.5, least: 0.0045, fade: 0.7 },
-    pod: { smokeEvery: 0.015, near: 1600, light: 1.2, landing: { dust: [50, 12], sparks: 24, sparkSpeed: 300, big: 1.6 } },
+    pod: { smokeEvery: 0.015, near: 1600, light: 1.2, landing: { dust: [50, 12], sparks: 24, sparkSpeed: 300 } },
     rail: {
       life: 0.6, width: 88, core: 30, ring: 260, light: 1.8, lightReach: 1300, intensity: 3.4, charge: 0.6, aim: 7, flash: 190, sparks: 90,
       sparkSpeed: 1150, dust: [110, 22],
@@ -603,36 +715,52 @@ export const FX = {
       rings: { at: [-170, 200, 460, 820, 1300], size: 210, life: 0.38 }, // pressure rings around its way, so far above where it strikes
       through: 0.45, // it strikes a machine at this share of its height, and goes on through it into the ground
     },
-    lance: { radius: 0.3, sparksPerSec: 70, light: 0.9, intensity: 0.9, core: 1.1, boil: 30 },
+    // through: on a giant it ends in the middle of the body, at this share of its height, from `settles` of its radius away on; skin: how far out its hull is there, share of its radius
+    lance: { through: 0.5, skin: 0.7, settles: 0.5, radius: 0.3, sparksPerSec: 70, light: 0.9, intensity: 0.9, core: 1.1, boil: 30 },
     fire: {
       // of the whole sea of fire; flare: how much more a fire burns as it catches, for so many s
       flamesPerSec: 520, flare: { more: 3, time: 0.9 }, color: '#ffa88a', stretch: 1, glowColor: '#ff5a34', glowAlpha: 1.1, light: 0.8, lightReach: 2.4, lightHeight: 60, size: [26, 54],
       rise: [30, 80], life: [0.7, 1.3],
       sparkShare: 0.2, smokePerSec: 0.45, smokeSize: [80, 110], smokeLife: [3.5, 5], smokeRise: 45 },
-    stasis: { alpha: 0.22 },
-    resonance: { period: 1.5, rings: 3, width: 3.4, gain: 1.7 },
-    shield: { alpha: 0.25, hitFlash: 0.35 },
     emp: { life: 0.7, sparks: 50, flash: 0.3, light: 1.2, alpha: 0.4, rest: 0.45, arcs: 9, arcSegs: 6, arcWidth: 1.4, arcJitter: 0.16 },
-    strafe: { life: 0.12, sparks: 10, sparkSpeed: 380, muzzle: 10, dust: 18, fallback: 200, guns: 9 }, // one round of a gun run; guns: how far out to either side of the plane they sit
+    strafe: { life: 0.12, sparks: 10, sparkSpeed: 380, muzzle: 10, dust: 18, fallback: 200, guns: [30, -15, 60] }, // one round of a gun run; guns: where on the fighter they sit: ahead, up, to either side
     fieldFade: 0.4, // seconds to fade a field in and out
-    domeMax: 28, streakMax: 3200, markMax: 320, laterMax: 512,
+    domeMax: 36, streakMax: 3200, markMax: 320, laterMax: 512,
+  },
+
+  /**
+   * The energy dome of both sides (effects/energydome.js): from `whole` of its strength down it falls into holes, up to `torn` of it, its light sinks to `weak`, below `warnFrom` it turns to the colour of
+   * a warning and below falter.from it flickers; flare: how much each hit adds to its light, fading so fast a second; force: the damage of an ordinary hit; floor: as in giants.halo.
+   */
+  energyDome: {
+    alpha: 0.4, weak: 0.5, whole: 0.85, torn: 0.62, warnFrom: 0.45, falter: { from: 0.5, rate: 11, depth: 0.75 }, flare: { each: 0.05, most: 0.35, fade: 1.2 }, force: 60, sparks: 6, flash: 18, floor: 0.3,
+    burst: { wave: 1.6, places: 18, sparks: 9, light: 1.6 },
   },
 
   /** Supply station: its ring runs down with its life and blinks in the last `warn` s while a second ring closes in; glow and motes rise inside. */
   station: {
     ring: 1.5, posts: 16, turn: 0.05, warn: 4, blink: 2.5, dim: 0.35, height: 53, column: 0.35, ground: 0.5, light: 0.45, reach: 420,
     motes: 16, spark: { up: [26, 60], life: [1, 1.9], width: 0.7, gain: 1.6 },
+    // the one over it (its look: energyDome): rise: s it takes to go up and out
+    dome: { rise: 0.7, warnColor: '#ffb84a' },
+    // whoever it serves: wide: × their radius, turret: how high one is, range: how far off it is still drawn
+    charged: { wide: 1.9, ground: 0.3, ring: 0.45, edge: 0.16, body: 0.16, turret: 30, range: 2200 },
   },
 
+  /**
+   * The stains that stay on the ground (effects/decals.js): `alpha` when new, `fade.to` of it after `fade.over` s. bend: one bears ground that bends by base + share × its radius under it; where it bends more it is `shrink` ×
+   * as large, down to `least`. cell: units across one of the pieces between cracks.
+   */
   decal: {
-    max: 320, splats: 420, lift: 0.4, scorch: '#0d0b0a', ember: '#ff5a1a', oil: '#1e1008', acid: '#ff3a10', dust: '#6d675e', dustAlpha: 0.45,
-    emberLife: 5, emberGain: 1.3, alpha: 0.85,
+    max: 320, splats: 420, lift: 0.4, cell: 62, scorch: '#0d0b0a', ember: '#ff5a1a', oil: '#1e1008', acid: '#ff3a10', dust: '#6d675e', dustAlpha: 0.45,
+    emberLife: 5, emberGain: 1.9, alpha: 0.55, fade: { over: 45, to: 0.4 }, bend: { base: 3, share: 0.06, shrink: 0.6, least: 6 },
   },
 
   /** Falling ash around the camera: the share drawn is byWeather[weather] + byBiome[biome] (rain and snow come from render-ground). */
   ash: {
     box: 900, fall: 14, drift: 9, size: 2.4, maxPx: 5, color: '#b9b0a6', emberColor: '#ff8a3a', emberShare: 0.12,
     byWeather: { ash: 1, clear: 0.15, fog: 0.15, rain: 0, snow: 0, storm: 0 }, byBiome: { ashplain: 0.45, industrial: 0.3, badlands: 0.15, hive: 0.15 }, fallback: 0.5,
+    hush: 0.12, // × its pace while the swarm listens (TRANCE): it all but hangs in the air
   },
 
   /**
@@ -686,6 +814,8 @@ export const FX = {
     height: 30, per: 25, range: [0.5, 2.2], dust: 2, chips: 2, sparks: 7, glints: 6, splinters: 2, leaves: 3,
     sparkColor: '#ffd890', sparkSpeed: 320, chipSpeed: 150, back: 0.65, // back: how much the chips fly back toward the shooter
   },
+  /** Armour that comes off a wall ('plateFalls'), by part: `at` how high (units over its foot): dust, sparks and pieces along `wide` units of it. */
+  plateFalls: { at: [70, 135, 70, 120], wide: 70, dust: 9, size: [10, 46], life: [1.1, 2.2], pieces: 8, speed: 170, sparks: 14, foot: 8 },
   /** An explosive obstacle about to blow ('tankWarn'): a venting jet, hiss, a pulsing light and a red danger disc. */
   tankWarn: {
     max: 16, radius: { tank: 170, car: 95, bus: 110, truck: 120, gasstation: 200, wagon: 140, default: 130 }, ventHeight: 0.45,
@@ -704,21 +834,31 @@ export const FX = {
     car: { kinds: ['car', 'bus', 'truck', 'wreck'], speed: [360, 480], size: 0.5, color: '#2a2624' }, // the hull tossed by a car blast
     light: { color: '#ffa040', level: 1.4, reach: 6, life: 1.2 },
   },
-  /** Lingering fires (chain blasts, burning debris, lightning): a small flame field. r: radius by source. */
+  /** Lingering fires (chain blasts, burning debris): a small flame field. r: radius by source. */
   burn: {
     flamesPerSec: 110, color: '#ffb488', stretch: 1.1, glowColor: '#ff6a20', glowAlpha: 1.2, light: 0.5, lightReach: 4, maxLit: 2,
     size: [8, 18], rise: [30, 70], life: [0.6, 1.1], sparkShare: 0.3, smokePerSec: 2.5, smokeSize: [30, 60], smokeLife: [4, 7], smokeRise: 40,
     fadeIn: 0.4, fadeOut: 2.5, refArea: 900, // flames per second scale with area / refArea (≈ r 17), never below 0.4
-    debris: { r: [6, 12], life: [3, 6] }, lightning: { r: 22, life: [4, 7], surfaces: ['grass', 'field', 'ash', 'dirt'] },
+    debris: { r: [6, 12], life: [3, 6] },
   },
 
-  /** Storm lightning: a red telegraph ring on 'warn', then a branching bolt from the sky with a ground flash on 'strike'. */
-  lightning: {
-    radius: 90, height: 2600, lean: 0.25, segs: 16, jitter: 0.11, branches: [3, 6], branchSegs: [3, 6], branchLen: 0.22,
-    life: 0.42, width: 5, core: 1.6, color: '#bcd8ff', gain: 5, // flicker: re-strokes inside life
-    flash: { size: 150, gain: 1.8, light: 3, reach: 2400, sky: 2.2, skyReach: 6000, glow: 240, glowAlpha: 1.6 },
-    scorch: 46, sparks: 40, sparkSpeed: 420, dust: [60, 10], warnSparks: 14, maxBolts: 4, maxSegs: 96,
+  /**
+   * Once a battle is over (effects/aftermath.js): `most` places are remembered where blasts of this radius (`blast`), machines of this one (`machine`) or buildings went, no
+   * nearer to each other than `apart`; the nearest `shown` of them smoke, `flames` of those burn within `near`, with radius r; share: flames against those of a fire just lit;
+   * rise: s until they have come up.
+   */
+  aftermath: {
+    most: 70, blast: 90, machine: 22, apart: 170, shown: 14, flames: 7, near: 1500, r: [12, 24], share: 0.55, rise: 3, glow: 16,
+    smoke: { color: '#2b2826', rate: 1.5, rise: [34, 62], size: [16, 120], life: [8, 14], wind: 1.1, alpha: 0.5 },
   },
+
+  /** The largest wrecks fall to ash (ENEMIES[type].lies). lies: how high they still are, × the machine's height; ring, puffs: dust along the ground at first, × its radius; a second: puffs of ash, embers. */
+  crumble: {
+    lies: 0.7, ring: 1.5, puffs: 26,
+    ash: { color: '#a8a199', rate: 26, size: [90, 210], up: [-26, 14], life: [3.5, 6.5], rise: 6, wind: 1.6, alpha: 0.34 },
+    embers: { color: '#ff7a2a', rate: 60, up: [30, 130], life: [1.4, 3.4], gain: 1.9 },
+  },
+
   /**
    * Ground surfaces (catalog SURFACE): footstep and blast dust colour, the kind of footstep (dust, splash, snow, mud, spark, none) and of
    * bullet hit (FX.groundHit).
@@ -742,13 +882,31 @@ export const FX = {
   /** Wakes of anything wading: rings every `spacing` units walked, a slow ring while idle, foam at speed. */
   wake: {
     range: 1700, spacing: 16, idlePerSec: 0.5, size: [0.6, 3.2], life: 1.6, alpha: 0.42, color: '#d4e4ee', foamSpeed: 50, foam: 0.3,
-    maxPerFrame: 24, blast: { spray: 30, column: 5.5, size: [0.15, 0.35], life: [1.6, 2.8], ripples: 3, near: 0.3 }, // a blast landing in water, unless it bursts higher up than `near` × its radius
+    maxPerFrame: 24, blast: { spray: 30, column: 5.5, size: [0.15, 0.35], life: [1.6, 2.8], near: 0.3, // a blast landing in water, unless it bursts higher up than `near` × its radius
+      ripples: { n: 3, reach: [1.1, 0.45], life: 1.8, alpha: 0.26, band: 0.05 } }, // rings, thin and faint: those of a large blast pass right by the cockpit; reach: × its radius, for the first and more for each further one
   },
+  /** The building sites of the power complex (effects/works.js): seen within `range`, an arc that lights up its surroundings within `lit`; sparks and clods a second. siren: turns a second, height over the ground. */
+  works: {
+    weld: { color: '#bfe0ff', sparks: '#ffb45a', size: 2.6, range: 900, lit: 420, light: 1.6, reach: 190, rate: 34 },
+    dozer: { range: 900, rate: 16 },
+    siren: { color: '#ff3a2a', turns: 0.7, up: 84, light: 2.2, reach: 620 },
+  },
+  /**
+   * Behind the wheels of the convoy's carriers: puffs a second at full speed, from this speed on, seen within `range`; drag: how much of its speed they keep; dust and spray:
+   * size from and to, life, speed up, how fast it goes on rising, what it falls with, opacity.
+   */
+  convoyWheels: {
+    rate: 26, from: 12, range: 1500, drag: 0.35,
+    dust: { size: [4, 26], life: [0.9, 1.7], up: [8, 26], rise: 8, fall: null, alpha: 0.5 },
+    spray: { size: [2, 13], life: [0.35, 0.7], up: [26, 60], rise: 0, fall: 150, alpha: 0.4 },
+  },
+  /** The heaps on the convoy's road (effects/roadblocks.js). size of the glow (× their radius), up (× their height), gain [near, afar], floor: as in giants.halo; embers and smoke a second, within `range`. */
+  roadblock: { color: '#ff5a20', size: 2, up: 0.55, gain: [0.05, 0.16], afar: [250, 1000], breath: 0.18, rate: 0.8, floor: 0.45, ember: '#ff9a4a', embers: 5, rise: [24, 70], soot: '#2c2624', smoke: 0.8, range: 1700 },
   /** Rain bouncing off units' tops and dimpling water near the camera (× weather intensity). */
   rainSplash: { units: 60, range: 650, drops: 2, speed: 50, color: '#bcd0e0', gain: 0.6, water: 50, waterRange: 500, rippleSize: [1, 9] },
 
   /**
-   * Birds roost on trees and roofs (per biome) and burst off when blasts, gunfire, collapses or lightning go off nearby,
+   * Birds roost on trees and roofs (per biome) and burst off when blasts, gunfire or collapses go off nearby,
    * then fly away and vanish. A few circle high over open biomes. species: look; scare: radius per disturbance.
    */
   birds: {
@@ -770,7 +928,7 @@ export const FX = {
     },
     maxRoosts: 400, cooldown: 70, emissive: '#262c3a', // emissive: a faint moonlit sheen so flocks read against the night sky
     flocksPerEvent: 2, life: 14, despawn: 2600, perch: 0.92, // perch: share of the roost's height
-    scare: { shot: 420, shotEvery: 0.4, explosion: 5, min: 260, collapse: 900, lightning: 1100, chainBlast: 1200 }, // explosion: × radius
+    scare: { shot: 420, shotEvery: 0.4, explosion: 5, min: 260, collapse: 900, chainBlast: 1200 }, // explosion: × radius
     burst: { up: [70, 140], out: [40, 110], turn: 1.6, wander: 0.6 },
     circle: { altitude: [260, 420], radius: [220, 420], speed: 0.18, relocate: 1800 },
   },
@@ -802,19 +960,49 @@ export const FX = {
     downwash: { perSec: 18, radius: 200, size: [0.12, 0.3], life: [1.4, 2.4], speed: 2.4, glow: 0.35 }, // size and speed × radius
   },
   /**
-   * Carriers (effects/carriers.js): plume length, half width and glow of each engine, nav: blinking lamps at the wing tips;
-   * wash: the dust under one lower than `from`: puffs a second at the ground, from a ring, driven out.
+   * Carriers (effects/carriers.js): plume length, half width and glow of each engine, the light of all four, so far over its load that whoever hangs there is not dazzled; nav: blinking lamps at the ends of its wings;
+   * wash: the air under one lower than `from`: puffs and blades of grass a second at the ground, from a ring, driven out; waits: share of that under one that hangs over
+   * its place for the player, who has to see something, or that has come to fetch a machine; rests: of that under one that stands with its ramp open; hold: the light in a hold whose ramp is open, at [ahead, up, out] (metres).
    */
   carrier: {
-    color: '#7fc4ff', core: '#eef8ff', plume: 95, width: 11, glow: 24, gain: 1.7, light: 1.4, reach: 700, nav: '#ff4040', lamp: 7, blink: 1.2,
-    wash: { from: 420, rate: 90, ring: [20, 90], speed: [160, 420], size: [12, 62], life: [1.2, 2.4] },
+    color: '#7fc4ff', core: '#eef8ff', plume: 210, width: 21, glow: 46, gain: 0.9, light: 0.9, lightUp: 260, reach: 1000, nav: '#ff4040', lamp: 11, blink: 0.9,
+    hold: { at: [-15, 7.6, 0], color: '#ffe2b0', light: 1, reach: 420 },
+    wash: { from: 760, rate: 150, blades: 90, waits: 0.34, ring: [90, 250], speed: [260, 680], size: [20, 105], life: [1.4, 3], alpha: 0.36, blade: '#4a4f33', rests: 0.2 },
+  },
+  /**
+   * The beacon of the way home (effects/lift.js): column [height, half width, brightness], half width no less than `least` × its distance; near: it comes in between these
+   * distances; floor: share of it that the fog always leaves; over: how far over the carrier's load it begins; ring [brightness, height of its posts, turns (rad/s)],
+   * inside: × while the player stands in it, width of the line that fills; rise, fall: s until it is there and gone.
+   */
+  lift: {
+    color: '#9fe6ff', core: '#ffffff', column: [5200, 9, 1.5], least: 0.0042, near: [380, 900], floor: 0.55, over: 190, pulse: 0.35, rise: 2.5, fall: 0.6,
+    ring: [0.75, 26, 0.12], inside: 1.5, width: 4, glow: 20, light: 0.9, reach: 420, sparks: { color: '#ffd8a0', n: 34, speed: 260 },
+  },
+  /**
+   * What engines drive up off the ground (effects/stir.js): the looser it is, the thicker (loose: 0..1 per surface, `settled` where ash has settled, × `wet` in full rain). More and larger
+   * puffs (more: × at 1), and for an eye within `reach` a veil that dims the view: `veil`: how thick at most, rise, fade: s; from: units over the ground where engines begin to raise it, full: where
+   * they raise most; hold: s it stays after a landing; bright: how bright it is against the haze of the night, within: against a haze of ash; even: how little its shreds differ; wall: of the veil: r: how near, scale of its shreds, flat: how much longer than high they are, tone: the darkest and the palest; fog: density it adds near by; others: share of a platform or carrier that does not bring the player.
+   */
+  stir: {
+    loose: { ash: 0.55, dirt: 0.28, field: 0.28, sand: 0.5, snow: 0.6, gravel: 0.16, grass: 0.1, rock: 0.12, mud: 0.04, asphalt: 0.05, concrete: 0.05, ice: 0.1 }, settled: 1, wet: 0.15,
+    more: { rate: 2.2, size: 1.8, alpha: 1.5 }, reach: [420, 900], veil: 0.78, rise: 0.35, fade: 1.15, from: 330, full: 90, hold: 0.8, bright: 6.5, within: 1.3, even: 0.55, wall: { r: 130, scale: 95, flat: 1.7, tone: [0.35, 1.7] }, fog: 0.004, others: 0.3,
+  },
+  /**
+   * The engines of a landing platform (effects/platform.js): flame: length, half width, brightness and glow of each at full thrust; light and its reach; wash: the dust under
+   * one lower than `from`, as a carrier's; smoke off the hot bells, puffs a second; landing: ring [radius, s], dust [radius, puffs], sparks [count, speed].
+   */
+  platform: {
+    color: '#a8d8ff', core: '#ffffff', flame: { long: 190, width: 11, gain: 2.6, glow: 30 }, light: 2.2, reach: 760,
+    wash: { from: 620, rate: 150, ring: [60, 150], speed: [260, 620], size: [14, 62], life: [0.9, 2], alpha: 0.42 },
+    smoke: { color: '#8a8e92', rate: 26, rise: [14, 40], size: [6, 34], life: [1.6, 3.2], alpha: 0.3 },
+    sparks: { color: '#ff9a50' }, landing: { ring: [360, 0.9], dust: [190, 14], sparks: [44, 460] },
   },
   /**
    * Side objectives (world.sides): a ring on the ground, dashed until the player stands in it, and posts of light around it that fill from
-   * the ground up with the progress; both turn amber while the swarm crowds the place. A small flare or a grey puff at the end.
+   * the ground up with the progress. A small flare or a grey puff at the end.
    */
   sides: {
-    color: '#a9d39a', paused: '#e2b05c', ease: 7, // the HUD's green and amber; how fast one turns into the other (1/s)
+    color: '#a9d39a', // the HUD's green
     ring: { away: 0.45, inside: 0.85, edge: 5, dashes: 14 }, // brightness before and while the player stands in it, width of the line
     // gap: units between two posts, within count; height and half width; brightness of the empty and the filled part, and × while the
     // player is outside; near: drawn within this of the player; fade: s they stay when it is done

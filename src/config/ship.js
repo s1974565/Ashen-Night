@@ -2,6 +2,7 @@
 // Ship space: units of `scale` sim units, +X the bow, +Y up, +Z the flank it shows the arena; the origin is the middle of its keel.
 
 export const SHIP = {
+  hull: 'blade', // render/models/ships; this, ends, ports, guns and look are what a design of a ship has (the others: config/fleet.js)
   // place, seen from the middle of the arena: azimuth (sim angle), elevation (radians), distance beyond the arena's edge on the ground.
   // turn: radians its flank is turned away from the arena, bow first, so that it shows its length and comes toward the viewer with its bow
   azimuth: -2.05, elevation: 0.68, standoff: 9500, turn: -0.62,
@@ -37,6 +38,30 @@ export const SHIP = {
   swing: { rate: 0.06, accel: 0.045, slide: 0.35, most: 0.55, patience: 6 },
 
   /**
+   * It jumps to another place where the way to a target is barred from the one it hangs at (sim/places.js, sim/gunnery.js). s: `gather`: light gathers on it, `go`: off along its keel, `gone`, `come`: in at the
+   * other place, from then on it fires; settle: until its engines rest again. patience: s it waits for what is under way before it jumps; is that too long, it stays, and a strike that the roof would stop from there is not called.
+   * light: that gathers on it and flashes as it goes and comes, in the colour of its jump from the drop (OPENING.jump): on its hull, × its lamp, glow around it [size, gain] and across it [half length, half width], on the field [level, reach, life].
+   */
+  jump: {
+    gather: 0.65, go: 0.3, gone: 0.15, come: 0.4, settle: 2.6, patience: 8,
+    light: { hull: 3.5, lamp: 4, glow: [5600, 1.8], across: [15000, 150], field: [0.9, 6000, 0.25] },
+  },
+  /**
+   * How the ways of things are followed: from share `last` of the way on, where they are low enough to meet something, `looks` steps of it; of a strike on an area `samples` places. The ship stays
+   * where no more than `stay` of a strike is stopped, and for less than `gain`; for one that aims for itself it goes where a machine with `better` times the hull can be hit.
+   * land (sim/landway.js): `walls`: which obstacles stand in the way as the land itself does; deep: units a way has to be under all that to count as barred; step: units over the ground, at least, from one look at it to the next; steep: no slope rises more a unit, seen from a way that comes down; bends: what a pod or a canister tries in turn, instead of its own (`falls`), to come down over it;
+   * rises: units a craft tries to fly higher on its way, and `near`: how far around its place it has to clear nothing.
+   */
+  reach: { last: 0.78, looks: 26, samples: 48, stay: 0.12, gain: 0.1, better: 1.5,
+    land: { walls: ['dam'], deep: 45, step: 30, steep: 4, bends: [0, 0.2, 0.4, 0.6, 0.8, 1], rises: [0, 300, 600, 1000, 1500, 2200], near: 120 },
+  },
+  /**
+   * Where else than over its usual place it can hang to get at what lies behind a slope, a dam or the swarm's vault over the pit (sim/places.js), the nearest first: high enough to see over the rim of the pit; the last one, high over the
+   * south, looks in between panels that still stand to both sides.
+   */
+  places: [[-2.5, 0.76], [-2.86, 0.84], [-0.64, 0.76], [-0.28, 0.84], [2.72, 0.84], [0.42, 0.84], [1.57, 0.84]].map(([azimuth, elevation]) => ({ azimuth, elevation })),
+
+  /**
    * How things come down. flight: seconds from the port to the ground (never longer than the strike's delay); bend: 0 comes straight,
    * > 0 flies flatter first and then drops, as gravity has it (much of it, and a shell seems to climb the sky first: seen from the ground), < 0 drops first and then flies in, on its own thrusters; hurry: < 1 is fast at first and slower near the ground, where
    * the eye can follow it (far away it hardly seems to move); trail: share of the way that glows behind it.
@@ -46,8 +71,6 @@ export const SHIP = {
     pod: { flight: 1.6, bend: -0.2, hurry: 0.6, trail: 0.2 },
     canister: { flight: 1.15, bend: -0.2, hurry: 0.6, trail: 0.14 },
   },
-  /** Which strikes send a canister ahead that opens where the area appears (by strike kind). */
-  canisters: ['emp', 'field', 'shield'],
 
   /** All that flies between the hangar and the battlefield (core/ship.js): speed out of the hangar and into it, and the share of the first that goes down. */
   hangar: { kick: 1500, dive: 0.2, homeSpeed: 600 },
@@ -89,4 +112,14 @@ export const SHIP = {
     // flare of the lamp when a beam points at the viewer [strength, sharpness], brightness while it feeds the sunlance
     lamp: { period: 26, tilt: 0.2, length: 2100, radius: [17, 190], gain: 0.05, haze: 0.13, flare: [2.4, 90], charge: 3 },
   },
+};
+
+/**
+ * The planes of a strike over their lane (sim/planes.js). altitude: over the ground, by craft: bombers high, a fighter comes low for its guns; both `clear` of all that stands there or `beside` it, of the ground
+ * `beyond` s past either end and `turn` around both in so many `bearings`, and of every machine at least `tall`, whose masts reach `crown` × its height; looks: points of the lane at which
+ * that is looked at. bomb: s it falls.
+ */
+export const FLIGHT = {
+  altitude: { bomber: 2300, fighter: 900, gunship: 900 }, clear: 220, beside: 60, beyond: 1.6, turn: 1400, bearings: 8, tall: 250, crown: 1.2, looks: 24,
+  bomb: { fall: 1.6 },
 };

@@ -1,13 +1,17 @@
 // Dev page: the menus, and the HUD over a fake first-person view or a live scene (test/dev-ui.mjs, which lists the scenes).
-import { STRIKES, PLAYER, WEAPONS, UPGRADES, PERKS as PERK_DEFS, MISSIONS, LOADING, GAME } from '../../src/config/index.js';
+import { STRIKES, PLAYER, WEAPONS, UPGRADES, PERKS as PERK_DEFS, MISSIONS, LOADING, GAME, TURRETS } from '../../src/config/index.js';
 import { RECORDS } from '../../src/config/ui.js';
 import { createWorld, stepWorld, emptyInput, missionMap } from '../../src/sim/world.js';
 import { spawnEnemy } from '../../src/sim/enemies.js';
 import { startAssault } from '../../src/sim/director/assault.js';
 import { standOf, updateDefence } from '../../src/sim/director/defence.js';
 import { createHud } from '../../src/ui/hud.js';
+import { ordersOf } from '../../src/ui/orders.js';
+import { createResults } from '../../src/story/results.js';
+import { describeMods } from '../../src/story/consequences.js';
 import { createScreens } from '../../src/ui/screens.js';
 import { buildMapSteps, skirmishRecipe } from '../../src/sim/worldgen/index.js';
+import { freeCampaign } from '../../src/core/campaign.js';
 import { createRng } from '../../src/core/rng.js';
 import { createPerfOverlay, perfReport } from '../../src/ui/perf.js';
 import { createBackdrop } from '../../src/render/backdrop.js';
@@ -29,11 +33,6 @@ async function whenPreview(press) {
   if (press) { btn.click(); await nextFrame(); }
   window.__ready = true;
 }
-/** Wait until the picture of the map is up. */
-async function whenDrawn() {
-  while (!document.querySelector('.map-busy.hidden')) await nextFrame();
-  window.__ready = true;
-}
 const canvas = document.getElementById('game');
 const W = innerWidth, H = innerHeight;
 canvas.width = W; canvas.height = H;
@@ -45,7 +44,7 @@ const screens = createScreens(document.getElementById('screen'), audio, { perfTe
 fillPerf();
 /** Ten seconds of made-up frames and one loading for the performance display. */
 function fillPerf() {
-  for (const p of LOADING.phases) { perf.phase(p.id); perf.phaseSlice(6 + p.weight / 4); }
+  for (const id of ['map', 'textures', 'terrain', 'sky', 'props', 'units', 'shaders', 'sounds']) { perf.phase(id); perf.phaseSlice(6 + id.length); }
   perf.phasesDone();
   for (let i = 0, t = 0; i < 900; i++) {
     perf.section('sim', 1.2 + Math.sin(i) * 0.4);
@@ -56,13 +55,12 @@ function fillPerf() {
 }
 
 const strikes = (pick) => Object.keys(STRIKES).filter((id) => !STRIKES[id].special && pick(STRIKES[id]));
-for (const [id, role] of Object.entries({ barrage: '광역', cluster: '광역', airstrike: '대형', railgun: '대형', emp: '제어', stasis: '제어', sentry: '지원' })) STRIKES[id].role ??= role; // until the config has them
 const FULL = Object.fromEntries(Object.entries(UPGRADES).map(([id, { costs }]) => [id, costs.length]));
 /** What a player brings to the preparation screen: nothing bought and no parts, or plenty; a few things; everything; names and descriptions twice as long. */
 for (const u of Object.values(UPGRADES)) while (u.costs.length < 5) u.costs.push(u.costs.at(-1) + 60); // as many levels as the config may get
 const CAMPAIGNS = {
   poor: { salvage: 0, unlocked: strikes((d) => d.unlocked), upgrades: {} },
-  broke: { salvage: 75, unlocked: strikes((d) => d.unlocked), upgrades: { armor: 4, uplink: 2 } },
+  broke: { salvage: 75, unlocked: strikes((d) => d.unlocked), upgrades: { armor: 3, uplink: 2 } },
   rich: { salvage: 990, unlocked: strikes((d) => d.unlocked), upgrades: {} },
   some: { salvage: 75, unlocked: strikes((d) => !d.cost), upgrades: { armor: 1 } },
   all: { salvage: 990, unlocked: strikes(() => true), upgrades: FULL },
@@ -74,28 +72,33 @@ function campaign(state = 'some') {
 }
 const PARTS = [{ id: 'reward', label: '밤을 버틴 보상', amount: 40 }, { id: 'bases', label: '부순 거점 2곳', amount: 50 }, { id: 'sides', label: '보조 목표', amount: 40 },
   { id: 'caches', label: '찾은 보급품', amount: 15 }, { id: 'wreck', label: '잔해', amount: 0 }];
-const NEWS = ['진료소 방벽이 보강되었다'];
+const told = (id) => ({ orders: { ...ordersOf(id), rewards: describeMods({ returned: { tank: 1, walker: 4, launcher: 6, trooper: 26 }, escort: 24, walkers: 4, townSentries: true }) } });
+/** A past night with results to pick, one of them locked. */
+function again(id) {
+  const facts = { defended: 'generator', n2_held: true, gates_held: 3, saved: 5, guns_lost: '', tanks_left: 1, walkers_left: 4, launchers_left: 6, troopers_left: 26 };
+  const results = createResults(id, facts, true, (choice) => choice !== 'clinic'), map = withBases(missionMap(id, { seed: 1234 }));
+  return { orders: ordersOf(id, results.mods), results, repick: () => ({ orders: ordersOf(id, results.mods), map }) };
+}
 const MENU = {
-  title: () => screens.title({ night: arg === 'new' ? null : 3, modesOpen: arg === 'all' }),
+  title: () => screens.title({ night: arg === 'new' ? null : 3, modesOpen: arg === 'all', newer: Promise.resolve(arg === 'newer' ? '9.99.9' : null) }),
+  credits: () => screens.credits(),
   replay: () => screens.replay({}),
-  prep: () => screens.prep(campaign(arg), 2, NEWS),
+  prep: () => screens.prep(campaign(arg), 2, told(2)),
   settings: () => screens.settings({ master: 0.7, music: 0.5, weapons: 0.8, strikes: 0.8, sfx: 0.8, ambience: 0.7, sensitivity: 1.2, invertY: false, fov: 80, quality: 'medium', reduceShake: false, fullscreen: true, difficulty: 'normal' }),
   controls: () => screens.controls(),
   results: () => screens.results({ kills: 412, time: 205, strikes: 9, salvage: 145, parts: PARTS, structureAlive: true, structureHp: 0.62, ejects: 1, allyLosses: 12, killsBy: { player: 251, strike: 38, sentry: 74, ally: 49, env: 0 } }, 2),
   pause: () => screens.pause(),
-  /** loading:45 shows 45 %, loading:ready the prompt, loading:fail the failure. */
+  /** loading:45 shows 45 %, loading:ready the prompt, loading:fail the failure; loading:45:4 the goals of another mission than the second night. */
   loading: () => {
-    const view = screens.loading({ title: MISSIONS[2].title, brief: MISSIONS[2].brief });
+    const id = state ?? 2, view = screens.loading({ eyebrow: MISSIONS[id].title, ...ordersOf(id), arena: MISSIONS[id].arena, expected: LOADING.pace.first });
+    runNow(view.show(createWorld(+id || id, { seed: 7 })));
     const percent = +arg;
     if (arg === 'fail') return view.fail('그래픽 장치가 응답하지 않아요. 새로고침한 뒤 다시 시도해 주세요.');
-    let done = 0;
-    const total = LOADING.phases.reduce((s, p) => s + p.weight, 0);
-    const phase = LOADING.phases.find((p) => (done += p.weight / total) * 100 > percent) || LOADING.phases.at(-1);
-    view.set(percent / 100 || 0, phase.id);
+    view.hold(percent / 100 || 0);
     if (arg === 'ready') view.ready(() => { window.__dropped = navigator.userActivation.isActive; }).then(() => view.hide());
   },
   skirmish: () => {
-    localStorage.setItem(GAME.saveKey + RECORDS.lastKey, JSON.stringify({ options: { biome: arg || 'township', settlement: 'random', size: 'medium', weather: 'rain', time: 'night' }, seed: 482193 }));
+    localStorage.setItem(GAME.saveKey + RECORDS.lastKey, JSON.stringify({ ...freeCampaign(null, 'normal'), options: { biome: arg || 'township', settlement: 'random', size: 'medium', weather: 'rain', time: 'night' }, seed: 482193 }));
     screens.skirmish();
     return whenPreview(false);
   },
@@ -104,20 +107,10 @@ const MENU = {
     localStorage.setItem(GAME.saveKey + RECORDS.bestKey, JSON.stringify({ metro: { score: 1313, time: 611, kills: 702, code: '1-00000', name: '회색 둑길' } }));
     screens.endlessResults({ kills: 1184, time: 1007, score: 2191, wave: 9, wrecked: 46, caches: 3, strikes: 31, ejects: 2, allyLosses: 31, killsBy: { player: 702, strike: 164, sentry: 205, ally: 96, env: 17 } }, { biome: 'metro', name: '불 꺼진 환승역', seed: 482193, code: '482193-r3mrr' });
   },
-  defence: () => { localStorage.removeItem(GAME.saveKey + RECORDS.defence.lastKey); screens.defence(); return whenDrawn(); },
-  breach: () => { localStorage.removeItem(GAME.saveKey + RECORDS.breach.lastKey); screens.breach(); return whenDrawn(); },
-  defenceloadout: async () => { screens.defence(); await whenDrawn(); return whenPreview(true); },
-  /** defenceresults:lost is a run that ended on the last line, below the record. */
-  defenceresults: () => {
-    const lost = arg === 'lost';
-    if (lost) localStorage.setItem(GAME.saveKey + RECORDS.defence.bestKey, JSON.stringify({ pass: { score: 9120, time: 612, kills: 3020, won: true, difficulty: 'normal', walls: 2 } }));
-    screens.walledResults('defence', { won: !lost, linesHeld: lost ? 0 : 2, kills: 2841, time: lost ? 428 : 618, score: lost ? 3269 : 9459, strikes: 38, ejects: 3, allyLosses: 22,
-      killsBy: { player: 1402, strike: 811, sentry: 402, ally: 208, env: 18 } }, { difficulty: lost ? 'hard' : 'normal' });
-  },
-  prepagain: () => screens.prep(campaign(state), +arg || 2, NEWS, withBases(missionMap(+arg || 2, { seed: 1234 })), true),
-  prepmap: () => screens.prep(campaign(state), +arg || 2, NEWS, withBases(missionMap(+arg || 2, { seed: 1234 }))),
+  prepagain: () => screens.prep(campaign(state), +arg || 2, again(+arg || 2), withBases(missionMap(+arg || 2, { seed: 1234 })), true),
+  prepmap: () => screens.prep(campaign(state), +arg || 2, told(+arg || 2), withBases(missionMap(+arg || 2, { seed: 1234 }))),
 };
-const ASYNC = new Set(['skirmish', 'loadout', 'defence', 'breach', 'defenceloadout']);
+const ASYNC = new Set(['skirmish', 'loadout']);
 if (MENU[scene]) {
   const bg = document.getElementById('bg');
   bg.width = W; bg.height = H;
@@ -153,7 +146,7 @@ async function runLive() {
   input.yaw = p.aim; input.pitch = -0.05;
   input.ax = p.x + Math.cos(p.aim) * 500; input.ay = p.y + Math.sin(p.aim) * 500;
   const view = { yaw: input.yaw, pitch: input.pitch, fov: 78, reduceShake: true };
-  const draw = () => { renderer.frame(world, view, 0.016); hud.update(world, input, renderer.project); };
+  const draw = () => { view.pitch = input.pitch; renderer.frame(world, view, 0.016); hud.update(world, input, renderer.project); };
   let frames = 0;
   const tick = () => {
     for (let i = 0; i < 30; i++) {
@@ -180,18 +173,25 @@ const ahead = (w, d, a = 0) => [w.player.x + Math.cos(w.player.aim + a) * d, w.p
 const PERKS = ['feeder', 'plating', 'scope'].map((id, i) => ({ id, name: PERK_DEFS[id].name, desc: PERK_DEFS[id].desc, level: i === 1 ? 2 : 1 }));
 /** HUD states staged over a scene: gameplay fields set by hand, as docs/ARCHITECTURE.md describes them. */
 const LIVE_STATES = {
+  /** A colossus ahead whose weak spot the player does not know yet. */
+  weak(w, hud, input) {
+    const [x, y] = ahead(w, 620), e = Object.assign(spawnEnemy(w, 'colossus', x, y), { facing: w.player.aim + Math.PI });
+    w.bigEnemies = [e];
+    w.boss = e;
+    Object.assign(input, { pitch: 0.28 });
+  },
   /** Two turrets, a machine squad and the station the player stands in; not for the live scene, whose units need more fields. */
   support(w, hud) {
     const p = w.player, [tx, ty] = ahead(w, 260, -0.32), [rx, ry] = ahead(w, 420, 0.4), [sx, sy] = ahead(w, 210, 0.2);
     w.sentries = [
-      { id: 71, x: tx, y: ty, life: 31.4, maxLife: 45, aim: 0, kind: 'gun', def: STRIKES.sentry, spin: 1, kills: 41, firing: true },
-      { id: 72, x: rx, y: ry, life: 6.2, maxLife: 35, aim: 0, kind: 'rocket', def: STRIKES.rocketSentry, spin: 0, kills: 9, firing: false },
-      { id: 73, x: p.x, y: p.y - 700, life: 1e9, maxLife: 1e9, aim: 0, kind: 'gun', def: STRIKES.sentry, spin: 0, kills: 3, firing: false, town: true },
+      { id: 71, x: tx, y: ty, life: 31.4, maxLife: 45, aim: 0, kind: 'gun', def: TURRETS.gun, spin: 1, kills: 41, firing: true },
+      { id: 72, x: rx, y: ry, life: 6.2, maxLife: 35, aim: 0, kind: 'rocket', def: TURRETS.rocket, spin: 0, kills: 9, firing: false },
+      { id: 73, x: p.x, y: p.y - 700, life: 1e9, maxLife: 1e9, aim: 0, kind: 'gun', def: TURRETS.gun, spin: 0, kills: 3, firing: false, town: true },
     ];
     w.pickups = [{ kind: 'resupply', x: sx, y: sy, life: 27.5, maxLife: 40, def: STRIKES.resupply }];
     w.allies = Array.from({ length: 14 }, (_, i) => {
       const [x, y] = ahead(w, 130 + (i % 4) * 40, -1.2 + i * 0.18);
-      return { id: 100 + i, type: i % 5 ? 'trooper' : 'launcher', name: '쐐기', x, y, hp: 60, maxHp: 90 };
+      return { id: 100 + i, type: i % 5 ? 'trooper' : 'launcher', name: '경기갑', x, y, hp: 60, maxHp: 90 };
     });
     w.stats.killsBy = { player: 220, strike: 30, sentry: 53, ally: 87, env: 4 };
     Object.assign(p, { atStation: true, overcharge: 5.4 });
@@ -209,7 +209,7 @@ const LIVE_STATES = {
     if (a) hud.handleEvent({ type: 'allyCallout', id: a.id, kind: 'contact', x: a.x, y: a.y });
   },
   /** The main gun in the middle of a burst; it and the rockets loading; both just loaded. */
-  rounds(w) { Object.assign(w, { weapon: WEAPONS.autocannon }); w.abilities.add('rockets'); Object.assign(w.player, { rounds: 5, reload: 0, rocketCd: 0 }); },
+  rounds(w) { Object.assign(w, { weapon: WEAPONS.scatter }); Object.assign(w.player, { rounds: 2, reload: 0, rocketCd: 0 }); },
   loading(w) { LIVE_STATES.rounds(w); Object.assign(w.player, { rounds: 0, reload: 0.7, rocketCd: 3.2 }); },
   loaded(w, hud) {
     LIVE_STATES.loading(w);
@@ -219,9 +219,9 @@ const LIVE_STATES = {
   side(w, hud, input) {
     const [x1, y1] = ahead(w, 420, 0.12), [x2, y2] = ahead(w, 900, 2.4);
     w.sides = [
-      { id: 's1', kind: 'survivors', name: '생존자 구출', x: x1, y: y1, r: 130, state: 'active', progress: 0.45, t: 38, total: 150, foes: 1, holding: true, reward: { kind: 'squad', name: '생존자 합류', amount: 3 } },
-      { id: 's2', kind: 'beacon', name: '방공 표지등 복구', x: x2, y: y2, r: 90, state: 'active', progress: 0.1, t: 120, total: 180, foes: 5, contested: true, reward: { kind: 'strike', name: '무상 포화 지원' } },
-      { id: 's3', kind: 'cache', name: '자료 회수', x: x1, y: y1, r: 60, state: 'done', progress: 1, foes: 0, reward: { kind: 'salvage', name: '회수품 +40', amount: 40 } },
+      { id: 's1', kind: 'survivors', name: '생존자 구출', x: x1, y: y1, r: 130, state: 'active', progress: 0.45, t: 38, total: 150, holding: true, reward: { kind: 'squad', name: '생존자 합류', amount: 3 } },
+      { id: 's2', kind: 'beacon', name: '방공 표지등 복구', x: x2, y: y2, r: 90, state: 'active', progress: 0.1, t: 120, total: 180, reward: { kind: 'strike', name: '무상 포화 지원' } },
+      { id: 's3', kind: 'cache', name: '자료 회수', x: x1, y: y1, r: 60, state: 'done', progress: 1, reward: { kind: 'salvage', name: '회수품 +40', amount: 40 } },
     ];
     hud.handleEvent({ type: 'sideStart', id: 's1', name: w.sides[0].name, x: x1, y: y1, r: 130 });
     hud.handleEvent({ type: 'sideDone', id: 's3', name: '자료 회수', reward: w.sides[2].reward });
@@ -246,14 +246,13 @@ const LIVE_STATES = {
     hud.handleEvent({ type: 'dawn', left: 7 });
   },
   dawnmap(w, hud, input) { LIVE_STATES.dawn(w, hud); input.mapHeld = true; },
-  /** The giant shows on the horizon; `titanlater` shows what stays once the title is gone. */
+  /** The giant shows on the horizon. */
   titan(w, hud) {
     const x = w.player.x, y = -1500, enemy = spawnEnemy(w, 'massif', x, y, { abroad: true });
     enemy.facing = Math.PI / 2;
     w.giant = { state: 'coming', enemy };
-    hud.handleEvent({ type: 'titanWarn', x, y, a: -Math.PI / 2, t: 20 });
+    hud.handleEvent({ type: 'titanWarn', x, y });
   },
-  titanlater(w, hud) { LIVE_STATES.titan(w, hud); w.time += 7; },
   /** The giant has arrived, still far away. */
   giant(w, hud) {
     const [x, y] = ahead(w, 1700, -0.5);
@@ -350,9 +349,13 @@ function runHud() {
   if (scene === 'tacmap') input.mapHeld = true;
   if (scene === 'calling') { world.call.entered.push('D', 'U'); world.call.cooldowns.resupply = 23; }
   if (scene === 'armed') { world.call.ready = 'barrage'; world.call.cooldowns.sentry = 41; }
+  if (state) world.reinforce = +state;
   if (scene === 'pilot' || scene === 'pilotready') {
-    p.mode = 'pilot'; p.maxHp = 130; p.hp = 40; p.recall = scene === 'pilot' ? 0.55 : 1;
-    world.pickups.push({ kind: 'mech', x: p.x + 500, y: p.y + 200, life: 30 });
+    p.mode = 'pilot'; p.maxHp = 130; p.hp = 40;
+    if (scene === 'pilot') { // one waits for them already
+      world.pickups.push({ kind: 'mech', x: p.x + 500, y: p.y + 200, life: 30 });
+      world.mechPending = true;
+    }
   } else p.hp = scene === 'mech' ? p.maxHp * 0.22 : p.maxHp * 0.8;
   if (scene === 'boss') { // the giant and the colossi it leads
     world.boss = spawnEnemy(world, 'massif', p.x + 100, p.y - 1500);
@@ -368,7 +371,7 @@ function runHud() {
     const zf = dx * c + dz * s, xr = -dx * s + dz * c;
     const cp = Math.cos(input.pitch), sp = Math.sin(input.pitch);
     const z = zf * cp + du * sp, yv = -zf * sp + du * cp;
-    return { x: W / 2 + (xr / z) * F, y: H / 2 - (yv / z) * F, visible: z > 1 };
+    return { x: W / 2 + (xr / z) * F, y: H / 2 - (yv / z) * F, visible: z > 1, inFront: z > 1, w: W, h: H };
   }
   // fake scene
   const ctx = canvas.getContext('2d');
@@ -392,14 +395,13 @@ function runHud() {
     { type: 'spawn', enemy: 'charger' }, { type: 'allySpawn' },
     { type: 'hurt', fromX: p.x + 300, fromY: p.y + 40, amount: 20 },
     { type: 'hurt', fromX: p.x - 200, fromY: p.y + 400, amount: 20, friendly: true },
-    { type: 'allyDown', name: '쐐기' },
+    { type: 'squadFill', left: 2, x: 0, y: 0 },
     { type: 'hit', x: 0, y: 0 },
     { type: scene.startsWith('pilot') ? 'eject' : 'reinforce', left: 1 },
     ...(scene === 'hudmap' ? [
-      { type: 'zoneEnter', name: world.map.zones[0]?.name || '갈대목', kind: world.map.zones[0]?.kind || 'town' },
+      { type: 'zoneEnter', kind: world.map.zones[0]?.kind || 'town' },
       { type: 'cache', kind: 'salvage', x: p.x, y: p.y, amount: 30 },
       { type: 'tankWarn', id: 999, x: p.x + 260, y: p.y - 40, kind: 'tank', t: 2.4 },
-      { type: 'lightning', phase: 'warn', x: p.x - 120, y: p.y + 380, t: 1.5 },
     ] : []),
   ]) hud.handleEvent(ev);
   hud.update(world, input, project);

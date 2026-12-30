@@ -66,12 +66,13 @@ export function starField(THREE, materials) {
   for (let i = 0; i < st.count; i++) {
     const u = hash2(i, 0, 21), v = hash2(i, 1, 21);
     const y = 0.04 + Math.pow(v, 0.8) * 0.96, a = u * Math.PI * 2, r = Math.sqrt(1 - y * y);
-    pos.set([Math.cos(a) * r * radius * 0.95, y * radius * 0.95, Math.sin(a) * r * radius * 0.95], i * 3);
+    pos.set([Math.cos(a) * r * radius * 0.988, y * radius * 0.988, Math.sin(a) * r * radius * 0.988], i * 3);
     size[i] = lerp(st.minSize, st.maxSize, Math.pow(hash2(i, 2, 21), 3));
     phase[i] = hash2(i, 3, 21) * 100;
   }
   const pts = twinklePoints(THREE, pos, size, phase,
     twinkleMaterial(THREE, { color: st.color, map: materials.textures.softDot, attenuate: false, sharp: 1.5, speed: st.twinkle }));
+  pts.material.transparent = false; // drawn with the sky, so that ridges and the capital hide them
   pts.renderOrder = -9;
   return pts;
 }

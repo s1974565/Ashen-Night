@@ -50,6 +50,7 @@ export const RENDER = {
     warmup: 90, smooth: 0.08, hitch: 2.5, streak: 4, pause: 0.25 }, // pause: a frame longer than this (s) is a hidden tab, not a slow one
   defaultQuality: 'medium',
   shaderTimeWrap: 600, // s after which the shared shader clock starts over, so it keeps its precision
+  glareCalm: 0.4, // share of the light of a great blast, of the beacon of the fleet or of the ark over the whole land that is left with view.reduceShake
 
   post: {
     // define of three's OutputShader; filmic: highlights desaturate toward white like film instead of clipping to saturated hues
@@ -105,19 +106,23 @@ export const RENDER = {
         pod: { base: 0.35, big: 0.7, perRadius: 0 },
         chainBlast: { base: 0.3, big: 0.3, perRadius: 0.0018 },
         collapse: { base: 0.16, big: 0.16, perRadius: 0.0008 },
-        lightning: { base: 0.12, big: 0.12, perRadius: 0 },
-        footfall: { base: 0.2, perRadius: 0, range: 2200 }, // a giant's foot (render/units/footfalls.js); range: how far this one carries
-        giantDown: { base: 0.95, perRadius: 0, range: 4500 },
+        footfall: { base: 0.34, perRadius: 0, range: 4200, speed: 1500 }, // a giant's foot (render/units/footfalls.js); range: how far this one carries; speed: units/s at which the tremor comes through the ground: it is seen first and felt later
+        giantDown: { base: 1, perRadius: 0, range: 7000 },
         baseDown: { base: 0.5, perRadius: 0, range: 2200 },
-        shieldDown: { base: 0.55, perRadius: 0, range: 2200 },
+        shieldDown: { base: 0.55, perRadius: 0, range: 2200 }, domeDown: { base: 0.4, perRadius: 0 },
+        roofCrack: { hum: 0.22, time: 3 }, roofGroan: { hum: 0.18, time: 1.8 }, roofFall: { hum: 0.5, time: 6 }, giantStir: { hum: 0.55, time: 11 }, giantRises: { hum: 0.4, time: 9 }, damBreaks: { hum: 0.8, time: 7 }, scream: { hum: 0.34, time: 9 }, // trembles: how strong at their height, s
+        gateStruck: { base: 0.55, perRadius: 0, range: 1500 }, // a giant's blow on a flood door
+        wallRam: { base: 0.34, perRadius: 0, range: 1500 }, wallBreaks: { base: 0.95, perRadius: 0, range: 4000 }, // the rampart of the first night
         eject: { base: 0.85, global: true },
-        dropRelease: { base: 0.4, global: true }, dropLand: { base: 0.7, global: true }, // of the opening drop (config/opening.js)
+        dropRelease: { base: 0.4, global: true }, dropClouds: { base: 0.3, global: true }, dropLand: { base: 0.62, global: true }, dropFree: { base: 0.3, global: true }, // of the opening drop (config/opening.js)
+        liftLatch: { base: 0.42, global: true }, liftAway: { base: 0.3, global: true }, // the carrier takes hold of the player (config/carrier.js)
         bossArrive: { base: 0.8, global: true },
         hurt: { base: 0.0, perFrac: 1.6, global: true },
       },
     },
     // a full jump's landing: units the knees give (1/s to straighten up), shake
     land: { dip: { mech: 7, pilot: 2.5 }, trauma: { mech: 0.3, pilot: 0.1 }, recover: 7 },
+    boost: { dip: { mech: 10, pilot: 1.5 }, trauma: { mech: 0.36, pilot: 0.05 } }, // the thrusters under it, as `land`
     eject: { pitchKick: 0.22, dropEye: 22, recover: 2.5, kickRecover: 5 },
     drop: { height: 360, distance: 760, rise: 165, spin: 0.12, blendRate: 3.2 }, // rise: how far above its own height the camera looks, over the spot
     aim: { step: 24, maxDist: 2200, refine: 6 },
@@ -125,6 +130,7 @@ export const RENDER = {
 
   light: {
     moon: { dir: [0.72, 0.58, 0.38] }, // default key direction (night moon); the live one is ctx.env.keyDir
+    aloft: [10, 700, 5200, 3.2], // the sky lights the land by × this (the last: snow) for an eye that high over it, or nothing could be made out from up there
     shadowBias: -0.0004,
     shadowNormalBias: 0.6,
     shadowRadius: 2.6, // PCF soft-shadow kernel radius (texels)
@@ -155,7 +161,7 @@ export const RENDER = {
 
   // ---------- time of day: sky colours, key light (sun or moon), fill light and the environment map ----------
   // envIntensity (optional) overrides light.env.intensity for that time.
-  // key.dir points toward the light (three.js X, Y, Z). glow: horizon glow toward glowDir (sunset, dawn). moon: the visible disc
+  // key.dir points toward the light (three.js X, Y, Z). glow: horizon glow toward glow.dir (sunset, dawn). moon: the visible disc
   // (its own direction; at dusk and predawn it is not the key). stars: 0..1 visibility. aurora: base strength (biome multiplies).
   time: {
     dusk: {
@@ -221,7 +227,9 @@ export const RENDER = {
   // palette: per-surface overrides of terrain.surfaces ({a, b} sRGB hex). fires: strength of each atmosphere.fires entry.
   // relief: far terrain beyond the height grid (amp = peak height, style 'ridge' | 'mesa' | 'hills' | 'peaks', snowline height).
   // skyline: distant settlement silhouette and lights ('town' | 'metro' | 'industrial' | null). city: warm sodium glow strength.
-  // ashfall: light ash drifting in any dry weather (0..1 of the ash particle count). snowCover: snow on the ground in any weather.
+  // ashfall: ash drifting in any dry weather, at least this × the ash particle count; thicker: the haze is `by` × as thick at y `to` as at `from`. snowCover: snow on the ground in any weather.
+  // settled {amount 0..1, color}: ash that has lain down for years on all that faces up, where the snow would (terrain.settled, PROPS.settled): the one switch for a map. Its own
+  // numbers where it needs them: grown, in place of terrain.settled.grown, banks, of PROPS.settled.drifts.grown, deeper: `by` × as much of it at y `to` as at `from`
   biomes: {
     ashplain: { fog: 0x1a2130, fogMul: 1, fires: [1, 0.55, 0.75, 0.4], relief: { amp: 1300, style: 'ridge', snowline: 1400 },
       skyline: null, city: 0, scorch: 0.85, aurora: 1, ashfall: 0.35, palette: {} },
@@ -252,22 +260,75 @@ export const RENDER = {
         rock: { a: 0x4a363e, b: 0x624a4e }, gravel: { a: 0x5a484a, b: 0x6e5a58 }, grass: { a: 0x4c4a2c, b: 0x626038 } } },
   },
 
+  // Places that look unlike the rest of their biome (map.place): what they have instead of its fields. strata: the layers a mine has cut open, from
+  // the sides of its faces: each `step` high, their colours in turn, how much of these shows on steep ground and on rock, and the slopes `on` which it begins to.
+  // quarry: from high up the land beyond the field is broken rock and terraces instead of woods and farms (sky/capital/material.js).
+  places: {
+    // the valley below the dam: dark rock in cold layers wherever it is too steep for the snow
+    valley: { relief: { amp: 1700, style: 'peaks', snowline: 1500 },
+      strata: { step: 47, colors: [0x474d56, 0x5a616b, 0x3a4048, 0x666b72, 0x4e545c, 0x414750, 0x5f5e60], soft: 0.2, amount: 0.9, on: [0.62, 0.95] },
+      palette: { rock: { a: 0x3c434c, b: 0x565d67 }, gravel: { a: 0x4e555e, b: 0x646b74 } } },
+    // the canyon of the nests under its lid of ash (config/ashpall.js): a warm gray haze one can see through down there, nobody's lamps or windows (dark), and what the swarm
+    // grows over ground and walls: overgrown: its two colours, strands, light in them, how high it climbs a wall [at 0, at 1]
+    ashvalley: { fog: 0x5c5049, fogMul: 1.7, fires: [0.15, 0, 0, 0.1], city: 0, dark: true, ashfall: 0.6, settled: { amount: 0.52, color: 0x776a5d },
+      growth: { colors: [0x4e343c, 0x74514a], rim: 0x96604e, vein: 0x8a4636, amount: 0.86, rimAmount: 0.4, veinAmount: 0.8, rough: 0.5, glow: 0xff5a2a, gain: 0.24 },
+      overgrown: { colors: [0x46303a, 0x6a4648], strand: 0x573038, glow: 0xff5a2a, gain: 0.05, climb: [14, 210] },
+      palette: { ash: { a: 0x6c625a, b: 0x80746a }, dirt: { a: 0x6a5446, b: 0x7e6654 }, sand: { a: 0x7c6c5e, b: 0x90806e },
+        rock: { a: 0x5a4a42, b: 0x74605a }, gravel: { a: 0x62584f, b: 0x746a60 }, grass: { a: 0x5a5234, b: 0x6c6040 } } },
+    pit: { quarry: true, fog: 0x4a3a30, fogMul: 1.1, thicker: { from: 6200, to: 900, by: 1.6 }, ashfall: 2.6, settled: { amount: 0.6, color: 0x8a7a6a, grown: 0.35, banks: 0.95, deeper: { from: 6200, to: 1200, by: 1.3 } }, fires: [0, 0, 0, 0], relief: { amp: 1100, style: 'ridge', snowline: 9000 },
+      strata: { step: 41, colors: [0xa87c58, 0x6e4c3c, 0xc09a6e, 0x54392f, 0x94694e, 0xb8926a, 0x5e4236], soft: 0.6, amount: 0.92, on: [0.06, 0.24] },
+      // the swarm's growth over it (map.growth): its two colours, its swollen rim, its strands and how they glow
+      growth: { colors: [0x5a3e48, 0x886058], rim: 0xa87462, vein: 0x8e4e3c, amount: 0.93, rimAmount: 0.4, veinAmount: 0.75, rough: 0.46, glow: 0xff6a30, gain: 0.55 },
+      palette: { ash: { a: 0x6e5c50, b: 0x86705e }, dirt: { a: 0x705040, b: 0x8a6850 }, sand: { a: 0x82694e, b: 0x9a8060 },
+        rock: { a: 0x7a5c48, b: 0x9a7658 }, gravel: { a: 0x6c5a4c, b: 0x84705c }, grass: { a: 0x4c4a2c, b: 0x626038 } } },
+  },
+
+  /**
+   * The swarm's roof over the pit (render/roof.js and roof/; how high it arches and how thick it is: BREACH.roof). flesh, crust: colours of its underside and its back, raw: where it is broken, bone: roots.
+   * quality: cell of its mesh (units), share of what hangs from it. rim: how far `out` to the sides and `north` it goes on until it is in the ground; warp: how far the
+   * lines of its mesh stray; fold: folds from rim to rim on the underside, so far `across` and `along` the pit, how deep, and finer ones; crag: knolls of the back; bulge: of a broken face; bump: finer relief of the shader.
+   * inside: share of the sun that is left underneath, fill: what light comes up from below and in from the mouth; hanging: how many in a section: stalactites (drips), along the lip, roots, share of these with a sac of light.
+   * vein: size and width of the light in it, `spread`: wider per unit of distance, halo: around it, back: its share there; scar: what a strike leaves on the back: how many are kept, × the strike's radius, s until it is cold; gloom: sheets of
+   * shade, the first so far behind the lip, `low`: their share at the ground. fall: s after it gives way, s a piece may hold longer, gravity, spin, height at which the middle of a piece comes to rest,
+   * s pieces lie and take to sink so `deep`, s until the shade is gone and until all of it is.
+   */
+  roof: {
+    flesh: [0x463230, 0x5c423a, 0x6e5042, 0x3a2c2e, 0x7c5e4c], crust: [0x5a4036, 0x7a5a48, 0x4c3430, 0x8a6850, 0x64443c], raw: 0x785444, bone: 0x8e6a5c, shine: [0.62, 0.05],
+    quality: { low: { cell: 74, share: 0.5 }, medium: { cell: 46, share: 1 }, high: { cell: 38, share: 1.2 } },
+    // the pieces it breaks into: radius and share of the roof of each kind, how far their outlines stray; those under `split` break across as well. rubble: lumps of rock among them, a section
+    slab: { sizes: [{ r: 170, share: 0.5 }, { r: 95, share: 0.6 }, { r: 48, share: 1.6 }], ragged: 110, split: 90 }, rubble: { n: 260, size: [10, 30], spin: 3 },
+    rim: { out: 560, north: 420 }, warp: { wide: 190, by: 80, fine: 70, fineBy: 22 }, fold: { across: 520, along: 170, deep: 125, fine: 120 }, crag: 46, bulge: 60, bump: { gain: 0.9, fade: 900 },
+    // seen from high up (heights of the eye) ash and dust lie on its back, so much of it, and all over it within `rim` units of its edges, torn over `size` units; bite, bays: its edges are broken off so far in, its sides in wide bays as well, round: how round its corners are (shares of `rim`)
+    dust: { color: 0x8f7462, from: [900, 2600], amount: 0.55, rim: 700, size: 330, bite: 0.5, bays: 2, round: 1.3 },
+    inside: 0.16, fill: { color: 0xffa878, gain: 0.72 },
+    hanging: { drips: 190, drip: [60, 260], lip: 80, roots: 90, root: [60, 260], sacs: 0.45, sac: [9, 20] },
+    shafts: { into: 0.72, wide: 1.12, lean: 90, over: 60, every: [300, 520], root: [16, 34] }, // from the share `into` of a stump's height up, a little wider than it; every, root: roots from the walls of the pit up to the ceiling
+    vein: { color: 0xff6a2c, scale: 260, width: 0.018, spread: 0.0000085, gain: 1.25, halo: 0.12, back: 0.12, sac: 2.6 },
+    scar: { most: 14, size: 1.15, apart: 0.7, cool: 4, gain: 1.3, color: 0xff5a1c },
+    gloom: { color: 0x120a0c, alpha: 0.3, sheets: 5, first: 260, low: 0.75, torn: 0.35 },
+    fall: { after: 0.9, scatter: 0.9, gravity: 300, spin: 0.4, rest: 5, lie: 1.6, sink: 5, deep: 420, light: 5, over: 18 },
+  },
+
+  /** The ground under a panel that is coming down (render/roof/warning.js): cell of its cloth, how high it lies; stripes across it so far apart and wide a share, the line along its edge, units; how bright each, beats a second. */
+  roofWarning: { color: 0xff2f24, cell: 36, lift: 5, stripe: { every: 130, wide: 0.3, gain: 0.34 }, edge: { wide: 16, gain: 1.5 }, base: 0.1, pulse: 1.6 },
+
   // ---------- weather (scaled by map.weather.intensity unless noted) ----------
-  // fogMul: fog density multiplier; cloud: extra cloud cover; wet: ground wetness; snow: snow cover added to flat ground;
+  // fogMul: fog density multiplier; cloud: extra cloud cover; heaps: share of the sky that heaped clouds take (none under an open sky: map.weather.open); wet: ground wetness; snow: snow cover added to flat ground;
   // dim: key light multiplier; particles: which systems run; wind: wind vector multiplier; stars: visibility multiplier;
   // pale: how much fog.pale the fog takes on.
   weather: {
     kinds: {
-      clear: { fogMul: 0.8, cloud: -0.12, wet: 0, snow: 0, dim: 1, stars: 1, wind: 1, particles: [] },
-      ash: { fogMul: 1.1, cloud: 0.05, wet: 0, snow: 0, dim: 0.92, stars: 0.8, wind: 1, particles: ['ash'] },
-      rain: { fogMul: 1.3, cloud: 0.35, wet: 1, snow: 0, dim: 0.82, stars: 0.15, wind: 1, particles: ['rain', 'splashes', 'mist'] },
-      snow: { fogMul: 1.35, cloud: 0.3, wet: 0.1, snow: 0.75, dim: 0.8, stars: 0.3, wind: 0.6, pale: 0.25, particles: ['snow', 'mist'] },
-      fog: { fogMul: 2.4, cloud: 0.2, wet: 0.3, snow: 0, dim: 0.75, stars: 0.3, wind: 0.5, pale: 0.25, particles: ['mist'] },
-      storm: { fogMul: 1.45, cloud: 0.55, wet: 1, snow: 0, dim: 0.7, stars: 0, wind: 1.6, particles: ['rain', 'splashes', 'mist'], lightning: true },
+      clear: { fogMul: 0.8, cloud: -0.12, heaps: 0.46, wet: 0, snow: 0, dim: 1, stars: 1, wind: 1, particles: [] },
+      ash: { fogMul: 1.1, cloud: 0.05, heaps: 0.5, wet: 0, snow: 0, dim: 0.92, stars: 0.8, wind: 1, particles: ['ash'] },
+      rain: { fogMul: 1.3, cloud: 0.35, heaps: 0.95, wet: 1, snow: 0, dim: 0.82, stars: 0.15, wind: 1, particles: ['rain', 'splashes', 'mist'] },
+      snow: { fogMul: 1.35, cloud: 0.3, heaps: 0.6, wet: 0.1, snow: 0.75, dim: 0.8, stars: 0.3, wind: 0.6, pale: 0.25, particles: ['snow', 'mist'] },
+      fog: { fogMul: 2.4, cloud: 0.2, heaps: 0.6, wet: 0.3, snow: 0, dim: 0.75, stars: 0.3, wind: 0.5, pale: 0.25, particles: ['mist'] },
+      storm: { fogMul: 1.45, cloud: 0.55, heaps: 1.1, wet: 1, snow: 0, dim: 0.7, stars: 0, wind: 1.6, particles: ['rain', 'splashes', 'mist'] },
     },
     // share of an effect already there at intensity 0 (light: key light and fog)
     floor: { effect: 0.35, light: 0.4, stars: 0.5, particles: 0.3 },
     overcastGain: 1.6, // extra cloud cover -> how overcast the sky counts as
+    under: 2600, // nothing falls out of the clouds higher up than this
     maxFogDensity: 0.00072, // cap so a threat 1200 units away still reads (pillar 3)
     defaultWind: [14, 5],
     // falling particles in a box that wraps around the camera (units). fall: speed (units/s); size: [min, max] world units
@@ -276,36 +337,46 @@ export const RENDER = {
     snow: { box: 800, fall: 34, sway: 14, size: [1.6, 4.2], color: 0xe8eef8, alpha: 0.85 },
     ash: { box: 900, fall: 22, sway: 9, size: [1.2, 3.2], color: 0x8a8a92, alpha: 0.55, ember: 0.06, emberColor: 0xff8a3a, emberGain: 4 },
     splash: { radius: 520, life: [0.28, 0.5], size: [1.2, 3.5], color: 0xb8c6dc, alpha: 0.35 },
+    // dust in the haze while a lid comes down: s until it is up, s until it has settled, how much thicker
+    stir: { rise: 2.5, fade: 24, by: 0.9 },
     // beside: amount next to rain or snow
     mist: { radius: 1500, height: [6, 40], size: [380, 820], drift: 0.4, alpha: 0.13, color: 0x9aa4b4, beam: 0.5, beside: 0.6 },
     // the camera floodlight lights precipitation and mist inside its cone: radiance gain per unit of flood intensity
     beam: { gain: 0.0005, range: 0.6, near: [30, 120] }, // near: fade-in distance from the lamp [from, to] // range: fraction of the flood distance
-    // lightning: on 'lightning' events the scene flashes and the clouds glow (render/effects draws the strike's bolt and ground
-    // flash); storms also throw distant flashes, some with a bolt on the horizon (bolt.chance, bolt.dist [min, max] units away)
-    lightning: {
-      color: 0xc8d8ff, intensity: 9, hemi: 2.4, decay: 7, flicker: [0.07, 0.16], // flicker: [min, max] seconds between re-flashes
-      local: 0.4, fogGain: 0.5, // scale of a strike event's flash (the strike effect adds its own ground flash), fog brightening per flash
-      warn: 0.18, // faint cloud glow while a strike is telegraphed
-      ambient: { every: [5, 14], strength: [0.25, 0.6] }, // distant flashes (s between, strength)
-      bolt: { chance: 0.55, dist: [2600, 5200], height: 1800, segments: 22, jag: 34, branches: 3, width: 10, life: 0.35, color: 0xdfe8ff, gain: 9 },
+    // a flash that lights the scene and the clouds: one far behind the clouds of a storm (core/farflash.js), or that of a great blast (effects/index.js, glare)
+    flash: {
+      color: 0xc8d8ff, intensity: 9, hemi: 2.4, fogGain: 0.5, // fogGain: brightening of the fog
+      far: { pulses: [2, 3], apart: [0.12, 0.3], decay: 3.2, over: 3, ground: 0.22 }, // of a storm: it flickers softly, s between, how fast it fades, s after which it is over; ground: share of its light that reaches the land
       skyGain: 0.9, maxSky: 1.0, // how much a flash lights the clouds
       reflectGain: 5, // brightening of the sky's reflection on wet ground per flash
-      // the flash light: how far from the strike point, how steeply it shines at least, flash it is aimed from on
+      // the flash light: how far from the place it is aimed at, how steeply it shines at least, flash it is aimed from on
       source: { distance: 3000, minRise: 0.6, min: 0.002 },
     },
   },
 
-  fog: { color: 0x1a2130, density: 0.00030, timeMix: 0.55, pale: 0x5a6270 }, // timeMix: biome fog colour -> time's; pale: what kinds with `pale` mix in
+  // timeMix: biome fog colour -> time's; pale: what kinds with `pale` mix in; above: share of it on high ground (map.plateau), over the mist of the plain; aloft: share of it, coming in between these heights of the eye; farther up no denser than the last / the height
+  fog: { color: 0x1a2130, density: 0.00030, timeMix: 0.55, pale: 0x5a6270, above: 0.55, aloft: [0.68, 250, 900, 0.36] },
   // haze shared by the fog, sky horizon and mountains: thick near the ground (exponential height fog), horizon glow (sunset,
   // dawn or colony glow), city glow toward the skyline, distant fires on the horizon, scatter around the key light.
   atmosphere: {
     height: { base: -10, falloff: 110, density: 0.00055 },
     horizonGain: 0.9, horizonSharp: 7,
+    // toward the capital the land shows farther out: share of the fog left there, from which to which cosine off its direction; none of it in fog as `thick` as that
+    far: { share: 0.55, from: 0.45, to: 0.9, thick: [0.00045, 0.0006] },
     fires: [ // azimuth (radians, sim angle), angular width; strength comes from the biome
       { az: -1.25, width: 0.18 }, { az: 0.55, width: 0.1 }, { az: 2.35, width: 0.14 }, { az: 3.7, width: 0.08 },
     ],
     fireColor: 0xb4501c, fireHeight: 14, fireFlicker: 0.35,
     city: { color: 0x8a5a2a, power: 3, height: 10 }, // sodium glow over the skyline sector
+    // A sound that the swarm listens to (TRANCE). On what the sphere of it passes over there is a soft edge of light, `wide` units before it and `tail` behind, × `light`; veil: where it has been, `share` of the
+    // colours give way to that `tint` of grey; in: s until all of it is there. shells: the spheres in the air: [s behind the first, share of its light] each; fill: of their light where one looks straight through,
+    // rim: how narrow the bright edge is; inside: what is left of it all for an eye inside, `passes` s after it has gone over it; goes: s in which they fade once they are over the whole field; through: how much of them at least comes through the haze. source: the light where it is made: size
+    // (share of its distance), gathers: s before, fades: s after it has set out, `stays` of it until the sound is over, breathing (rad/s)
+    hush: {
+      wide: 160, tail: 900, light: [2.2, 1.3, 4], veil: { share: 0.4, tint: [1.02, 0.84, 1.3], in: 0.4 },
+      shells: { color: 0x9a66ff, gain: 1.5, behind: [[0, 1], [0.3, 0.4], [0.6, 0.18]], fill: 0.05, rim: 2.6, inside: 0.25, passes: 0.9, goes: 1.8, through: 0.45, parts: 96 },
+      source: { size: 0.075, gain: 3, gathers: 1.4, fades: 1.6, stays: 0.3, breath: 1.7 },
+    },
   },
 
   sky: {
@@ -322,9 +393,38 @@ export const RENDER = {
     ],
     // detail: rock and gully noise frequency around the rings (per radian); base: foot of the rings; mixed in: the biome's fog
     // colour, the key light's colour on the crest (rim) and snow brightness per key intensity
-    ridge: { segments: 200, detail: 160, base: -300, fogMix: 0.25, rim: 0.14, snow: 0.16 },
-    // share of each thing that full cloud cover takes away
-    overcast: { glow: 0.45, scatter: 0.5, moon: 0.55, halo: 0.6, cloudUnder: 0.5, cloudLit: 0.75, aurora: 0.8, fires: 0.3 },
+    ridge: { segments: 200, detail: 160, base: -300, sink: [1200, 4500], fogMix: 0.25, rim: 0.14, snow: 0.16 },
+    // The clouds the drop goes through (sky/clouddeck.js). dark, sky, key: how much of the night's haze, sky and key light is in their colours, closed: how much of that is left under a closed sky, flash: what a flash adds; drift: × the wind
+    deck: { dark: 0.75, sky: 0.2, key: 0.2, closed: 0.42, flash: 0.5, drift: 6,
+      // Where they stand (sky/cloudfield.js), in units. reach: how far; path: those that stand between the ship and the field [ahead of the drop, beside it, over their height, half as long], through: one more, right in its way, where they are a closed cover;
+      // size: half their length, least and most, grow: how much more at the end of reach, closed: × that where they take all of the sky; high: over and under their height; apart: how close two
+      // come (share of both sizes); fill: how much of its square one fills; fine: farther off than this they have fewer puffs; wind: the way they lie (radians); dense: how much of the sun one puff takes from the next
+      field: {
+        reach: 52000, through: [120, 60, -200, 1750], path: [[2300, 1700, -150, 1600], [2100, -1900, 200, 1500], [-1100, -2300, 100, 1300]],
+        size: [650, 2900], grow: 1.6, closed: 1.5, high: [-700, 700], apart: 0.62, fill: 0.5, fine: 11000, wind: 0.5, dense: 0.42,
+        heap: { deep: [0.5, 0.85], tall: [0.35, 0.7], lobes: [3, 6], puffs: [26, 40], radius: [0.42, 0.2] }, // of its half length: its depth, height; heads it has; puffs; radius of a puff in the middle low and at the edge or high
+      },
+      // Beyond their reach a sheet of them out to the horizon (sky/cloudsheet.js): from, to; size of its clouds; how far it takes to come in; far: distance in which the haze takes it; bank: what it is when seen slantwise. slant: (sine of the angle) all
+      // bank, all single clouds; gone: where it ends over the horizon; heads: how many clouds one tells apart in a radian, tall: how much flatter than wide they are; uneven: how much of them shows, soft: how blurred
+      sheet: { from: 34000, reach: 420000, size: 15000, soft: 16000, far: 90000, bank: { slant: [0.3, 0.5], gone: [0.004, 0.05], heads: 8, tall: 2, uneven: 0.8, soft: 0.16 } },
+      // Their puffs (sky/cloudpuffs.js). most: of them; near: nearer than these × its radius one fades; fade: so far from the middle of the field a cloud fades and is gone; far: distance in which the haze takes them; fine: shreds finer than the picture: size, how deep
+      // they eat, up to which distance; sort: units the eye moves until they are put in order again: at least, and as a share of how far off their height is; inside: how fast it gets gray in one; reach: farther than this from their height one is in none; light: low: of the sky at the foot of a cloud; sky, key: of the sky and the sun;
+      // horizon: farther off than `from`, for an eye so far under them, they fade over the horizon within `soft` (sine of the angle);
+      // rim: light through their edges toward the sun, round: how narrow; bake: the pictures: size, depth (pixels), heads of a puff, how far out, how large, how much noise eats, how hard its edge, how dense for light and for the eye
+      puffs: {
+        most: 9000, near: [0.35, 1.5], fade: [40000, 52000], far: 34000, fine: { size: 130, gain: 1.8, from: [2500, 8000] }, sort: [160, 0.08], inside: 1.6, reach: 4500, horizon: { from: [2000, 7000], under: [0, 700], soft: 0.1 },
+        light: { low: 0.75, sky: 1.08, key: 1.35, rim: 0.9, round: 5 },
+        bake: { size: 96, depth: 64, heads: 26, spread: 0.6, radius: [0.24, 0.5], eaten: 1.25, hard: 1.1, dense: 4.5, solid: 5, seed: 41 },
+      },
+      // The haze on the low land, for eyes over it (sky/groundmist.js), the same over the field and all around: distance in which it hides most of the land, how much more in its banks and less between them, their size; pale: how
+      // bright, haze: distance in which it takes the haze's colour; from: heights of the eye at which it comes in
+      mist: { thick: 40000, uneven: 0.7, size: 9000, pale: 0.2, haze: 45000, from: [900, 5000], city: [0.4, 2500] },
+      // shreds of cloud beside the machine: box around the eye [wide, high], none closer than `near`; size [least, most], tall: how much longer than wide; gray: from how
+      // thick a cloud on all of them are there and it begins to get gray all round, and where nothing else is seen
+      wisps: { count: 46, box: [1500, 1300], near: 130, size: [90, 260], tall: 1.9, gain: 0.85, gray: [0.15, 1] },
+    },
+    // share of each thing that full cloud cover takes away; thin: of the high thin clouds that the dome itself draws, so much there are under an open sky
+    overcast: { thin: 0.5, glow: 0.45, scatter: 0.5, moon: 0.55, halo: 0.6, cloudUnder: 0.5, cloudLit: 0.75, aurora: 0.8, fires: 0.3 },
     clouds: { scale: 0.00028, height: 1800, speed: [6, 2.5], cover: 0.48, soft: 0.28, density: 0.85, glowLift: 0.9, lining: [24, 1.6] },
     plumes: { width: 1.3, spread: 5, lean: 0.3, speed: 0.6, top: [0.2, 0.55], opacity: 0.8, glow: 1.1, glowFall: 9 }, // smoke over the horizon fires
     aurora: { color: 0x3b2f52, color2: 0x1d4a56, frost: 0x2aa070, frost2: 0x5a3aa0, speed: 0.012, band: [0.25, 0.7], max: 1.6 },
@@ -336,6 +436,60 @@ export const RENDER = {
       metro: { sectors: 4, arc: 0.9, width: [30, 140], height: [180, 900], density: 0.85, lit: 0.45, color: 0x0b0d14, light: 0xffc27a, light2: 0x9fd8ff },
       industrial: { sectors: 3, arc: 0.6, width: [30, 110], height: [80, 420], density: 0.6, lit: 0.25, color: 0x0e0e10, light: 0xffa040,
         stacks: { chance: 0.35, width: 9, height: [120, 380], flare: 0xff7020 } }, // smokestacks: height above their building,
+    },
+    // the capital (config/capital.js) on the horizon of the story's nights, in its own metres; there the settlements above are left out
+    capital: {
+      // Its plan, its light and its haze are measured in units of so many metres, but for `land`: so tuned, the Lantern of 9,400 of them stands 1,100 m high, the great ones 400 to 800 m
+      unit: 0.115,
+      middle: -29500, spread: [1.75, 1.2], // of the high quarter around the Lantern: how far south of the city's middle, × the places of the great ones
+      flame: 5200, // height of the light in the Lantern (before `tall`)
+      arms: [2300, 3300], // where the windows of its arms thin out and end; above that they are smooth and dark (m)
+      spire: [0.5, 0.66], // the same for every slender tower: shares of its height
+      tall: 1.3, // × the heights below and in render/sky/capital/plan.js
+      // the towers between the great ones: how many, how high and wide, how far they stray from the middle of the high quarter (x, z) or, wide, all over the ground; lit: share of lit windows
+      crowd: [
+        { count: 520, height: [1900, 4500], width: [300, 660], stray: [15000, 6500], lit: [0.2, 0.5] },
+        { count: 1500, height: [800, 2700], width: [260, 640], stray: [19000, 9000], lit: [0.2, 0.55] },
+        { count: 3000, height: [170, 1000], width: [240, 760], wide: true, lit: [0.15, 0.6] },
+      ],
+      plain: 900, // a house lower than this is a mere block
+      // outside the wall: how many houses, how far they reach out from it, how far around it (rad), how high and wide, share of lit windows
+      suburbs: { count: 1500, reach: 4200, turn: 2, height: [55, 260], width: [90, 300], lit: [0.3, 0.8] },
+      behind: { rows: 4, count: 110, height: [1700, 3900], width: [500, 1300], from: -14000, step: 9000, span: 42000 }, // the quarters beyond the middle, only shapes in the haze: how far south the first row stands, to the next
+      great: [1.3, 5000], // of the great ones beside the Lantern: × their sizes, how high at most (before `tall`)
+      lit: { great: 0.4 },
+      wall: { arc: 1.4, step: 1300, height: 700, tower: 950, gate: 1250, lamps: 420, bend: [0.02, 0.3] }, // arc: half of what is seen of it (rad); bend: where it turns away from us it fades (cosines); lamps: from one to the next
+      // warnFrom: towers this high carry a red light; guns, emergency, fires: shares of the wall's towers and of the eastern buildings
+      lights: { warnFrom: 4300, guns: 0.25, emergency: 0.05, fires: 0.0035, lanes: 26, perLane: 10, flyers: 22, beams: 8, beam: { length: 5200, spread: 0.03, gain: 0.1 },
+        // code: how it moves and blinks (render/sky/capital/material.js); size in pixels, gain: brightness; dark: only where the power is out, keeps: goes on without it
+        kinds: {
+          wall: { code: 0, size: 1.5, color: 0xffc684, gain: 0.8 }, warn: { code: 1, size: 1, color: 0xff3a28, gain: 1.1 }, lamp: { code: 6, size: 15, color: 0xffd9a0, gain: 1.9, keeps: true },
+          traffic: { code: 2, size: 1, color: 0xd6e6ff, gain: 0.35 }, flyer: { code: 3, size: 1.1, color: 0xffffff, gain: 1, keeps: true }, gun: { code: 4, size: 9, color: 0xffe2b0, gain: 2.5, keeps: true },
+          emergency: { code: 1, size: 1.4, color: 0xff5a30, gain: 1, dark: true }, fire: { code: 5, size: 5, color: 0xff6a20, gain: 1.4, dark: true },
+        },
+      },
+      // The land around it, drawn for eyes that are high above it (from the ground little more than its edge is seen, between the last of our land and the wall): rings: of its mesh, from the wall outward (m), around: pieces of each; slope: how far out it has come down to the plain (m); from: heights (m) between which the outer part of our own land gives way to it;
+      // dull: how gray the colours of the map's ground are out there, pale: how much darker bright ground is than its colour, light: how well sky and key light it; wood: how dark woods are against it; field: size of a field, crooked: how far apart and how far their rows bend, farms: size of the regions with fields, and from which to which distance beyond the battlefield they begin (m), patch: size of the bare or overgrown spots everywhere, woods: of a wood (m), clear: between which distances beyond the battlefield they begin (m); ranges: mountains that go on beyond a field with mountains around it: how much of them by the style of its relief (all beside a river that runs out of it, none before the capital), size of one (m), how high (what rises, × the noise), `off` the river they begin and stand, between which distances `out` they come down, how level (1: flat) ground is on which the first and all snow or soil holds, and how `dark` the rock is against that; border: how that distance wanders to and fro (size of its bays, how far), over how much of it single trees and rocks thin out, how dark the land is there and over what way it gets lighter; around a mine: from one terrace to the next, and how far they run out (m); layer: height of the mist that lies on it (m), mist: how thick that is (1/m), far: distance in which the air takes all of it (m), least: what the air
+      // near the end of the drawn land leaves of it; lamps: how bright the light of lamps lies on roads (terrain/farroads.js); river: points of its course, and between which distances from the eye it pales (m); farm: from one to the next (m), share with a light, brightness; streets: how far they run out from the wall (m), from one lamp to the next (m), brightness
+      land: { rings: [0, 80, 200, 350, 550, 800, 1200, 2500, 6000, 16000, 60000], around: 64, slope: 800, from: [14, 45], dull: 0.22, pale: 0.12, light: [0.66, 0.8], wood: 0.42, field: [260, 170], crooked: [900, 210], farms: [1700, 90, 420], patch: 34, trees: 8.5, woods: 900, clear: [60, 760], ranges: { of: { peaks: 1, ridge: 0.6 }, size: 560, high: 900, off: [110, 420], out: [900, 6200], rock: [0.62, 0.86], dark: 0.32 }, border: { size: 95, torn: 190, trees: 280, tone: 0.58, over: 190, terrace: 58, runs: 520 }, layer: 45, mist: 0.0004, far: 9000, lamps: 0.22, river: { points: 40, fades: [500, 3200] }, farm: [330, 0.3, 0.7], streets: [420, 46, 1] },
+      // its half without power: the border runs `from` east of the middle, wanders by `wander` in bays so long, and by up to `ragged` from one block to the next; keep: share of the houses there that have light of their own; left: of the light in the windows of the others, uneven: how much one house differs from the next
+      dark: { from: 1300, wander: 1900, bay: 4300, ragged: 2600, block: 1500, keep: 0.05, left: 0.07, uneven: 0.9 },
+      pixel: 1 / 643, // rad: what a light is measured in (a pixel of a 1080 lines high picture)
+      window: { pitch: [1.9, 1.5], gain: 0.9, storey: 260, deck: 0.2 }, // pitch: from one window to the next, across and up (pixels as seen from where we stand); storey: m between the bright decks of the great ones, deck: how bright those are
+      street: { height: 170, gain: 0.55, outside: 0.14 }, // light from between the buildings on their feet, outside: share of it beyond the wall
+      // banks of haze between the rows: [share of the radius south of the middle, height, how thick], the last ones across the lower storeys
+      veils: [[0.7, 3800, 0.5], [0.45, 3400, 0.5], [0.2, 3000, 0.45], [0, 2600, 0.45], [-0.18, 2300, 0.45], [-0.34, 1900, 0.4], [-0.5, 1500, 0.4], [-0.64, 1200, 0.4], [-0.78, 900, 0.45], [-0.93, 700, 0.55]],
+      // low clouds that hang about the tops: [x, height, z (from the high quarter), width, height of the cloud, how thick]
+      clouds: [[-9300, 3900, 2600, 9200, 420, 0.7], [12000, 4300, 1900, 9800, 380, 0.65], [-2300, 5700, 200, 5400, 300, 0.5], [21000, 2700, 2300, 8600, 330, 0.65], [-22000, 3100, 800, 9200, 360, 0.65], [5800, 3300, -3300, 6000, 260, 0.55]],
+      haze: 1.8, // thickness of the haze as far as the city's middle, whatever the night
+      lift: 0.35, // how much better its lights get through it than its walls
+      color: 0x1c2028, keyGain: 0.35, skyGain: 0.4, // its walls, in the light of the key and the sky
+      blackout: 0.7, // how fast the lights go out (1/s)
+      warm: 0xffb469, cool: 0xa9d4ff, neon: 0x58e0d8,
+      // in the 2D backdrop: share of the lesser towers, height of the lowest drawn and of a row of lights (m), how far back the haze has all of it and from where it is seen (m), what the picture is
+      // across (m) and high (× that)
+      flat: { density: 0.6, least: 500, row: 130, deep: 34000, from: 46000, across: 42000, aspect: 0.32, wall: 0x10131b, air: 0x262a35 },
+      glow: { color: 0xd08848, high: 0x5f86c8, gain: 0.26, air: 0.12 }, // under the clouds, warm below and blue above; in the air between the towers
     },
   },
 
@@ -379,6 +533,9 @@ export const RENDER = {
     wearNoise: 0.013, // wear mask frequency (per unit)
     jitter: 0.8, // surface boundary wobble (in surface cells) so edges read organic, not pixelated
     variation: { scale: 0.0042, fine: 0.021, amount: 0.65 }, // a/b mix noise (per unit) and strength
+    // steep ground from high up (render/terrain/faces.js): level: ground (its normal's y) between which it begins; ribs: down the faces [how wide, how long, share], bend: how far they wander, over what size [across, up]; deep: units from a gully to a rib; plain: how much of the layers and of the texture's tiles the bare rock's mean colour covers; shade: light in a gully, on a rib;
+    // snow: where it lies, by how level the ground is, `holds` more in the gullies; dim: snow on slopes is darker, down to dim[2] where the ground is no more level than dim[0]
+    faces: { level: [0.94, 0.8], ribs: [[190, 900, 0.5], [74, 330, 0.32], [30, 120, 0.18]], bend: { size: [520, 760], by: 340 }, deep: 60, plain: 0.85, shade: [0.55, 1.35], snow: [0.7, 0.86], holds: 0.9, dim: [0.5, 1, 0.55] },
     crease: { gain: 0.012, max: 0.32 }, // darken valleys and creases by height curvature
     // burnt patches (biome sets the amount), gone over the slope range
     scorch: { scale: 0.0019, from: 0.6, to: 0.7, color: 0x17130f, rim: 0x5a3a26, rimWidth: 0.06, rimAmount: 0.35, slope: [0.1, 0.3] },
@@ -388,14 +545,54 @@ export const RENDER = {
     snowline: { rise: 180, wobble: 160, slope: [0.35, 0.7] }, // snow above the biome's snowline: fade height, noise, slopes it leaves bare
     snowSlope: [0.15, 0.45], // slope range over which falling snow no longer settles
     snowColor: 0xc4ccd8, snowKeyTint: 0.12, // tint: share of the key light's colour in it
+    // a layer of ash (`settled` of a place): thick: units the relief at its edges makes it out to be; hold: how much of it stays on open ground and, on top of that, in hollows and at the
+    // foot of slopes (from this curvature on); grown: share the swarm has trodden away where its growth is
+    settled: { thick: 9, hold: [0.8, 0.35], hollow: [0.05, 0.6], grown: 0.7 },
     fieldRows: { spacing: 22, depth: 0.55 }, // ploughed rows (units between furrows)
     slabs: { size: 64, joint: 0.035 }, // concrete slab joints (units, joint width as a slab fraction)
     far: { // terrain beyond the height grid out to the horizon
-      reach: 7600, rings: [0, 120, 320, 650, 1100, 1700, 2500, 3500, 4800, 6200, 7600], segments: 220,
+      reach: 7600, rings: [0, 60, 120, 200, 320, 460, 620, 800, 1000, 1250, 1550, 1900, 2300, 2900, 3700, 4800, 6200, 7600], segments: 220,
       scale: 0.00065, peak: 0x8a8d94, snow: 0xc8d0dc, edgeBlend: 900, rise: 0.7, // rise: extra relief toward the outer edge
+      // seen from high up it gives way to the land the sky draws (RENDER.sky.capital.land): all of the low ground from this distance on, what is higher than that only where the far land ends
+      // From still higher (eye: heights between which that comes in) the edge of the map itself does: border: from where to where, units beyond it (less than 0: within), ragged: how far that wanders to and fro
+      aloft: { from: 900, high: [90, 380], end: [3800, 7200], eye: [1000, 2600], border: [-560, 60], ragged: 1100 },
+      /**
+       * The plain around a plateau (map.plateau; render/terrain/plain.js), by the distance d from the field. relief: share of the far relief it has everywhere; rings: of its mesh, instead of those above; begins: so far out it is painted in its own colours; foot: over its lowest ground the
+       * plateau begins between these heights; hills: size of one, height near and far, between which d they grow, shape: of the noise, from no hill to a whole one; woods: size, from: the noise over which there is one, soft: how sharp its edge is, beside: more of them by the field, and as far as
+       * where; trees in a clump so wide, of which `firs` are, tall: least and most, sink: so deep they stand, out: how far there are any, lone: of the squares without a wood, so many have a clump too; fields: size, crooked: how far the lines between them bend, farms: size of the country that is tilled; tones: of a field;
+       * map: texels a side of the picture of the woods; haze: what it leaves of the land's own colour: on hills (over: heights at which that comes in), in gaps of so a size, from so far out, `last` of that at the horizon (far)
+       */
+      plain: {
+        relief: 0.03, rings: [0, 80, 180, 320, 500, 720, 960, 1220, 1500, 1800, 2120, 2460, 2820, 3200, 3620, 4080, 4600, 5180, 5820, 6500, 7000, 7600], begins: 350, foot: [40, 260],
+        hills: { size: 2300, near: 130, far: 420, grow: [500, 6500], shape: [0.4, 0.75] },
+        woods: { size: 1900, from: 0.53, soft: 0.16, beside: [0.09, 900], color: 0x1c2a1a, clump: 230, trees: 13, firs: 0.65, tall: [70, 130], sink: 14, out: 5200, lone: 0.035 },
+        fields: { size: [900, 420], crooked: 700, farms: 2600 }, tones: [0x6d6238, 0x3c4a26, 0x2e261c, 0x56602e, 0x7a6d45], map: 256,
+        haze: { hills: 0.3, over: [30, 260], gaps: 0.38, size: 2600, from: 900, last: 0.6, far: [3500, 7600] },
+      },
+      /**
+       * Roads and railways that go on beyond the field (render/terrain/farroads.js). most: of them on one map; under: units that one begins before its ribbon ends, which fades out over it; toCity: cosine to the capital's gate from which on it leads there; ease: over how far it turns that way; sway: how far it winds [out to the
+       * horizon, to the gate], wave: and how slowly, settle: over what way that comes in; faint: how it pales where it is narrower than a pixel (exponent); tone: how light each kind is, × the colour of its ribbon, water: that of a river; lamps: only on roads to the capital: every so many units, from: where their light comes in, reach: how far it
+       * lies, × half the road's width, pools: how much brighter it is under each, faint: as above
+       */
+      roads: { most: 8, under: 600, toCity: 0.75, ease: 4200, sway: [700, 1600], wave: 6400, settle: 12000, faint: 0.42, tone: { highway: 2.2, street: 2.2, dirt: 1, rail: 0.85, river: 1 }, water: 0x1e2a3a, lamps: { every: 420, from: [0, 9000], reach: 1.25, pools: 0.1, faint: 0.6 } },
       tuck: { in: 40, down: 8 }, // the first ring sits this far inside the grid edge and below it
       snowline: { rise: 200, wobble: 300, amount: 0.85 },
       texture: { scale: 6, amount: 0.75 }, // library textures on the far land: tile size × scale, contrast
+      /**
+       * The land around a valley whose river runs out of the field (map.outflow; render/terrain/downriver.js), by the distance d from the field. rings: of its mesh, instead of those above, every second one where the quality asks for no more than `few`; fall: it sinks by `slope` × d, after `ease`;
+       * blend: so far out the field's border still shows [on the valley's floor, beside it], its heights smoothed over `forget` × d; hills: the mountains go on so high and broad, `base` of it the ground they all stand on, and have come down between out[0] and out[1]; valley: half the width of its floor
+       * and to where its sides have risen, from the river's edge, each [at the field, × d]; roll: the ground's own waves, `beside` the river; stream: its bed, where the banks rise beside it, and to where no snow lies on them; gives: seen from above it gives way to the land
+       * of the sky between these, but nothing that stands higher than `high` [some of it, all of it]; sight: so does what is this far away, as a share of what the camera sees, or it would be cut off in a line; ridges: share `left` of those on the horizon where the river goes, half: how wide that is (rad); paint (snowland.js): snow: its colour, that of the field's own; top: how level (1 - flat ground) a face is that takes its rock from the side, level: ground on which snow holds [none, all of it], ragged: how torn that line is, scale: over how many units;
+       * thin: seen from high up snow holds only on ground that is so much more level than in the field; worn: patches without snow, by the same noise, so `bare`, and ending between fades[0] and fades[1]
+       */
+      downriver: {
+        few: 5, rings: [0, 50, 110, 180, 260, 350, 450, 570, 710, 880, 1080, 1300, 1540, 1800, 2080, 2380, 2700, 3050, 3430, 3850, 4300, 4800, 5400, 6100, 6800, 7600],
+        fall: { slope: 0.055, ease: 300 }, blend: [260, 1000], forget: 1.5,
+        hills: { amp: 2600, scale: 2900, base: 0.22, sharp: 1.1, out: [2600, 7400] }, valley: { half: [520, 0.4], side: [1300, 0.8] },
+        roll: { amp: 34, scale: 1300, beside: [60, 700] }, stream: { deep: 30, bank: [-20, 110], bare: [-10, 70] }, gives: [2500, 7000], high: [80, 420], sight: [0.82, 0.97], ridges: { left: 0.3, half: 0.35 },
+        paint: { snow: 0xb6c0ce, thin: 0.1, top: [0.72, 0.9], level: [0.66, 0.84], ragged: 0.4, scale: 150, worn: [0.58, 0.76], bare: 0.7, fades: [900, 5000] },
+      },
+      highland: { from: [5200, 7000], blend: 700, shore: 220, deep: 120, bed: [-160, 60], climb: [-160, 500], stand: [60, 1500], peaks: 2600, scale: 2100, out: [1900, 6500] }, // around a lake behind a dam (map.reservoir): from where to the south, its shore and peaks over the water, how far below that its bed lies, and how far it goes on; by the distance from its edge: where the bed has come up, the shore climbs and the peaks stand
       valley: { half: 420, side: 1300 }, // every mountain pass (map.passes) goes on as a valley to the horizon: half the width of its floor, and to where its sides have risen
     },
     tracks: { count: 7, width: 9, gap: 26, segment: 40, length: [500, 1400], turn: 0.25, opacity: 0.3, lift: 0.6 }, // tread marks
@@ -448,7 +645,7 @@ export const RENDER = {
     junction: 0.35, // markings stop where another road is within its half width × (1 + this)
     // asphalt wear: repair patches (cell [length along, cells across per half width], chance, darkening), polished wheel paths,
     // paint lost on the aggregate's low spots, texture normal strength
-    wear: { patch: [70, 1.2], patchChance: 0.16, patchDark: 0.22, wheelDark: 0.22, paintFlake: 0.55, normal: 1.1 },
+    wear: { patch: [70, 1.2], patchChance: 0.16, patchDark: 0.22, wheelDark: 0.22, paintFlake: 0.55, normal: 1.1, shards: 7 }, // shards: how large the teeth of an edge where it broke off are
     kinds: {
       highway: { shoulder: 0.22, color: 0x2c2d30, edge: 0xc8c8c0, centre: 0xc89a2a, dash: [36, 44], lanes: 2, wear: 0.6, rough: 0.82 },
       // curb.slope: face run (units)
@@ -467,11 +664,17 @@ export const RENDER = {
     pad: 70, // water mesh reaches this far past the outline under the banks
     deep: 0x0e2230, shallow: 0x22403e, murk: 0x2c3628, // colour by depth (deep, shallow) and silt in shallows
     depthFade: [0, 22], // depth range from clear edge to opaque
-    foam: { color: 0x8c9aa6, width: 4, amount: 0.45, scale: 0.05, speed: 0.6 },
+    foam: { shine: 0.2, color: 0xa9b8c4, width: 4, amount: 0.45, scale: 0.05, speed: 0.6, wild: { scale: [0.055, 0.011], speed: 1.9 }, sluice: [230, 0.8], fall: 34 }, // wild: white water, streaks across and along the flow, how much faster than it
     roughness: 0.07, normalScale: 1.1, tile: 240, // normal map tile in units
     flow: 42, // river surface speed (units/s)
     drift: [5, 2], // lake surface drift (units/s)
     sky: 0.4, // extra fresnel sky sheen on top of the environment reflection
+    cool: [0.55, 0.85, 1.25], // and in which tint
+    sheen: [0.05, 0.09, 0.16], ripple: 0.16, // what of the open sky is always in it; how rough what it mirrors is
+    mirror: 1.1, // share of the haze and the glow on the horizon that stands in it
+    lamps: { most: 10, beside: 420, gain: 0.55, sharp: 130, fall: 4e-7 }, // mirrored: so many at once, those so near to its banks; how narrow their streaks are, how they fade with the distance
+    // the river beyond the field and the lake behind a dam: size of their cells, how far they lie over the land out there, how white; over which way from the field the river comes to that height, and over which it takes on the light of the open land, that whiteness and its depth [at the field, out there]; the arch that a lake begins at (its radius, how far behind its line it stands); from the ground one sees them so far
+    far: { cell: 130, lift: 26, wild: 0.18, ease: [300, 2600], open: [1600, 4400], deep: [20, 40], R: 2900, arch: -90, low: [5200, 7600] },
     // twinkling moon glints: density per 100 units of river length (lake: share of that per 100 × 100 units), size range, twinkle
     // sharpness and speed, lift off the water, share lost under full cloud cover
     glints: { density: 2, lake: 0.4, color: 0xb8cdf0, size: [5, 13], sharp: 6, speed: 2.4, lift: 0.6, overcast: 0.8 },

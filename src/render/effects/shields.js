@@ -1,4 +1,4 @@
-// The energy shields over the swarm's large bases (sim/shields.js): a dome of hexagonal cells in the colour of embers. Hits run over it in
+// The energy shields over the swarm's large bases and the mother of its nests (sim/shields.js; those over its gates: gatedomes.js): a dome of hexagonal cells in the colour of embers. Hits run over it in
 // rings; the weaker it gets, the more of its cells go out while the seams between them burn, and in the end it bursts into its triangles.
 import * as THREE from 'three';
 import { FX } from '../../config/index.js';
@@ -156,6 +156,16 @@ export function* buildShieldEffects(fx) {
     if (!dome || dome.broken >= 0 || (amount < S.force.at && !room(fx.now))) return;
     dome.ring(ev, force);
     sparks(dome, ev, force);
+    if (amount >= S.blow.from * (dome.base.shield?.maxHp ?? Infinity)) blow(ev, dome.base.shield);
+  }
+
+  /** A large share of it goes at once: a flash where that was met, and a wave over all of it. */
+  function blow({ x, y, z }, { x: x0, y: y0, r, ground: foot }) {
+    const K = S.blow;
+    flash(x, z, y, K.flash, hot, 1.3, 0.35);
+    sparkBurst(x, z, y, count(K.sparks * em, 16), K.speed, hot, 1.8, 2.2, 300, 0.05, foot);
+    transient('shockDome', x0, y0, foot, r * K.wave, 0.6, ember);
+    lights.pulse(x, z, y, S.color, K.light, r * 2, 0.6);
   }
 
   /** Its strength is gone: a flash over all of it, a wave along the ground, sparks and embers from everywhere on it. */
@@ -177,10 +187,10 @@ export function* buildShieldEffects(fx) {
     handlers: {
       shieldWear: (ev) => met(ev, ev.amount),
       shieldTouch: (ev) => met(ev, S.force.at),
-      shieldDown: burst,
+      shieldDown: (ev) => { if (domeOf(ev.id)) burst(ev); },
     },
     draw(w, dt) {
-      for (const base of w.bases ?? []) if (base.shield && !domeOf(base.id)) domes.find((d) => !d.base)?.take(base);
+      for (const base of w.shielded ?? []) if (base.shield && !base.hostile && !domeOf(base.id)) domes.find((d) => !d.base)?.take(base);
       for (const dome of domes) {
         const { mesh, own, base } = dome, shield = base?.shield;
         if (!shield && base && dome.broken < S.shard.last) dome.broken = Math.max(0, dome.broken) + dt;

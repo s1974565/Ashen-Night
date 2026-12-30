@@ -1,23 +1,32 @@
 // The ground material: library textures per surface on the baked splat, with wetness, puddles and snow.
+import { SRGBColorSpace } from 'three';
 import { RENDER, SURFACE, SURFACE_ID } from '../../config/index.js';
 import { GROUND_COMMON, armLayers } from '../groundglsl.js';
+import { channels } from '../look.js';
+import { f4 } from '../sky/haze.js';
+import { GIVES_WAY, givingWay } from './aloft.js';
+import { facesGLSL } from './faces.js';
 
 const T = RENDER.terrain;
 const NSURF = SURFACE.length;
 
-/** The ground material (made once per renderer), pointed at one map's splat and the texture library. */
-export function armGround(ctx, set, splat, pal, env) {
+/** The ground material (made once per renderer), pointed at one map's splat and the texture library. faces: whether steep ground shows its ribs, and the snow between them, to eyes high above it. growth: the looks of the swarm's growth on it, where there is any; ragged: whether its border gives way to the land of the sky from high up (the land around a river that runs out of the field meets it by itself: downriver.js). */
+export function armGround(ctx, set, splat, pal, env, growth, ragged, faces) {
   const mat = ctx.materials.keep('ground', () => groundMaterial(ctx.THREE, env));
   const u = mat.userData.uniforms;
   u.gSplatA.value = splat.tA;
   u.gSplatB.value = splat.tB;
   u.gSplatI.value = splat.tI;
   u.gXf.value.set(...splat.xf);
+  u.gRagged.value = ragged ? 1 : 0;
+  u.gFaces.value = faces ? 1 : 0;
+  u.gCrag.value.setRGB(...pal[SURFACE_ID.rock].A.map((a, i) => (a + pal[SURFACE_ID.rock].B[i]) / 510), SRGBColorSpace);
   u.gTexel.value.set(...splat.texel);
   u.gPorous.value = pal.map((p) => p.porous);
   u.gDetail.value = pal.map((p) => p.detail);
   armLayers(set, pal.map((p) => T.texture.layer[p.name]), 3, { map: u.gTexA, detail: u.gTexD, layer: u.gLayer, scale: u.gTScale, mean: u.gTMean });
-  mat.defines = { STANDARD: '', G_SCALES: ctx.quality.groundTex || 1, ...(set ? {} : { G_NOTEX: '' }) };
+  mat.defines = { STANDARD: '', G_SCALES: ctx.quality.groundTex || 1, ...(set ? {} : { G_NOTEX: '' }), ...(growth && { G_GROWN: '' }) };
+  if (growth) u.gGrown.value.set(...channels(growth.glow).map((c) => (c / 255) ** 2.2 * growth.gain));
   mat.needsUpdate = true;
   return mat;
 }
@@ -28,13 +37,13 @@ export function armGround(ctx, set, splat, pal, env) {
  * that fill the texture's hollows first with rain rings and sky reflection, snow that settles into crevices, sky sheen.
  */
 function groundMaterial(THREE, env) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, ...givingWay(THREE) });
   const FR = T.fieldRows, SL = T.slabs, GT = T.texture;
   const uniforms = (mat.userData.uniforms = {
     gSplatA: { value: null }, gSplatB: { value: null }, gSplatI: { value: null }, gXf: { value: new THREE.Vector4() }, gTexel: { value: new THREE.Vector2() },
     gFade: { value: new THREE.Vector2(...T.detailFade) }, gTexA: { value: null }, gTexD: { value: null },
     gPorous: { value: [] }, gDetail: { value: [] }, gLayer: { value: new Array(NSURF).fill(0) }, gTScale: { value: new Array(NSURF).fill(0) },
-    gTMean: { value: new Float32Array(NSURF * 3).fill(1) },
+    gTMean: { value: new Float32Array(NSURF * 3).fill(1) }, gGrown: { value: new THREE.Vector3() }, gRagged: { value: 1 }, gFaces: { value: 0 }, gCrag: { value: new THREE.Color() },
   });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, env);
@@ -50,10 +59,16 @@ function groundMaterial(THREE, env) {
         uniform highp sampler2DArray gTexA, gTexD;
         uniform vec4 gXf;
         uniform vec2 gTexel, gFade;
+        uniform float gRagged; // whether its border gives way to the land of the sky from high up (0, 1)
+        uniform vec3 gCrag; // the bare rock's mean
+        uniform float gFaces; // does steep ground show its ribs from high up (faces.js; 0, 1)
         ${GROUND_COMMON}
+        ${facesGLSL('gHash')}
+        vec4 gRelief = vec4(0.0);
+        float gFace = 0.0;
         // per surface: how much rain it holds, strength of the texture's normals, texture layer, tiles per unit, mean albedo
         uniform float gPorous[${NSURF}], gDetail[${NSURF}], gLayer[${NSURF}], gTScale[${NSURF}];
-        uniform vec3 gTMean[${NSURF}];
+        uniform vec3 gTMean[${NSURF}], gGrown;
         // one surface's library texture at world xz: albedo / mean (a = height) and packed detail (normal xy, rough, ao),
         // blended across two scales by a slow noise so the tile never repeats visibly
         void gTex(int id, vec2 p, out vec4 alb, out vec4 det) {
@@ -89,7 +104,7 @@ function groundMaterial(THREE, env) {
             float joint = smoothstep(0.5 - ${SL.joint.toFixed(3)}, 0.5, max(f.x, f.y));
             m = vec3(0.92 + 0.14 * gHash(floor(g))) * (1.0 - joint * 0.4 * near);
           } else if (id == ${SURFACE_ID.rock}) {
-            m = vec3(0.86 + 0.24 * (sin(z * 0.09 + gNoise(p * 0.11) * 3.0) * 0.5 + 0.5));
+            m = vec3(mix(0.86 + 0.24 * (sin(z * 0.09 + gNoise(p * 0.11) * 3.0) * 0.5 + 0.5), 1.0, gFace));
           }
           return m;
         }`)
@@ -122,6 +137,11 @@ function groundMaterial(THREE, env) {
         vec2 gTilt = (gTd.rg * 2.0 - 1.0) * ${GT.normal.toFixed(2)} * gDetail[gId] * gNear;
         float gHgt = gTa.a;
         vec3 gCol = gA.rgb * mix(vec3(1.0), gTa.rgb, (gNear * 0.6 + 0.4) * ${GT.albedo.toFixed(2)}) * mix(1.0, gTd.a, ${GT.ao.toFixed(2)});
+        gFace = gFaces * hzH.w * (1.0 - smoothstep(${f4(T.faces.level[1])}, ${f4(T.faces.level[0])}, gN.y));
+        if (gFace > 0.0) {
+          gRelief = faceRelief(vGPos, gN, length(vViewPosition) * ${f4(RENDER.sky.capital.pixel)});
+          gCol = mix(gCol, mix(mix(gCol, gCrag, ${f4(T.faces.plain)}) * faceShade(gRelief.w), vec3(${new THREE.Color(T.far.downriver.paint.snow).toArray().map(f4).join(', ')}) * faceDim(gN.y), faceSnow(gRelief.w, gN.y)), gFace);
+        }
         gCol *= gPattern(gId, vGPos.xz, gB, gNear, gTilt, vGPos.y);
         gCol *= mix(${(1 - GT.macro).toFixed(3)}, ${(1 + GT.macro).toFixed(3)}, gNoise(vGPos.xz * ${GT.macroScale.toFixed(4)}) * 0.6 + gNoise(vGPos.xz * ${(GT.macroScale * 3.1).toFixed(4)}) * 0.4);
         // rain: porous ground darkens and turns glossy (hollows first); puddles fill the texture's low spots first
@@ -138,26 +158,42 @@ function groundMaterial(THREE, env) {
         // snow settles on flat ground with capacity, into the crevices first
         float gSnow = 0.0;
         if (gEnv.y > 0.01) {
-          gSnow = smoothstep(0.32, 0.6, gEnv.y * gB.g + (gNoise(vGPos.xz * 0.018) - 0.5) * 0.45 + (gN.y - 0.92) * 3.0 + (0.5 - gHgt) * 0.25);
+          float gLie = gEnv.y * gB.g + (gNoise(vGPos.xz * 0.018) - 0.5) * 0.45 + (gN.y - 0.92) * 3.0;
+          if (gAsh > 0.0) gLie += (gNoise(vGPos.xz * 0.085) - 0.5) * 0.16 + (gNoise(vGPos.xz * 0.31) - 0.5) * 0.05;
+          gSnow = smoothstep(0.32, 0.6, gLie + (0.5 - gHgt) * (gAsh > 0.0 ? 0.07 : 0.25));
           gCol = mix(gCol, gSnowCol * (0.9 + 0.1 * gNoise(vGPos.xz * 0.2)), gSnow);
-          gRough = mix(gRough, 0.7, gSnow);
+          gRough = mix(gRough, gAsh > 0.0 ? 0.96 : 0.7, gSnow);
           gPud *= 1.0 - gSnow;
           gTilt *= 1.0 - gSnow * 0.75;
+          if (gAsh > 0.0) { // it lies thick: its edges and hollows stand out from the ground
+            vec2 ex = dFdx(vGPos.xz), ey = dFdy(vGPos.xz);
+            float deep = smoothstep(0.32, 0.66, gLie), hx = dFdx(deep), hy = dFdy(deep), dt = ex.x * ey.y - ex.y * ey.x;
+            vec2 rise = abs(dt) > 1e-6 ? vec2(hx * ey.y - hy * ex.y, hy * ex.x - hx * ey.x) / dt : vec2(0.0);
+            gTilt -= clamp(rise * gAsh, -0.8, 0.8) * gNear;
+          }
         }
         diffuseColor.rgb *= gCol;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gRough, 0.03, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         // a water film smooths the grit: wet ground keeps less of the detail tilt; puddles go flat with rain rings
-        normal = gApplyNormal(normal, gTilt * (1.0 - gWet * 0.6), gPud, vGPos, gNear);`)
+        normal = gApplyNormal(normal, gTilt * (1.0 - gWet * 0.6), gPud, vGPos, gNear);
+        if (gFace > 0.0) normal = normalize(normal + (viewMatrix * vec4(gRelief.xyz * gFace, 0.0)).xyz);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += gSheen(normal, vViewPosition, gPud, gWet);
+        #ifdef G_GROWN
+          totalEmissiveRadiance += gGrown * gB.b * gB.b * (0.7 + 0.3 * sin(gEnv.w * 0.8 + gNoise(vGPos.xz * 0.004) * 12.0));
+        #endif
         {
           vec3 gV = vViewPosition * inversesqrt(max(dot(vViewPosition, vViewPosition), 1e-6));
           // glitter on fresh snow: sparse view-dependent glints, close by only (far away they would just be noise)
-          float gSpark = step(0.994, gHash(floor(vGPos.xz * 1.7) + floor(gV.xz * 6.0))) * max(gSnow, float(gId == ${SURFACE_ID.snow}));
+          float gSpark = step(0.994, gHash(floor(vGPos.xz * 1.7) + floor(gV.xz * 6.0))) * max(gAsh > 0.0 ? 0.0 : gSnow, float(gId == ${SURFACE_ID.snow}));
           totalEmissiveRadiance += gSnowCol * gSpark * 0.25 * (1.0 - smoothstep(60.0, 260.0, length(vViewPosition)));
-        }`);
+        }`)
+      .replace('void main() {', `${GIVES_WAY}\nvoid main() {`)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        vec2 gRim = min(vGPos.xz - gXf.xy, gXf.xy + 1.0 / gXf.zw - vGPos.xz);
+        gl_FragColor = vec4(gl_FragColor.rgb, 1.0) * (1.0 - gRagged * givesWay(vGPos.xz, -min(gRim.x, gRim.y)));`);
   };
-  mat.customProgramCacheKey = () => 'ash-ground-v6';
+  mat.customProgramCacheKey = () => 'ash-ground-v8';
   return mat;
 }

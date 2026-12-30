@@ -4,8 +4,9 @@
 import { ALLY_AI } from '../../config/index.js';
 import { angleDiff, clamp } from '../../core/math.js';
 import { heldAtShield } from '../shields.js';
-import { heldAtFrontier } from '../sites.js';
+import { heldAtDoor, heldAtFrontier } from '../sites.js';
 import { overlapsObstacle, resolveObstacles } from '../terrain.js';
+import { clearOfVehicles, vehiclesOf } from '../vehicles.js';
 import { giantPush } from './giants.js';
 import { wayThrough } from './push.js';
 
@@ -82,7 +83,7 @@ function avoidance(world, a, speed, out) {
  * avoidance, a walker's slow hull, bounded acceleration. Updates position, velocity and stuck tracking.
  */
 export function steer(world, a, def, gx, gy, maxSpeed, dt) {
-  const ai = a.ai;
+  const ai = a.ai, flees = a.state === 'flee'; // straight out: it goes by no other way
   const dx = gx - a.x, dy = gy - a.y, d = Math.hypot(dx, dy);
   let wx = 0, wy = 0;
   if (d > T.arrive) {
@@ -90,7 +91,7 @@ export function steer(world, a, def, gx, gy, maxSpeed, dt) {
     // a defender on a long way that is stuck for the second time lets the flow field lead it out of the corner
     const lost = a.mode !== 'follow' && ai.detourT > 0 && ai.stuckN > 1 && d > ALLY_AI.leash;
     const through = wayThrough(world, a, gy);
-    if (!ai.round && (through || ai.useNav || lost)) {
+    if (!flees && !ai.round && (through || ai.useNav || lost)) {
       const n = (through ?? ai.way ?? world.nav).dir(a.x, a.y); // a company's own way, or the one to the player
       if (n[0] || n[1]) { ux = n[0]; uy = n[1]; }
     }
@@ -109,11 +110,12 @@ export function steer(world, a, def, gx, gy, maxSpeed, dt) {
   wy += PUSH[1];
   const wl = Math.hypot(wx, wy), cap = maxSpeed * T.overdrive + def.speed * T.dodge;
   if (wl > cap) { wx *= cap / wl; wy *= cap / wl; }
-  if (def.strafe && wl > 1) { // a walker's legs carry it along its hull; sideways it shuffles
-    const k = Math.max(def.strafe, Math.cos(angleDiff(a.facing, Math.atan2(wy, wx))));
+  if (def.strafe && wl > 1) { // a walker's legs carry it along its hull, also backward; sideways it shuffles
+    const along = Math.cos(angleDiff(a.facing, Math.atan2(wy, wx))), k = Math.max(def.strafe, along, -along * def.reverse);
     wx *= k;
     wy *= k;
   }
+  const turns = def.strafe && wl > 1 && Math.abs(Math.cos(angleDiff(a.facing, Math.atan2(wy, wx)))) < T.squared; // it is slow because it turns, not because it is held up
   let ax = wx - a.vx, ay = wy - a.vy;
   const al = Math.hypot(ax, ay), lim = def.accel * dt;
   if (al > lim) { ax *= lim / al; ay *= lim / al; }
@@ -121,7 +123,7 @@ export function steer(world, a, def, gx, gy, maxSpeed, dt) {
   a.vy += ay;
   a.x += a.vx * dt;
   a.y += a.vy * dt;
-  trackStuck(ai, a.speed, d, dt);
+  if (!(flees && turns)) trackStuck(ai, a.speed, d, dt);
 }
 
 function trackStuck(ai, speed, d, dt) {
@@ -170,16 +172,18 @@ export function settle(world, a) {
   clearOfPlayer(world, a);
 }
 
-/** Hard constraints after everyone moved: no overlaps between allies, with obstacles or the mech; inside the arena. */
+/** Hard constraints after everyone moved: no overlaps between allies, with obstacles, vehicles or the mech; inside the arena. */
 export function resolveContacts(world, list, dt) {
-  const { w, h } = world.arena;
+  const { w, h } = world.arena, vehicles = vehiclesOf(world);
   for (let i = 0; i < list.length; i++) {
     const a = list[i];
     for (let j = i + 1; j < list.length; j++) pushApart(a, list[j]);
     resolveObstacles(world.map, a, a.radius);
+    clearOfVehicles(vehicles, a, a.radius, dt);
     a.x = clamp(a.x, T.edge, w - T.edge);
     a.y = clamp(a.y, T.edge, h - T.edge);
     heldAtFrontier(world, a, a.radius);
+    heldAtDoor(world, a, a.radius);
     heldAtShield(world, a, a.radius);
     clearOfPlayer(world, a);
   }

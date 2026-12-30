@@ -1,7 +1,7 @@
-// What drops from orbit or stands on its own: turrets, drop pods, the supply station and the strike planes. Metres, +X forward,
-// ground at y = 0; the planes in sim units.
-import { FX, STRIKES, VISUALS } from '../../config/index.js';
-import { around, ball, box, collect, cone, cyl, dome, ring } from './kit.js';
+// What drops from orbit or stands on its own: turrets, drop pods and the supply station. Metres, +X forward,
+// ground at y = 0.
+import { VISUALS } from '../../config/index.js';
+import { around, ball, box, collect, cone, cyl, dome, ring } from '../../models/kit.js';
 import { TOWN, friendly, hazardStripe } from './paint.js';
 import { rocketBox } from './robots.js';
 
@@ -128,6 +128,66 @@ export function* buildTownGunHead() {
   }).build();
 }
 
+const BORE = '#050607'; // as dark as the inside of a barrel
+const { axis: CANNON_AXIS, tip: CANNON_TIP } = VISUALS.sentries.siege;
+
+/** The bed of a large gun of the fortress: a plinth of concrete, the slewing ring, ammunition hoists. */
+export function* buildCannonBase() {
+  return yield* collect(friendly(TOWN), 1, (k) => {
+    k.body(cyl(2.7, 2.95, 0.55, 12), { at: [0, 0.1, 0], m: 'plate' });
+    k.body(cyl(2.1, 2.3, 0.9, 16), { at: [0, 0.8, 0], m: 'steel' });
+    k.glow(ring(2.12, 0.06, 24), { at: [0, 1.28, 0], rot: ACROSS });
+    around(6, (a) => {
+      const c = Math.cos(a), s = Math.sin(a);
+      k.body(box(0.7, 0.62, 0.8), { at: [c * 2.35, 0.48, s * 2.35], rot: [0, -a, 0.18], m: 'armor' }); // low enough for the barrels to pass over
+      k.body(box(0.12, 0.26, 0.84), { at: [c * 2.76, 0.5, s * 2.76], rot: [0, -a, 0.18], m: 'accent' });
+    });
+  }).build();
+}
+
+/** Its turret, about the pivot of the guns (y = 0): a wedge of armour, the mantlet, a rangefinder across the roof. */
+export function* buildCannonTurret() {
+  return yield* collect(friendly(TOWN), 1, (k) => {
+    k.body(box(3.6, 1.7, 2.9), { at: [-0.5, -0.45, 0], m: 'hull' });
+    k.body(box(1.5, 1.25, 2.5), { at: [1.35, -0.5, 0], rot: [0, 0, -0.32], m: 'armor' });
+    k.body(box(1.7, 0.6, 2.4), { at: [-1.9, 0.35, 0], m: 'plate' });
+    k.body(cyl(0.62, 0.62, 2.1, 14), { at: [1.35, 0, 0], rot: ACROSS, m: 'joint' });
+    k.mirror((s) => {
+      k.body(box(3.2, 1.5, 0.22), { at: [-0.35, -0.4, 1.58 * s], rot: [0.12 * s, 0, 0], m: 'armor' });
+      k.body(box(2.4, 0.2, 0.26), { at: [-0.4, 0.12, 1.66 * s], m: 'accent' });
+      k.glow(box(0.9, 0.07, 0.05), { at: [-1.2, -0.5, 1.75 * s] });
+      k.body(cyl(0.2, 0.2, 0.5, 9), { at: [0.2, 0.72, 1.5 * s], rot: ACROSS, m: 'steel' });
+      k.glow(ball(0.15, 1), { at: [0.36, 0.72, 1.74 * s], c: 'eye' });
+    });
+    k.body(cyl(0.16, 0.16, 3.2, 8), { at: [0.2, 0.72, 0], rot: ACROSS, m: 'steel' });
+    k.body(box(1.0, 0.36, 0.9), { at: [-0.8, 0.6, 0.5], m: 'paint' });
+    k.body(box(0.06, 0.92, 1.96), { at: [-2.74, 0.14, 0], m: 'joint' }); // the open breeches, and the rails that shells come up on
+    k.body(box(0.12, 3.1, 0.1), { at: [-3.02, -0.75, 0], m: 'steel' });
+    k.mirror((s) => {
+      k.body(cyl(0.36, 0.36, 0.1, 12), { at: [-2.76, 0.14, 0.52 * s], rot: ALONG, m: 'rubber' });
+      k.body(box(0.12, 3.1, 0.14), { at: [-3.02, -0.75, 1.06 * s], m: 'steel' });
+      for (const y of [-0.55, 0.45]) k.body(box(0.6, 0.12, 0.12), { at: [-2.74, y, 1.06 * s], m: 'joint' });
+    });
+    k.strut('body', [-1.6, 0.6, -0.8], [-1.6, 2.1, -0.8], 0.05, { taper: 0.6, seg: 5, m: 'steel' });
+    k.glow(ball(0.12, 0), { at: [-1.6, 2.15, -0.8] });
+  }).build();
+}
+
+/** One of its two barrels, about the same pivot (VISUALS.sentries.apart to either side of it): it runs back when it fires. */
+export function* buildCannonBarrel() {
+  return yield* collect(friendly(TOWN), 1, (k) => {
+    const z = 0, long = CANNON_TIP - 1.2;
+    k.body(cyl(0.2, 0.27, long, 12), { at: [1.2 + long / 2, 0, z], rot: ALONG, m: 'gun' });
+    k.body(cyl(0.36, 0.36, 1.3, 12), { at: [2.2, 0, z], rot: ALONG, m: 'steel' });
+    k.body(cyl(0.3, 0.24, 0.16, 12), { at: [CANNON_TIP - 0.92, 0, z], rot: ALONG, m: 'steel' });
+    k.body(cyl(0.36, 0.36, 0.84, 14), { at: [CANNON_TIP - 0.44, 0, z], rot: ALONG, m: 'joint' }); // the muzzle brake, with slots to the sides
+    for (const s of [-1, 1]) for (const x of [0.36, 0.64]) k.body(box(0.15, 0.34, 0.06), { at: [CANNON_TIP - x, 0, z + 0.35 * s], m: 'rubber', color: BORE });
+    k.body(ring(0.3, 0.075, 16), { at: [CANNON_TIP, 0, z], rot: [0, PI / 2, 0], m: 'steel' });
+    k.body(cyl(0.25, 0.25, 0.03, 16), { at: [CANNON_TIP - 0.005, 0, z], rot: ALONG, m: 'rubber', color: BORE }); // the bore
+    k.body(box(0.9, 0.12, 0.16), { at: [2.2, 0.38, z], m: 'accent' });
+  }).build();
+}
+
 const POD = { sides: 6, r: 0.62, foot: 0.78, floor: 0.4, wall: 1.9 }; // metres
 
 /** Drop pod: a heat shield, a core with lamps, and six petals that fold down when it opens. Its lamps take the instance's tint. */
@@ -178,39 +238,5 @@ export function* buildStationModel() {
       k.glow(ball(0.07, 0), { at: [0.2, 2.14, 1.62 * s] });
     });
     hazardStripe(k, [0, 0.52, 0], 1.0, 0.05, 1.0, 6);
-  }).build();
-}
-
-/** Strike jet (delta wing, +X forward, ≈ 60 sim units long at scale 1). */
-export function* buildJetModel() {
-  return yield* collect({ hull: '#3a4250', plate: '#525d6e', glow: FX.strike.jet.color }, 0, (k) => {
-    k.body(cyl(1.2, 2.6, 30, 6), { rot: [0, 0, -PI / 2] });
-    k.body(cone(1.2, 10, 6), { at: [20, 0, 0], rot: [0, 0, -PI / 2] });
-    k.body(box(22, 0.8, 40), { at: [-6, 0, 0], m: 'plate' });
-    k.mirror((s) => k.body(box(6, 7, 0.6), { at: [-12, 3.5, 3 * s], rot: [0.2 * s, 0, 0.5] }));
-    k.glow(cyl(1.6, 2.2, 1.5, 8), { at: [-15.5, 0, 0], rot: [0, 0, -PI / 2], color: '#ffd090' });
-    k.mirror((s) => k.glow(box(1, 0.5, 0.5), { at: [-6, 0.5, 19.5 * s], color: s > 0 ? '#5fff8a' : '#ff5050' }));
-  }).build();
-}
-
-/**
- * Heavy bomber (+X forward, ≈ 60 sim units long and wide at scale 1): a broad hull with an open, glowing bay, thick straight wings, two
- * engines and twin fins.
- */
-export function* buildBomberModel() {
-  return yield* collect({ hull: '#2f3440', plate: '#454d5c', glow: FX.strike.jet.color }, 0, (k) => {
-    k.body(box(40, 7, 11), { at: [-2, 0, 0] });
-    k.body(cyl(3, 6.4, 13, 4), { at: [24, 0, 0], rot: [PI / 4, 0, -PI / 2], scale: [1, 1, 0.8] }); // nose
-    k.body(box(9, 2.4, 6), { at: [16, 4, 0], m: 'plate' }); // canopy
-    k.mirror((s) => {
-      k.body(box(15, 2.2, 24), { at: [-3, 1.2, 17 * s], rot: [0, 0.16 * s, 0], m: 'plate' });
-      k.body(cyl(3.2, 3.6, 22, 8), { at: [-9, -1.4, 13 * s], rot: [0, 0, -PI / 2] }); // engine
-      k.glow(cyl(2.4, 2.8, 1.5, 8), { at: [-21, -1.4, 13 * s], rot: [0, 0, -PI / 2], color: '#ffd090' });
-      k.body(box(9, 11, 1), { at: [-20, 7, 5 * s], rot: [0.25 * s, 0, 0.3], m: 'plate' });
-      k.body(box(22, 2.4, 0.8), { at: [-1, -4.4, 4 * s], rot: [-0.5 * s, 0, 0], m: 'plate' }); // bay doors
-      k.glow(box(1.4, 0.8, 0.8), { at: [-10, 1.4, 29 * s], color: s > 0 ? '#5fff8a' : '#ff5050' });
-    });
-    k.body(box(9, 1.2, 18), { at: [-22, 3, 0], m: 'plate' }); // tailplane
-    k.glow(box(20, 0.6, 5), { at: [-1, -3.6, 0], color: STRIKES.airstrike.color }); // the open bay
   }).build();
 }

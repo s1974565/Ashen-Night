@@ -1,5 +1,5 @@
 // Gunfire measured: every gun alone near and far, held triggers, and the crowded fights of a night.
-import { ALLIES, PLAYER, SOUND, STRIKES, WEAPONS } from '../../../src/config/index.js';
+import { ALLIES, PLAYER, SOUND, STRIKES, WEAPONS, TURRETS } from '../../../src/config/index.js';
 import { noiseGen } from '../../../src/audio/dsp.js';
 import { makeSampleMap } from '../../fixtures/sample-map.js';
 import { finalizeMap } from '../../../src/sim/terrain.js';
@@ -52,8 +52,8 @@ const magazine = ({ id, mag, rate, reload }) => (from, to) => {
 };
 
 /** A gatling turret at (x, y): spins up, fires, spins down. */
-const turret = (id, x, y, rate = STRIKES.sentry.rate) => (from, to) => {
-  const held = trigger(rate), s = { id, kind: 'gun', def: STRIKES.sentry, aim: 0, life: 40, maxLife: 45, spin: 0, firing: false };
+const turret = (id, x, y, rate = TURRETS.gun.rate) => (from, to) => {
+  const held = trigger(rate), s = { id, kind: 'gun', def: TURRETS.gun, aim: 0, life: 40, maxLife: 45, spin: 0, firing: false };
   return (t, w, play, dt) => {
     if (!w.sentries.includes(s)) { s.x = w.player.x + x; s.y = w.player.y + y; w.sentries.push(s); }
     const on = t > from && t < to;
@@ -108,13 +108,13 @@ function cued(cues) {
   return (t, w, play) => { for (; next < cues.length && cues[next][0] <= t; next++) play(cues[next][1]); };
 }
 
-const ARMY = [squad('trooper', 26, 70, 14, 1), squad('launcher', 6, 160, 30, 2), squad('walker', 2, 140, 60, 3), squad('proxy', 1, 100, 0, 4)];
+const ARMY = [squad('trooper', 26, 70, 14, 1), squad('launcher', 6, 160, 30, 2), squad('walker', 2, 140, 60, 3)];
 const shells = STRIKES.barrage.delay + STRIKES.barrage.count * STRIKES.barrage.interval;
 
 /** name: [seconds, from, to (of the held triggers), parts] */
 const FIGHTS = {
   'cannon 5 s': [7, 0.5, 5.5, [cannon()]],
-  ...Object.fromEntries(Object.values(WEAPONS).filter((gun) => gun.mag).map((gun) => [`magazine ${gun.id}`, [7, 0.5, 5.5, [magazine(gun)]]])),
+  ...Object.fromEntries(Object.values(WEAPONS).filter((gun) => gun.id !== 'gatling').map((gun) => [`main gun ${gun.id}`, [7, 0.5, 5.5, [magazine(gun)]]])),
   'cannon 42 per s': [5, 0.5, 4, [cannon(42)]],
   'cannon overcharged': [5, 0.5, 4, [cannon(undefined, 5)]],
   'turret @150': [6, 0.5, 4, [turret(1, 150, 0)]],

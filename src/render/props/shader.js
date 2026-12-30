@@ -19,6 +19,7 @@ function patch(THREE, mat, uniforms, opts) {
   if (opts.tex) defines.P_TEX = '';
   if (opts.cutout) defines.P_CUTOUT = '';
   if (opts.depth) defines.P_DEPTH = '';
+  if (opts.grown) defines.P_GROWN = '';
   mat.defines = defines;
   const { color, intensity, fade } = PROPS.flash;
   const flash = `${f(intensity * 0.35)} * ${v3(THREE, color)} * exp(-since * ${f(fade)})`;
@@ -44,24 +45,33 @@ function patch(THREE, mat, uniforms, opts) {
         diffuseColor.a = 1.0;
         vec3 pEmit = vec3(0.0); float pRough = vPRM.x, pMetal = vPRM.y;
         float pHgt = pShade(diffuseColor.rgb, pRough, pMetal, pEmit, vPN * inversesqrt(max(dot(vPN, vPN), 1e-8)));
-        ${finish(flash)}`)
+        ${finish(flash, opts.grown)}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(pRough, 0.04, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = clamp(pMetal, 0.0, 1.0);')
       .replace('#include <normal_fragment_maps>', NORMALS)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += pEmit;');
   };
   const key = ['ashen-props', opts.depth ? 'depth' : 'lit', opts.cutout ? 'cut' : '', opts.low ? 'low' : '', opts.interior ? 'int' : '',
-    opts.tex ? `tex${opts.tex.scale.map((s) => s.toFixed(5)).join('_')}` : ''].join('-');
+    opts.grown ? 'grown' : '', opts.tex ? `tex${opts.tex.scale.map((s) => s.toFixed(5)).join('_')}` : ''].join('-');
   mat.customProgramCacheKey = () => key;
   mat.userData.shared = true;
   return mat;
+}
+
+/** map.growth as a texture over the ground. */
+function growthUniforms(THREE, { x0, y0, cell, cols, rows, data }) {
+  const t = new THREE.DataTexture(Uint8Array.from(data, (g) => g * 255), cols, rows, THREE.RedFormat);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
+  return { uPGrowth: { value: t }, uPGrowAt: { value: new THREE.Vector4(x0 - cell / 2, y0 - cell / 2, 1 / (cols * cell), 1 / (rows * cell)) } };
 }
 
 /**
  * Shared prop shading for one mission: state texture + uniforms + lit / cutout / depth / cutout-depth materials;
  * the `instanced` set is for instanced meshes.
  * `capacity` object slots; opts {low (no bump, one noise octave), interior (window interiors and recesses),
- * tex (texarray.js arrays, owned by the texture library, or null)}. destruction.js updates the state texture.
+ * tex (texarray.js arrays, owned by the texture library, or null), grown (the look of the swarm's growth over them, fragmentglsl.js) with growth (map.growth)}. destruction.js updates the state texture.
  */
 export function createPropShading(THREE, capacity, opts = {}) {
   const rows = Math.max(1, Math.ceil((capacity * TEXELS) / STATE_W));
@@ -73,11 +83,12 @@ export function createPropShading(THREE, capacity, opts = {}) {
   const tex = opts.tex ?? null;
   const uniforms = {
     uPState: { value: state }, uPTime: { value: 0 }, uPWind: { value: new THREE.Vector2(0.2, 0.1) },
-    uPLit: { value: PROPS.windowLit }, uPCover: { value: new THREE.Vector4(0.5, 0.5, 0.5, 0) }, uPWet: { value: 0 }, uPMoss: { value: 0 },
+    uPLit: { value: PROPS.windowLit }, uPCover: { value: new THREE.Vector4(0.5, 0.5, 0.5, 0) }, uPWet: { value: 0 }, uPMoss: { value: 0 }, uPAsh: { value: 0 },
     uPKey: { value: new THREE.Vector3(0.5, 0.6, 0.4).normalize() }, uPKeyCol: { value: new THREE.Color(0.6, 0.65, 0.8) },
     uPTexA: { value: tex?.albedo ?? null }, uPTexS: { value: tex?.surface ?? null },
   };
-  const o = { low: !!opts.low, interior: !!opts.interior, tex };
+  if (opts.grown) Object.assign(uniforms, growthUniforms(THREE, opts.growth));
+  const o = { low: !!opts.low, interior: !!opts.interior, tex, grown: opts.grown ?? null };
   const base = { color: 0xffffff, vertexColors: true, roughness: 1, metalness: 0 };
   const depthBase = { depthPacking: THREE.RGBADepthPacking };
   const materials = () => {
@@ -96,6 +107,7 @@ export function createPropShading(THREE, capacity, opts = {}) {
     /** Free the state texture and the materials. */
     dispose() {
       state.dispose();
+      uniforms.uPGrowth?.value.dispose();
       for (const m of [merged, instanced].flatMap(Object.values)) m.dispose();
     },
   };

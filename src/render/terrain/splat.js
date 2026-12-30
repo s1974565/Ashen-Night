@@ -1,9 +1,10 @@
 // The ground look of one map, baked per surface-grid cell into splat textures: biome palette, slope rock, crease shading,
 // scorch, wet banks and snowline.
 import { RENDER, SURFACE_ID } from '../../config/index.js';
+import { growthLook } from '../../core/growth.js';
 import { clamp, lerp, smoothstep } from '../../core/math.js';
 import { fbm, hash2, valueNoise } from '../../core/noise.js';
-import { heightAt, surfaceAt } from '../../sim/terrain.js';
+import { heightAt, sampleGrid, surfaceAt } from '../../sim/terrain.js';
 import { channels } from '../look.js';
 
 const T = RENDER.terrain;
@@ -116,7 +117,7 @@ function splatTexture(THREE, data, w, h, format, colorSpace, nearest) {
 
 /**
  * Bake the ground look into three textures over the surface grid: A = albedo (sRGB) + roughness, B = puddle capacity, snow
- * capacity, row angle, wear; I = surface id per texel (nearest) for the shader's detail patterns. Boundaries are jittered by
+ * capacity, row angle (where the swarm's growth creeps over the ground: how its strands glow, there are no fields then), wear; I = surface id per texel (nearest) for the shader's detail patterns. Boundaries are jittered by
  * noise so they read organic. Yields per texel row.
  */
 export function* bakeSplat(THREE, map, fields, pal, look, Q) {
@@ -131,7 +132,9 @@ export function* bakeSplat(THREE, map, fields, pal, look, Q) {
   const scorch = channels(SC.color), rim = channels(SC.rim);
   const col = [0, 0, 0];
   const mixIn = (c, t) => { col[0] += (c[0] - col[0]) * t; col[1] += (c[1] - col[1]) * t; col[2] += (c[2] - col[2]) * t; };
-  const scorchK = look.B.scorch;
+  const ash = look.B.settled && { ...T.settled, ...look.B.settled }; // it lies thicker in hollows and at the foot of slopes, and the swarm treads it away
+  const scorchK = look.B.scorch, { strata } = look.B, layers = strata?.colors.map(channels);
+  const { growth: GR } = look.B, creep = map.growth && GR && { A: channels(GR.colors[0]), B: channels(GR.colors[1]), rim: channels(GR.rim), vein: channels(GR.vein) };
   const cols = Sg.cols;
   let i00 = 0, u = 0, v = 0;
   const bil = (a) => lerp(lerp(a[i00], a[i00 + 1], u), lerp(a[i00 + cols], a[i00 + cols + 1], u), v);
@@ -151,8 +154,15 @@ export function* bakeSplat(THREE, map, fields, pal, look, Q) {
       col[0] = lerp(S.A[0], S.B[0], vt); col[1] = lerp(S.A[1], S.B[1], vt); col[2] = lerp(S.A[2], S.B[2], vt);
       let rough = S.rough;
       const natural = NATURAL.has(S.name);
+      if (layers && natural) { // the layers of a mine's walls, a little off the level and torn at their edges
+        const t = (z + (vary - 0.5) * strata.step * 1.6 + jx * 0.12) / strata.step, show = Math.max(id === SURFACE_ID.rock ? 0.6 : 0, smoothstep(...strata.on, slope));
+        if (show > 0) { // one runs into the next, or their edges would show the texels as teeth
+          const n = Math.floor(t), over = smoothstep(1 - strata.soft, 1, t - n), layer = (i) => layers[((i % layers.length) + layers.length) % layers.length], a = layer(n), b = layer(n + 1);
+          mixIn([lerp(a[0], b[0], over), lerp(a[1], b[1], over), lerp(a[2], b[2], over)], show * strata.amount);
+        }
+      }
       // rock on steep natural ground, snow above the biome's snowline
-      const rk = smoothstep(T.rock[0], T.rock[1], slope) * S.rockSlope;
+      const rk = layers ? 0 : smoothstep(T.rock[0], T.rock[1], slope) * S.rockSlope;
       if (rk > 0) { mixIn(vt > 0.5 ? rockCol.B : rockCol.A, rk); rough = lerp(rough, rockCol.rough, rk); }
       const sl = natural ? smoothstep(R.snowline, R.snowline + SL.rise, z + (vary - 0.5) * SL.wobble) * (1 - smoothstep(...SL.slope, slope)) : 0;
       if (sl > 0) { mixIn(snowCol.B, sl); rough = lerp(rough, snowCol.rough, sl); }
@@ -161,6 +171,19 @@ export function* bakeSplat(THREE, map, fields, pal, look, Q) {
         const burn = bil(N.burn), flat = 1 - smoothstep(...SC.slope, slope);
         mixIn(rim, (smoothstep(SC.from - SC.rimWidth, SC.from, burn) - smoothstep(SC.from, SC.to, burn)) * SC.rimAmount * flat * scorchK);
         mixIn(scorch, smoothstep(SC.from, SC.to, burn) * scorchK * flat);
+      }
+      let glow = 0, trodden = 0;
+      if (creep) { // the swarm's growth: strands over the ground, then patches with a swollen rim, then nothing but it
+        const { cover, vein } = growthLook(sampleGrid(map.growth, x, y), x + jx, y + jy);
+        if (cover > 0) {
+          const k = cover * GR.amount, t = vt * 0.7 + bil(N.wear) * 0.3;
+          col[0] += (lerp(creep.A[0], creep.B[0], t) - col[0]) * k; col[1] += (lerp(creep.A[1], creep.B[1], t) - col[1]) * k; col[2] += (lerp(creep.A[2], creep.B[2], t) - col[2]) * k;
+          mixIn(creep.rim, 4 * cover * (1 - cover) * GR.rimAmount);
+          rough = lerp(rough, GR.rough, k);
+        }
+        if (vein > 0) { mixIn(creep.vein, vein * GR.veinAmount); rough = lerp(rough, GR.rough, vein); }
+        glow = vein * (0.35 + 0.65 * cover);
+        trodden = cover;
       }
       // darker banks toward water, shading in creases
       const bank = (1 - smoothstep(0, T.wetBank.range, bil(N.wd))) * (WATERY.has(id) ? 0 : 1);
@@ -173,8 +196,9 @@ export function* bakeSplat(THREE, map, fields, pal, look, Q) {
       A[q + 3] = clamp(lerp(rough, T.wetBank.rough, bank * 0.5), 0, 1) * 255;
       const flat = 1 - smoothstep(0, PD.flat, slope);
       B[q] = clamp(S.porous * flat * clamp(PD.level + curv * PD.low, 0, 1) + bank * PD.bank, 0, 1) * 255;
-      B[q + 1] = clamp(S.snow * (1 - smoothstep(...T.snowSlope, slope)), 0, 1) * 255;
-      B[q + 2] = (surfaceAt(rowGrid, x + jx, y + jy) / Math.PI) * 255;
+      const hold = ash ? (ash.hold[0] + ash.hold[1] * smoothstep(...ash.hollow, curv)) * (1 - ash.grown * trodden) * (ash.deeper ? lerp(1, ash.deeper.by, smoothstep(ash.deeper.from, ash.deeper.to, y)) : 1) : 1;
+      B[q + 1] = clamp(S.snow * hold * (1 - smoothstep(...T.snowSlope, slope)), 0, 1) * 255;
+      B[q + 2] = creep ? glow * 255 : (surfaceAt(rowGrid, x + jx, y + jy) / Math.PI) * 255;
       B[q + 3] = bil(N.wear) * 255;
       I[p] = id;
     }

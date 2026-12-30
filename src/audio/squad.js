@@ -8,18 +8,18 @@ import { createGuns } from './guns.js';
 
 /** Generated samples for this module. */
 export const SQUAD_SAMPLES = {
-  // one step of a light machine: the leg drive zips, a steel foot lands
+  // one step of a light machine: the geared drive of its leg whirs, a steel foot lands
   servoStep: mono(0.24, 5, (d, sr, rnd) => {
-    const f0 = rnd.range(520, 640), n = Math.floor(0.075 * sr);
+    const f0 = rnd.range(430, 540), n = Math.floor(0.08 * sr), gear = new Biquad(sr).set('bp', f0 * 2.3, 2.5);
     let ph = 0;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n; i++) { // hardly a tone and hardly a rise: a clean one that climbs is a cork out of a bottle
       const u = i / n;
-      ph += TAU * f0 * (1 + 0.7 * u) / sr;
-      d[i] += (Math.sin(ph) + Math.sin(ph * 2.02) * 0.4) * Math.sin(Math.PI * u) * 0.22;
+      ph += TAU * f0 * (1 + 0.22 * u) / sr;
+      d[i] += (Math.sin(ph) * 0.1 + Math.sin(ph * 2.02) * 0.045 + gear.run(rnd()) * 0.2) * Math.sin(Math.PI * u);
     }
     const k = rnd.range(0.9, 1.1);
-    addModes(d, sr, 0.07, [[340 * k, 0.018, 0.5], [890 * k, 0.012, 0.35], [2100 * k, 0.006, 0.2]]);
-    addThump(d, sr, 0.07, { f: 170, f2: 90, glide: 0.01, decay: 0.025, gain: 0.7 });
+    addModes(d, sr, 0.07, [[340 * k, 0.012, 0.32], [890 * k, 0.008, 0.2], [2100 * k, 0.005, 0.2]]);
+    addThump(d, sr, 0.07, { f: 170, f2: 90, glide: 0.01, decay: 0.025, gain: 0.95 });
     addBurst(d, sr, 0.07, { type: 'hp', f: 2600, attack: 0.0004, decay: 0.004, gain: 0.25, gen: rnd });
   }),
   // a blow on armour plate: a flat clank, loose bolts rattling after it
@@ -66,8 +66,8 @@ export const SQUAD_SAMPLES = {
 /**
  * @param {{E: object, S: object, space: object}} ctx
  */
-/** What each kind of turret sounds like in guns.js; the gatling has a voice of its own (turret.js). */
-const SENTRY_GUNS = { rocket: 'rocketSentry', light: 'townGun' };
+/** What each kind of turret sounds like in guns.js; the gatling (turret.js) and the great guns (siegeguns.js) have a voice of their own. */
+const SENTRY_GUNS = { rocket: 'turretRocket', light: 'townGun', turret: 'townGun' };
 
 export function createSquad({ E, S, space }) {
   const Q = S.squad, P = S.mech, guns = createGuns({ E, S });
@@ -80,6 +80,7 @@ export function createSquad({ E, S, space }) {
     const end = pattern.reduce((m, [, t]) => Math.max(m, t), 0) + Q.radio.tail;
     const v = E.voice({ bus: 'ui', prio: 4, len: end + 0.2, pan });
     if (!v) return null;
+    for (const [bus, least] of Object.entries(Q.radio.over)) E.dip(bus, least, end);
     E.sample(v, 'radioSquelch', v.t, { gain: gain * Q.radio.squelch });
     E.noise(v, v.t, end, { color: 'pink', type: 'bandpass', freq: 1800, q: 0.9, peak: gain * hiss, attack: 0.01 });
     for (const [rate, t] of pattern) E.sample(v, 'radioChirp', v.t + Q.radio.lead + t, { gain, rate, vary: 0 });

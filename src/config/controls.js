@@ -1,4 +1,5 @@
 // Input bindings, mouse feel, player settings, HUD layout.
+import { STORED } from './trial.js';
 
 /** Key codes (KeyboardEvent.code) for each action. Arrows only enter strike codes; they never move. */
 export const CONTROLS = {
@@ -16,10 +17,10 @@ export const CONTROLS = {
   lockGrace: 1200, // ms: a pointer lock lost this soon after asking for it (fullscreen switch) is retried, not a pause
   lookRadPerPx: 0.0022, // mouse look at sensitivity 1
   maxMovePx: 250, // ignore larger single mouse deltas (browsers spike on lock)
-  // rad (pitch > 0 looks up). From the mech eye (PLAYER.eye.mech = 44) -1.2 meets the ground 17 units out, inside the
-  // hull, so a mite at the feet (≈ 35 out, -51°) sits well inside the range; +1.0 (57°) keeps a flyer at its top
+  // rad (pitch > 0 looks up). From the mech eye (PLAYER.eye.mech = 44) -1.45 meets the ground 5 units out, inside the
+  // hull, so a mite at the feet (≈ 35 out, -51°) sits well inside the range, and from the brim of a wall of Reedwater so does whoever is at its foot (-76°); +1.0 (57°) keeps a flyer at its top
   // altitude (110, 66 over the eye) in the crosshair down to 42 units away. Pilot eye 17 needs less of either, the same range is fine.
-  pitchMin: -1.2,
+  pitchMin: -1.45,
   pitchMax: 1.0,
   aimDist: 500, // input.ax/ay: player + forward * aimDist
   throwFallback: 900, // as far as a beacon flies: input.tx/ty when the renderer has no ground hit
@@ -30,11 +31,11 @@ export const CONTROLS = {
 
 /** Player settings: defaults, ranges and the localStorage key. Volumes default to SOUND.volume in config/audio.js. */
 export const SETTINGS = {
-  storageKey: 'ashen-night-settings-v2',
+  storageKey: `${STORED}-settings-v2`,
   defaults: { sensitivity: 1, invertY: false, fov: 78, quality: 'medium', reduceShake: false, fullscreen: true, perf: false, swarm: 1, allModes: false },
   sensitivity: { min: 0.2, max: 3, step: 0.05 },
   fov: { min: 60, max: 100, step: 1 },
-  swarm: { min: 0.3, max: 1.5, step: 0.1 }, // machines that come, × the usual; below 1 also how many stand at once
+  swarm: { min: 0.5, max: 1.5, step: 0.1 }, // machines that come and that stand at once on both sides, × the usual (core/heads.js, sim/crowd.js); each of the swarm's pays as much less or more (worthNow, sim/enemies/body.js)
   volume: { min: 0, max: 1, step: 0.05 },
 };
 

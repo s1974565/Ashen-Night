@@ -2,10 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import * as THREE from 'three';
-import { PROPS } from '../src/config/index.js';
+import { PROPS, RENDER } from '../src/config/index.js';
 import { runNow } from '../src/core/tasks.js';
 import { finalizeMap, damageObstacle, heightAt } from '../src/sim/terrain.js';
+import { resolveLook } from '../src/render/look.js';
 import { buildProps } from '../src/render/props/index.js';
+import { TEXELS } from '../src/render/props/patterns.js';
+import { createSlots } from '../src/render/props/slots.js';
+import { scarsOf, shed } from '../src/render/props/wallscars.js';
+import { createWorld } from '../src/sim/world.js';
 import { makeSampleMap } from './fixtures/sample-map.js';
 import { holdMaterials } from '../src/render/warmup.js';
 
@@ -16,7 +21,7 @@ const DT = 1 / 60;
 function makeWorld() {
   const map = finalizeMap(makeSampleMap());
   const structure = (kind, x) => ({ kind, name: '', x, y: 1900, radius: 70, hp: 100, maxHp: 100, flash: 0 });
-  return { map, structures: [structure('clinic', 1500), structure('generator', 1700)], convoy: { total: 2 }, trucks: [], wreck: null };
+  return { map, mods: {}, mission: {}, structures: [structure('clinic', 1500), structure('generator', 1700)], convoy: { total: 2 }, trucks: [], trains: [], wreck: null };
 }
 
 function makeCtx(map, textures = null) {
@@ -97,7 +102,7 @@ test('a fight brings no new geometry, material or light', () => {
   const s = setup(), { world, props } = s;
   const before = gpuObjects(props.group), lying = indices(rubblePages(props.group));
   assert.ok(fight(s, 12, 30) >= 8);
-  world.trucks.push({ x: 1600, y: 1500, radius: 30, hp: 800, maxHp: 800, state: 'driving', flash: 0, n: 0 });
+  world.trucks.push({ x: 1600, y: 1500, radius: 30, hp: 800, maxHp: 800, state: 'driving', heading: 0.4, v: 60, flash: 0, n: 0 });
   world.wreck = { x: 1400, y: 1700, t: 1 };
   world.structures[0].hp = 0;
   fight(s, 0, 60);
@@ -148,26 +153,51 @@ test('holdMaterials keeps the materials of a finished map until the next one is 
   assert.equal(freed, 1, 'freed once');
 });
 
-test('gates run east to west, share one curtain mesh, and break without anything new', () => {
-  const world = makeWorld(), gate = (x, sealed) => ({ kind: 'gate', name: '', x, y: 1700, half: 150, radius: 16, hp: 100, maxHp: 100, flash: 0, sealed });
-  world.structures.push(gate(900, false), gate(1900, true));
+test('gates share one mesh of gauges, and break without anything new', () => {
+  const world = createWorld('defence', { seed: 1 }), gates = world.structures.filter((s) => s.half);
   const ctx = makeCtx(world.map);
   ctx.materials.keep = (name, make) => make();
   const props = runNow(buildProps(ctx, world)), frames = (n) => { for (let i = 0; i < n; i++) props.update(world, DT); };
-  const curtains = [];
-  props.group.traverse((o) => { if (o.name === 'gateCurtains') curtains.push(o); });
-  assert.equal(curtains.length, 1);
-  const { position, aAt } = curtains[0].geometry.attributes, { uState, uFall } = curtains[0].material.uniforms;
-  for (let i = 0; i < position.count; i++) {
-    if (aAt.getW(i) !== 0) continue; // the curtain itself, not its glow or the gauges
-    const s = world.structures[2 + aAt.getZ(i)];
-    assert.ok(Math.abs(position.getX(i) - s.x) <= s.half && position.getZ(i) === s.y);
-  }
-  const before = gpuObjects(props.group);
+  const gauges = [];
+  props.group.traverse((o) => { if (o.name === 'gateGauges') gauges.push(o); });
+  assert.equal(gauges.length, 1);
+  const { uState } = gauges[0].material.uniforms, before = gpuObjects(props.group);
   frames(60);
-  assert.ok(uState.value[0].y > uState.value[1].y, 'a gate that waits for its line is dimmer');
-  world.structures[2].hp = 0;
+  assert.ok(uState.value[0].y > uState.value[2].y, 'a gate that waits for its line is dimmer');
+  gates[0].hp = 0;
   frames(60);
-  assert.ok(uFall.value[0] > PROPS.gate.fall.curtain && uFall.value[1] === 0);
+  assert.ok(uState.value[0].z > PROPS.gate.fall.gauge && uState.value[1].z === 0);
   assert.deepEqual([...gpuObjects(props.group)].filter((x) => !before.has(x)), []);
+});
+
+test('where ash has settled, banks of it lie against what stands and go with it; no other land has any', () => {
+  const { world, props } = setup(), plain = signature(props.group);
+  props.dispose();
+  const again = makeCtx(world.map);
+  again.env = { look: { B: { settled: { amount: 0.5, color: 0x776a5d } } } };
+  const ash = runNow(buildProps(again, world)), verts = (g) => { let n = 0; g.traverse((o) => { if (o.isMesh) n += o.geometry.attributes.position.count; }); return n; };
+  const bare = runNow(buildProps(makeCtx(world.map), world));
+  assert.deepEqual(signature(bare.group), plain);
+  assert.ok(verts(ash.group) > verts(bare.group));
+  bare.dispose();
+  ash.dispose();
+});
+
+test('the ash of a place is one switch: it lies as thick as the place says, whatever the weather', () => {
+  const look = (place, kind) => resolveLook({ time: 'night', biome: 'badlands', place, weather: { kind, intensity: 0.7 } });
+  const { settled } = RENDER.places.ashvalley;
+  assert.equal(look('ashvalley', 'ash').snow, settled.amount);
+  assert.equal(look('ashvalley', 'clear').snow, settled.amount);
+  assert.equal(look(undefined, 'ash').snow, 0);
+});
+
+test('a wall shows what has come off it, also in a scene that is made again in the middle of the fight', () => {
+  const data = new Float32Array(4 * TEXELS * 40), slots = createSlots({ data, texture: { addUpdateRange() {} }, capacity: 40 });
+  const wall = { x: 0, y: 0, scars: [0.6, 0.1, 0], off: [3, 0, 0] }, thirds = scarsOf(slots, wall, 0, 100), gone = () => thirds.map(({ parts }) => parts.filter((s) => slots.gone(s, 10)).length);
+  assert.deepEqual(gone(), [3, 0, 0]);
+  for (const t of thirds) t.foot = [0, 0, 0];
+  shed({ thirds, down: false }, slots, { third: 1, part: 0, aim: 0 }, 5);
+  shed({ thirds, down: false }, slots, { third: 0, part: 3, aim: 0 }, 5);
+  assert.deepEqual(gone(), [4, 1, 0]);
+  assert.ok(thirds.every(({ body }) => !slots.gone(body, 10)));
 });

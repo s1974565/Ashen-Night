@@ -2,6 +2,10 @@
 // Model functions take (b, k): builder in the object's local frame, k {W, D, H, style, floors, biome}. +X is the front.
 import { PROPS } from '../../config/index.js';
 import { clamp } from '../../core/math.js';
+import { ashHeap, ashOnSlope } from './drifts.js';
+import { tornHouse } from './newfield.js';
+import { fireSign } from './fuel.js';
+import { openHouse } from './signalhouse.js';
 import { HALF_PI, walls, pick, chance, paneRows, door, gableRoof, chimneyStack, flatRoof, awning, neonBoard } from './parts.js';
 
 const FLOOR = 28;
@@ -20,6 +24,8 @@ const HOUSE = {
 
 /** Two-storey-ish home with a pitched roof, chimney, porch, lit windows. */
 export function house(b, k) {
+  if (k.style === 'torn') return tornHouse(b, k);
+  if (k.style === 'open') return openHouse(b, k);
   const S = HOUSE[k.style] ?? HOUSE.cottage;
   const rise = Math.max(16, k.H * (S.flatPitch ? 0.2 : 0.36)), floors = clamp(Math.floor((k.H - rise - 4) / (FLOOR - 4)), 1, 3);
   const wallH = Math.min(floors * FLOOR + 4, k.H - rise);
@@ -42,7 +48,11 @@ export function house(b, k) {
       shutterTint: pick(b, [0x3a5a48, 0x5a3a30, 0x2e3e5a, 0xe8e4dc]), frameTint: S.trim, box: S.wall === 'plaster' && chance(b, 0.5) });
     door(b, W, 0, HALF_PI, 1, 0, { y: 3, tint: pick(b, [0x6a3a2a, 0x2e4a3a, 0x3a3a4a, 0x8a5a3a]) });
     gableRoof(b, S.roof, W, D, wallH, rise, { tint: pick(b, S.roofTints), hip: S.hip, alongZ: W < D * 0.9, fasciaTint: S.trim });
-    if (S.chimney) chimneyStack(b, -W * 0.55, D * 0.35 * (chance(b, 0.5) ? 1 : -1), wallH - 4, wallH + rise + 6, { surf: S.chimney });
+    if (S.chimney) {
+      const cz = D * 0.35 * (chance(b, 0.5) ? 1 : -1);
+      chimneyStack(b, -W * 0.55, cz, wallH - 4, wallH + rise + 6, { surf: S.chimney });
+      if (!S.hip) ashHeap(b, -W * 0.55, wallH + rise * 0.72, cz * 0.6, 22, 9);
+    }
     if (k.style === 'prefab') {
       b.box('metalLight', -W - 6, 3, D * 0.3, 7, 9, 10, { cast: false });
       b.add('metalLight', b.U.dome, -W * 0.3, wallH + rise * 0.6, -D * 0.5, 9, 4, 9, { rz: 0.9, cast: false });
@@ -56,6 +66,7 @@ export function house(b, k) {
     b.beam('paint', px + porch / 2 - 1.5, 3, sz * (pw - 1.5), px + porch / 2 - 1.5, 3 + FLOOR - 4, sz * (pw - 1.5), 1.8, { tint: S.trim });
   }
   b.add(S.roof, b.U.wedge, px + 1, 3 + FLOOR - 2, 0, pw * 2 + 2, 4, porch + 4, { ry: HALF_PI, tint: pick(b, S.roofTints) });
+  b.sub(px + 1, 0, 0, HALF_PI, () => ashOnSlope(b, pw * 2 + 2, [3 + FLOOR, -porch / 2 - 2], [FLOOR - 1, porch / 2 + 2]));
   b.box('wood', px + porch / 2 + 2, -2, 0, 5, 3, 12, { tint: 0x7a6a58, cast: false });
   b.box('wood', px + porch / 2 - 1.5, 3, 0, 1.2, 8, pw * 2 - 4, { tint: S.trim, cast: false });
   if (S.wrap) {
@@ -68,6 +79,7 @@ export function house(b, k) {
 
 /** Stone or wooden church: nave with a steep roof, bell tower and spire at the front, stained-glass windows. */
 export function church(b, k) {
+  if (k.D > k.W) return b.sub(0, 0, 0, -HALF_PI, () => church(b, { ...k, W: k.D, D: k.W })); // the nave along the longer side of its ground
   const stone = k.style !== 'wood';
   const wall = stone ? 'stone' : 'plank', wt = stone ? pick(b, [0xffffff, 0xd8d0c0, 0xbab4a8]) : 0xeeeae0;
   const W = k.W - 2, D = k.D - 4, T = Math.min(D * 0.85, 24), towerX = W - T;
@@ -178,10 +190,10 @@ export function kiosk(b, k) {
   b.light(W + 6, H * 0.6, 0, PROPS.window.color, 0.4, 0.5);
 }
 
-/** Fuel canopy with glowing underside, pump islands, a shop at the back and a tall price sign. */
+/** Fuel canopy with glowing underside, pump islands, a shop at the back and a tall price sign: all in red, since it goes off like a tank. */
 export function gasstation(b, k) {
   const W = k.W - 2, D = k.D - 2, canopyY = Math.max(30, k.H * 0.62), shopW = W * 0.32;
-  const brand = pick(b, [0xc83a2a, 0x2a8a6a, 0x2a5aa8, 0xd8a030]);
+  const brand = PROPS.fuel.red;
   // shop at the back (-X)
   const sx = -W + shopW;
   b.box('plaster', sx, 0, 0, shopW * 2, 34, D * 1.6, { tint: 0xe8e4dc });
@@ -191,7 +203,9 @@ export function gasstation(b, k) {
   // canopy
   const cx = W * 0.25, cw = W * 0.72, cd = D * 0.9;
   b.box('paint', cx, canopyY, 0, cw * 2, 6, cd * 2, { tint: 0xeeeeee });
-  b.box('paint', cx, canopyY + 1, 0, cw * 2 + 0.6, 3, cd * 2 + 0.6, { tint: brand, cast: false });
+  b.box('paint', cx, canopyY - 0.5, 0, cw * 2 + 0.6, 7, cd * 2 + 0.6, { tint: brand, cast: false });
+  b.box('paint', cx, canopyY - 0.6, 0, cw * 2 + 1, 1.6, cd * 2 + 1, { tint: PROPS.fuel.band, cast: false });
+  for (const [x, z, yaw] of [[cx + cw + 0.9, 0, HALF_PI], [cx, cd + 0.9, 0], [cx, -cd - 0.9, Math.PI]]) fireSign(b, x, canopyY + 3, z, 15, yaw);
   b.box('hazard', cx, canopyY - 0.4, 0, cw * 2 + 0.4, 0.8, cd * 2 + 0.4, { cast: false, tint: brand, pat: 'stripes' });
   for (const lx of [-0.5, 0.5]) for (const lz of [-0.5, 0.5]) {
     b.add('coolGlow', b.U.plane, cx + lx * cw, canopyY - 0.2, lz * cd, cw * 0.6, cd * 0.5, 1, { rx: HALF_PI, glow: 2, cast: false });
@@ -199,13 +213,13 @@ export function gasstation(b, k) {
   b.light(cx - cw * 0.4, canopyY - 6, 0, 0xe8f0ff, 1.3, 1.2);
   b.light(cx + cw * 0.4, canopyY - 6, 0, 0xe8f0ff, 1.3, 1.2);
   for (const s of [-1, 1]) {
-    b.cyl('paint', cx, 0, s * cd * 0.55, 2.6, canopyY, { tint: 0xd8d8d8 });
+    b.cyl('paint', cx, 0, s * cd * 0.55, 2.6, canopyY, { tint: brand });
     // pump island
     b.box('concrete', cx, 0, s * cd * 0.55, cw * 1.3, 2, 8, { tint: 0xb0aca4, cast: false });
     for (const p of [-1, 1]) {
       const px = cx + p * cw * 0.35, pz = s * cd * 0.55;
-      b.box('paint', px, 2, pz, 6, 14, 5, { tint: 0xe8e8e8 });
-      b.box('paint', px, 9, pz, 6.2, 3, 5.2, { tint: brand, cast: false });
+      b.box('paint', px, 2, pz, 6, 14, 5, { tint: brand });
+      b.box('paint', px, 9, pz, 6.2, 3, 5.2, { tint: PROPS.fuel.band, cast: false });
       b.box('coolGlow', px, 12, pz + 2.6, 4, 2.4, 0.4, { glow: 1, tint: 0x9dffb0, cast: false });
       b.beam('rubber', px + 3, 10, pz, px + 4, 3, pz + 2, 0.8);
     }

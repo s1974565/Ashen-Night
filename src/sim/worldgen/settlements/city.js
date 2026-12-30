@@ -88,7 +88,7 @@ function exitAvenue(ctx, rd) {
     ctx.passes.push({ ...e, half: RELIEF.passWidth });
     const atStart = Math.hypot(rd.pts[0][0] - e.x, rd.pts[0][1] - e.y) < Math.hypot(rd.pts[rd.pts.length - 1][0] - e.x, rd.pts[rd.pts.length - 1][1] - e.y);
     const end = atStart ? rd.pts[0] : rd.pts[rd.pts.length - 1], tail = [];
-    for (let s = 100; s <= ROADS.exitOut; s += 100) tail.push([end[0] + e.dx * s, end[1] + e.dy * s]);
+    for (let s = 100; s <= ROADS.exitOut + (e.dy > 0.7 ? ctx.onward : 0); s += 100) tail.push([end[0] + e.dx * s, end[1] + e.dy * s]);
     rd.pts = atStart ? [...tail.reverse(), ...rd.pts] : [...rd.pts, ...tail];
   }
 }

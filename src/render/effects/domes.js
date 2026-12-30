@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ADD, FOG_FADE, withFog } from './glsl.js';
 import { prefixUploader } from '../geometry.js';
 
-export const DOME = { BANDS: 0, SHIELD: 1, CRACKLE: 2, SHOCK: 3 };
+export const DOME = { SHIELD: 0, CRACKLE: 1, SHOCK: 2 };
 const DOME_VERT = `
 attribute vec4 aV; attribute vec4 aW;
 varying vec3 vN; varying vec3 vView; varying vec4 vV; varying vec4 vW; varying vec3 vLocal;
@@ -28,19 +28,16 @@ void main() {
   int style = int(vW.x + 0.5);
   vec2 uv = vLocal.xz * 0.9 + vLocal.y * 0.4 + vW.y;
   float a;
-  if (style == 1) { // shield: shimmering energy cells
+  if (style == 0) { // shield: shimmering energy cells
     float n = texture2D(uNoise, uv + vec2(uTime * 0.05, uTime * 0.03)).r;
     float cells = smoothstep(0.52, 0.6, n) * (1.0 - smoothstep(0.6, 0.7, n));
     a = fres * 1.4 + 0.05 + cells * (0.35 + 0.25 * sin(uTime * 3.0 + vLocal.y * 9.0));
-  } else if (style == 2) { // emp: crackling filaments
+  } else if (style == 1) { // emp: crackling filaments
     float n = texture2D(uNoise, uv * 4.0 + vec2(uTime * 0.9, -uTime * 0.6)).a;
     float fil = smoothstep(0.485, 0.5, n) * (1.0 - smoothstep(0.5, 0.515, n));
     a = fres * 1.3 + 0.03 + fil * 1.6 * step(0.35, fract(uTime * 13.0 + vW.y));
-  } else if (style == 3) { // shockwave shell
+  } else { // shockwave shell
     a = fres * 2.2;
-  } else { // slow bands (stasis, resonance)
-    float bands = 0.5 + 0.5 * sin(vLocal.y * 22.0 - uTime * 2.5);
-    a = fres * 1.3 + 0.06 + bands * 0.06 * f;
   }
   float left = texture2D(uNoise, uv * 1.3).r * 0.6 + (1.0 - clamp(vLocal.y, 0.0, 1.0)) * 0.4; // a dome that tears goes in shreds, from the top down
   float edge = vW.z * 1.12, whole = smoothstep(edge - 0.12, edge, left);

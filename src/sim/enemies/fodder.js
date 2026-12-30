@@ -2,9 +2,12 @@
 import { DESTRUCTION, ENEMY_AI as AI } from '../../config/index.js';
 import { clamp, lerp, approach, norm } from '../../core/math.js';
 import { explode } from '../combat.js';
+import { atDome, leapLeft } from '../domes.js';
 import { addHazard } from '../hazards.js';
+import { walledOff } from '../terrain.js';
 import { blast, circleAt, impactAt } from './attacks.js';
 import { climbs, roll, setState } from './body.js';
+import { latch } from '../grip.js';
 import { inReach, seek, seen, sidestep, steer } from './senses.js';
 
 export function chase(world, e, def) {
@@ -17,10 +20,11 @@ export function leaper(world, e, def, dt) {
   if (e.state === 'move') {
     seek(world, e, def);
     if (seen.d < def.stalkRange) sidestep(e, def.orbit);
-    if (e.cd <= 0 && seen.ok && seen.d < def.maxLeap) startPounce(world, e, def);
+    if (e.cd <= 0 && seen.ok && seen.d < def.maxLeap && !walledOff(world.map, e.x, e.y, seen.x, seen.y)) startPounce(world, e, def);
   } else if (e.state === 'windup') {
     steer.speed = 0;
     if (e.st <= 0) {
+      beforeDomes(world, e);
       e.sx = e.x;
       e.sy = e.y;
       setState(e, 'leap', e.airT);
@@ -44,17 +48,26 @@ export function leaper(world, e, def, dt) {
   return false;
 }
 
+/** A dome has gone up since it picked its place: it comes down in front of that. */
+function beforeDomes(world, e) {
+  const left = leapLeft(world, e, e.tx, e.ty);
+  if (left >= 1) return;
+  e.tx = e.x + (e.tx - e.x) * left;
+  e.ty = e.y + (e.ty - e.y) * left;
+}
+
 /** Lock a landing point ahead of the target (within reach) and show it for the whole windup and flight. */
 function startPounce(world, e, def) {
   const t = seen.t;
   const dx = seen.x + (t.vx || 0) * def.lead - e.x, dy = seen.y + (t.vy || 0) * def.lead - e.y;
   const short = t.half ? seen.r + def.radius : 0; // it comes down in front of a gate, not on it
-  const reach = Math.min(def.maxLeap, Math.max(0, Math.hypot(dx, dy) - short));
-  const [lx, ly] = norm(dx, dy);
+  const [lx, ly] = norm(dx, dy), far = Math.min(def.maxLeap, Math.max(0, Math.hypot(dx, dy) - short));
+  const reach = far * leapLeft(world, e, e.x + lx * far, e.y + ly * far);
   e.tx = e.x + lx * reach;
   e.ty = e.y + ly * reach;
   e.facing = Math.atan2(ly, lx);
   e.vx = e.vy = 0;
+  latch(world, e);
   const hz = addHazard(world, { kind: 'circle', x: e.tx, y: e.ty, r: def.splash, t: def.windup + def.air,
     damage: 0, visualOnly: true, owner: e, source: 'leap' });
   e.airT = hz.total - def.windup;
@@ -69,7 +82,7 @@ export function bomber(world, e, def) {
   }
   chase(world, e, def);
   const near = def.radius + def.fuseRange;
-  if (seen.ok && (seen.d <= seen.r + near || (seen.kind === 'player' && climbs(seen.t, e, near)))) lightFuse(world, e, def);
+  if (e.atWall || atDome(world, e) || (seen.ok && (seen.d <= seen.r + near || (seen.kind === 'player' && climbs(seen.t, e, near))))) lightFuse(world, e, def);
 }
 
 /** It lies in wait: feet that come near light its fuse, unless they pass high above it. */
@@ -106,6 +119,7 @@ export function flyer(world, e, def, dt) {
     if (e.cd <= 0 && seen.ok && seen.d < def.diveRange) {
       e.dirX = seen.ux;
       e.dirY = seen.uy;
+      latch(world, e);
       setState(e, 'dive', def.dive);
     }
   } else if (e.state === 'dive') {

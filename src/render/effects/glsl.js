@@ -12,7 +12,8 @@ export const PREMUL = {
   blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, transparent: true, depthWrite: false, toneMapped: false,
 };
-const DEAD_CLIP = 'gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;';
+/** Leaves main(): nothing of this instance shows. */
+export const GLSL_DEAD = 'gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;';
 
 // fog amount (fogF) for custom shaders; additive ones fade to black (nothing added) instead of to the fog colour
 const FOG_FACTOR = `
@@ -50,7 +51,7 @@ attribute vec4 iP; attribute vec4 iV; attribute vec4 iC; attribute vec4 iS; attr
 export const RING_AGE = `
   float age = uTime - iP.w;
   float k = age / max(iV.w, 1e-3);
-  if (!(k >= 0.0 && k < 1.0)) { ${DEAD_CLIP} }`;
+  if (!(k >= 0.0 && k < 1.0)) { ${GLSL_DEAD} }`;
 
 // Screen-space capsule from world point a (tail) to b (head), world half-width w. Clipped against the near plane, so
 // tracers flying straight away from the camera stay well-formed; never thinner than uMinPx (energy kept by vGain).
@@ -64,7 +65,7 @@ void capsule(vec3 wa, vec3 wb, float w) {
   vec3 A = (modelViewMatrix * vec4(wa, 1.0)).xyz;
   vec3 B = (modelViewMatrix * vec4(wb, 1.0)).xyz;
   float zn = -uNear;
-  if (A.z > zn && B.z > zn) { ${DEAD_CLIP} }
+  if (A.z > zn && B.z > zn) { ${GLSL_DEAD} }
   if (A.z > zn) A = mix(A, B, (A.z - zn) / (A.z - B.z));
   else if (B.z > zn) B = mix(B, A, (B.z - zn) / (B.z - A.z));
   vec4 ca = projectionMatrix * vec4(A, 1.0);

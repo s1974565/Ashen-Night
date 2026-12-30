@@ -10,22 +10,9 @@ export const STEP = DX.map((x, d) => Math.hypot(x, DY[d]));
 const KNOWN = 1 << 8; // bit of a filled links entry
 const skip = () => {};
 
-/** Step generator: the cells of world.map. */
-export function* buildGround(world) {
-  const { map } = world;
-  const cell = NAV.cell;
-  const { grid: blocked, cols, rows } = rasterize(map, cell, NAV.inflate);
-  const n = cols * rows;
-  const cost = new Float32Array(n);
-  const links = new Uint16Array(n); // exits() by cell (0: not asked yet)
-  const offset = DX.map((x, d) => DY[d] * cols + x); // what a step adds to the index of a cell
-  yield;
-  for (let k = 0; k < n; k++) {
-    if (k % SLICE.navCells === 0) yield;
-    cost[k] = navCostAt(map, (k % cols + 0.5) * cell, (Math.floor(k / cols) + 0.5) * cell);
-  }
-  let seenRev = map.rev ?? 0, seenIndex = map.index, cursor = changesSince(map, 0, skip);
-  const pad = NAV.inflate + cell;
+/** Which neighbours of a cell one can walk to: exits(k), and offset: what a step adds to the index of a cell; forget: the ground is another. */
+export function createLinks({ cols, rows, blocked }) {
+  const links = new Uint16Array(cols * rows), offset = DX.map((x, d) => DY[d] * cols + x); // links: exits() by cell (0: not asked yet)
 
   /** Neighbours of cell k one can walk to, a bit per direction: free, and for diagonals both orthogonal cells free too. */
   function exits(k) {
@@ -39,6 +26,25 @@ export function* buildGround(world) {
     }
     return (links[k] = bits);
   }
+
+  return { offset, exits, forget: () => links.fill(0) };
+}
+
+/** Step generator: the cells of world.map. */
+export function* buildGround(world) {
+  const { map } = world;
+  const cell = NAV.cell;
+  const { grid: blocked, cols, rows } = rasterize(map, cell, NAV.inflate);
+  const n = cols * rows;
+  const cost = new Float32Array(n);
+  const { offset, exits, forget } = createLinks({ cols, rows, blocked });
+  yield;
+  for (let k = 0; k < n; k++) {
+    if (k % SLICE.navCells === 0) yield;
+    cost[k] = navCostAt(map, (k % cols + 0.5) * cell, (Math.floor(k / cols) + 0.5) * cell);
+  }
+  let seenRev = map.rev ?? 0, seenIndex = map.index, cursor = changesSince(map, 0, skip);
+  const pad = NAV.inflate + cell;
 
   /** Have obstacles been destroyed since the last refresh? */
   const isStale = () => (world.map.rev ?? 0) !== seenRev || world.map.index !== seenIndex;
@@ -55,7 +61,7 @@ export function* buildGround(world) {
         rasterizeRegion(map, cell, NAV.inflate, blocked, x0 - pad, y0 - pad, x1 + pad, y1 + pad);
       });
     }
-    links.fill(0);
+    forget();
     seenRev = map.rev ?? 0;
   }
 

@@ -20,9 +20,8 @@ export const ENDLESS = {
   big: { first: 180, every: 150, order: ['brood', 'colossus'], broodPer: 0.5 }, // brood count grows by broodPer each round
   // assaults: at these parts of a push (the second from wave `twoFrom`), `size` bodies and `perWave` more each wave up to `max`
   assault: { at: [0.12, 0.66], twoFrom: 3, size: 260, perWave: 60, max: 900, mix: { mite: 24, bomber: 1, leaper: 1 } },
-  horde: { every: 4, size: 1100, step: 350, max: 2400, mix: { mite: 20, beetle: 1, flyer: 1, leaper: 1 } }, // `step` more each time
-  extraReinforce: 1, // on top of the difficulty's reinforcements
-  reinforceEvery: 240, // s survived per extra reinforcement
+  horde: { every: 4, size: 4000, step: 1000, max: 8000, mix: { mite: 20, beetle: 1, flyer: 1, leaper: 1 } }, // `step` more each time
+  reinforceEvery: 240, // s survived per mech more in reserve
   surge: { from: 0.7, mult: 1.45 }, // the last 30 % of every push pours in faster ('surge' event)
   incoming: 4, // s before a push ends the breather: 'waveIncoming' (drums, radio)
   picksFrom: 1, // every breather after this wave offers a perk pick (world.picks)

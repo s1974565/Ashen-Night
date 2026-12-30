@@ -45,6 +45,20 @@ export function ridged(x, y, seed = 0, octaves = 3) {
   return sum / norm;
 }
 
+/** Mountains in [0, 1]: crests as in ridged(), but every finer one stands on those before it and turned away from them, so that ranges branch out and valleys stay smooth. */
+export function crests(x, y, seed = 0, octaves = 4) {
+  let sum = 0, amp = 1, norm = 0, on = 1;
+  for (let o = 0; o < octaves; o++) {
+    const k = (1 - Math.abs(snoise(x, y, seed + o))) ** 2;
+    sum += k * on * amp;
+    norm += amp;
+    amp *= 0.5;
+    on = Math.min(1, k * 1.6);
+    [x, y] = [1.62 * x + 1.22 * y + 3.1, 1.62 * y - 1.22 * x + 7.7];
+  }
+  return sum / norm;
+}
+
 /** Domain-warped fbm: offsets (x, y) by `amount` (same units as x, y) of low-frequency noise before sampling. */
 export function warped(x, y, seed = 0, amount = 1, octaves = 3) {
   const wx = snoise(x * 0.5 + 11.3, y * 0.5 - 7.1, seed + 101) * amount;

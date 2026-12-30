@@ -1,17 +1,20 @@
 // The swarm: who comes and from where, its bosses and the giant, its bases and gates as they fall.
-import { ENEMIES, GIANT } from '../../../config/index.js';
+import { BREACH, ENEMIES, WORLD_HUD } from '../../../config/index.js';
+import { roofPanels } from '../../../core/roof.js';
+import { fallOver } from '../../../sim/roof.js';
 import { T } from '../../../text/index.js';
 import { wallOf } from '../gates.js';
-import { giantName } from '../titan.js';
 import { compassWord, dirTo } from '../util.js';
 import { baseReward } from './reward.js';
 
-export function swarmEvents({ world, banner, notice, radio, title, approaches }) {
+export function swarmEvents({ world, banner, notice, radio, title, approaches, targets }) {
+  const baseOf = (ev) => world.bases.find((b) => b.id === ev.id);
   const dir = (ev) => dirTo(world.player, ev.x, ev.y);
+  let firstBreak = null; // the first wall is broken and the roof over its gate about to fall: what that means is told after the fall
 
   /** Where a crowd comes from: the way to turn, or that it covers more than one. */
   function whence(ev) {
-    if (!(world.heads?.length > 1)) return dir(ev);
+    if (!(world.heads?.length > 1) || world.rampart) return dir(ev);
     return world.defence || (world.breach && wallOf(world)) ? T.hud.events.allGates : T.hud.events.manySides;
   }
 
@@ -30,53 +33,73 @@ export function swarmEvents({ world, banner, notice, radio, title, approaches })
       approaches.pack(ev.a);
       if (!world.breach) notice(T.hud.events.raid(ev.name), 'warn'); // there they never stop
     },
-    wave: (ev) => {
-      const def = ENEMIES[ev.spawn];
-      if (ev.n) banner(T.hud.events.wave(ev.n), 'warn');
-      else if (!def.boss) banner(ev.count > 1 ? T.hud.events.comingMany(def.name, ev.count) : T.hud.events.coming(def.name), 'warn');
-    },
+    // who else sets off, large ones and giants too, shows on the compass, the radar and the map without a word
+    wave: (ev) => { if (ev.n) banner(T.hud.events.wave(ev.n), 'warn'); },
     breather: (ev) => banner(T.hud.events.waveBeaten(ev.n), 'ally'),
-    surge: () => notice(T.hud.events.surge, 'warn'),
+    surge: () => { if (!world.rampart) notice(T.hud.events.surge, 'warn'); }, // on the first night the radio and the sirens say it
     assault: (ev) => {
-      if (ev.phase !== 'warn') return;
+      if (ev.phase === 'pour') return;
       if (ev.horde) horde(ev);
       else banner(`${T.hud.events.largePack} · ${whence(ev)}`, 'danger');
     },
 
+    stage: (ev) => {
+      if (T.hud.events.stage[ev.id]) banner(T.hud.events.stage[ev.id], 'danger');
+      if (ev.id === 'flood') radio.once('lastFlood');
+    },
+    lastStand: () => radio.once('lastStand'),
+    lullaby: (ev) => radio.rest(ev.t + ev.seconds),
+
+    herdSeen: (ev) => { if (ev.as === 'herd') radio.once('lastColossi'); },
     bossArrive: (ev) => {
       banner(T.hud.events.bossArrive(ENEMIES[ev.enemy].name, ev.spots.length), 'danger');
-      radio.once(ev.enemy !== GIANT.enemy && world.giant?.state === 'here' ? 'giantCalls' : `${ev.enemy}Arrive`);
+      radio.once(`${ev.enemy}Arrive`);
     },
-    titanWarn: (ev) => {
-      title.titan(T.hud.events.titan, giantName(world), T.hud.events.titanIn(dir(ev), Math.ceil(ev.t)), world.time);
+    telegraph: (ev) => {
+      const { source, gate, x, y, t } = ev, marks = T.hud.marks;
+      const label = source === 'quake' || (source === 'sweep' && gate) ? marks[source] : source === 'sweep' || (source === 'beam' && ev.at === 'player') ? marks.firing(ENEMIES[ev.enemy].name) : null;
+      if (label) targets.warn({ x, y, t, label, hgt: WORLD_HUD.danger.beamH, far: true });
     },
+    gateStruck: (ev) => { if (ev.share > 0.05) radio.once('gateStruck'); },
     volley: (ev) => radio.once(`volley_${ev.kind}`),
-    giantHurt: (ev) => {
-      banner(T.hud.events.giantHurt(ENEMIES[ev.enemy].name, ev.slabs, ev.slabs + ev.left), 'win');
-      radio.once('giantHurt');
-    },
+    giantHurt: (ev) => banner(T.hud.events.giantHurt(ENEMIES[ev.enemy].name, ev.slabs, ev.slabs + ev.left), 'win'),
 
-    baseAlert: (ev) => notice(`${ev.name} · ${T.hud.baseGuide[ev.size]}`, 'base'),
+    roofCrack: (ev) => {
+      if (fallOver(world, world.player.x, world.player.y)) banner(T.hud.goals.roofFalls, 'danger');
+      else notice(T.hud.events.roofCracks, 'danger');
+      radio.once('roofCracks');
+    },
+    roofFall: ({ panel }) => {
+      const { line } = roofPanels[panel];
+      radio.once(line === BREACH.lines.length - 1 ? 'roofLast' : 'roofFirst');
+      if (firstBreak) radio.react('lineBreak', firstBreak);
+      firstBreak = null;
+    },
+    roofHit: () => radio.once('roofBlocks'),
+    screamAnswer: () => radio.once('scream'),
+    baseAlert: (ev) => notice(`${ev.name} · ${T.hud.baseGuide[baseOf(ev)?.def.takes ? 'fed' : ev.size]}`, 'base'),
     baseDown: (ev) => {
       const reward = baseReward(ev, world);
-      banner(T.hud.events.baseDown, 'win');
+      banner(T.hud.events.baseDown(ev.name), 'win');
       if (reward) notice(reward, 'side');
-      radio.react('baseDown', ev);
     },
     furnaceDown: (ev) => {
-      if (ev.left) notice(T.hud.events.furnacesLeft(ev.left), 'base'); // after the last one lineBreak, gateOpen or coreBared speaks
+      if (ev.takes) notice(T.hud.events.shieldLoses(Math.round(ev.takes * 100), ev.left), 'base');
+      else if (ev.left) notice(T.hud.events.furnacesLeft(ev.left), 'base'); // after the last one lineBreak, gateOpen or coreBared speaks
     },
     lineBreak: (ev) => {
       banner(T.hud.events.lineBreak(ev.name), 'win');
       if (ev.left) notice(T.hud.events.gatesShut(ev.left), 'base');
-      radio.react('lineBreak', ev);
+      if (ev.index === 1 && world.falls.some(({ t }) => t < BREACH.roof.fall.cracks)) firstBreak = ev;
+      else radio.react('lineBreak', ev);
     },
     gateOpen: (ev) => notice(T.hud.events.gateOpen(ev.name), 'side'),
     shieldDown: (ev) => {
       banner(T.hud.events.shieldDown, 'win');
-      radio.react('shieldDown', ev);
+      if (!world.mother) radio.react(baseOf(ev)?.core.screened === false ? 'coreBared' : 'shieldDown', ev); // the mother of the nests has words of her own
     },
     coreBared: (ev) => {
+      if (baseOf(ev)?.shield) return banner(T.hud.events.feedCut, 'win'); // its furnaces stood outside: the shield is still up
       banner(T.hud.events.coreBared, 'win');
       radio.react('coreBared', ev);
     },

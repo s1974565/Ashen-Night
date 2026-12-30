@@ -5,6 +5,7 @@ import { TAU, dist2 } from '../../core/math.js';
 import { killEnemy } from '../combat.js';
 import { spawnEnemy } from '../enemies.js';
 import { findSpot } from '../spawn.js';
+import { openGround } from '../terrain.js';
 
 const TRIES = 6; // spots looked at for a mine with room around it
 const LOOSE = [0, 40]; // how far a mine lies from the spot looked at
@@ -19,13 +20,16 @@ export function digIn(world, core, force, { face = 0, post = null } = {}) {
     const def = { ...GARRISON[type], ...wish }, { n, arc, away } = def, middle = face + (away ? Math.PI : 0);
     for (let i = 0; i < n; i++) {
       const a = arc ? middle + ((i + 0.5) / n - 0.5) * arc : turn + ((i + k / 2) / n) * TAU;
-      const spot = def.gap ? apart(world, core, members, def, middle, ENEMIES[type].radius) : onRing(world, core, def.ring, a);
+      const spot = def.gap ? apart(world, core, members, def, middle, ENEMIES[type].radius) : clearOf(world, onRing(world, core, def.ring, a), ENEMIES[type].radius, def.room);
       if (spot) members.push(spawnEnemy(world, type, ...spot, { post }));
     }
   });
   world.garrisons.push({ core, members });
   return members;
 }
+
+/** What has a `room` {step, reach} stands on open ground: there, or at the nearest place that has any. */
+const clearOf = (world, at, radius, room) => (room ? openGround(world.map, ...at, radius, room) : at);
 
 function onRing(world, { x, y }, ring, a) {
   const r = world.rng.range(...ring);

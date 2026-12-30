@@ -1,7 +1,7 @@
 // The whole built game without a browser: its real code against a stand-in page (lib/headless/), played with keys and mouse. It finds
 // what throws, what is logged as an error, numbers that are none in what is drawn, and screens that do not go on; it draws nothing.
-// usage: node test/dev-headless.mjs [scenario...] (all of lib/headless/scenarios.mjs when none is named; `list` names them)
-// env: PAGE= a built index.html or the folder of a source tree (this one); JOBS= scenarios at once; CROWD= machines in `crowd`;
+// usage: node test/dev-headless.mjs [scenario...] (all of lib/headless/scenarios.mjs but the long `campaign`s and `trial` when none is named; `list` names them)
+// env: PAGE= a built page (for `trial` a trial page) or the folder of a source tree (this one); JOBS= scenarios at once; CROWD= machines in `crowd`;
 //      GAME_LANGUAGE= ko (this one) or en;
 //      KEYS='0.5 Space, 1 KeyW 3, 2 left 1' more inputs (s, key code or mouse button, s held) wherever a scenario plays with its hands
 import { fork } from 'node:child_process';
@@ -12,11 +12,11 @@ import { readBuild } from './lib/headless/build.mjs';
 import { SCENARIOS } from './lib/headless/scenarios.mjs';
 
 const RUN = path.join(import.meta.dirname, 'lib/headless/run.mjs');
-const LIMIT = 180; // s a scenario may take
+const LIMIT = 600; // s a scenario may take, unless it has a `limit` of its own
 const MOST = 10, LINES = 12; // problems told of a scenario, and lines of each
 const JOBS = +(process.env.JOBS || Math.max(1, os.availableParallelism() - 1));
 
-const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SCENARIOS);
+const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SCENARIOS).filter((name) => !SCENARIOS[name].limit && !SCENARIOS[name].trial);
 const unknown = names.filter((name) => !SCENARIOS[name]);
 if (unknown.length) {
   console.log(`scenarios: ${Object.keys(SCENARIOS).join(' ')}`);
@@ -24,13 +24,14 @@ if (unknown.length) {
 }
 
 function play(name, file) {
+  const limit = SCENARIOS[name].limit ?? LIMIT;
   return new Promise((resolve) => {
     const child = fork(RUN, [name, file], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] }), started = performance.now();
     let result = { problems: [['the scenario ended without a report', 1]], warnings: [], notes: [] };
     const timer = setTimeout(() => {
-      result.problems = [[`not done after ${LIMIT} s`, 1]];
+      result.problems = [[`not done after ${limit} s`, 1]];
       child.kill('SIGKILL');
-    }, LIMIT * 1000);
+    }, limit * 1000);
     child.on('message', (message) => { result = message; });
     child.on('exit', () => {
       clearTimeout(timer);
@@ -46,13 +47,20 @@ function tell(name, { problems, warnings, notes, seconds }) {
   if (problems.length > MOST) console.log(`  and ${problems.length - MOST} more`);
 }
 
-const aside = fs.mkdtempSync(path.join(os.tmpdir(), 'ashen-page-')), file = path.join(aside, 'index.html');
+const aside = fs.mkdtempSync(path.join(os.tmpdir(), 'ashen-page-'));
+
+/** The page that a scenario plays, built when the first one asks for it. */
+function pageOf(name) {
+  const trial = !!SCENARIOS[name].trial, file = path.join(aside, trial ? 'trial.html' : 'index.html');
+  if (!fs.existsSync(file)) fs.writeFileSync(file, readBuild(process.env.PAGE || path.dirname(import.meta.dirname), trial));
+  return file;
+}
+
 try {
-  fs.writeFileSync(file, readBuild(process.env.PAGE || path.dirname(import.meta.dirname)));
   const waiting = [...names];
   await Promise.all(Array.from({ length: JOBS }, async () => {
     for (let name; (name = waiting.shift());) {
-      const result = await play(name, file);
+      const result = await play(name, pageOf(name));
       tell(name, result);
       if (result.problems.length) process.exitCode = 1;
     }

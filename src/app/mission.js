@@ -1,10 +1,12 @@
 // Playing one world: loading, the drop, fixed simulation steps, pause, and the way out.
-import { CONTROLS, GAME } from '../config/index.js';
+import { CONTROLS, GAME, PICKUP } from '../config/index.js';
 import { stepWorld } from '../sim/world.js';
 import { startOpening } from '../sim/player.js';
 import { missionResult } from '../sim/director.js';
-import { angleTo } from '../core/math.js';
+import { angleTo, approach } from '../core/math.js';
+import { fallOf } from '../core/opening.js';
 import { T } from '../text/index.js';
+import { steady } from './steady.js';
 
 /** Closing or reloading the tab in the middle of a mission asks first. */
 function confirmLeaving(e) {
@@ -12,14 +14,14 @@ function confirmLeaving(e) {
   e.returnValue = true; // browsers of before 2023 ask only with this
 }
 
-/** Where the player looks at first: at the middle of the places the swarm comes from, where those are set. */
-function firstLook({ heads, player: p }) {
-  return heads ? angleTo(p.x, p.y, ...heads[heads.length >> 1]) : p.aim;
+/** Where the player looks at first: at the middle of the places the swarm comes from, where those are set, or from beside the road at the head of a convoy. */
+function firstLook({ heads, trucks, map, player: p }) {
+  return heads ? angleTo(p.x, p.y, ...heads[heads.length >> 1]) : trucks.length ? angleTo(p.x, p.y, ...map.anchors.player) : p.aim;
 }
 
 /** Creates the runner. loop: the app's frame loop state; openSettings() shows the settings and resolves once they are saved. */
 export function createMissionRunner({ loop, renderer, loader, audio, hud, input, screens, perf, settings, openSettings }) {
-  const listener = { x: 0, y: 0, z: 0, yaw: 0 };
+  const listener = { x: 0, y: 0, z: 0, yaw: 0, fall: 0 };
 
   /** Run f and book its time under a section of the performance log. */
   function timed(section, f) {
@@ -29,33 +31,41 @@ export function createMissionRunner({ loop, renderer, loader, audio, hud, input,
     return out;
   }
 
-  function dispatch(world) {
+  // one event that fails takes nothing else of its step with it
+  const show = steady((ev) => renderer.handleEvent(ev)), sound = steady((ev) => audio.play(ev, listener)), report = steady((ev) => hud.handleEvent(ev));
+  function dispatch(world, onWon) {
     listener.x = world.player.x;
     listener.y = world.player.y;
     listener.z = world.player.z;
+    listener.fall = fallOf(world);
     listener.yaw = input.state.yaw;
     const events = world.events.drain();
-    for (const ev of events) if (ev.type in T.screens.perf.notes) perf.note(ev.type);
-    timed('render', () => events.forEach((ev) => renderer.handleEvent(ev)));
-    timed('audio', () => events.forEach((ev) => audio.play(ev, listener)));
-    timed('ui', () => events.forEach((ev) => hud.handleEvent(ev)));
+    for (const ev of events) {
+      if (ev.type in T.screens.perf.notes) perf.note(ev.type);
+      if (ev.type === 'nightWon') onWon(missionResult(world)); // whatever comes now, the night is won
+    }
+    timed('render', () => events.forEach(show));
+    timed('audio', () => events.forEach(sound));
+    timed('ui', () => events.forEach(report));
   }
 
-  /** Load and play a world to its end; load: see loader.enter. Resolves {status: 'won'|'lost'|'restart'|'title', result}. */
+  /**
+   * Load and play a world to its end; load: see loader.enter, and onWon(result) the moment it can't be lost any more, though the player may stay on and
+   * more may come of it. Resolves {status: 'won'|'lost'|'restart'|'title', result}. */
   async function run(missionId, options, load) {
     loop.mode = 'loading';
     screens.setMissionView(true);
     renderer.resize();
     const takeSeat = () => { audio.resume(); input.requestLock(); };
     const world = await loader.enter(missionId, { ...options, swarm: settings.swarm }, { ...load, onDrop: takeSeat });
-    const out = world ? await play(world, takeSeat) : { status: 'title' };
+    const out = world ? await play(world, takeSeat, load.onWon ?? (() => {})) : { status: 'title' };
     screens.setMissionView(false);
     loop.mode = 'menu';
     return out;
   }
 
-  function play(world, takeSeat) {
-    let paused = false, acc = 0, ending = 0, unseated = 0, lastInput = null;
+  function play(world, takeSeat, onWon) {
+    let paused = false, acc = 0, ending = 0, outcome = null, unseated = 0, lastInput = null;
     const view = { yaw: 0, pitch: 0, fov: 0, reduceShake: false };
     input.state.yaw = firstLook(world);
     input.state.pitch = 0;
@@ -75,7 +85,7 @@ export function createMissionRunner({ loop, renderer, loader, audio, hud, input,
           lastInput = input.sample(world.player, renderer.aimPoint());
           stepWorld(world, lastInput, GAME.fixedDt);
         });
-        dispatch(world);
+        dispatch(world, onWon);
       }
       acc %= GAME.fixedDt;
     }
@@ -87,13 +97,24 @@ export function createMissionRunner({ loop, renderer, loader, audio, hud, input,
       else screens.hideLockPrompt();
     }
 
+    let led = null; // how far down the ride has bent the head, or NaN once the player moves it
+    /** On the way up the head sinks to the field below, and turns nowhere, until the player takes over. */
+    function lead(dt) {
+      const { state } = input, { turn, down } = PICKUP.ride;
+      if (world.lift?.state !== 'away' || dt <= 0) return;
+      if (led !== null && led !== state.pitch) { led = NaN; return; }
+      state.pitch += (down - state.pitch) * approach(turn, dt);
+      led = state.pitch;
+    }
+
     function draw(dt) {
+      lead(dt);
       view.yaw = input.state.yaw;
       view.pitch = input.state.pitch;
       view.fov = settings.fov;
       view.reduceShake = settings.reduceShake;
       timed('render', () => renderer.frame(world, view, dt));
-      if (world.status === 'running' && lastInput) timed('ui', () => hud.update(world, lastInput, renderer.project));
+      if ((world.status === 'running' || world.ending) && lastInput) timed('ui', () => hud.update(world, lastInput, renderer.project));
       timed('audio', () => (paused ? audio.hold() : audio.update(world, listener, dt)));
     }
 
@@ -107,7 +128,7 @@ export function createMissionRunner({ loop, renderer, loader, audio, hud, input,
         loop.world = null;
         loop.onFrame = null;
         audio.stopMusic();
-        resolve({ status, result: missionResult(world) });
+        resolve({ status, result: outcome ?? missionResult(world) });
       };
 
       /** The scene again, after a change of quality or a lost graphics context. */
@@ -150,9 +171,10 @@ export function createMissionRunner({ loop, renderer, loader, audio, hud, input,
           advance(dt);
         } else if (!paused) {
           screens.hideLockPrompt();
-          hud.end();
+          outcome ??= missionResult(world); // what happens from here on counts for nothing
+          if (world.ending) advance(dt); else hud.end();
           ending += dt;
-          if (ending > GAME.endDelay) { finish(world.status === 'won' ? 'won' : 'lost'); return; }
+          if (ending > (world.ending || GAME.endDelay) || world.lift?.fade === 1) { finish(world.status === 'won' ? 'won' : 'lost'); return; } // the way home has faded out by itself
         }
         if (visible) draw(paused ? 0 : dt);
       };

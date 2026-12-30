@@ -1,13 +1,17 @@
 // Materials of every unit: one set per team, sharing their uniforms.
 import * as THREE from 'three';
-import { STRIKES, VISUALS } from '../../config/index.js';
+import { ENEMIES, GIANT, STRIKES, VISUALS } from '../../config/index.js';
 import { patchUnit } from './shader.js';
 
 const VM = VISUALS.material;
+/** Where the giant glows, and where its slabs break off, in the units of its model; w of a wound: how black its hull is by then (VISUALS.enemies.massif.scorched). */
+const { massif: { top, wounds } } = VISUALS.giants, { band, shut } = ENEMIES[GIANT.enemy].weak, BELT = new THREE.Vector4(...[...shut, ...band].map((share) => share * top));
+const WOUNDS = wounds.at.map((at, i) => new THREE.Vector4(...at, VISUALS.enemies[GIANT.enemy].scorched[i]));
+const BELT_GLOW = new THREE.Color(VM.belt.color).multiplyScalar(VM.belt.gain);
 
 /**
  * Lit + glow (+ shadow depth) materials for one team. o: {rim, rimDist [near, far, gainFar, gainNear], anim, fog, time,
- * wet (clearcoat), far ([distance, share of what lies beyond it] that the fog counts), weak, grime and grimeScale (this team's own in place of VISUALS.material's),
+ * wet (clearcoat), far ([distance, share of what lies beyond it] that the fog counts), weak, grime, grimeScale and emberGain (this team's own in place of VISUALS.material's), banked (what is left of the light of its fires where a shut mouth covers them),
  * detail (VISUALS.material.detail entry or null), texture (library entry or null)}.
  */
 function createTeamMaterials(o) {
@@ -19,10 +23,13 @@ function createTeamMaterials(o) {
     uFlashShape: { value: new THREE.Vector3(...VM.flashShape) },
     uFlash: { value: new THREE.Color(VISUALS.team.flash).multiplyScalar(VM.flashEmissive) },
     uStun: { value: new THREE.Color(VISUALS.team.stunTint) },
-    uEmber: { value: new THREE.Color(VM.ember).multiplyScalar(VM.emberGain) },
+    uEmber: { value: new THREE.Color(VM.ember).multiplyScalar(o.emberGain ?? VM.emberGain) },
     uWeak: { value: new THREE.Color(W.color) }, uWeakGlow: { value: new THREE.Color(W.glow).multiplyScalar(W.gain) },
-    uBurning: { value: new THREE.Color(VM.burning.color).multiplyScalar(VM.burning.gain) }, uFlicker: { value: VM.burning.flicker },
-    uBare: { value: new THREE.Color(STRIKES.resonance.color).multiplyScalar(VM.bare.gain) },
+    uBare: { value: new THREE.Color(STRIKES.emp.color).multiplyScalar(VM.bare.gain) },
+    uRaptGlow: { value: new THREE.Color(VISUALS.enemyAnim.listen.color).multiplyScalar(VISUALS.enemyAnim.listen.gain) },
+    uRapt: { value: new THREE.Color(VISUALS.enemyAnim.listen.color).multiplyScalar(VISUALS.enemyAnim.listen.hull) },
+    uBelt: { value: BELT }, uBeltEdge: { value: VM.belt.edge }, uBanked: { value: o.banked ?? 1 }, uBeltGlow: { value: BELT_GLOW },
+    uWounds: { value: WOUNDS }, uWoundEdge: { value: new THREE.Vector2(wounds.r, VM.torn.edge) }, uTorn: { value: new THREE.Color(VM.torn.color) }, uTornGlow: { value: new THREE.Color(VM.torn.glow).multiplyScalar(VM.torn.gain) },
     uWeakMix: { value: W.mix }, uWeakPulse: { value: W.pulse },
     uFar: { value: new THREE.Vector2(...(o.far ?? [1e6, 1])) },
     uRimPow: { value: VM.rimPower }, uStunMix: { value: VM.stunMix },
@@ -42,7 +49,7 @@ function createTeamMaterials(o) {
   };
 }
 
-/** Every unit material set: the swarm, its giants of rock and iron, the machines of the player's side, the player's own mech (view: on the camera, own: its legs), and its shadow-only body. */
+/** Every unit material set: the swarm, its giants of rock and iron, the machines of the player's side, the guns people have mounted, the player's own mech (view: on the camera, own: its legs), and its shadow-only body. */
 export function createUnitMaterials(ctx, Q) {
   const time = { value: 0 };
   const T = VISUALS.team, D = VM.detail;
@@ -57,8 +64,9 @@ export function createUnitMaterials(ctx, Q) {
   const sets = {
     time,
     enemy: team({ ...enemyRim, anim: 'swarm', wet: Q.wet }, D.enemy),
-    giant: team({ ...giantRim, anim: 'swarm', wet: Q.wet, weak: VM.giantWeak, far: VM.giantFar, grimeScale: VM.giantGrimeScale }, D.giant), // the programs of the swarm's
+    giant: team({ ...giantRim, anim: 'swarm', wet: Q.wet, weak: VM.giantWeak, far: VM.giantFar, grimeScale: VM.giantGrimeScale, emberGain: VM.belt.ember, banked: VM.belt.banked }, D.giant), // the programs of the swarm's
     ally: team({ ...allyRim, anim: 'ally' }, D.ally),
+    gun: team({ ...allyRim, anim: 'ally', emberGain: 0 }, D.ally), // mounted ones go black by and by, without a glow in it; the programs of the allies'
     view: createTeamMaterials({ ...ownRim, anim: null, fog: false, time, grime: 0, detail: detail(D.own), texture: texture(D.own) }),
     own: team({ ...ownRim, anim: 'ally', grime: 0 }, D.own), // the programs of the allies'
   };

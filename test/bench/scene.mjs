@@ -36,9 +36,9 @@ export default function run() {
     const ctx = { THREE, camera, scene: new THREE.Scene(), materials: stubMaterials(THREE), quality: { name: QUALITY, ...RENDER.quality[QUALITY] },
       heightAt: (x, y) => heightAt(map, x, y), renderer: { getPixelRatio: () => 1, domElement: { height: 720 } } };
     const terrain = bestBuild(() => buildTerrain(ctx, map, { w, h }, resolveLook(map), groundEnv(THREE)));
-    const props = bestBuild(() => buildProps(ctx, { map, structures: [], trucks: [], convoy: null, wreck: null }));
+    const props = bestBuild(() => buildProps(ctx, { map, structures: [], trucks: [], trains: [], convoy: null, wreck: null }));
     terrain.result.update(0, camera.position);
-    props.result.update({ map, structures: [], trucks: [] }, 0, 0);
+    props.result.update({ map, structures: [], trucks: [], trains: [] }, 0, 0);
     console.log(`${biome}/${settlement}/${size} ${w}x${h}, quality ${QUALITY}\n  map: ${buildReport(made)}`);
     for (const [name, built] of Object.entries({ terrain, props })) {
       const { text, top } = count(built.result.group);

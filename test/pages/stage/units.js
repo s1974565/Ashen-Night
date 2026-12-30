@@ -1,5 +1,5 @@
 // Scenarios for machines, allies and their wrecks (render/units.js).
-import { ALLIES, ENEMIES, STRIKES } from '../../../src/config/index.js';
+import { ALLIES, ENEMIES, STRIKES, TURRETS } from '../../../src/config/index.js';
 import { killEnemy, damageAlly } from '../../../src/sim/combat.js';
 import { query, number, list } from '../../lib/scene.js';
 import { SOUTH } from './director.js';
@@ -34,7 +34,7 @@ function close(types, zoom = 1) {
 // one of each stance: [type, what it does, units/s]
 const SQUAD = [
   ['trooper', 'walk', 40], ['trooper', 'run', 150], ['launcher', 'walk', 60], ['trooper', 'fire', 0], ['trooper', 'backpedal', 60],
-  ['launcher', 'fire', 0], ['trooper', 'idle', 0], ['walker', 'walk', 60], ['proxy', 'run', 170], ['proxy', 'fire', 0],
+  ['launcher', 'fire', 0], ['trooper', 'idle', 0], ['walker', 'walk', 60],
 ];
 
 /** A squad doing everything at once, each in a circle of its own; `spread` sets them further apart. */
@@ -55,7 +55,7 @@ function squad(S, far, spread) {
   });
 }
 
-const gunDef = STRIKES.sentry, rocketDef = STRIKES.rocketSentry;
+const gunDef = TURRETS.gun, rocketDef = TURRETS.rocket;
 /** A turret that fires all the time ({spin, firing} as the simulation sets them), or stands still. */
 function sentry(S, kind, at, aim, fires = false) {
   const [x, y] = S.ahead(...at), s = { id: S.world.sentries.length + 900, x, y, kind, aim, life: 20, maxLife: 40, spin: fires ? 1 : 0, firing: fires, kills: 0, def: kind === 'gun' ? gunDef : rocketDef };
@@ -73,7 +73,7 @@ export const UNITS = {
       const [mx, my] = S.ahead(330, 330), mech = { kind: 'mech', x: mx, y: my, life: Infinity };
       S.world.pickups.push(mech);
       S.label('mech', mech, 70);
-      ['trooper', 'launcher', 'walker', 'proxy'].forEach((type, i) => S.ally(type, S.ahead(300, -400 + i * 36)));
+      ['trooper', 'launcher', 'walker'].forEach((type, i) => S.ally(type, S.ahead(300, -400 + i * 36)));
       if (query.has('side')) S.look([x - 60, 40, y - 100], [x - 60, 60, y - 500]); // at eye level, for silhouettes
       else S.look([x, 120, y + 40], [x, 40, y - 450]);
     },
@@ -133,7 +133,7 @@ export const UNITS = {
     run(S) {
       const { x, y } = S.p;
       S.drift = 0.1;
-      ['trooper', 'launcher', 'walker', 'proxy', 'trooper', 'launcher'].forEach((type, i) => {
+      ['trooper', 'launcher', 'walker', 'trooper', 'launcher'].forEach((type, i) => {
         const walks = i === 0 || i === 2, fires = i % 2 === 1;
         const a = S.ally(type, S.ahead(160, -150 + i * 60), { facing: FACING, aim: FACING, vx: walks ? 20 : 0, vy: walks ? 70 : 0 });
         S.each(() => { a.fireT = fires ? 0.02 : 5; });
@@ -146,7 +146,7 @@ export const UNITS = {
       S.look([x, 45, y - 40], [x, 15, y - 220]);
     },
   },
-  /** Every allied machine from close by, seen from the front, or with ?face=3.4 from behind; ?far= sets the distance, ?act=fire|walk, ?types=proxy */
+  /** Every allied machine from close by, seen from the front, or with ?face=3.4 from behind; ?far= sets the distance, ?act=fire|walk, ?types=walker */
   robots: {
     run(S) {
       const { x, y } = S.p, types = query.has('types') ? list('types') : Object.keys(ALLIES), far = number('far', 80), act = query.get('act');

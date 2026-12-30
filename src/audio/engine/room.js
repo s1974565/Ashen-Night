@@ -11,7 +11,7 @@ export function createRoom({ ac, bank, S, nodes, mixer }) {
   const verbIn = gainNode(1);
   mixer.outsideSend.connect(verbIn);
   const verbOut = gainNode(1);
-  verbOut.connect(mixer.pre);
+  verbOut.connect(mixer.rest);
   const verbs = [0, 1].map(() => {
     const c = ac.createConvolver();
     c.normalize = false;

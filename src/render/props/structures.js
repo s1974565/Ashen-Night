@@ -1,15 +1,28 @@
 // Dynamic props that follow sim state: defended structures (clinic, generator, relay, core), gates (the defence's and the swarm's,
-// gates.js), convoy trucks and the mech wreck. They use the shared prop material with their own object slots (damage char, hit flash,
-// collapse). Everything is modelled while loading: trucks still to come and the wreck wait hidden, so nothing new reaches the GPU in a
-// fight.
+// gates.js), the convoy's carriers (convoy.js), trains, buses, building sites, the people on foot, the seal
+// of the mine and the mech wreck. They use the shared prop material with their own object slots (damage char, hit flash, collapse). Everything is
+// modelled while loading: trucks still to come and the wreck wait hidden, so nothing new reaches the GPU in a fight.
 import { PROPS, STRUCTURES } from '../../config/index.js';
-import { clamp, approach, angleDiff } from '../../core/math.js';
-import { createBuilder, meshesFrom } from './builder.js';
+import { clamp } from '../../core/math.js';
+import { runLeft } from '../../sim/director.js';
+import { buildModel } from './model.js';
+import { buildCarrier, carriersOf } from './convoy.js';
 import { MODE } from './patterns.js';
-import { HALF_PI, lattice, paneRows, door, flatRoof } from './parts.js';
+import { HALF_PI, lattice } from './parts.js';
 import { rubbleModel } from './rubble.js';
 import { createHalos } from './lights.js';
 import { buildGates, isGate } from './gates.js';
+import { buildSeal } from './mouthseal.js';
+import { stationHall } from './newfield.js';
+import { controlBuilding } from './outskirts.js';
+import { buildTrains } from './train.js';
+import { buildEvacuation } from './evacuation.js';
+import { buildPeople } from './people.js';
+import { generatorSet, transformers } from './works.js';
+import { buildWorksite } from './worksite.js';
+import { buildPositions } from './positions.js';
+import { buildResidents } from './residents.js';
+import { buildEcho } from './echo.js';
 
 const P = PROPS;
 
@@ -22,37 +35,53 @@ export function* buildDynamic(ctx, world, parent, shading, slots) {
   const sites = world.structures ?? [], walls = world.barriers ?? [], gates = yield* buildGates(env, [...sites, ...walls]);
   for (const s of sites) structures.push(isGate(s) ? gates.view(s) : yield* buildStructure(env, s, face));
   const barriers = walls.map((s) => gates.view(s));
-  for (let n = Math.max(world.convoy?.total ?? 0, world.trucks?.length ?? 0); n > 0; n--) trucks.push(yield* buildTruck(env));
-  const wreck = yield* buildWreck(env);
+  for (let n = 0; n < carriersOf(world); n++) trucks.push(yield* buildCarrier(env, n));
+  const glows = []; // materials of the halos on what moves
+  const haloed = ({ group, b }) => {
+    if (!b.out.halos.length) return group;
+    const halos = createHalos(ctx, b.out.halos, shading, 'movingHalos');
+    glows.push(halos.material);
+    return group.add(halos);
+  };
+  const trains = world.trains.length ? yield* buildTrains(env, haloed, world.trains) : null;
+  const leaving = world.evacuation ? yield* buildEvacuation(env, haloed, world) : null;
+  const worksite = yield* buildWorksite(env, haloed, world), people = buildPeople(env, world);
+  const positions = yield* buildPositions(env, haloed, world), residents = buildResidents(env, world), echo = yield* buildEcho(env, world);
+  const wreck = yield* buildWreck(env), seal = yield* buildSeal(env, world);
   return {
     lights,
     update(w, dt, time) {
       emitters.length = 0;
       lights.length = 0;
+      for (const glow of glows) glow.setScale();
       for (let i = 0; i < structures.length; i++) structures[i](w.structures[i], dt, time, emitters, lights);
       for (let i = 0; i < barriers.length; i++) barriers[i](w.barriers[i], dt, time, emitters, lights);
       gates?.update();
+      gates?.clock(runOf(w), time);
       for (let i = 0; i < Math.min(trucks.length, w.trucks?.length ?? 0); i++) trucks[i](w.trucks[i], dt, time, emitters, lights);
+      worksite?.(w, time, emitters, lights);
+      positions?.(w, time, lights);
+      people?.(w);
+      trains?.(w.trains, lights, emitters);
+      leaving?.(w.evacuation, w.player, w.time, lights);
+      residents?.(w, time);
+      echo?.(w, time, lights);
       wreck(w.wreck, emitters, lights);
+      seal?.(w, time);
       return emitters;
     },
-    /** Somebody leans on a curtain of the swarm's. */
-    touch(ev) { gates?.touch(ev); },
   };
 }
 
-/** Build a model into its own group (local frame at the origin) with object slot `pid`. */
-function* buildModel(env, rotY, pid, fn) {
-  const b = createBuilder(env.ctx);
-  b.begin(0, 0, 0, rotY, { pid, chunk: 'dyn', cast: true, seed: pid + 3 });
-  fn(b);
-  yield;
-  const group = new env.ctx.THREE.Group();
-  for (const m of meshesFrom(env.ctx, env.shading, yield* b.buildGeometries())) { m.matrixAutoUpdate = true; group.add(m); }
-  return { group, b };
+/** The run for the next line of doors, for the clocks over them: {line, left (s until they are down), share (of the time)}, or null. */
+function runOf(w) {
+  const d = w.defence;
+  if (d?.phase !== 'fallback') return null;
+  const left = runLeft(w);
+  return { line: d.index, left, share: left / d.total };
 }
 
-const MODELS = { clinic: clinicModel, generator: generatorModel, relay: relayModel, core: coreModel };
+const MODELS = { clinic: stationHall, generator: (b, R, rotors) => controlBuilding(b, R, rotors, fanModel), relay: relayModel, core: coreModel, refuge: refugeModel, turbine: generatorSet, transformer: transformers };
 
 /** A defended structure with its rotors, halos and the rubble that rises when it falls; returns its per-frame update. */
 function* buildStructure(env, s, face) {
@@ -110,53 +139,6 @@ function genericStructure(b, R) {
   b.height = R * 0.8;
 }
 
-function clinicModel(b, R) {
-  const W = R * 0.85, D = R * 0.62, H = 44;
-  b.box('plasterWin', 0, -8, 0, W * 2, H + 8, D * 2, { tint: 0xf0ece4 });
-  b.box('concreteDark', 0, -8, 0, W * 2 + 2, 12, D * 2 + 2);
-  flatRoof(b, W, D, H, { units: 2 });
-  for (const s of [-1, 1]) {
-    b.add('medical', b.U.box, 0, H - 4, s * (D + 0.4), W * 2, 1.6, 1, { cast: false });
-    b.add('medical', b.U.box, s * (W + 0.4), H - 4, 0, 1, 1.6, D * 2, { cast: false });
-  }
-  b.box('plaster', -W * 0.3, -6, D + 18, W * 1.1, 30, 36, { tint: 0xe4e0d8 });
-  b.box('concreteDark', -W * 0.3, 24, D + 18, W * 1.1 + 3, 2.5, 39);
-  paneRows(b, W * 0.55, 18, 1, 30, { only: [1], y0: 0 });
-  b.box('paint', W + 14, 26, 0, 28, 2.5, 46, { tint: 0xdde4e6 });
-  for (const s of [-1, 1]) b.cyl('metalLight', W + 26, 0, s * 20, 1, 26);
-  door(b, W, 0, HALF_PI, 1, 0, { w: 16, h: 22, surf: 'shopfront', lamp: false });
-  const cross = (x, y, z, size) => {
-    b.add('medical', b.U.box, x, y, z, 2, size, size * 0.34, { cast: false });
-    b.add('medical', b.U.box, x, y, z, 2, size * 0.34, size, { cast: false });
-  };
-  b.box('metalDark', W - 6, H + 3, 0, 4, 34, 36);
-  cross(W - 3.5, H + 20, 0, 28);
-  cross(W + 14, 32, 0, 9);
-  b.halo(W + 6, H + 20, 0, 60, P.clinicSign);
-  b.light(W + 6, H + 20, 0, P.clinicSign, 0.9, 1.1);
-  b.light(W + 14, 22, 0, 0xe8f6ff, 0.8, 0.8);
-  for (const s of [-1, 1]) b.box('concrete', W + 40, 0, s * 48, 12, 9, 30, { tint: 0xbbbbbb });
-  b.height = H + 30;
-}
-
-function generatorModel(b, R, rotors) {
-  const W = R * 0.6, D = R * 0.42, H = 36;
-  b.box('corrugated', 0, -6, 0, W * 2, H + 6, D * 2, { tint: 0x8a96a4 });
-  b.box('metalDark', 0, H, 0, W * 2 + 3, 3, D * 2 + 3);
-  paneRows(b, W, D, 1, 30, { only: [2, -2], sill: 14 });
-  door(b, W, D * 0.4, HALF_PI, 1, 0, { surf: 'metal', tint: 0x6a7480 });
-  for (const s of [-1, 1]) {
-    const z = s * (D + 24);
-    b.cyl('metalDark', 0, 0, z, 21, 36);
-    b.add('allyGlow', b.U.cyl, 0, 30, z, 44, 2.5, 44, { cast: false });
-    b.add('allyGlow', b.U.cyl, 0, 12, z, 44, 1.5, 44, { cast: false });
-    rotors.push({ at: b.toWorld(0, 36.5, z), fn: fanModel });
-  }
-  b.add('concreteDark', b.U.taper, -W * 0.6, H + 25, 0, 10, 50, 10);
-  b.lamp(W + 3, H - 6, D * 0.6, 3);
-  b.height = H + 40;
-}
-
 /** Cooling fan that turns on top of the generator's drums. */
 function fanModel(b) {
   for (let i = 0; i < 5; i++) {
@@ -164,6 +146,28 @@ function fanModel(b) {
     b.box('metalLight', Math.cos(a) * 9, 0, Math.sin(a) * 9, 18, 1.5, 5, { ry: -a, rx: 0.3 });
   }
   b.cyl('metalDark', 0, -1.5, 0, 3.5, 4);
+}
+
+/** The way down to a shelter: a vault of concrete half in the earth, its two steel doors open to the light inside, lamps over them, air shafts on its back. */
+function refugeModel(b, R) {
+  const W = R * 0.92, D = R * 0.8, H = R * 0.62;
+  b.add('concrete', b.U.taper, -R * 0.1, H * 0.36, 0, W * 2.1, H * 0.95, D * 2.5, { tint: 0x8f938c });
+  b.add('concrete', b.U.taper, R * 0.05, H * 0.62, 0, W * 1.5, H * 0.9, D * 1.75, { tint: 0xb4b6ae });
+  b.box('concreteDark', W * 0.78, -4, 0, R * 0.44, H * 1.02, D * 1.5, { tint: 0x9a9d96 });
+  b.box('panel', W * 0.78, H * 0.98, 0, R * 0.62, 6, D * 1.72, { tint: 0xc8cbc4 });
+  b.box('hazard', W + 11, H * 0.98, 0, 1.4, 5, D * 1.5, { cast: false });
+  b.box('allyGlow', W + 11.4, H * 0.98 + 7, 0, 2, 3, D * 1.3, { cast: false });
+  for (const s of [-1, 1]) {
+    const z = s * D * 0.36;
+    b.box('warmGlow', W + 4.6, 0, z, 1, H * 0.7, D * 0.42, { glow: 1.3, cast: false });
+    b.box('metal', W + 13, -2, z + s * D * 0.31, 17, H * 0.76, 5, { ry: s * 0.35, tint: 0x5f7480 });
+    b.lamp(W + 12, H * 0.86, z, 5, { color: 0xffd9a0, intensity: 1.3 });
+    b.box('concrete', W + 34, -4, s * D * 0.92, 52, 17, 11, { tint: 0xaaada5 });
+    b.cyl('metalDark', -W * 0.45, H * 0.9, z, 8, 26);
+    b.cyl('metalLight', -W * 0.45, H * 0.9 + 26, z, 12, 5);
+  }
+  b.light(W + 46, 34, 0, 0xffc98a, 1.5, 1.8);
+  b.height = H + 30;
 }
 
 /** A radio mast; one wider than the usual relay (the homing mast of the defence) is as much taller, and dressed as the heart of a stronghold. */
@@ -212,69 +216,6 @@ function coreModel(b, R) {
     b.beam('rust', Math.cos(a) * R * 0.7, R * 0.3, Math.sin(a) * R * 0.7, Math.cos(a) * R * 1.1, R * 0.9, Math.sin(a) * R * 1.1, 6, { geo: b.U.cone });
   }
   b.height = R * 1.1;
-}
-
-/** A hidden convoy truck; its per-frame update shows it from the first call on. */
-function* buildTruck(env) {
-  const { ctx, slots, parent } = env;
-  const S = P.truck.scale, L = 60 * S, Wd = 26 * S;
-  const slot = slots.alloc(0, 0, 0, 30);
-  const model = yield* buildModel(env, 0, slot, (b) => {
-    b.box('paint', L * 0.36, 6 * S, 0, L * 0.26, 20 * S, Wd, { tint: 0x7a8a6a });
-    b.add('glass', b.U.plane, L * 0.49 + 0.3, 20 * S, 0, Wd * 0.85, 8 * S, 1, { ry: HALF_PI });
-    b.box('metalDark', -L * 0.12, 5 * S, 0, L * 0.72, 4 * S, Wd * 0.95);
-    b.box('canvas', -L * 0.14, 9 * S, 0, L * 0.66, 20 * S, Wd, { tint: 0x9aa88a });
-    for (const x of [L * 0.34, -L * 0.05, -L * 0.33]) {
-      for (const s of [-1, 1]) b.add('rubber', b.U.cyl8, x, 5 * S, s * Wd * 0.45, 10 * S, 5 * S, 10 * S, { rx: HALF_PI });
-    }
-    for (const s of [-1, 1]) {
-      b.add('headlight', b.U.box, L * 0.49 + 0.5, 11 * S, s * Wd * 0.36, 1, 3 * S, 4 * S, { cast: false });
-      b.add('tail', b.U.box, -L * 0.47, 9 * S, s * Wd * 0.4, 1, 3 * S, 3 * S, { cast: false });
-    }
-  });
-  const beams = new ctx.THREE.Group();
-  for (const s of [-1, 1]) {
-    const cone = new ctx.THREE.Mesh(new ctx.THREE.ConeGeometry(17 * S, P.truck.beamLength, 12, 1, true), ctx.materials.beam);
-    cone.rotation.z = HALF_PI;
-    cone.position.set(L * 0.49 + P.truck.beamLength / 2, 11 * S, s * Wd * 0.36);
-    beams.add(cone);
-  }
-  const root = model.group;
-  root.add(beams);
-  root.rotation.order = 'YXZ';
-  root.visible = false;
-  parent.add(root);
-  const state = { heading: 0, px: 0, py: 0 };
-  const emitter = { x: 0, y: 0, z: 0, h: 24, spread: 18, smoke: 0, fire: 0 };
-  const light = { x: 0, y: 0, z: 0, color: P.truck.headlight, intensity: 1.4, distance: 1.1 };
-  let lastHp = null;
-  return (tr, dt, time, emitters, lights) => {
-    if (lastHp === null) {
-      root.visible = true;
-      state.px = tr.x; state.py = tr.y;
-      lastHp = tr.hp;
-    }
-    const dx = tr.x - state.px, dy = tr.y - state.py;
-    if (dx * dx + dy * dy > 0.25) state.heading += angleDiff(state.heading, Math.atan2(dy, dx)) * approach(8, dt);
-    state.px = tr.x; state.py = tr.y;
-    const c = Math.cos(state.heading), s = Math.sin(state.heading);
-    const hf = ctx.heightAt(tr.x + c * L * 0.4, tr.y + s * L * 0.4), hb = ctx.heightAt(tr.x - c * L * 0.4, tr.y - s * L * 0.4);
-    root.position.set(tr.x, (hf + hb) / 2, tr.y);
-    root.rotation.set(0, -state.heading, Math.atan2(hf - hb, L * 0.8));
-    const lost = tr.state === 'lost';
-    beams.visible = !lost;
-    if (tr.hp < lastHp - 1e-3) slots.hit(slot, time, P.flash.structure);
-    lastHp = tr.hp;
-    slots.setDamage(slot, lost ? 1 : 1 - clamp(tr.hp / (tr.maxHp || 1), 0, 1));
-    emitter.x = tr.x; emitter.y = root.position.y; emitter.z = tr.y;
-    emitter.smoke = lost ? 0.6 : tr.hp / tr.maxHp < P.damage.smokeBelow ? 0.4 : 0;
-    emitter.fire = lost ? 0.5 : 0;
-    if (emitter.smoke) emitters.push(emitter);
-    if (!lost) {
-      light.x = tr.x + c * (L * 0.5 + 60); light.y = root.position.y + 20; light.z = tr.y + s * (L * 0.5 + 60);
-      lights.push(light);
-    }
-  };
 }
 
 /** The player's burning mech wreck, hidden while there is none. */

@@ -1,21 +1,18 @@
 // What a landed beacon has called, heard before it is there: guns and whistles of a salvo, planes on their way in, the pod's roar,
 // the capacitors and the beam charging.
-import { PLAYER, SHIP, STRIKE_RULES } from '../../config/index.js';
+import { PLAYER, STRIKE_RULES } from '../../config/index.js';
 import { flightTime } from '../../core/ship.js';
+import { wayOf } from '../../sim/reach.js';
 import { opensAt, packedWith, passStarts, salvoCount, salvoSpan } from '../../sim/salvo.js';
 import { motifOf } from '../motifs.js';
 import { playScore } from '../playback.js';
 
 /**
- * @param {{E: object, S: object, at: Function, ship: object, flyby: object, incoming: Function, defOf: Function}} ctx engine, SOUND, the voices of the strikes,
- *   the ship's sounds, those of the planes, the whistle of a shell, a strike's definition by its id
+ * @param {{E: object, S: object, at: Function, ship: object, flyby: object, incoming: Function, defOf: Function, agenda: object}} ctx engine, SOUND,
+ *   the voices of the strikes, the ship's sounds, those of the planes, the whistle of a shell, a strike's definition by its id, what is still to come
  */
-export function createArrivals({ E, S, at, ship, flyby, incoming, defOf }) {
-  const K = S.strikes;
-  // sounds still to come, {at, play(s too late)}: started one by one, so that a long barrage holds no voices for later
-  const due = [];
-
-  const later = (time, play) => due.push({ at: time, play });
+export function createArrivals({ E, S, at, ship, flyby, incoming, defOf, agenda }) {
+  const K = S.strikes, { later } = agenda;
 
   /** Guns and whistles of a salvo, all its passes long, whose first shell lands at time `first`; the guns rest between two passes. */
   function salvo(ev, def, first) {
@@ -116,23 +113,11 @@ export function createArrivals({ E, S, at, ship, flyby, incoming, defOf }) {
       passStarts(def).forEach((after) => later(now + after, () => flyby.comeIn(ev, def, T)));
       return;
     }
-    if (SHIP.canisters.includes(def.kind)) later(now + T - flightTime('canister', T), () => ship.thump(K.ship.release, 1.5));
+    if (wayOf(def) === 'canister') later(now + T - flightTime('canister', T), () => ship.thump(K.ship.release, 1.5));
     approach[def.kind]?.(ev, def, T);
   }
 
   return {
-    /** Every frame: play what is due. */
-    tend() {
-      const now = E.ac.currentTime;
-      for (let i = due.length - 1; i >= 0; i--) {
-        if (due[i].at > now) continue;
-        const [{ at: time, play }] = due.splice(i, 1);
-        play(now - time);
-      }
-    },
-    /** The mission stood still for `secs`: so did the shells and pods on their way. */
-    postpone(secs) { for (const d of due) d.at += secs; },
-    clear() { due.length = 0; },
     on: {
       beacon: announce,
       reinforce(ev) { podFall(ev.x, ev.y, PLAYER.reinforce.delay); },

@@ -1,5 +1,5 @@
 // Plane geometry: obstacle footprints, polygons and polylines. Pure functions.
-import { clamp, segDist } from './math.js';
+import { clamp, lerp, segDist } from './math.js';
 
 /** Signed distance from (x, y) to a circle (r > 0) or rotated box (half sizes hw, hh). */
 export function shapeDist(ox, oy, c, s, hw, hh, r, x, y) {
@@ -33,6 +33,12 @@ export function closestOnSeg(px, py, ax, ay, bx, by) {
   return [ax + dx * t, ay + dy * t];
 }
 
+/** Distance from (x, y) to the tapered way between two points [x, y, half its width]; less than 0 on it. */
+export function taperDist(x, y, [ax, ay, ar], [bx, by, br]) {
+  const dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1);
+  return Math.hypot(x - ax - dx * t, y - ay - dy * t) - lerp(ar, br, t);
+}
+
 /** Is (x, y) inside polygon [[x, y]...] (even-odd rule)? */
 export function insidePolygon(poly, x, y) {
   let inside = false;
@@ -50,4 +56,19 @@ export function polylineDist(pts, x, y, closed = false) {
     d = Math.min(d, segDist(x, y, pts[j][0], pts[j][1], pts[i][0], pts[i][1]));
   }
   return d;
+}
+
+/** Polyline length and cumulative distances. */
+export function polyLength(pts) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return cum;
+}
+
+/** Point and unit tangent at distance s along a polyline (cum from polyLength). */
+export function alongPoly(pts, cum, s) {
+  let i = 1;
+  while (i < pts.length - 1 && cum[i] < s) i++;
+  const a = pts[i - 1], b = pts[i], seg = cum[i] - cum[i - 1] || 1, t = clamp((s - cum[i - 1]) / seg, 0, 1);
+  return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, tx: (b[0] - a[0]) / seg, ty: (b[1] - a[1]) / seg };
 }

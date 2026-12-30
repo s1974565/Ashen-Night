@@ -1,6 +1,6 @@
 // Shared settlement helpers: local frames, lines of segments (fences, walls, sandbags), house lots, parked cars, lots along roads.
 import { VILLAGE, TOWN, SETPIECES, OBSTACLE_SIZE, WORLDGEN } from '../../../config/worldgen.js';
-import { STYLES } from '../../../config/catalog.js';
+import { usualStyles } from '../../../config/catalog.js';
 import { polyLength, alongPoly } from '../grid.js';
 import { ANYWHERE, makeObstacle, canPlace, commitObstacle, place, addDecor } from '../place.js';
 
@@ -32,7 +32,7 @@ export function lineOf(ctx, kind, ax, ay, bx, by, opts = {}) {
 }
 
 /** Pick a style for a kind from a list (falls back to any catalog style). */
-const styleOf = (ctx, kind, list) => ctx.rng.pick(list?.length ? list : STYLES[kind] || [undefined]);
+const styleOf = (ctx, kind, list) => ctx.rng.pick(list?.length ? list : usualStyles(kind) ?? [undefined]);
 
 /** A parked or abandoned car (maybe with a skeleton inside). */
 export function addCar(ctx, x, y, rot, opts = {}) {

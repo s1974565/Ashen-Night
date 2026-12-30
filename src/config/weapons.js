@@ -1,44 +1,36 @@
-// The mech's main guns, one of which is taken out each night. None ever runs dry; what sets them apart is what they are fired at:
-// rate: shots/s; mag?, reload?: a gun of momentary firepower pours out `mag` shots at that rate, then loads for `reload` s (sim/player/guns.js);
-// damage, ap: of each round against armour (armor.js); pierce: bodies a round flies on through as it kills them (through: also those it
-// only wounds);
+// The mech's main guns, one of which is taken out each night. None ever runs dry; what sets them apart is what they are fired at: the gatling at everything
+// a little, the scatter gun at whatever has come close, the piercing gun at all that stand in one line, the autocannon at thick shells that stand together, for each of its rounds is a blast.
+// All reach as far as a machine can be seen (HORIZON), but for the scatter gun. rate: shots/s; mag?, reload?: a gun of momentary firepower pours out `mag` shots at that rate, then loads for `reload` s (sim/player/guns.js);
+// damage, ap: of each round against armour (armor.js); pierce: bodies a round flies on through as it kills them (through: also those it only wounds);
+// fades?: [from, to] the way over which each round loses its force evenly, until nothing is left of it and it is gone;
 // pellets?: rounds per shot; splash?: the round also bursts that wide for `blast`, with the look and sound `source` of an explosion;
-// burn?: the round bursts into flame: whatever stands within `radius` burns for `time` s at `dps`, met by its shell like any blast.
-// role, desc: what a player chooses by. cost: parts it is bought for.
+// desc: what a player chooses by. cost: parts it is bought for.
 import { T, worded } from '../text/index.js';
+
+/** How far off one sees the swarm on a clear night: the horizon it comes over (TIDE.far). Whatever one sees can be hit. */
+export const HORIZON = 10000;
 
 export const WEAPONS = worded({
   gatling: {
-    rate: 30, damage: 20, ap: 2, speed: 1400, spread: 0.045, range: 820, radius: 4, knock: 20, pierce: 3, color: '#ffc766',
-  },
-  incendiary: {
-    rate: 8, damage: 18, ap: 2, speed: 1000, spread: 0.03, range: 640, radius: 6, knock: 10, pierce: 0,
-    burn: { radius: 56, time: 5, dps: 56, ap: 3 }, color: '#ff7a36', cost: 45,
+    rate: 40, damage: 20, ap: 2, speed: 4000, spread: 0.027, radius: 4, knock: 20, pierce: 3, color: '#ffc766',
   },
   scatter: {
-    rate: 5, mag: 4, reload: 1.1, pellets: 24, damage: 32, ap: 3, speed: 1400, spread: 0.18, range: 480, radius: 6, knock: 150, pierce: 4,
+    rate: 5, mag: 6, reload: 1.1, pellets: 24, damage: 30, ap: 3, speed: 1800, spread: 0.18, fades: [400, 1200], radius: 6, knock: 150, pierce: 4,
     color: '#ffe0a0', cost: 40,
   },
   piercing: {
-    rate: 10, mag: 10, reload: 1, damage: 130, ap: 4, speed: 2300, spread: 0.006, range: 1200, radius: 13, knock: 110, pierce: 16, through: true,
+    rate: 1 / 0.4, mag: 2, reload: 1.2, damage: 700, ap: 5, speed: 6000, spread: 0.002, radius: 13, knock: 420, pierce: Infinity, through: true,
     color: '#a8e4ff', cost: 60,
   },
   autocannon: {
-    rate: 8, mag: 8, reload: 1.5, damage: 110, ap: 5, speed: 1500, spread: 0.014, range: 920, radius: 6, knock: 200, pierce: 0,
-    splash: 84, blast: 110, source: 'autocannon', color: '#c8ff6a', cost: 70,
+    rate: 1 / 0.3, mag: 4, reload: 2, damage: 300, ap: 4, speed: 3200, spread: 0.004, radius: 6, knock: 700, pierce: 0,
+    splash: 110, blast: 200, source: 'autocannon', color: '#c8ff6a', cost: 70,
   },
 }, () => T.weapons);
 
-for (const id in WEAPONS) WEAPONS[id].id = id;
+for (const [id, gun] of Object.entries(WEAPONS)) Object.assign(gun, { id, range: gun.fades?.[1] ?? HORIZON });
 
 export const FIRST_WEAPON = 'gatling';
 
-/** A magazine left half empty fills again, at the pace of a reload, once the trigger has rested this many s. */
+/** A magazine left half empty fills again, at the pace of a reload, once this many s have passed without the next shot that a held trigger would have fired. */
 export const MAG_REST = 0.35;
-
-/**
- * Fire on machines (sim/combat/burning.js). burnTick: s between two bites; body: share of a machine's radius that catches; reach: extra
- * query radius for large ones. leap: `after` s a burning machine sets those within `radius` alight, `most` at once; such a fire leaps on
- * `times` times before it only burns out.
- */
-export const WEAPON_RULES = { burnTick: 0.25, body: 0.6, reach: 90, leap: { after: 0.2, radius: 30, most: 3, times: 3 } };

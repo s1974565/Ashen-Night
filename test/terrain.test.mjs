@@ -13,6 +13,8 @@ const make = (id) => {
   return buildMap(id, createRng(id * 7919), { w, h }, MISSIONS[id]);
 };
 
+const NOBODY = { allies: [], sentries: [], structures: [], trucks: [], trains: [] };
+
 test('collision pushes circles out and solid obstacles block sight', () => {
   const map = finalizeMap(makeSampleMap());
   for (const kind of ['tower', 'wreck']) {
@@ -29,7 +31,7 @@ test('collision pushes circles out and solid obstacles block sight', () => {
 test('nav leads a walker around obstacles to the player', () => {
   const map = make(3);
   const { w, h } = map.arena;
-  const world = { arena: { w, h }, map, player: { x: map.anchors.player[0], y: map.anchors.player[1] } };
+  const world = { arena: { w, h }, map, ...NOBODY, player: { x: map.anchors.player[0], y: map.anchors.player[1] } };
   const nav = createNav(world);
   const [nx, ny] = map.anchors.nests[0];
   const walker = { x: nx, y: ny };
@@ -46,7 +48,7 @@ test('nav leads a walker around obstacles to the player', () => {
 
 test('the field follows the player within a second on the largest arena, a little work per step', () => {
   const [w, h] = skirmishArena('large'), map = buildMap(skirmishRecipe({ biome: 'ashplain', settlement: 'ruins', size: 'large' }, createRng(5)), createRng(5), { w, h });
-  const [px, py] = map.anchors.player, world = { arena: { w, h }, map, player: { x: px, y: py } }, nav = createNav(world);
+  const [px, py] = map.anchors.player, world = { arena: { w, h }, map, ...NOBODY, player: { x: px, y: py } }, nav = createNav(world);
   const [fx, fy] = map.anchors.bases[0], before = nav.dist(fx, fy);
   [world.player.x, world.player.y] = map.anchors.bases[1];
   const steps = [];
@@ -135,7 +137,7 @@ test('surface speeds and footstep materials follow the surface grid', () => {
 
 test('nav routes through the gap after a wall dies', () => {
   const map = wallMap();
-  const world = { arena: map.arena, map, player: { x: 400, y: 700 } };
+  const world = { arena: map.arena, map, ...NOBODY, player: { x: 400, y: 700 } };
   const nav = createNav(world);
   const before = nav.dist(320, 100);
   assert.ok(before > 800, `detours through the east gap (${before})`);

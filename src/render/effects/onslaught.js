@@ -36,10 +36,10 @@ export function createOnslaught(fx) {
     draw(w, dt) {
       const s = w.assault;
       if (!s) return;
-      const { w: width, h: height } = w.arena, full = A.rate[1], far = w.heads ? A.atHeads : ONCE, big = s.form === HORDE ? A.horde : ONCE;
+      const { w: width, h: height } = w.arena, full = A.rate[1], spots = s.sites ?? w.heads, far = spots ? A.atHeads : ONCE, big = s.form === HORDE ? A.horde : ONCE;
       const rate = s.phase === 'warn' ? lerp(A.rate[0], full, 1 - s.t / s.total) : full;
       for (let i = emits(rate * far.rate * big.rate * fx.em * dt); i > 0; i--) {
-        if (w.heads) atHead(w.heads, s.form.headSpread);
+        if (spots) atHead(spots, s.form.headSpread);
         else onLine(s, w.player);
         const [x, z] = at;
         if (x >= 0 && z >= 0 && x <= width && z <= height) puffUp(x, z, Math.max(far.size, big.size));

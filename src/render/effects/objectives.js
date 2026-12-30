@@ -2,7 +2,7 @@
 // and their downwash) and side objectives (a ring with posts of light that fill as it goes on, a flare when done, a puff when lost).
 // Everything reads world.extract / world.sides and is guarded, so it stays quiet until gameplay provides them.
 import { FX, SIDE_RULES } from '../../config/index.js';
-import { TAU, clamp, dist2, lerp } from '../../core/math.js';
+import { TAU, clamp, dist2 } from '../../core/math.js';
 import { rgb, rand, pick, count, emits } from './util.js';
 import { MARK } from './marks.js';
 import { namedColor } from './combat.js';
@@ -18,7 +18,7 @@ export function createObjectives(fx) {
   const em = fx.em;
   const C = {
     flare: rgb(E.flare.color, 3), flareCore: rgb(E.flare.core, 4), signal: rgb(E.smoke.color), engine: rgb(E.engines.color, E.engines.gain),
-    nav: rgb(E.engines.nav, 3), side: namedColor(SD.color), paused: namedColor(SD.paused), done: namedColor(SD.done.color), fail: rgb(SD.fail.color),
+    nav: rgb(E.engines.nav, 3), side: namedColor(SD.color), done: namedColor(SD.done.color), fail: rgb(SD.fail.color),
   };
 
   /** The landing zone while the ship is inbound or boarding: flare, signal smoke, and once it is there, engines and downwash. */
@@ -56,15 +56,14 @@ export function createObjectives(fx) {
     }
   }
 
-  const sites = new WeakMap(); // side objective → {posts [[x, height, z]], paused (0..1, how amber it is)}
-  function siteOf(s) {
+  const sites = new WeakMap(); // side objective → its posts [[x, height, z]]
+  function postsOf(s) {
     if (!sites.has(s)) {
       const { gap, count: [lo, hi] } = SD.posts, n = clamp(Math.round((TAU * s.r) / gap), lo, hi);
-      const posts = Array.from({ length: n }, (_, i) => {
+      sites.set(s, Array.from({ length: n }, (_, i) => {
         const a = (i / n) * TAU, x = s.x + Math.cos(a) * s.r, z = s.y + Math.sin(a) * s.r;
         return [x, ground(x, z), z];
-      });
-      sites.set(s, { posts, paused: 0 });
+      }));
     }
     return sites.get(s);
   }
@@ -84,18 +83,18 @@ export function createObjectives(fx) {
     return state === 'done' ? Math.max(0, 1 - (SIDE_RULES.linger - linger) / SD.posts.fade) : 0;
   }
 
-  const tint = [0, 0, 0];
-  function drawSides({ sides, player }, dt) {
-    const { posts: P, ring: R } = SD;
+  /** The circle of a place that fills while the player stands in it, k times as bright as it can be. */
+  function drawPlace(s, player, k) {
+    const { posts: P, ring: R } = SD, y = discGround(s.x, s.y, s.r) + TG.lift, band = Math.min(0.3, R.edge / s.r);
+    if (dist2(s.x, s.y, player.x, player.y) < P.near ** 2) drawPosts(postsOf(s), s.progress, C.side, s.holding ? k : k * P.away);
+    if (s.holding) marks.add(MARK.RING, s.x, y, s.y, 0, s.r, s.r, 1, C.side, R.inside * k, band);
+    else marks.add(MARK.DASH_CIRCLE, s.x, y, s.y, 0, s.r, s.r, 0, C.side, R.away * k, band, 0, R.dashes);
+  }
+
+  function drawSides({ sides, player }) {
     for (const s of sides) {
       const k = brightness(s);
-      if (k <= 0) continue;
-      const site = siteOf(s), y = discGround(s.x, s.y, s.r) + TG.lift, band = Math.min(0.3, R.edge / s.r);
-      site.paused = lerp(site.paused, s.state === 'active' && s.contested ? 1 : 0, Math.min(1, dt * SD.ease));
-      for (let i = 0; i < 3; i++) tint[i] = lerp(C.side[i], C.paused[i], site.paused);
-      if (dist2(s.x, s.y, player.x, player.y) < P.near ** 2) drawPosts(site.posts, s.progress, tint, s.holding ? k : k * P.away);
-      if (s.holding) marks.add(MARK.RING, s.x, y, s.y, 0, s.r, s.r, 1, tint, R.inside * k, band);
-      else marks.add(MARK.DASH_CIRCLE, s.x, y, s.y, 0, s.r, s.r, 0, tint, R.away * k, band, 0, R.dashes);
+      if (k > 0) drawPlace(s, player, k);
     }
   }
 
@@ -115,11 +114,12 @@ export function createObjectives(fx) {
         if (s) puff(s.x, ground(s.x, s.y), s.y, count(SD.fail.smoke * em, 1), SD.fail.size, C.fail, 3, 20);
       },
     },
-    /** The extraction zone and the side objectives. */
+    /** The extraction zone, the house that the distress signal comes from and the side objectives. */
     draw(w, dt) {
       const ex = w.extract;
       if (ex && LIVE.has(ex.state) && Number.isFinite(ex.x + ex.y)) drawExtract(ex.x, ex.y, ex.state, dt);
-      if (w.sides?.length) drawSides(w, dt);
+      if (w.signal?.state === 'open') drawPlace(w.signal, w.player, 1);
+      if (w.sides?.length) drawSides(w);
     },
   };
 }

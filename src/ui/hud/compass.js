@@ -1,6 +1,6 @@
 // Heading strip (top centre): cardinal points, degrees, a pip for each target and a band for each side the swarm comes from.
 import { HUD, HUD_COLORS as COL } from '../../config/index.js';
-import { COMPASS_PIP as PIP } from '../../config/ui.js';
+import { CANVAS_FONT, COMPASS_PIP as PIP } from '../../config/ui.js';
 import { angleDiff, angleTo, clamp } from '../../core/math.js';
 import { T } from '../../text/index.js';
 import { dprCanvas } from '../dom.js';
@@ -50,7 +50,7 @@ export function createCompass(canvas) {
       ctx.stroke();
       if (major || mid) {
         ctx.fillStyle = major ? `rgba(236,226,206,${a})` : `rgba(219,228,231,${0.7 * a})`;
-        ctx.font = major ? '600 13px Pretendard, "Noto Sans KR", sans-serif' : '500 10px ui-monospace, Consolas, monospace';
+        ctx.font = `${major ? '600 13px' : '500 10px'} ${CANVAS_FONT}`;
         ctx.fillText(major ? T.hud.cardinal[deg / 90] : String(deg), x, Hc - 13);
       }
     }

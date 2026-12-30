@@ -15,12 +15,12 @@ const big = (w) => w.enemies.find((e) => e.type === GIANT.enemy && !e.dead);
 
 function strikes(only) {
   for (const id of only?.split(',') ?? Object.keys(STRIKES).filter((k) => !STRIKES[k].special)) {
-    const row = [0, 1].map((shed) => {
+    const row = [0, GIANT.slabs.at.length].map((slabs) => {
       const w = createWorld(1, { seed: 9, loadout: [], giant: false });
       w.allies.length = 0;
       w.time = 0;
       const p = w.player, e = spawnEnemy(w, GIANT.enemy, p.x + 500, p.y);
-      Object.assign(e, { hp: 1e7, maxHp: 1e7, shed, cds: { slam: 999, beam: 999, summon: 999 } });
+      Object.assign(e, { hp: 1e7, maxHp: 1e7, slabs, cds: { slam: 999, beam: 999, summon: 999 } });
       launchStrike(w, id, e.x - 150, e.y, 1, 0);
       let lost = 0;
       for (let t = 0; t < Math.min(60, STRIKES[id].cooldown); t += DT) {
@@ -32,7 +32,7 @@ function strikes(only) {
       }
       return lost;
     });
-    console.log(id.padEnd(13), row.map((n) => `${String(Math.round(n)).padStart(6)} ${(100 * n / HP).toFixed(1).padStart(5)}%`).join('   shed: '));
+    console.log(id.padEnd(13), row.map((n) => `${String(Math.round(n)).padStart(6)} ${(100 * n / HP).toFixed(1).padStart(5)}%`).join('   all its slabs gone: '));
   }
 }
 

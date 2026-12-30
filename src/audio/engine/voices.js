@@ -2,6 +2,7 @@
 // place of the least one.
 // Every positional voice: level·distance gain → air/occlusion lowpass → equal-power pan → dry + reverb + reflections.
 import { smoothstep } from '../../core/math.js';
+import { finite } from '../nodes.js';
 
 /**
  * buses: where a voice can go; sendsOf(bus): its inputs {wet, er} of the reverb and of the reflections, or null; locate: the spatial model (places.js).
@@ -69,7 +70,7 @@ export function createVoices({ ac, S, nodes, buses, sendsOf, room, locate }) {
     const flat = spec.x === undefined;
     const s = flat ? null : locate(spec.x, spec.y, spec.range || S.ranges.medium, spec.occlusion !== false, spec.h || 0);
     const audible = flat ? 1 : s.gain;
-    if (!flat && audible < S.voices.minGain) return null;
+    if (!(finite(audible, 0) >= S.voices.minGain)) return null;
     const score = (spec.prio ?? 1) + audible * S.voices.loudWeight;
     if (!makeRoom(spec, score, now)) return null;
 

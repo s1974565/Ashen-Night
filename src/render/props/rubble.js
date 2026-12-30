@@ -2,6 +2,8 @@
 // rebar and planks; toppled tall things leave a debris trail along their fall; vehicles leave burnt scraps.
 import { clamp } from '../../core/math.js';
 import { hiveRubble } from './hive.js';
+import { fallenWall } from './fallenwall.js';
+import { plantRubble } from './works.js';
 import { pick, range, chance } from './parts.js';
 
 const LOOK = {
@@ -23,13 +25,15 @@ const STYLE_LOOK = { brick: 'brick', timber: 'wood', prefab: 'metal', farmhouse:
   panel: 'concrete', balcony: 'concrete', glass: 'concrete', red: 'wood', metal: 'metal', hangar: 'metal' };
 
 /** What the swarm grew breaks into plates. */
-const GROWN = new Set(['spire', 'eggs', 'rib', 'scutes']);
+const GROWN = new Set(['pillar', 'spire', 'eggs', 'rib', 'scutes']);
 
-/** Draw one rubble entry in the builder's frame (origin = rubble centre on the ground, +X = its rot). */
-export function rubbleModel(b, e, info) {
+/** Draw one rubble entry in the builder's frame (origin = rubble centre on the ground, +X = its rot). breach: of a wall of Reedwater, what lies there (map.breaches), base: the height of the origin. */
+export function rubbleModel(b, e, info, breach) {
   const W = e.hw ?? e.r ?? 20, D = e.hh ?? e.r ?? 20, h = Math.max(3, e.height ?? 12);
   if (e.kind === 'tree' || e.kind === 'bush') return twigs(b, W, e.kind === 'tree');
   if (e.kind === 'car' || e.kind === 'bus' || e.kind === 'truck' || e.kind === 'wreck') return scraps(b, W, D);
+  if (breach) return fallenWall(b, W, e, breach);
+  if (['plant', 'plantgate', 'inner', 'rigcrane'].includes(e.style)) return plantRubble(b, Math.max(W, D));
   if (e.kind === 'fence' || e.kind === 'sandbag') return brokenLine(b, W, D, h, e.kind);
   if (info?.rec.style === 'chitin' || GROWN.has(e.kind)) return hiveRubble(b, e.kind, W, D, h, info && { a: info.dir - (e.rot || 0), len: info.len });
   const look = LOOK[STYLE_LOOK[e.style] ?? KIND_LOOK[e.kind] ?? 'concrete'];

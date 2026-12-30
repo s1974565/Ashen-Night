@@ -30,20 +30,6 @@ export const GUN_SAMPLES = {
     slap(d, sr, rnd, 0.07, 620, 0.026, 0.22);
     press(d, 2.2);
   }),
-  // proxy: a precise, faster gun, a hard dry edge on every round and a clean ring of the action
-  proxyShot: mono(0.22, 5, (d, sr, rnd) => {
-    for (const [t, g] of [[0, 0.9], [0.0012, 0.6]]) {
-      addBurst(d, sr, t, {
-        type: 'hp', f: rnd.range(3300, 4100), attack: 0.0001, decay: 0.0024, gain: g, gen: rnd, drive: 3,
-      });
-    }
-    addBurst(d, sr, 0.0004, { type: 'bp', f: rnd.range(1700, 2200), q: 1.1, attack: 0.0003, decay: 0.009, gain: 0.7, gen: rnd, drive: 2 });
-    addBurst(d, sr, 0, { type: 'lp', f: 1300, f2: 240, q: 0.8, attack: 0.001, decay: 0.032, gain: 1.4, gen: rnd, drive: 2.5 });
-    addThump(d, sr, 0, { f: rnd.range(250, 290), f2: rnd.range(112, 140), glide: 0.013, decay: rnd.range(0.026, 0.034), gain: 0.8, drive: 1.8 });
-    knock(d, sr, rnd, 0.03, [[2350, 0.013, 0.4], [3900, 0.008, 0.25]], 0.18);
-    slap(d, sr, rnd, 0.08, 520, 0.03, 0.22);
-    press(d, 2.4);
-  }),
   // walker: a heavy gun, a deep slug with the breech and the feed chain behind it
   walkerShot: mono(0.32, 6, (d, sr, rnd) => {
     addBurst(d, sr, 0, { type: 'hp', f: 2100, attack: 0.0003, decay: 0.0048, gain: 0.85, gen: rnd, drive: 2.5 });

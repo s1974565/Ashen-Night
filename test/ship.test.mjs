@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { OPENING, PLAYER, SHIP, STRIKES } from '../src/config/index.js';
 import { planFlight } from '../src/core/flight.js';
-import { OPENING_TIME, SHIP_THERE, shipLeaves } from '../src/core/opening.js';
+import { SHIP_THERE, TOUCH_TIME, shipLeaves } from '../src/core/opening.js';
 import { aboard, flightTime, onWay, progress, shipAt, shipOver, swingShip } from '../src/core/ship.js';
 import { startOpening } from '../src/sim/player.js';
 import { jetRun } from '../src/sim/salvo.js';
@@ -25,9 +25,9 @@ test('the ship lets the player go from its bay, sails off heavily, and is out of
   const ship = shipOver(ARENAS[1]), berth = { x: 100, y: 2000, z: 300, yaw: 0.7, ...shipLeaves(0, -1, {}) }, at = shipAt(ship, berth, {}), bay = {};
   aboard(at, SHIP.ports.bays[OPENING.berth.bay], bay);
   assert.ok(Math.hypot(bay.x - 100, bay.y - 2000, bay.z - 300) < 1e-6);
-  const { wait, go, gone, come } = OPENING.jump, fall = OPENING_TIME - OPENING.hold, dt = 1 / 60;
+  const { wait, go, gone, come } = OPENING.jump, fall = TOUCH_TIME - OPENING.hold, dt = 1 / 60;
   let last = null;
-  for (let t = 0; t < 12; t += dt) {
+  for (let t = 0; t < fall + SHIP_THERE + OPENING.jump.settle + 1; t += dt) {
     const landed = t - fall;
     Object.assign(berth, shipLeaves(t, landed, {}));
     const now = shipAt(ship, berth, {}), speed = last && Math.hypot(now.x - last.x, now.y - last.y, now.z - last.z) / dt;
@@ -96,6 +96,7 @@ test('craft leave only a ship that has come back from the drop, and their strike
     const world = createWorld(1, { seed: 3 }), { player: p } = world, called = [];
     startOpening(world, 0);
     while (world.opening) stepWorld(world, emptyInput(), 1 / 60);
+    const there = SHIP_THERE - OPENING.clamps;
     for (let i = 0; i < 2; i++) { // right after the landing, and once the ship is there
       world.events.drain();
       world.call.ready = id;
@@ -104,9 +105,9 @@ test('craft leave only a ship that has come back from the drop, and their strike
       let beacon = null;
       while (!beacon) { stepWorld(world, emptyInput(), 1 / 60); beacon = world.events.drain().find((ev) => ev.type === 'beacon'); }
       called.push({ ...beacon, leaves: thrown + flight + beacon.delay - (id === 'strafe' ? flight + STRIKES[id].delay : 0) });
-      while (world.time < SHIP_THERE + 1) stepWorld(world, emptyInput(), 1 / 60);
+      while (world.time < there + 1) stepWorld(world, emptyInput(), 1 / 60);
     }
-    assert.ok(called[0].leaves > SHIP_THERE - 0.05, `${id} leaves ${called[0].leaves} s after the landing`);
+    assert.ok(called[0].leaves > there - 0.05, `${id} leaves ${called[0].leaves} s after the clamps let go`);
     assert.ok(Math.abs(called[1].delay - STRIKES[id].delay) < 1e-9, 'no later than usual afterwards');
   }
 });

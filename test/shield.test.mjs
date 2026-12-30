@@ -4,6 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
 import { explode } from '../src/sim/combat.js';
+import { raiseDome, wearDome } from '../src/sim/domes.js';
+import { takeShare, wearShield } from '../src/sim/shields.js';
+import { DOME_HULL } from '../src/config/index.js';
 
 const DT = 1 / 60, SKIRMISH = { biome: 'ashplain', size: 'large', settlement: 'outpost' };
 
@@ -54,4 +57,20 @@ test('the player cannot get into a shield, on foot, dashing or in a jump, and ge
   assert.ok(nearest > shield.r * 0.9 && nearest < shield.r + 60, `came as near as ${nearest.toFixed(0)}`);
   run(1.5, way(1));
   assert.ok(off() > shield.r + 150, 'walks away from it');
+});
+
+test('a dome of either side comes back slowly once the fire on it lets up, and what a gland took along stays gone', () => {
+  const { world, base, run } = before(900), { shield } = base, { rest, mend } = DOME_HULL;
+  const alone = () => { for (const list of [world.enemies, world.bigEnemies, world.allies, world.sentries]) list.length = 0; };
+  run(DT, {}, alone);
+  const own = raiseDome(world, { radius: 200, dome: { h: 0.6, hp: 1000 } }, base.x, base.y + 1400), domes = [shield, own], share = () => domes.map((d) => d.hp / d.maxHp);
+  wearShield(world, base, shield.maxHp / 2, base.x, base.y, 0);
+  wearDome(world, own, own.maxHp / 2 / world.diff.enemyDmg, own.x, own.y, 0);
+  run(rest - 0.5, {}, alone);
+  for (const s of share()) assert.ok(Math.abs(s - 0.5) < 1e-6, `not at once: ${s}`);
+  run(5.5, {}, alone);
+  for (const s of share()) assert.ok(Math.abs(s - 0.5 - 5 * mend) < mend, `slowly: ${s}`);
+  takeShare(world, base, 0.4, base);
+  run(rest + 1 / mend, {}, alone);
+  assert.ok(Math.abs(shield.hp / shield.maxHp - 0.6) < 1e-6 && own.hp > own.maxHp * 0.97, `${share()}`); // who has just come may have bitten into it once
 });

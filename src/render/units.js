@@ -5,6 +5,7 @@
 import { ENEMIES, VISUALS } from '../config/index.js';
 import { dist2 } from '../core/math.js';
 import { part } from '../core/tasks.js';
+import { inGround } from '../sim/enemies.js';
 import { createSight } from './sight.js';
 import { poseAlly } from './units/allies.js';
 import { createBases } from './units/bases.js';
@@ -15,9 +16,11 @@ import { createFootfalls } from './units/footfalls.js';
 import { createUnitMaterials } from './units/materials.js';
 import { createMech } from './units/mech.js';
 import { resetPose } from './units/pose.js';
+import { createScutes } from './units/scutes.js';
 import { createSupport } from './units/support.js';
 import { createEscorts } from './units/escorts.js';
 import { createCarriers } from './units/carriers.js';
+import { createPlatforms } from './units/platforms.js';
 import { createTrack } from './units/track.js';
 import { buildViewModel } from './units/viewmodel.js';
 
@@ -49,19 +52,21 @@ function createWeatherRim(sets) {
  * when it returns. ctx = {scene, camera, heightAt(x, y), quality, textures?}.
  */
 export function* buildUnits(ctx) {
-  const { scene, camera, heightAt } = ctx;
+  const { scene, camera, heightAt, env: { seat } } = ctx;
   const Q = qualityOf(ctx);
   const mats = createUnitMaterials(ctx, Q);
   const batches = yield* part(buildBatches(scene, mats, Q), 0, 0.9);
-  const view = yield* buildViewModel(camera, scene, mats.view, Q.tess);
-  const syncRim = createWeatherRim([mats.enemy, mats.giant, mats.ally]);
+  const view = yield* buildViewModel(camera, scene, mats.view, Q.tess, seat);
+  const syncRim = createWeatherRim([mats.enemy, mats.giant, mats.ally, mats.gun]);
   const enemyTrack = createTrack(), allyTrack = createTrack();
-  const mech = createMech(batches, camera, heightAt);
-  const footfalls = createFootfalls(), corpses = createCorpses(Q.corpses, Q.corpseLife, footfalls.fell);
+  const mech = createMech(batches, camera, heightAt, seat);
+  const footfalls = createFootfalls(), corpses = createCorpses(Q.corpses, Q.corpseLife, footfalls.fell, footfalls.crumbles);
   const sight = createSight();
   const bases = createBases(batches.baseParts, corpses, heightAt, sight);
-  const support = createSupport(batches, heightAt), escorts = createEscorts(batches.wing), carriers = createCarriers(batches);
-  const site = { map: null, heightAt };
+  const scutes = createScutes(batches.scute, corpses, heightAt, sight);
+  const support = createSupport(batches, heightAt), escorts = createEscorts(batches.wing), carriers = createCarriers(batches), platforms = createPlatforms(batches, seat, heightAt);
+  const site = { map: null, heightAt, up: 0 };
+  let battle = null; // the world as it was drawn last
 
   /** The batch of a [far, near] pair for a unit at (x, y): the smooth model near the camera, the cheap one beyond `near`. */
   const lod = (pair, x, y, near = Q.lodNear) => pair[dist2(x, y, camera.position.x, camera.position.z) < near ** 2 ? 1 : 0];
@@ -70,6 +75,9 @@ export function* buildUnits(ctx) {
   const bodyOf = (e) => { const bodies = batches.enemies[e.type]; return bodies[e.id % bodies.length]; };
   const allyPair = (a) => batches.allies[a.type];
 
+  /** Is the player's eye in this machine of the swarm? */
+  const inFace = (type, { x, y, z }) => !!ENEMIES[type] && sight.inFace(x, y, z, ENEMIES[type].radius, ENEMIES[type].height);
+
   function syncUnits(units, track, pairOf, pose, dt, time) {
     for (const u of units) {
       if (u.dead) continue;
@@ -77,7 +85,7 @@ export function* buildUnits(ctx) {
       t.key = u.type;
       t.batch = lod(pairOf(u), u.x, u.y, VISUALS.enemies[u.type]?.near);
       pose(resetPose(t.pose), u, t, site, dt, time);
-      if (sight.sees(t.pose.x, t.pose.y, t.pose.z, t.batch.height + VISUALS.viewMargin)) t.batch.push(t.pose);
+      if (sight.seesBody(t.pose, t.pose.sy * t.batch.height) && !inFace(u.type, t.pose)) t.batch.push(t.pose);
       if (VISUALS.giants[u.type]) footfalls.watch(u, t);
     }
   }
@@ -92,7 +100,7 @@ export function* buildUnits(ctx) {
   function onKill(ev) {
     const r = ev.radius || ENEMIES[ev.enemy].radius;
     const t = enemyTrack.peek(ev.id) || enemyTrack.nearest(ev.x, ev.y, (r * CORPSE.match.radiusMul + CORPSE.match.pad) ** 2, ev.enemy);
-    if (t) leaveWreck(t, VISUALS.enemies[ev.enemy].corpse, ev.kx, ev.ky);
+    if (t) leaveWreck(t, { ...VISUALS.enemies[ev.enemy].corpse, id: ev.id, stays: ev.stays }, ev.kx, ev.ky);
   }
 
   function onAllyDown(ev) {
@@ -107,34 +115,42 @@ export function* buildUnits(ctx) {
     /** Rebuilds every instance buffer from the world. */
     sync(world, dt, time, viewState) {
       site.map = world.map || null;
+      battle = world;
       mats.time.value = time % 1000;
       syncRim(site.map?.weather?.kind || 'clear');
       for (const b of batches.all) b.begin();
       sight.aim(camera);
       footfalls.begin();
       syncUnits(world.enemies, enemyTrack, bodyOf, poseEnemy, dt, time);
+      syncUnits(inGround(world), enemyTrack, bodyOf, poseEnemy, dt, time);
       syncUnits(world.allies, allyTrack, allyPair, poseAlly, dt, time);
+      for (const c of world.carriers) if (c.ramp > 0) syncUnits(c.riders.map((r) => r.a), allyTrack, allyPair, poseAlly, dt, time);
+      for (const pos of world.positions ?? []) syncUnits(pos.crew.filter((c) => !c.awake), allyTrack, allyPair, poseAlly, dt, time);
       mech.sync(world, dt, viewState?.yaw ?? world.player.aim ?? 0);
       bases.sync(world.bases, dt, time);
-      corpses.sync(dt, time);
+      scutes.sync(world, dt);
+      corpses.sync(dt, time, !!world.dawn, sight.sees, inFace);
       support.syncSentries(world, dt, time);
       support.syncPods(world, dt, time);
       escorts.sync(world, time, dt);
       carriers.sync(world);
+      platforms.sync(world);
       for (const b of batches.all) b.end();
       enemyTrack.tick(); allyTrack.tick();
-      view.sync(world, dt, viewState);
+      view.sync(world, dt, viewState, ctx.env.apart);
     },
     handleEvent(ev) {
       if (ev.type === 'kill') onKill(ev);
+      else if (ev.type === 'wreckGoes') corpses.go(ev.id, ev.t);
       else if (ev.type === 'allyDown') onAllyDown(ev);
       else if (ev.type === 'pod') support.podLanded(ev);
+      else if (battle) support.mountEvent(battle, ev);
       view.handleEvent(ev);
     },
     dispose() {
       for (const b of batches.all) b.dispose();
       view.dispose();
-      for (const set of [mats.enemy, mats.giant, mats.ally, mats.view, mats.own]) { set.body.dispose(); set.glow.dispose(); set.depth?.dispose(); }
+      for (const set of [mats.enemy, mats.giant, mats.ally, mats.gun, mats.view, mats.own]) { set.body.dispose(); set.glow.dispose(); set.depth?.dispose(); }
       mats.shadow.body.dispose();
     },
   };

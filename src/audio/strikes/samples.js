@@ -3,6 +3,9 @@ import { addBurst, addGrains, addDrop, addThump, addModes, pinkGen, brownGen, Bi
 import { TAU } from '../../core/math.js';
 import { LOW } from '../synth.js';
 
+/** The rounds of a gun run and how many of them a second its sample fires. */
+export const GUN_RUN = { rounds: 40, rate: 45 };
+
 /** Generated samples for this module. */
 export const STRIKE_SAMPLES = {
   beaconBeep: { seconds: 0.14, make([d], sr) {
@@ -34,11 +37,11 @@ export const STRIKE_SAMPLES = {
         + (Math.sin(TAU * 2400 * t) * 0.05 + Math.sin(TAU * 3170 * t) * 0.035) * (0.8 + 0.2 * Math.sin(TAU * 7 * t));
     }
   } },
-  // gunship cannon run: rounds at ~45 per second
+  // the gun run of a plane
   gatling: { seconds: 1.1, make([d], sr, rnd) {
-    const n = 40;
+    const { rounds: n, rate } = GUN_RUN;
     for (let k = 0; k < n; k++) {
-      const t = k / 45 + rnd.range(0, 0.003), g = k < 2 ? 0.7 : 1;
+      const t = k / rate + rnd.range(0, 0.003), g = k < 2 ? 0.7 : 1;
       addBurst(d, sr, t, { type: 'bp', f: rnd.range(700, 1000), q: 0.8, attack: 0.0005, decay: 0.008, gain: g, gen: rnd, drive: 2 });
       addThump(d, sr, t, { f: 120, f2: 60, glide: 0.006, decay: 0.012, gain: 0.6 * g });
     }
@@ -76,7 +79,7 @@ export const STRIKE_SAMPLES = {
     addBurst(d, sr, 0, { type: 'hp', f: 2500, attack: 0.0003, decay: 0.02, gain: 0.8, gen: rnd, drive: 2 });
     addGrains(d, sr, rnd, 120, 0, 2.2, 1.6, (u) => ({ type: 'bp', f: rnd.range(2500, 8000), q: 3, attack: 0.0002, decay: 0.002, gain: (1 - u) * 0.6 }));
   } },
-  // electric arcing buzz (EMP field, lightning build-up)
+  // electric arcing buzz (EMP field)
   arcBuzz: { seconds: 2, loop: 0.1, peak: 0.8, make([d], sr, rnd) {
     const bp = new Biquad(sr).set('bp', 1200, 1.2), lvl = wander(rnd, sr, 8);
     let ph = 0;
@@ -125,16 +128,6 @@ export const STRIKE_SAMPLES = {
         decay: rnd.range(0.001, 0.006), gain: rnd.range(0.1, 0.9) ** 2,
       }));
     });
-  } },
-  stasisHum: { seconds: 3, loop: 0.3, peak: 0.7, make([d], sr, rnd) {
-    const bp = new Biquad(sr).set('bp', 500, 2);
-    let a = 0, b = 0;
-    for (let i = 0; i < d.length; i++) {
-      const t = i / sr, vib = 1 + 0.03 * Math.sin(TAU * 0.5 * t);
-      a += TAU * 110 * vib / sr;
-      b += TAU * 111.6 / sr;
-      d[i] = (Math.asin(Math.sin(a)) + Math.asin(Math.sin(b))) * 0.3 + bp.run(rnd()) * 0.2 * (0.5 + 0.5 * Math.sin(TAU * 0.33 * t));
-    }
   } },
   lanceLoop: { seconds: 3, loop: 0.2, peak: 0.85, make([d], sr, rnd) {
     const bp = new Biquad(sr).set('bp', 2200, 0.7), lo = new Biquad(sr).set('lp', 200, 0.7), brown = brownGen(rnd);

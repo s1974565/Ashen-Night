@@ -17,7 +17,7 @@ function siteFree(ctx, x, y, r, avoid) {
   const [px, py] = ctx.anchors.player, road = ctx.anchors.road;
   return Math.hypot(x - px, y - py) > COUNTRY.fromStart + r && roomAt(ctx, x, y) > r + PLAN.siteGap
     && !avoid.some(([ax, ay, ar]) => Math.hypot(x - ax, y - ay) < ar + r)
-    && !(road && Math.abs(y - road.y) < MAP_RULES.roadClear + r * 0.8)
+    && !(road && polyDist(road.pts, x, y) < MAP_RULES.roadClear + r * 0.8)
     && !ctx.legs.some((leg) => leg.straight && polyDist(leg.way, x, y) < r)
     && !ctx.rivers.some((rv) => polyDist(rv.pts, x, y) < rv.half + r)
     && !ctx.lakes.some((l) => Math.hypot(x - l.x, y - l.y) < l.r * 1.3 + r);

@@ -19,10 +19,7 @@ export const baseReward = (ev, world) => [
 /** What a supply cache gave, by its kind: the amount of the cache event with its unit. */
 export const CACHE_GAIN = {
   salvage: (n, w) => (keepsParts(w) ? rewardText(n) : ''),
-  ammo: (n, w) => {
-    if (w.player.mode !== 'mech') return T.hud.events.recall(Math.round(n * 100));
-    return w.abilities.has('rockets') ? T.hud.events.rocketsLoaded : T.hud.events.overcharged(n);
-  },
+  ammo: () => T.hud.events.rocketsLoaded,
   medkit: (n, w) => (w.player.mode === 'mech' ? T.hud.events.armor(n) : T.hud.events.health(n)),
   intel: (n) => T.hud.events.strikesSooner(n), // of all strikes together
 };

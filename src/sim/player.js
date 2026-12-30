@@ -1,27 +1,37 @@
 // Player control: mech or ejected pilot. Input is an abstract per-step object (see world.js).
-import { PLAYER, FAIRNESS, SURFACE, DESTRUCTION, ENEMIES, OPENING } from '../config/index.js';
-import { clamp, norm, approach, dist2 } from '../core/math.js';
-import { OPENING_TIME, SHIP_THERE, dropCue } from '../core/opening.js';
+import { PLAYER, FAIRNESS, SURFACE, DESTRUCTION, ENEMIES, OPENING, ASHPALL } from '../config/index.js';
+import { norm, approach, dist2 } from '../core/math.js';
+import { OPENING_TIME, SHIP_THERE, cloudsOver, dropCues, isClosed } from '../core/opening.js';
 import { blowShell, explode, wreckObstacle } from './combat.js';
-import { feedMagazine, fillMagazine, fire, launchSalvo, loaded, queueSalvo } from './player/guns.js';
-import { isLow, moveFeet, reach, setDown, takeOff } from './player/jump.js';
+import { clearSite, dropSite, shyFrom } from './player/dropsite.js';
+import { heldByFace, isFree } from './player/overwall.js';
+import { setPlatform } from './platforms.js';
+import { feedMagazine, fillMagazine, launchSalvo } from './player/guns.js';
+import { isLow, moveFeet, reach, underFeet, setDown, slideOff, takeOff } from './player/jump.js';
+import { keepOut } from './player/keepout.js';
+import { pullTriggers, rememberClicks } from './player/triggers.js';
+import { heldInField, keepBelow, onSlope, overEdge } from './player/slope.js';
 import { leanOnShield } from './shields.js';
-import { heldAtFrontier } from './sites.js';
+import { heldAtDoor, heldAtFrontier } from './sites.js';
 import { heightAt, resolveObstacles, terrainSpeed, surfaceAt, stepMaterial, crushObstacles } from './terrain.js';
+
+export { dropFeet, inFlight } from './player/jump.js';
+export { dropSite };
 
 export function createPlayer(x, y, world) {
   const p = {
     mode: 'mech', x, y, vx: 0, vy: 0, aim: 0,
     // feet above the ground, the obstacle they stand on, s a pressed jump still counts (player/jump.js)
-    z: 0, vz: 0, air: false, perch: null, jumpT: 0, boosted: false, slamCd: 0,
+    z: 0, vz: 0, air: false, perch: null, barred: null, atEdge: false, jumpT: 0, boosted: false, slips: false, high: false, thrusts: PLAYER.pilot.jump.leaps, slamCd: 0, // thrusts: leaps a pilot has left until the feet are on something again; slips: on ground too steep to stand or jump on; high: up on a slope that machines keep out of
     radius: PLAYER.mech.radius,
     hp: world.mechMaxHp, maxHp: world.mechMaxHp,
-    iframes: 0, regenTimer: 0,
+    iframes: 0, flinch: 0, regenTimer: 0, // flinch: how much of the immunity comes from a hit alone
     dashT: 0, dashCd: 0, dashX: 0, dashY: 0,
     fireCd: 0, side: 1, rounds: 0, reload: 0, // the main gun's magazine (player/guns.js): shots left (a share of one while it fills), s of the reload left
+    gunAsk: 0, rocketAsk: 0, // s a click on the trigger still counts (player/triggers.js)
     rocketCd: 0, rocketQueue: 0, rocketTimer: 0, rocketPrey: [],
-    overcharge: 0, atStation: false, // supply stations (supply.js): s of overcharge left, standing in one
-    recall: 0, walk: 0, fireT: 9, stepAt: 0, shoved: [],
+    overcharge: 0, atStation: false, // supply stations: s that their hold on the weapons lasts (overcharge.js), standing in one
+    walk: 0, fireT: 9, stepAt: 0, shoved: [],
   };
   fillMagazine(world, p);
   return p;
@@ -35,21 +45,20 @@ const kit = (p) => (p.mode === 'mech' ? PLAYER.mech : PLAYER.pilot);
 /** One step of the player: timers and healing, the legs, then the guns. */
 export function updatePlayer(world, input, dt) {
   const p = world.player;
+  rememberClicks(world, p, input, dt);
   if (p.mode === 'dropping') return;
   const k = kit(p);
-  recover(world, p, k, dt);
+  recover(world, p, dt);
   p.aim = Math.atan2(input.ay - p.y, input.ax - p.x);
   walk(world, p, k, input, dt);
-  if (!world.call.ready) { // not while holding a beacon
-    if (input.fire && p.fireCd <= 0 && loaded(p)) fire(world, p, k, input);
-    if (input.alt && p.mode === 'mech' && world.abilities.has('rockets') && p.rocketCd <= 0) queueSalvo(world, p, k, input);
-  }
+  pullTriggers(world, p, k, input);
   if (p.rocketQueue > 0) launchSalvo(world, p, dt, input);
 }
 
-/** What time alone gives back: dash, guns and rockets, armour (or the pilot's breath) after a quiet spell, the call for a new mech. */
-function recover(world, p, k, dt) {
+/** What time alone gives back: dash, guns and rockets, armour (or the pilot's breath) after a quiet spell. */
+function recover(world, p, dt) {
   p.iframes = Math.max(0, p.iframes - dt);
+  p.flinch = Math.max(0, p.flinch - dt);
   p.dashCd = Math.max(0, p.dashCd - dt);
   p.fireCd = Math.max(-dt, p.fireCd - dt); // the part of a step a shot came late counts toward the next one
   p.rocketCd = Math.max(0, p.rocketCd - dt);
@@ -57,8 +66,7 @@ function recover(world, p, k, dt) {
   p.fireT += dt;
   if (p.mode === 'mech') feedMagazine(world, p, dt);
   p.regenTimer += dt;
-  if (p.regenTimer > k.regenDelay) p.hp = Math.min(p.maxHp, p.hp + k.regenRate * world.regenMult * dt);
-  if (p.mode === 'pilot') p.recall = Math.min(1, p.recall + dt / world.recallTime);
+  if (p.regenTimer > PLAYER.recover.after && !p.atStation) p.hp = Math.min(p.maxHp, p.hp + PLAYER.recover.rate * p.maxHp * dt);
 }
 
 /** Dash or walk, through what gives way and around what does not, inside the arena. */
@@ -72,22 +80,32 @@ function walk(world, p, k, input, dt) {
     p.vy = p.dashY * k.dash.speed;
   } else {
     const speed = k.speed * world.speedMult * (p.z > 0 ? 1 : terrainSpeed(world.map, p.x, p.y));
-    const a = approach((k.accel / k.speed) * (p.air ? k.jump.air : 1), dt);
+    const a = approach(p.air && k.jump.drag ? k.jump.drag : (k.accel / k.speed) * (p.air ? k.jump.air : 1), dt);
     p.vx += (mx * speed - p.vx) * a;
     p.vy += (my * speed - p.vy) * a;
   }
-  p.x += p.vx * dt;
-  p.y += p.vy * dt;
+  const { x, y } = p, stood = heightAt(world.map, x, y);
+  if (world.map.steep) onSlope(world.map, p, stood, dt);
+  else {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+  }
   if (!p.air) p.walk += Math.hypot(p.vx, p.vy) * dt;
   if (p.dashT > 0 && p.mode === 'mech' && isLow(p)) {
     for (const o of crushObstacles(world.map, p.x, p.y, p.radius, DESTRUCTION.dashCrush, 'player')) wreckObstacle(world, o, 'player');
     shove(world, p, k.dash.shove);
   }
-  resolveObstacles(world.map, p, p.radius, reach(p));
+  slideOff(world, p, dt);
+  if (p.mode === 'mech' && !p.air) for (const o of crushObstacles(world.map, p.x, p.y, p.radius, 1, 'player', { only: 'bush' })) wreckObstacle(world, o, 'player'); // a bush is no wall to a mech
+  resolveObstacles(world.map, p, p.radius, reach(p), true, world.map.steep, isFree(world.map) ?? underFeet(stood + reach(p)));
+  heldByFace(world, p);
+  keepOut(world, p, dt);
   if (p.walk - p.stepAt > PLAYER.stride[p.mode]) step(world, p);
-  p.x = clamp(p.x, p.radius, world.arena.w - p.radius);
-  p.y = clamp(p.y, p.radius, world.arena.h - p.radius);
+  if (world.map.steep) keepBelow(world.map, p, x, y, stood);
+  heldInField(world, p);
   heldAtFrontier(world, p, p.radius);
+  heldAtDoor(world, p, p.radius, stood + p.z);
+  overEdge(p, stood - heightAt(world.map, p.x, p.y), world.map.steep);
   leanOnShield(world, p, heightAt(world.map, p.x, p.y) + p.z, dt);
   moveFeet(world, p, k, dt);
 }
@@ -131,27 +149,43 @@ function shove(world, p, S) {
   });
 }
 
-/** Open a mission with the player's machine still aboard the ship: it falls to where it stands, facing `yaw`. One on foot is there already. */
+/**
+ * Open a mission with the player's machine still aboard the ship: it rides a platform down to where it stands, facing `yaw`. One on foot is there already.
+ * world.opening {t, yaw, extra: s it falls longer than usual, for which its clock starts below 0, open: height at which it is below the clouds, clear: it goes through none}.
+ */
 export function startOpening(world, yaw) {
-  if (world.player.mode !== 'mech') return;
-  world.player.mode = 'dropping';
-  world.opening = { t: 0, rate: 1, yaw };
+  const p = world.player, { pall } = world.map, extra = pall ? ASHPALL.fall.extra : 0, clouds = cloudsOver(world.map);
+  if (p.mode !== 'mech') return;
+  [p.x, p.y] = dropSite(world, p.x, p.y);
+  clearSite(world, p.x, p.y);
+  p.mode = 'dropping';
+  world.opening = { t: -extra, yaw, extra, open: pall ? ASHPALL.open : (clouds ?? OPENING.clouds.at) - OPENING.clouds.half, clear: !pall && !isClosed(world.map) };
 }
 
-/** One step of the opening drop. The battle waits for the landing, which hurts nobody and costs nothing. */
-export function updateOpening(world, input, dt) {
-  const o = world.opening, p = world.player, S = OPENING.skip, from = o.t;
-  if (input.skip && from >= S.deaf) o.rate = S.rate;
-  if (from >= OPENING_TIME - S.until) o.rate = 1;
-  o.t += dt * o.rate;
-  const cue = dropCue(from, o.t);
-  if (cue) world.events.emit(cue, { x: p.x, y: p.y });
+/** What is said between two moments of the drop over closed ash (map.pall), in s after its start. */
+function saidOnTheWayDown(world, from, to) {
+  for (const [name, when] of ASHPALL.descent.say) if (from < when && to >= when) world.events.emit(name, {});
+}
+
+/** One step of the opening drop. The battle waits for its end, which hurts nobody and costs nothing. */
+export function updateOpening(world, dt) {
+  const o = world.opening, p = world.player, from = o.t;
+  o.t += dt;
+  if (world.map.pall) saidOnTheWayDown(world, from + o.extra, o.t + o.extra);
+  for (const cue of dropCues(from, o.t, o)) {
+    if (cue === 'dropLand') {
+      setPlatform(world, p.x, p.y, o.yaw, OPENING.clamps);
+      shyFrom(world, p.x, p.y);
+    }
+    world.events.emit(cue, { x: p.x, y: p.y, mode: 'mech', surface: SURFACE[surfaceAt(world.map, p.x, p.y)] });
+  }
   if (o.t < OPENING_TIME) return;
   world.opening = null;
   p.mode = 'mech';
   p.iframes = FAIRNESS.dropIFrames;
-  world.ship.there = world.time + SHIP_THERE;
-  world.events.emit('dropLand', { x: p.x, y: p.y, mode: p.mode, surface: SURFACE[surfaceAt(world.map, p.x, p.y)] });
+  setDown(world, p);
+  world.ship.there = world.time + SHIP_THERE - OPENING.clamps;
+  world.events.emit('dropFree', { x: p.x, y: p.y });
 }
 
 /** Count down a reinforcement drop and land it. */
@@ -162,9 +196,10 @@ export function updateRespawn(world, dt) {
   if (r.t > 0) return;
   world.respawn = null;
   explode(world, r.x, r.y, PLAYER.reinforce.radius, PLAYER.reinforce.damage, {
-    ap: PLAYER.reinforce.ap, knock: PLAYER.reinforce.knock, source: 'pod', friendly: false,
+    ap: PLAYER.reinforce.ap, knock: PLAYER.reinforce.knock, source: 'pod', friendly: false, spareFuel: true,
   });
   world.events.emit('pod', { id: 'reinforce', x: r.x, y: r.y, big: true });
+  setPlatform(world, r.x, r.y, world.player.aim);
   embark(world, r.x, r.y);
 }
 
@@ -179,7 +214,6 @@ export function embark(world, x, y) {
   p.maxHp = world.mechMaxHp;
   p.hp = p.maxHp;
   p.iframes = FAIRNESS.dropIFrames;
-  p.recall = 0;
   fillMagazine(world, p);
   world.wreck = null;
   world.events.emit('embark', { x, y });

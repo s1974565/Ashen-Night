@@ -7,6 +7,8 @@ import { pick, range, chance, stoneTint } from './parts.js';
 
 const ROCK = { ash: [0x8e8e92, 'rock'], red: [0xb06a4c, 'rock'], granite: [0x9c9a96, 'rock'], ice: [0xdce6ea, 'ice'] };
 
+const BANDS = [0xc89a74, 0x9a7056, 0xd8ae84, 0x86604a, 0xb88a66]; // the layers of the mine
+
 /** Lumpy rock with one or two side stones. */
 export function rock(b, k) {
   if (k.style === 'chitin') return hiveMound(b, k);
@@ -29,8 +31,14 @@ function mix(a, b2) {
 /** Cliff block: overlapping slabs leaning on each other in layers (strata), scree at its foot. */
 export function cliff(b, k) {
   if (k.style === 'chitin') return hiveWall(b, k);
+  if (k.biome === 'hive') return stub(b, k);
   const { W, D, H } = k, tint = stoneTint(b);
   const layers = 4;
+  const turn = range(b, 0, 6.3); // pillars side by side all around, as wide as what keeps one out: also where the ground beside it lies halfway up
+  for (let i = 0; i < 8; i++) {
+    const a = turn + (i / 8) * 6.283, wide = range(b, 0.7, 0.82), d = 1.02 - wide / 2, h = H * range(b, 0.86, 1.06);
+    b.add('rock', pick(b, b.rocks), Math.cos(a) * W * d, h * 0.42, Math.sin(a) * D * d, W * wide * 1.15, h * 1.16, D * wide * 1.15, { ry: range(b, 0, 6.3), rz: range(b, -0.06, 0.06), rx: range(b, -0.06, 0.06), tint: mix(tint, pick(b, [0xffffff, 0xe8e0d4, 0xd4d8dc])) });
+  }
   for (let i = 0; i < layers; i++) {
     const f = 1 - i * 0.16, y = (H / layers) * i, n = 2 + Math.floor(b.rand() * 2);
     for (let j = 0; j < n; j++) {
@@ -44,6 +52,22 @@ export function cliff(b, k) {
     const a = range(b, 0, 6.3), sz = range(b, 0.25, 0.5);
     b.add('rubble', pick(b, b.chips), Math.cos(a) * W * range(b, 0.9, 1.25), range(b, 2, 8), Math.sin(a) * D * range(b, 0.9, 1.25),
       W * sz, H * 0.1 * sz * 2, D * sz, { ry: a, tint });
+  }
+}
+
+/** What a mine left standing between its cuts: a broad block of layered rock with broken ones leaning on it, scree at its foot. */
+function stub(b, { W, D, H }) {
+  const block = (x, z, wide, high, i) => b.add('rock', pick(b, b.rocks), x, high * 0.42, z, W * 2 * wide, high * 1.3, D * 2 * wide,
+    { ry: range(b, 0, 6.3), rz: range(b, -0.1, 0.1), rx: range(b, -0.1, 0.1), tint: mix(BANDS[i % BANDS.length], stoneTint(b)) });
+  const first = Math.floor(b.rand() * BANDS.length), turn = range(b, 0, 6.3);
+  block(0, 0, 1.12, H, first);
+  for (let i = 0; i < 4; i++) {
+    const a = turn + i * 1.57 + range(b, -0.5, 0.5), d = range(b, 0.55, 0.85);
+    block(Math.cos(a) * W * d, Math.sin(a) * D * d, range(b, 0.5, 0.75), H * range(b, 0.3, 0.75), first + 1 + i);
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = range(b, 0, 6.3), sz = range(b, 0.2, 0.5);
+    b.add('rock', pick(b, b.chips), Math.cos(a) * W * range(b, 1, 1.4), range(b, 2, 8), Math.sin(a) * D * range(b, 1, 1.4), W * sz, W * sz * 0.6, D * sz, { ry: a, tint: BANDS[i % 2] });
   }
 }
 

@@ -1,38 +1,48 @@
-// Path distances to the player: Dijkstra over the cells, each step weighted by what the ground of its two cells costs. A field grows
-// from its goal's cell outward (the player's, or another place's: nav.toward), as far as somebody asks.
+// Path distances: Dijkstra over the cells, each step weighted by what the ground of its two cells costs. A field grows from the cells of
+// its goals outward (the player, everything else on the player's side, or one place: nav.toward), as far as somebody asks.
 import { NAV } from '../../config/index.js';
+import { nearestOn } from '../../core/gate.js';
 import { MinHeap } from '../../core/heap.js';
 import { clamp } from '../../core/math.js';
 import { STEP } from './ground.js';
 
 /** How the fields over a ground grow; every function takes the field it is about. */
-export function createSpread(world, { cell, cols, rows, n, blocked, cost, offset, exits }) {
+export function createSpread({ cell, cols, rows, n, blocked, cost, offset, exits }) {
 
-  /** Path distances, the cells reached but not settled, `asked` (the farthest distance needed), shut (cells that
+  /** Path distances, the cells reached but not settled, `asked` (the farthest distance needed), goal (the cell of its only goal, or -1), shut (cells that
    * are closed to this field alone, a Set or null), and vx, vy where drawn === stamp. */
   const createField = (shut = null) => ({
     dist: new Float64Array(n), frontier: new MinHeap(), goal: -1, asked: 0,
     shut, stamp: 0, drawn: new Uint32Array(n), vx: new Float32Array(n), vy: new Float32Array(n),
   });
 
-  /** Start a field over from the cell of `goal`. */
-  function start(field, { x: px, y: py } = world.player) {
-    const { dist, frontier } = field;
-    dist.fill(Infinity);
-    frontier.clear();
-    field.stamp++;
-    field.asked = 0;
-    const pc = clamp(Math.floor(px / cell), 0, cols - 1), pr = clamp(Math.floor(py / cell), 0, rows - 1);
-    field.goal = pr * cols + pc;
-    const ring = blocked[field.goal] ? NAV.seedRing : 0;
+  /**
+   * A goal {x, y, radius?, half?} of a field: its own cell, or the free cells close around it where that one is blocked or it is a wall (core/gate.js).
+   */
+  function seed({ dist, frontier }, goal) {
+    const { x, y, radius = 0, half = 0 } = goal, own = cellAt(x, y), alone = !blocked[own] && !half;
+    const ring = alone ? 0 : NAV.seedRing + Math.ceil((half + radius) / cell), most = radius + NAV.seedRing * 1.5 * cell;
+    const pc = own % cols, pr = (own - pc) / cols;
     for (let r = Math.max(0, pr - ring); r <= Math.min(rows - 1, pr + ring); r++) {
       for (let c = Math.max(0, pc - ring); c <= Math.min(cols - 1, pc + ring); c++) {
-        const k = r * cols + c;
-        if (blocked[k]) continue;
-        dist[k] = Math.hypot((c + 0.5) * cell - px, (r + 0.5) * cell - py);
-        frontier.push(dist[k], k);
+        const k = r * cols + c, cx = (c + 0.5) * cell, cy = (r + 0.5) * cell, at = nearestOn(goal, cx, cy), d = Math.hypot(cx - at.x, cy - at.y);
+        if (blocked[k] || d > most || d >= dist[k]) continue;
+        dist[k] = d;
+        frontier.push(d, k);
       }
     }
+  }
+
+  const cellAt = (x, y) => clamp(Math.floor(y / cell), 0, rows - 1) * cols + clamp(Math.floor(x / cell), 0, cols - 1);
+
+  /** Start a field over from a list of goals. */
+  function start(field, goals) {
+    field.dist.fill(Infinity);
+    field.frontier.clear();
+    field.stamp++;
+    field.asked = 0;
+    field.goal = goals.length === 1 ? cellAt(goals[0].x, goals[0].y) : -1;
+    for (const goal of goals) seed(field, goal);
   }
 
   /** Settle the nearest cell on the frontier of a field. */

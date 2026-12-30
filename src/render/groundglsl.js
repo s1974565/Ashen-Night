@@ -16,16 +16,27 @@ export function armLayers(set, names, digits, u, stretch = 1) {
   u.mean.value = Float32Array.from(layers.flatMap((l) => [0, 1, 2].map((k) => +Math.max(0.004, set.mean[l * 3 + k]).toFixed(4))));
 }
 
+/** GLSL, after project_vertex: how far away a vertex is, as a share of what the camera sees at all. */
+export const DEPTH_SHARE = '-mvPosition.z * (projectionMatrix[2][2] + 1.0) / projectionMatrix[3][2]';
+
+/** GLSL `vec3 name(vec2)`: value noise over the lattice hash `hash`, and how fast it rises along x and y: relief that is shaded by this has no steps of the size of the screen's pixels in it. */
+export const risingGLSL = (name, hash) => `vec3 ${name}(vec2 p) {
+    vec2 i = floor(p), f = p - i, u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+    float a = ${hash}(i), b = ${hash}(i + vec2(1.0, 0.0)) - a, c = ${hash}(i + vec2(0.0, 1.0)) - a, d = ${hash}(i + 1.0) - a - b - c;
+    return vec3(a + b * u.x + c * u.y + d * u.x * u.y, du * (vec2(b, c) + d * u.yx));
+  }`;
+
 /** GLSL `float name(vec2)`: a stable pseudo-random 0..1 per point. */
 export const hashGLSL = (name) => `float ${name}(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`;
 
 /**
  * GLSL shared by the ground and roads: hash/noise helpers, `gRipple` (rain rings in puddles) and the uniforms gEnv
- * (x wet, y snow, z rain, w time), gSnowCol, gSkyRefl.
+ * (x wet, y snow, z rain, w time), gSnowCol, gSkyRefl, gAsh (what lies there is not snow but ash, so many units thick; 0: snow).
  */
 export const GROUND_COMMON = `
   uniform vec4 gEnv;
   uniform vec3 gSnowCol, gSkyRefl;
+  uniform float gAsh;
   ${hashGLSL('gHash')}
   float gNoise(vec2 p) {
     vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);

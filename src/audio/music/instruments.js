@@ -97,6 +97,20 @@ export const MUSIC_SAMPLES = {
       d[i] = Math.sin(pc) * ad(t, 0.003, 0.9);
     }
   }),
+  // a piano with felt between its hammers and strings, on A3: hardly any attack, partials that die the faster the higher they are, the knock of the key
+  felt: mono(5, 2, (d, sr, rnd) => {
+    const f = 220, partials = [[1, 1, 1.7], [2, 0.42, 1.1], [3, 0.16, 0.7], [4, 0.07, 0.45], [5, 0.03, 0.3]].flatMap(([n, a, decay]) => {
+      const at = f * n * Math.sqrt(1 + 0.0004 * n * n); // stiff strings, and two of them for each note
+      return [[at * 0.9994, a * 0.55, decay], [at * 1.0007, a * 0.45, decay * 1.25]];
+    }).map((p) => [...p, rnd.next01() * TAU]);
+    const knock = new Biquad(sr).set('lp', 320, 0.8);
+    for (let i = 0; i < d.length; i++) {
+      const t = i / sr;
+      let y = knock.run(rnd()) * 0.5 * ad(t, 0.004, 0.03);
+      for (const [fp, a, decay, ph] of partials) y += Math.sin(TAU * fp * t + ph) * a * Math.exp(-t / decay);
+      d[i] = y * Math.min(1, t / 0.009) * Math.min(1, (d.length - i) / (sr * 0.4));
+    }
+  }, LOW),
   // a falling dissonant cluster: the pilot is down
   fallCluster: mono(4, 1, (d, sr, rnd) => {
     const fs = [mtof(62), mtof(63), mtof(68), mtof(69)], ph = fs.map(() => rnd.next01()), lp = new Biquad(sr).set('lp', 1500, 0.7);

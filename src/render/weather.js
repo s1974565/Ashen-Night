@@ -1,19 +1,19 @@
-// Weather around the camera: rain streaks with ground splashes, snow and ash flakes (with embers), drifting mist banks, and
-// lightning light (scene flash on 'lightning' strikes, cloud glow on 'warn'; storms add distant flashes and horizon bolts). Every system
-// is GPU-animated in a box that wraps around the camera; the wind vector drives all of it. Mood only: alphas stay low so a
-// threat is never hidden.
+// Weather around the camera: rain streaks with ground splashes, snow and ash flakes (with embers), drifting mist banks, and now and then
+// a flash far behind the clouds of a storm. Every system is GPU-animated in a box that wraps around the camera; the wind vector drives all of it. Mood only: alphas stay
+// low so a threat is never hidden.
 import { RENDER } from '../config/index.js';
-import { clamp, lerp } from '../core/math.js';
+import { clamp, lerp, smoothstep } from '../core/math.js';
+import { farFlash } from '../core/farflash.js';
 import { hash2 } from '../core/noise.js';
 import { colorDial } from './dawn.js';
 import { standingQuads } from './geometry.js';
 
 const W = RENDER.weather;
-const LT = W.lightning;
+const FAR = W.flash.far;
 
 /**
  * Create the weather systems once per renderer; setLook(look, map, hAt) arms them for a map. flash = { light (0..1 scene
- * flash), sky (0..1 cloud glow), dir (Vector3 toward the brightest flash) } is read by the renderer and the sky each frame.
+ * flash), sky (0..1 cloud glow), dust (0..1 stirred up by a fallen lid), dir (Vector3 toward the brightest flash) } is read by the renderer and the sky each frame.
  */
 export function createWeather(ctx) {
   const { THREE, materials } = ctx;
@@ -28,21 +28,19 @@ export function createWeather(ctx) {
   const ash = flakeField(THREE, materials, shared, 'ash');
   const splashes = splashPool(THREE, materials, shared);
   const mist = mistBanks(THREE, materials, shared);
-  const bolts = boltPool(THREE);
-  group.add(rain.mesh, flakes.points, ash.points, splashes.points, mist.mesh, bolts.mesh);
-  const flash = { light: 0, sky: 0, dir: new THREE.Vector3(0, 1, 0), at: new THREE.Vector3() };
-  const st = { look: null, hAt: () => 0, pulses: [], warn: 0, nextAmbient: 6, seed: 1, n: 0 };
+  const falling = new THREE.Group();
+  falling.add(rain.mesh, flakes.points, ash.points);
+  group.add(falling, splashes.points, mist.mesh);
+  const flash = { light: 0, sky: 0, dust: 0, dir: new THREE.Vector3(0, 1, 0), at: new THREE.Vector3() };
+  const st = { look: null, hAt: () => 0, pulses: [], fell: -Infinity, seen: Infinity, floor: 0 };
   const lightBase = new THREE.Color();
 
-  /** Queue a flash: a few flickering pulses (strength, direction of the source). */
-  function strike(strength, dir, time) {
-    let t = time;
-    const count = 2 + Math.floor(hash2(st.n++, 1, 5) * 2.5);
-    for (let i = 0; i < count; i++) {
-      st.pulses.push({ t, k: strength * (i === 0 ? 1 : lerp(0.4, 0.85, hash2(st.n, i, 6))) });
-      t += lerp(LT.flicker[0], LT.flicker[1], hash2(st.n, i, 7));
-    }
-    flash.dir.copy(dir);
+  /** A flash far behind the clouds: a few soft pulses, each fainter than the first. */
+  function flicker({ n, bearing, rise, strength }, time) {
+    const r = (k) => hash2(n, k, 5), count = Math.round(lerp(...FAR.pulses, r(0)));
+    for (let i = 0, t = time; i < count; i++, t += lerp(...FAR.apart, r(i + 10))) st.pulses.push({ t, k: strength * (i ? lerp(0.4, 0.85, r(i)) : 1) });
+    flash.dir.set(Math.cos(bearing), rise, Math.sin(bearing)).normalize();
+    flash.at.set(shared.camPos.value.x, st.floor, shared.camPos.value.z);
   }
 
   /** The light that rain, flakes and mist catch. */
@@ -57,9 +55,10 @@ export function createWeather(ctx) {
     setLook(look, map, hAt) {
       st.look = look;
       st.hAt = hAt;
-      st.seed = map.seed ?? 1;
+      st.floor = hAt(map.arena.w / 2, map.arena.h / 2);
       st.pulses.length = 0;
-      st.nextAmbient = 4;
+      st.fell = -Infinity;
+      st.seen = Infinity;
       const Q = ctx.quality, P = look.particles;
       shared.wind.value.set(look.wind[0], 0, look.wind[1]);
       tint(look);
@@ -69,18 +68,12 @@ export function createWeather(ctx) {
       splashes.setCount(Math.round((Q.splashes || 0) * (P.splashes || 0)));
       mist.setCount(Math.round((Q.mist || 0) * (P.mist || 0)), look.fogColor);
     },
-    /** Scene lightning: a telegraph glows in the clouds on 'warn'; 'strike' flashes the scene and draws a bolt. */
+    /** A falling lid stirs up the haze (flash.dust). */
     handleEvent(ev, time) {
-      if (ev.type !== 'lightning') return;
-      const cam = shared.camPos.value;
-      const gy = st.hAt(ev.x, ev.y);
-      const dir = new THREE.Vector3(ev.x - cam.x, gy + LT.bolt.height - cam.y, ev.y - cam.z).normalize();
-      if (ev.phase === 'warn') { st.warn = Math.max(st.warn, 1); flash.dir.copy(dir); return; }
-      flash.at.set(ev.x, gy, ev.y);
-      strike(LT.local, dir, time);
+      if (ev.type === 'roofFall') st.fell = time;
     },
-    /** beam = { pos, dir (Vector3), cos, range, color (Color, linear radiance scale) } of the camera floodlight. */
-    update(camera, time, dt, beam) {
+    /** w: the world; beam = { pos, dir (Vector3), cos, range, color (Color, linear radiance scale) } of the camera floodlight. */
+    update(w, camera, time, dt, beam) {
       shared.time.value = time;
       if (beam) {
         shared.beam.value.set(beam.pos.x, beam.pos.y, beam.pos.z, beam.range);
@@ -90,34 +83,24 @@ export function createWeather(ctx) {
       shared.camPos.value.copy(camera.position);
       const look = st.look, cam = shared.camPos.value;
       if (!look) return;
-      // distant ambient flashes in storms
-      if (look.lightning && time > st.nextAmbient) {
-        const r = (k) => hash2(st.n, k, st.seed);
-        const a = r(1) * Math.PI * 2;
-        strike(lerp(LT.ambient.strength[0], LT.ambient.strength[1], r(2)) * 0.5,
-          new THREE.Vector3(Math.cos(a), lerp(0.1, 0.4, r(3)), Math.sin(a)).normalize(), time);
-        if (r(5) < LT.bolt.chance) {
-          const d = lerp(LT.bolt.dist[0], LT.bolt.dist[1], r(6)), x = cam.x + Math.cos(a) * d, z = cam.z + Math.sin(a) * d;
-          flash.at.set(x, st.hAt(x, z), z);
-          bolts.spawn(x, flash.at.y, z, time, st.n);
-        }
-        st.nextAmbient = time + lerp(LT.ambient.every[0], LT.ambient.every[1], r(4));
-        st.n++;
-      }
+      const seen = farFlash(w.map, st.seen, w.time);
+      st.seen = w.time;
+      if (seen) flicker(seen, time);
       let level = 0;
       for (let i = st.pulses.length - 1; i >= 0; i--) {
         const p = st.pulses[i], age = time - p.t;
         if (age < 0) continue;
-        level = Math.max(level, p.k * Math.exp(-age * LT.decay));
-        if (age > 1.5) st.pulses.splice(i, 1);
+        level = Math.max(level, p.k * Math.exp(-age * FAR.decay));
+        if (age > FAR.over) st.pulses.splice(i, 1);
       }
-      st.warn = Math.max(0, st.warn - dt * 2.5);
-      flash.light = level;
-      flash.sky = clamp(level * LT.skyGain + st.warn * LT.warn, 0, LT.maxSky);
-      shared.light.value.copy(lightBase).multiplyScalar(1 + level * 6);
+      flash.light = level * FAR.ground;
+      const fell = time - st.fell;
+      flash.dust = clamp(fell / W.stir.rise, 0, 1) * (1 - smoothstep(W.stir.rise, W.stir.rise + W.stir.fade, fell));
+      flash.sky = Math.min(level * W.flash.skyGain, W.flash.maxSky);
+      shared.light.value.copy(lightBase).multiplyScalar(1 + flash.light * 6);
+      falling.visible = cam.y - st.floor < W.under; // what falls out of the clouds does so far below them
       splashes.update(time, shared.camPos.value, st.hAt);
       mist.update(time, dt, shared.camPos.value, st.hAt, look.wind);
-      bolts.update(time);
     },
     dispose() {
       group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
@@ -199,7 +182,8 @@ function rainStreaks(THREE, shared) {
 
 /** Snow or ash: soft points drifting down with sway and wind; ash carries a few glowing embers. */
 function flakeField(THREE, materials, shared, kind) {
-  const F = W[kind], max = Math.max(...Object.values(RENDER.quality).map((q) => q[kind] || 0));
+  const F = W[kind], share = kind === 'ash' ? Math.max(1, ...Object.values(RENDER.places).map((p) => p.ashfall ?? 0)) : 1;
+  const max = Math.ceil(share * Math.max(...Object.values(RENDER.quality).map((q) => q[kind] || 0)));
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array(max * 3), seed = new Float32Array(max * 2);
   for (let i = 0; i < max; i++) {
@@ -393,80 +377,6 @@ function mistBanks(THREE, materials, shared) {
       }
       seeded = true;
       geo.attributes.bank.needsUpdate = true;
-    },
-  };
-}
-
-/** Distant lightning bolts: jagged segments with branches, billboarded in view space, HDR bright so the bloom catches them. */
-function boltPool(THREE) {
-  const B = LT.bolt, maxSeg = (B.segments + B.branches * 8) * 2;
-  const geo = standingQuads(THREE);
-  const a = new Float32Array(maxSeg * 4), b = new Float32Array(maxSeg * 4);
-  geo.setAttribute('segA', new THREE.InstancedBufferAttribute(a, 4)); // xyz start, w width
-  geo.setAttribute('segB', new THREE.InstancedBufferAttribute(b, 4)); // xyz end, w born time
-  geo.instanceCount = 0;
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, tint: { value: new THREE.Color(B.color).multiplyScalar(B.gain) } },
-    vertexShader: `attribute vec4 segA, segB; uniform float time; varying float vA; varying float vX;
-      void main() {
-        vec4 p0 = viewMatrix * vec4(segA.xyz, 1.0), p1 = viewMatrix * vec4(segB.xyz, 1.0);
-        vec2 dir = p1.xy - p0.xy;
-        float dl = length(dir);
-        dir = dl > 1e-4 ? dir / dl : vec2(0.0, 1.0);
-        vec4 mv = mix(p0, p1, position.y);
-        mv.xy += vec2(-dir.y, dir.x) * position.x * segA.w * max(1.0, -mv.z / 900.0);
-        float age = time - segB.w;
-        vA = age < 0.0 ? 0.0 : exp(-age * ${(4 / B.life).toFixed(2)}) * (0.6 + 0.4 * step(0.5, fract(age * 23.0)));
-        vX = position.x;
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: `uniform vec3 tint; varying float vA; varying float vX;
-      void main() {
-        float x = abs(vX) * 2.0;
-        float glow = exp(-x * x * 40.0) + exp(-x * x * 4.0) * 0.18; // white-hot core inside a soft halo
-        gl_FragColor = vec4(tint * glow * vA, 1.0);
-      }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 3;
-  mesh.name = 'lightning';
-  let last = -10;
-  return {
-    mesh,
-    /** Build a new bolt from the clouds down to (x, z, y ground height). */
-    spawn(x, gy, z, time, seed) {
-      let n = 0;
-      const r = (k) => hash2(seed, k, 83) - 0.5;
-      const push = (p, q, w) => {
-        if (n >= maxSeg) return;
-        a.set([p[0], p[1], p[2], w], n * 4);
-        b.set([q[0], q[1], q[2], time], n * 4);
-        n++;
-      };
-      const main = [];
-      for (let i = 0; i <= B.segments; i++) {
-        const t = i / B.segments, j = B.jag * (1 - t * 0.6) * (i === B.segments ? 0 : 1);
-        main.push([x + r(i * 3) * j * 2, gy + B.height * (1 - t), z + r(i * 3 + 1) * j * 2]);
-      }
-      for (let i = 0; i < B.segments; i++) push(main[i], main[i + 1], B.width * (1 - (i / B.segments) * 0.4));
-      for (let k = 0; k < B.branches; k++) {
-        let p = main[2 + Math.floor((0.5 + r(100 + k)) * (B.segments * 0.6))];
-        const dx = r(200 + k) * 2, dz = r(300 + k) * 2;
-        for (let i = 0; i < 8; i++) {
-          const q = [p[0] + (dx + r(400 + k * 9 + i)) * B.jag, p[1] - B.height / B.segments * 0.9, p[2] + (dz + r(500 + k * 9 + i)) * B.jag];
-          push(p, q, B.width * 0.45 * (1 - i / 8));
-          p = q;
-        }
-      }
-      geo.attributes.segA.needsUpdate = geo.attributes.segB.needsUpdate = true;
-      geo.instanceCount = n;
-      last = time;
-    },
-    update(time) {
-      mat.uniforms.time.value = time;
-      if (time - last > B.life * 3) geo.instanceCount = 0;
     },
   };
 }

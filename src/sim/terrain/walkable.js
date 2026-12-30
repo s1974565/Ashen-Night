@@ -15,12 +15,12 @@ function stampSlot(g, i, cell, inflate, grid, cols, c0, r0, c1, r1) {
   }
 }
 
-/** Rasterise live obstacles (grown by `inflate`) onto a cols x rows grid over the arena; 1 = blocked. */
-export function rasterize(map, cell, inflate, out) {
+/** Rasterise live obstacles (grown by `inflate`), or those of them that `fits(obstacle)`, onto a cols x rows grid over the arena; 1 = blocked. */
+export function rasterize(map, cell, inflate, out, fits = null) {
   const { w, h } = map.arena, cols = Math.ceil(w / cell), rows = Math.ceil(h / cell);
   const grid = out ?? new Uint8Array(cols * rows), ix = map.index;
   grid.fill(0);
-  for (let s = 0; s < ix.objs.length; s++) if (ix.alive[s]) stampSlot(ix.geo, s * G, cell, inflate, grid, cols, 0, 0, cols - 1, rows - 1);
+  for (let s = 0; s < ix.objs.length; s++) if (ix.alive[s] && (!fits || fits(ix.objs[s]))) stampSlot(ix.geo, s * G, cell, inflate, grid, cols, 0, 0, cols - 1, rows - 1);
   return { grid, cols, rows };
 }
 
@@ -35,12 +35,12 @@ export function rasterizeRegion(map, cell, inflate, grid, x0, y0, x1, y1) {
   for (let j = 0; j < n; j++) stampSlot(ix.geo, ix.scratch[j] * G, cell, inflate, grid, cols, c0, r0, c1, r1);
 }
 
-/** Free cells 4-connected to cell `from` (1 = reached). */
-function flood(grid, cols, rows, from) {
+/** Free cells 4-connected to any of the cells `from` (1 = reached). */
+function flood(grid, cols, rows, ...from) {
   const mark = new Uint8Array(grid.length), queue = new Int32Array(grid.length);
   let head = 0, tail = 0;
   const visit = (k) => { if (!grid[k] && !mark[k]) { mark[k] = 1; queue[tail++] = k; } };
-  visit(from);
+  from.forEach(visit);
   while (head < tail) {
     const k = queue[head++], c = k % cols;
     if (c > 0) visit(k - 1);
@@ -69,10 +69,11 @@ function pocketScore(ix, s, grid, cols, rows, pocket, reach, cell, inflate) {
   return inPocket ? ex * ey + (inReach ? 0 : 1e12) : Infinity; // prefer the small wall between the pocket and the reachable area
 }
 
-/** Nav cells one can walk to from the player's start: {mark (1 = reached), grid (1 = blocked), cols, rows}. */
+/** Nav cells one can walk to from the player's start, or from the places beyond a wall that shuts the player in (anchors.afield): {mark (1 = reached), grid (1 = blocked), cols, rows}. */
 export function reachable(map, raster = rasterize(map, NAV.cell, NAV.inflate)) {
-  const { grid, cols, rows } = raster, [px, py] = map.anchors.player;
-  return { mark: flood(grid, cols, rows, Math.floor(py / NAV.cell) * cols + Math.floor(px / NAV.cell)), grid, cols, rows };
+  const { grid, cols, rows } = raster, { player, afield = [] } = map.anchors;
+  const cells = [player, ...afield].map(([x, y]) => Math.floor(y / NAV.cell) * cols + Math.floor(x / NAV.cell));
+  return { mark: flood(grid, cols, rows, ...cells), grid, cols, rows };
 }
 
 /** Remove the obstacles that seal free pockets off from the player start until every free nav cell is reachable. */

@@ -181,27 +181,22 @@ function createRing(scene, max, material, quad, order) {
   const quads = createSlotQuads(scene, max, RING_LAYOUT, material, quad, order);
   const { geometry, data } = quads;
   let now = 0;
-  // when the last particle of this lap (slots before the head) and of the lap before it (the slots after) has died
-  let lapEnd = -Infinity, oldEnd = -Infinity;
   return {
     /** Spawn at three (x,y,z) with velocity, colour (r,g,b) + extra w, size s0→s1, gravity, drag, life, delay, rotation, spin, floor y, vertical stretch. */
     emit(x, y, z, vx, vy, vz, r, g, b, w, s0, s1, grav, drag, life, delay, rot, spin, floor, stretch = 0) {
       if (!Number.isFinite(x + y + z + vx + vy + vz + r + g + b + w + s0 + s1 + grav + drag + delay + floor + stretch) || !(life > 0)) return;
-      let j = quads.next();
       const t0 = now + delay;
+      let j = quads.next(t0 + life);
       data[j++] = x; data[j++] = y; data[j++] = z; data[j++] = t0;
       data[j++] = vx; data[j++] = vy; data[j++] = vz; data[j++] = life;
       data[j++] = r; data[j++] = g; data[j++] = b; data[j++] = w;
       data[j++] = s0; data[j++] = s1; data[j++] = grav; data[j++] = drag;
       data[j++] = rot; data[j++] = spin; data[j++] = floor; data[j++] = stretch;
-      lapEnd = Math.max(lapEnd, t0 + life);
-      if (quads.head === 0) { oldEnd = lapEnd; lapEnd = -Infinity; }
     },
     /** Upload new slots and advance the clock. */
     update(time) {
       now = time;
-      const t = time - SP.deadMargin;
-      geometry.instanceCount = t < oldEnd ? max : t < lapEnd ? quads.head : 0;
+      geometry.instanceCount = quads.live(time - SP.deadMargin);
       quads.flush();
     },
     dispose: quads.dispose,

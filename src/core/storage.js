@@ -3,9 +3,10 @@ export function load(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 }
 
-/** Whether anything is stored under a key that begins like this. */
-export function holds(prefix) {
-  try { return Object.keys(localStorage).some((key) => key.startsWith(prefix)); } catch { return false; }
+/** A stored list; an empty one where nothing or something else is stored. */
+export function loadList(key) {
+  const kept = load(key);
+  return Array.isArray(kept) ? kept : [];
 }
 
 export function store(key, value) {

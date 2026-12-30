@@ -1,7 +1,9 @@
 // Walls with gates. The player's three lines (sim/director/defence.js): their energy curtains hum, crackle under blows and die; an alarm where
 // a gate is going, the great horn that calls everybody back and the chime of the next line standing. The swarm's walls (sim/director/breach.js):
 // darker screens that hum and die alike, push back who leans on them, and the horn that rises when one of its lines is broken.
-import { addBurst, addGrains, addModes, addThump, Biquad, ad, sat } from './dsp.js';
+import { addBurst, addGrains, addModes, addThump, pinkGen, brownGen, Biquad, ad, press, sat, wander } from './dsp.js';
+import { PROPS } from '../config/index.js';
+import { besideGate } from '../core/gate.js';
 import { TAU } from '../core/math.js';
 import { playScore } from './playback.js';
 import { LOW, mono } from './synth.js';
@@ -72,6 +74,40 @@ export const GATE_SAMPLES = {
     }
     addGrains(d, sr, rnd, 90, 0, 1.7, 1.7, (u) => ({ type: 'bp', f: rnd.range(1800, 6000), q: 2, attack: 0.0002, decay: 0.003, gain: (1 - u) * 0.6 }));
   }),
+  // the steel leaf of a flood door coming loose: a hundred tonnes twisting in their frame, in jerks that come faster, with the pitch of something as large as a house
+  leafGroan: mono(2.3, 2, (d, sr, rnd) => {
+    const voices = [[92, 9], [147, 8], [233, 7], [391, 6]].map(([f, q]) => ({ f: f * rnd.range(0.95, 1.05), q, bq: new Biquad(sr), bend: wander(rnd, sr, 3) }));
+    const pink = pinkGen(rnd), slip = wander(rnd, sr, 24);
+    let ph = 0;
+    for (let i = 0; i < d.length; i++) {
+      const t = i / sr, u = t / 2.3;
+      ph = (ph + (7 + 16 * u + 6 * slip()) / sr) % 1; // it sticks and slips
+      const pull = pink() * (0.25 + 1.6 * Math.exp(-ph * 5));
+      for (const v of voices) {
+        const bend = v.bend();
+        if ((i & 63) === 0) v.bq.set('bp', v.f * (0.86 + 0.4 * bend - 0.12 * u), v.q);
+        d[i] += v.bq.run(pull);
+      }
+      d[i] *= 0.35 + 0.65 * u;
+    }
+    press(d, 2.2);
+  }, LOW),
+  // and all of it flat on the rock: one blow, the clatter of what springs off it, and the valley that gives it back three times
+  leafSlam: mono(6, 2, (d, sr, rnd) => {
+    const pink = pinkGen(rnd), n = Math.floor(0.9 * sr), blow = new Float32Array(n);
+    addThump(blow, sr, 0, { f: 230, f2: 48, glide: 0.05, attack: 0.002, decay: 0.24, gain: 2, drive: 3 });
+    addBurst(blow, sr, 0, { type: 'bp', f: 330, f2: 150, q: 0.45, attack: 0.002, decay: 0.16, gain: 12, gen: pink, drive: 2.8 });
+    addBurst(blow, sr, 0, { type: 'bp', f: 1300, f2: 500, q: 0.5, attack: 0.0008, decay: 0.035, gain: 2.4, gen: rnd, drive: 2 });
+    addModes(blow, sr, 0.002, [[71, 0.3, 0.6], [113, 0.24, 0.5], [187, 0.18, 0.4], [269, 0.13, 0.3]]); // its plate, too large and too heavy to ring
+    for (const [t, g] of [[0.13, 0.35], [0.24, 0.22], [0.39, 0.14]]) addBurst(blow, sr, t, { type: 'bp', f: rnd.range(400, 700), q: 0.8, attack: 0.001, decay: 0.05, gain: 5 * g, gen: rnd, drive: 2 });
+    press(blow, 2.6);
+    for (const [after, gain, cut] of [[0, 1, 9000], [0.95, 0.34, 750], [1.75, 0.24, 520], [2.9, 0.15, 380]]) {
+      const lp = new Biquad(sr).set('lp', cut, 0.6), i0 = Math.floor(after * sr);
+      for (let i = 0; i < sr * 1.6 && i0 + i < d.length; i++) d[i0 + i] += lp.run(blow[i] ?? 0) * gain;
+    }
+    const brown = brownGen(rnd), roll = new Biquad(sr).set('bp', 150, 0.5), swell = wander(rnd, sr, 4);
+    for (let i = 0; i < d.length; i++) d[i] += roll.run(brown()) * 0.8 * ad(i / sr, 0.3, 1.3) * (0.3 + swell());
+  }, LOW),
   // the next line stands: a warm rising fourth and octave, struck like a bell
   lineUp: mono(1.8, 1, (d, sr) => {
     for (const [at, f, g] of [[0, 294, 0.45], [0.16, 392, 0.45], [0.32, 587, 0.5]]) {
@@ -85,31 +121,44 @@ export const GATE_SAMPLES = {
  */
 export function createGates({ E, S }) {
   const G = S.gates;
-  const up = new Set(); // gates whose curtain is on
+  const up = new Set(); // gates that stand
   const struck = new Map(); // gate name -> {at: when its next zap may sound, n: blows since the last one}
+  const rung = new Map(); // gate name and what strikes it -> when that may make it ring again
   let hum = null, humming = null; // the loop, and the gate it belongs to
+  let slamAt = 0; // when the leaf of a lost door hits the ground
   let leanAt = -1, lean = 1; // when a screen last pushed the player back, and its share of the full sound
 
   const play = (v, score, how) => playScore(E, v, score, { vary: 0.01, ...how });
 
   const dies = (s) => play(E.voice({ x: s.x, y: s.y, range: S.ranges.large, prio: 6, len: 3, er: 0.8, wet: 1.2 }), G.down, s.hostile && G.theirsDown);
 
+  /** One of our flood doors is lost: its great leaf tears loose and falls out over the swarm. */
+  function leafFalls(s) {
+    const { groan, slam, ahead } = G.leaf, { leaf, dur } = PROPS.gate.door.fall, lands = leaf + dur, now = E.ac.currentTime;
+    const v = E.voice({ x: s.x, y: s.y, range: S.ranges.huge, prio: 7, len: 2.4, er: 0.8, wet: 1.3, occlusion: false });
+    if (v) E.sample(v, 'leafGroan', v.t, { gain: groan });
+    const [x, y] = besideGate(s, 0, -ahead), w = E.voice({ x, y, range: S.ranges.sky, prio: 9, len: 6, at: now + lands, er: 1, wet: 1.6, occlusion: false });
+    if (w) E.sample(w, 'leafSlam', w.t, { gain: slam });
+    slamAt = now + lands;
+  }
+
   function nearestUp() {
     let best = null, bd = S.ranges[G.hum.range];
     for (const s of up) {
+      if (s.hostile && !s.shield) continue;
       const d = Math.hypot(s.x - E.L.x, s.y - E.L.y);
       if (d < bd) { bd = d; best = s; }
     }
     return best;
   }
 
-  /** Only the nearest curtain hums, one of the swarm's darker; a failing one sinks and wavers. */
+  /** Only the nearest gate hums, one of the swarm's darker and only under its shield; a failing one sinks and wavers. */
   function tendHum() {
     const s = nearestUp(), H = G.hum, { level, rate, cut } = s?.hostile ? H.theirs : H.ours;
     if (s !== humming) { E.stopLoop(hum, H.fade); hum = null; humming = s; }
     if (!s) return;
     if (!E.alive(hum)) hum = E.loop('shieldHum', { x: s.x, y: s.y, range: S.ranges[H.range], prio: 1, level, er: 0.2 }, { fadeIn: H.fade, lp: cut });
-    const now = E.ac.currentTime, weak = 1 - s.hp / s.maxHp;
+    const now = E.ac.currentTime, { hp, maxHp } = s.shield ?? s, weak = 1 - hp / maxHp;
     hum?.src.playbackRate.setTargetAtTime(rate - H.sag * weak * (1 + H.waver * Math.sin(now * H.waverRate)), now, 0.1);
   }
 
@@ -120,12 +169,37 @@ export function createGates({ E, S }) {
       for (const s of gates) {
         if (!s.half) continue;
         if (s.hp > 0) up.add(s);
-        else if (up.delete(s)) dies(s); // broken through, or given up with its line
+        else if (up.delete(s)) { // broken through, or given up with its line
+          dies(s);
+          if (!s.hostile) leafFalls(s);
+        }
+      }
+      if (slamAt && E.ac.currentTime >= slamAt) { // everybody else makes way for it
+        slamAt = 0;
+        for (const [bus, least] of Object.entries(G.leaf.dip)) E.dip(bus, least, G.leaf.hold);
+        E.duck(S.duck.huge, G.leaf.hold, 1.5);
       }
       tendHum();
     },
-    clear() { E.stopLoop(hum, G.hum.fade); hum = humming = null; up.clear(); struck.clear(); leanAt = -1; },
+    clear() { E.stopLoop(hum, G.hum.fade); hum = humming = null; up.clear(); struck.clear(); rung.clear(); leanAt = -1; slamAt = 0; },
     on: {
+      /** The open door of the next line comes down: it groans on its way, hangs half way as long as somebody is on theirs, and slams onto its sill. */
+      doorFalls({ x, y }) {
+        const { groan } = G.closing, v = E.voice({ x, y, range: S.ranges.huge, prio: 7, len: 2.4, er: 0.8, wet: 1.2, occlusion: false });
+        if (v) E.sample(v, 'leafGroan', v.t, { gain: groan[0], rate: groan[1] });
+      },
+      doorShut({ x, y }) {
+        const { slam } = G.closing, v = E.voice({ x, y, range: S.ranges.huge, prio: 8, len: 6, er: 1, wet: 1.4, occlusion: false });
+        if (v) E.sample(v, 'leafSlam', v.t, { gain: slam[0], rate: slam[1] });
+      },
+      /** A giant's blow on a door: the plate rings through the valley. A beam strikes several times a second, and each ring takes seconds to die away. */
+      gateStruck({ name, x, y, share, source }) {
+        const { gain, rate, gap } = G.struck, now = E.ac.currentTime, key = `${name} ${source}`;
+        if (now < (rung.get(key) ?? 0)) return;
+        rung.set(key, now + gap);
+        const v = E.voice({ x, y, range: S.ranges.huge, prio: 7, len: 6, er: 1, wet: 1.4, occlusion: false });
+        if (v) E.sample(v, 'leafSlam', v.t, { gain: gain * Math.min(1, 0.5 + share * 2), rate });
+      },
       /** Hundreds may be at a gate at once: one zap every G.zap.gap s, the louder the more blows it stands for. */
       structureHit(ev) {
         if (ev.kind !== 'gate') return;

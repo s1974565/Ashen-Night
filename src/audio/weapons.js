@@ -44,13 +44,6 @@ export const WEAPON_SAMPLES = {
       d[i] = (bq.run(w) * 1.4 + roar.run(w) * 0.8) * am * ad(t, 0.02, 0.38);
     }
   } },
-  // a burst of flame taking hold: a short whoof of air drawn in, a few crackles
-  igniteWhoof: { ...LOW, seconds: 0.55, variants: 4, make([d], sr, rnd) {
-    const pink = pinkGen(rnd);
-    addBurst(d, sr, 0, { type: 'bp', f: rnd.range(300, 380), f2: 700, q: 0.9, attack: 0.03, decay: 0.05, gain: 2.4, gen: pink });
-    addBurst(d, sr, 0, { type: 'lp', f: 220, attack: 0.012, decay: 0.06, gain: 1.6, gen: pink });
-    addGrains(d, sr, rnd, 12, 0.03, 0.45, 1.3, (u) => ({ type: 'hp', f: 2600, attack: 0.0002, decay: 0.003, gain: (1 - u) * rnd.range(0.2, 0.6) }));
-  } },
   // the hit confirm: a crisp short tick the player learns to love
   hitTick: { seconds: 0.07, variants: 3, make([d], sr, rnd) {
     const f = rnd.range(1850, 2000);
@@ -194,10 +187,6 @@ export function createWeapons({ E, S, space }) {
       rocketSalvo(ev) {
         const r = PLAYER.mech.rockets;
         rocketSalvo(ev.count ?? r.count, r.interval);
-      },
-      ignite(ev) {
-        const v = E.voice({ x: ev.x, y: ev.y, range: S.ranges.medium, prio: 1.5, bus: 'weapons', len: 0.6, er: 0.3, yields: true });
-        if (v) E.sample(v, 'igniteWhoof', v.t, { gain: W.ignite });
       },
       hit(ev) {
         if (ev.ground) return groundHit(ev);

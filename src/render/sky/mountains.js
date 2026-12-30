@@ -21,14 +21,13 @@ function ridgeProfile(style, cx, cz, seed, rough) {
 
 /**
  * A ring of ridges: dark silhouettes at the top melting into the glowing haze at the base (farther rings hazier).
- * { mesh, setLook(look, mapSeed) }: setLook reshapes the ridge line and its colours for a map.
+ * { mesh, setLook(look, mapSeed, share) }: setLook reshapes the ridge line and its colours for a map; share(az): how much of its height stands there.
  */
 export function mountainRing(THREE, ring, fogColor) {
   const n = RIDGE.segments, index = [];
   const attr = (size) => new THREE.BufferAttribute(new Float32Array((n + 1) * 3 * size), size);
   const pos = attr(3), top = attr(1), peak = attr(1);
   for (let i = 0; i <= n; i++) {
-    top.array.set([0, 0.7, 1], i * 3);
     if (i) for (let k = 0; k < 2; k++) {
       const a0 = (i - 1) * 3 + k, b0 = i * 3 + k;
       index.push(a0, a0 + 1, b0, b0, a0 + 1, b0 + 1);
@@ -55,7 +54,7 @@ export function mountainRing(THREE, ring, fogColor) {
         float rock = skyFbm(q), gully = skyNoise(vec2(az * ${(RIDGE.detail * 2.3).toFixed(1)}, vTop * 2.0));
         vec3 c = mix(color, rim, smoothstep(0.75, 1.0, vTop)) * (0.75 + 0.5 * rock);
         c = mix(c, snowCol * (0.8 + 0.3 * rock), clamp(vSnow * smoothstep(0.25, 0.65, gully + vSnow * 0.4), 0.0, 1.0));
-        float k = mix(1.0, haze, smoothstep(0.0, 0.85, vTop));
+        float k = mix(mix(1.0, haze, smoothstep(0.0, 0.85, vTop)), 1.0, hzMurk.x);
         gl_FragColor = vec4(mix(c, ashHaze(d, fogCol), k), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -65,17 +64,19 @@ export function mountainRing(THREE, ring, fogColor) {
   mesh.frustumCulled = false;
   return {
     mesh,
-    setLook(look, mapSeed) {
+    setLook(look, mapSeed, share = () => 1) {
       const R = look.B.relief, amp = R.amp * ring.height, seed = ring.seed + mapSeed;
       for (let i = 0; i <= n; i++) {
         const a = (i / n) * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a);
         const p = clamp(ridgeProfile(R.style, cx, cz, seed, ring.rough), 0, 1.2);
-        const h = amp * (0.08 + p * 0.92);
-        pos.array.set([cx * ring.dist, RIDGE.base, cz * ring.dist, cx * ring.dist, h * 0.7, cz * ring.dist, cx * ring.dist, h, cz * ring.dist], i * 9);
+        const h = amp * (0.08 + p * 0.92) * share(a), y = look.floor;
+        pos.array.set([cx * ring.dist, y + RIDGE.base, cz * ring.dist, cx * ring.dist, y + h * 0.7, cz * ring.dist, cx * ring.dist, y + h, cz * ring.dist], i * 9);
         const snow = clamp((h - R.snowline) / Math.max(1, amp * 0.3), 0, 1);
         peak.array.set([0, snow * 0.3, snow], i * 3);
+        const bold = Math.min(1, share(a) * 1.4 - 0.2); // where it is let down it melts into the haze
+        top.array.set([0, 0.7 * bold, bold], i * 3);
       }
-      pos.needsUpdate = peak.needsUpdate = true;
+      pos.needsUpdate = peak.needsUpdate = top.needsUpdate = true;
       this.tint(look);
     },
     /** What tint sets (render/dawn.js). */

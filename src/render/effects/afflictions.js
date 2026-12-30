@@ -1,37 +1,34 @@
-// What shows on single machines of the swarm: flames on those that burn, flecks of light off shells that the lullaby opened, and the light
+// What shows on single machines of the swarm: flecks of light off shells that an EMP has softened, motes that rise off those that listen to a sound, and the light
 // a gun gathers before it fires. One pass over the swarm a frame; what all of them emit together has a ceiling, shared evenly.
-import { ENEMIES, FX, STRIKES } from '../../config/index.js';
+import { ENEMIES, FX, STRIKES, VISUALS } from '../../config/index.js';
 import { TAU, lerp } from '../../core/math.js';
 import { rgb, rand, pick, emits, NO_FLOOR } from './util.js';
 
-const { range, burning: BU, bare: BA, charge: CH } = FX.afflictions;
+const { range, bare: BA, rapt: RA, charge: CH } = FX.afflictions;
 
 /** Effects on afflicted machines on the shared toolkit: returns {handlers, draw(world, dt)}. */
 export function createAfflictions(fx) {
-  const { fireball, spark, streaks, ground, camPos } = fx;
-  const C = { fire: rgb(BU.color, BU.gain), glow: rgb(BU.glowColor), bare: rgb(STRIKES.resonance.color) };
+  const { spark, streaks, ground, camPos } = fx;
+  const C = { bare: rgb(STRIKES.emp.color), rapt: rgb(VISUALS.enemyAnim.listen.color) };
   const gather = Object.fromEntries(Object.entries(CH).map(([type, look]) => {
     const { height, burst, aim } = ENEMIES[type];
     return [type, { ...look, c: rgb(look.color), up: height * burst.muzzle, aim }];
   }));
-  let aflame = 0, open = 0; // how many burned and stood open in the last frame
+  let open = 0, rapt = 0; // how many stood open and listened in the last frame
 
   /** Chance of each of n machines to emit in this frame. */
   const share = ({ each, most }, n, dt) => Math.min(each, most / Math.max(1, n)) * fx.em * dt;
-
-  function flame(e, y, { radius, height }) {
-    const s = Math.max(BU.least, radius), a = Math.random() * TAU, d = Math.random() * radius * 0.7;
-    const x = e.x + Math.cos(a) * d, z = e.y + Math.sin(a) * d, h = y + height * pick(BU.up);
-    fireball(x, h, z, e.vx * BU.carry, BU.rise, e.vy * BU.carry, C.fire, rand(0.8, 1.2),
-      s * BU.size[0], s * BU.size[1] * rand(0.7, 1.2), pick(BU.life), BU.rise, 1, 0, NO_FLOOR, 0.8);
-    if (Math.random() < BU.sparks) spark(x, h, z, rand(-20, 20), rand(50, 110), rand(-20, 20),
-      C.fire, 1.4, rand(0.4, 0.9), 0.7, 0.3, -20, 1, 0.04, NO_FLOOR);
-  }
 
   function fleck(e, y, { radius, height }) {
     const a = Math.random() * TAU, ca = Math.cos(a), sa = Math.sin(a), v = pick(BA.speed);
     spark(e.x + ca * radius, y + height * rand(0.4, 1), e.y + sa * radius, ca * v, v, sa * v, C.bare, BA.gain, pick(BA.life),
       BA.width, BA.width * 0.3, 0, 1, 0.06, NO_FLOOR);
+  }
+
+  function mote(e, y, { radius, height }) {
+    const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * radius * 1.1;
+    spark(e.x + Math.cos(a) * d, y + height * rand(0.2, 1), e.y + Math.sin(a) * d, rand(-RA.drift, RA.drift), pick(RA.rise), rand(-RA.drift, RA.drift), C.rapt, RA.gain * e.rapt, pick(RA.life),
+      RA.width, RA.width * 0.3, 0, 0.4, 0.05, NO_FLOOR);
   }
 
   /** Light gathering at a gun's mouth, k 0 → 1 until it fires. */
@@ -47,19 +44,19 @@ export function createAfflictions(fx) {
   return {
     handlers: {},
     draw(w, dt) {
-      const flames = share(BU, aflame, dt), flecks = share(BA, open, dt);
-      aflame = open = 0;
+      const flecks = share(BA, open, dt), motes = share(RA, rapt, dt);
+      open = rapt = 0;
       for (const e of w.enemies) {
         const G = e.state === 'charge' ? gather[e.type] : undefined;
-        if (!(e.burn > 0 || e.bare > 0 || G) || e.dead || (e.x - camPos.x) ** 2 + (e.y - camPos.z) ** 2 > range * range) continue;
+        if (!(e.bare > 0 || e.rapt > 0 || G) || e.dead || (e.x - camPos.x) ** 2 + (e.y - camPos.z) ** 2 > range * range) continue;
         const y = ground(e.x, e.y) + (e.z || 0), def = ENEMIES[e.type];
-        if (e.burn > 0) {
-          if (aflame++ < BU.glows) streaks.glow(e.x, y + def.height * 0.6, e.y, Math.max(BU.least, def.radius) * BU.glow, C.glow, BU.glowGain);
-          if (Math.random() < flames) flame(e, y, def);
-        }
         if (e.bare > 0) {
           open++;
           if (Math.random() < flecks) fleck(e, y, def);
+        }
+        if (e.rapt > 0) {
+          rapt++;
+          if (Math.random() < motes * (def.boss ? 12 : 1)) mote(e, y, def);
         }
         if (G) gathering(e, y, G, 1 - Math.max(0, e.st) / G.aim, dt);
       }

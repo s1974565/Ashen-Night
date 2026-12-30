@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Compiler } from 'inkjs/compiler/Compiler';
 import { Element, installDom } from './fixtures/dom.js';
-import { GAME } from '../src/config/index.js';
+import { NIGHT_ORDER } from '../src/config/index.js';
 import { applyMissionResult, missionModsFromStory } from '../src/story/consequences.js';
 import { readStory } from '../src/story/reader.js';
+import { nightAhead, resumeStory } from '../src/story/resume.js';
 import { createStory } from '../src/story/story.js';
 import { createStoryScreens } from '../src/ui/screens/story.js';
 
@@ -14,8 +15,8 @@ const { body, window } = installDom();
 const ink = fs.readFileSync(new URL('../src/text/ko/story.ink', import.meta.url), 'utf8'), json = new Compiler(ink).Compile().ToJson();
 const VARIABLES = [...ink.matchAll(/^VAR (\w+)/gm)].map((m) => m[1]);
 const RESULTS = {
-  good: { won: true, structureAlive: true, trucksSaved: 4, trucksTotal: 4 },
-  bad: { won: true, structureAlive: false, trucksSaved: 0, trucksTotal: 4 },
+  good: { won: true, structureAlive: true, trucksSaved: 6, trucksTotal: 6 },
+  bad: { won: true, structureAlive: false, trucksSaved: 1, trucksTotal: 6 },
 };
 const turnOfTheLoop = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -109,18 +110,15 @@ test('skipping leaves the same story as reading it, whatever is chosen', async (
   holdTimers(t);
   for (const [name, result] of Object.entries(RESULTS)) {
     const paths = pathsFrom(result);
-    assert.ok(paths.length >= 40, `${paths.length} paths`);
-    const endings = new Set();
+    assert.equal(paths.length, 2, 'one choice of two');
     for (const path of paths) {
       const { log, presses } = await skipThrough(path, result), usual = read(path, result);
       assert.deepEqual(log, usual, `${name} ${path}`);
-      assert.deepEqual(log.missions, [1, 2, 3, 4, 5, 6, 7]);
+      assert.deepEqual(log.missions, NIGHT_ORDER);
       // once before each night and choice that matters, before the epilogue and in it
       assert.ok(presses <= 7 + log.matters.length + 2, `${presses} presses`);
       assert.equal(timers.size, 0, 'a timer is left');
-      endings.add(log.variables.final);
     }
-    assert.equal(endings.size, 3);
   }
   assert.equal(listeners(), 0, 'a key listener is left');
 });
@@ -153,19 +151,49 @@ test('a held key does not skip, and the story still goes on sentence by sentence
     else if (answers().length) key('Digit1');
     else if (root.querySelector('.ln')) root.querySelector('.story').click();
   });
-  assert.ok(waits > 20, `${waits} steps`);
+  assert.ok(waits >= 8, `${waits} steps`); // as many as the prologue has sentences
 });
 
-test('old saves still load and go on to the end', () => {
-  assert.equal(GAME.saveKey, 'ashen-night-save-v2');
-  const saves = JSON.parse(fs.readFileSync(new URL('./fixtures/saves-v6.json', import.meta.url), 'utf8'));
-  assert.equal(saves.length, 10);
-  for (const { storyState, pendingMission } of saves) {
-    const story = createStory(json);
-    story.load(storyState);
-    if (pendingMission) applyMissionResult(pendingMission, story, RESULTS.good);
-    const { missions, variables: end } = read([], RESULTS.good, story.save());
-    assert.deepEqual(missions, [1, 2, 3, 4, 5, 6, 7].slice(7 - missions.length));
-    assert.ok(end.final && end.defended && end.drone && end.bridge);
+test('the title names the night a save goes on with', () => {
+  const story = createStory(json);
+  for (let step = story.next(), at = 0; step.kind !== 'end'; step = story.next()) {
+    if (step.kind === 'choices') { story.choose(step.choices[0].index); continue; }
+    if (!step.tags.mission) continue;
+    const id = +step.tags.mission;
+    assert.equal(nightAhead({ pendingMission: id, storyState: story.save() }), id);
+    applyMissionResult(id, story, RESULTS.good);
+    assert.equal(nightAhead({ pendingMission: null, storyState: story.save() }), NIGHT_ORDER[++at] ?? 8);
+  }
+});
+
+test('a save with the same text is loaded as it is', () => {
+  const story = createStory(json), again = createStory(json);
+  for (let step = story.next(); !step.tags?.mission; step = story.next()) if (step.kind === 'choices') story.choose(step.choices[0].index);
+  resumeStory(again, { print: 5, storyState: story.save(), pendingMission: 1 }, 5);
+  assert.equal(again.save(), story.save());
+});
+
+test('a save whose text has been reworded since goes on at the same night, with what was decided, and reaches the end', () => {
+  const unread = createStory(json);
+  resumeStory(unread, { print: 1, storyState: createStory(json).save(), pendingMission: null }, 2);
+  assert.deepEqual(read([], RESULTS.good, unread.save()).missions, NIGHT_ORDER);
+  const story = createStory(json), done = [];
+  for (let step = story.next(); step.kind !== 'end'; step = story.next()) {
+    if (step.kind === 'choices') { story.choose(step.choices.at(-1).index); continue; }
+    if (!step.tags.mission) continue;
+    const id = +step.tags.mission;
+    for (const pendingMission of [id, null]) {
+      if (!pendingMission) { applyMissionResult(id, story, RESULTS.good); done.push(id); }
+      const again = createStory(json), kept = JSON.parse(story.save());
+      Object.assign(kept.variablesState, { echo: '^hidden', final: '^burn' }); // of choices that the story does not have
+      const campaign = { print: 1, storyState: JSON.stringify(kept), pendingMission, unlocked: [], loadout: [] };
+      resumeStory(again, campaign, 2);
+      assert.equal(campaign.pendingMission, pendingMission);
+      assert.deepEqual(variables(again), variables(story));
+      if (pendingMission) applyMissionResult(id, again, RESULTS.good);
+      const { missions } = read([], RESULTS.good, again.save());
+      assert.deepEqual([...done, ...(pendingMission ? [id] : []), ...missions], NIGHT_ORDER);
+      assert.equal(campaign.unlocked.includes('sunlance'), NIGHT_ORDER.indexOf(id) >= 2);
+    }
   }
 });

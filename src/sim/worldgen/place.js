@@ -62,6 +62,9 @@ export function makeObstacle(ctx, kind, spec) {
   else { o.hw = spec.hw ?? pickRange(rng, size.hw); o.hh = spec.hh ?? pickRange(rng, size.hh); }
   if (spec.style && STYLES[kind]?.includes(spec.style)) o.style = spec.style;
   if (FLOOR_KINDS.includes(kind)) o.floors = Math.max(1, Math.round(o.height / WORLDGEN.floorHeight));
+  if (spec.fuel) o.fuel = spec.fuel;
+  if (spec.vital) o.vital = true;
+  if (spec.crest !== undefined) o.crest = spec.crest;
   o.group = spec.group ?? 0;
   return o;
 }

@@ -2,6 +2,7 @@
 import { STRIKES, VISUALS, FX } from '../../../config/index.js';
 import { clamp, TAU } from '../../../core/math.js';
 import { rand, pick, memo, count, WET, emits } from '../util.js';
+import { createFountain, earthOf } from './fountain.js';
 import { resolveSource } from './style.js';
 
 const X = FX.explosion;
@@ -12,11 +13,14 @@ const some = (n, min) => (n > 0 ? count(n, min) : 0);
 /** Blasts on the shared toolkit, C: palette of combat.js. Returns explosion(x, z, radius, big, source, lift). */
 export function createBlast(fx, C) {
   const { em, ground, fireball, smokePuff, droplet, spark, flash, dustRing, transient, debris, lights, varied } = fx;
+  const fountain = createFountain(fx);
   const blastStyle = memo((source) => resolveSource(source, STRIKES[source]?.color));
-  /** Ground under a blast: its surface name, whether it is water, and its dust, clod and ejecta colours. */
+  /** Ground under a blast: its surface name, whether it is water, and its dust, clod, ejecta and fountain colours. */
   const groundLook = memo((name) => {
     const dust = fx.surfaceDust(name);
-    return { name, wet: WET.has(name), dust, clod: dust.map((v) => v * FX.debris.clod), eject: dust.map((v) => v * X.ejecta.tint) };
+    return {
+      name, wet: WET.has(name), dust, clod: dust.map((v) => v * FX.debris.clod), eject: dust.map((v) => v * X.ejecta.tint), earth: earthOf(dust),
+    };
   });
 
   let crowd = 0, crowdAt = 0;
@@ -181,7 +185,7 @@ export function createBlast(fx, C) {
     const K = X.crowd, far = Math.hypot(x - fx.camPos.x, z - fx.camPos.z), crowded = joinCrowd(R, far, o.crowd);
     const k = ((R / 100) * em) / (1 + crowded * K.count);
     const huge = big || R >= X.bigRadius;
-    const gl = groundLook(fx.surface(x, z));
+    const gl = groundLook(o.ground ?? fx.surface(x, z));
     B.x = x; B.z = z; B.y0 = y0; B.yc = y0 + lift;
     B.R = R; B.k = k; B.huge = huge; B.o = o; B.gl = gl;
     B.soot = ((R / 100) * em * o.smoke) / (1 + crowded * K.smoke);
@@ -191,7 +195,10 @@ export function createBlast(fx, C) {
     if (huge && o.column && o.fire) fireColumn(B);
     sparksAndEmbers(B);
     smokeOf(B);
-    if (!gl.wet && lift < R * 0.3) ejecta(x, z, y0, R, k * o.ejecta, gl);
+    if (!gl.wet && lift < R * 0.3) {
+      ejecta(x, z, y0, R, k * o.ejecta, gl);
+      if (o.fountain) fountain(x, z, y0, R, o.fountain, gl.earth, em / (1 + crowded * K.fountain));
+    }
     if (lift < R) dustRing(x, z, y0, R * 0.6, count(X.counts.dust * Math.sqrt(k) * o.dust, 3), fx.blastDust(gl.name));
     if (lift < R) clods(B);
     haze(x, z, B.yc, R, (X.counts.haze * fx.Q.haze * o.haze * em) / (1 + crowded * K.smoke), gl.dust);

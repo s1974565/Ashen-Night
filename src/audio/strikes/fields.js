@@ -17,8 +17,8 @@ export function createFields({ E, S, at }) {
           const L = K.fieldLoops[f.def.kind];
           h = null;
           if (L) {
-            const [name, level, range, rate = 1] = L;
-            h = E.loop(name, { x: f.x, y: f.y, range: S.ranges[range], prio: 3, bus: 'strikes', level, er: 0.5 }, { rate, fadeIn: 0.6 });
+            const [name, level, range] = L;
+            h = E.loop(name, { x: f.x, y: f.y, range: S.ranges[range], prio: 3, bus: 'strikes', level, er: 0.5 }, { fadeIn: 0.6 });
           }
           if (h || !L) loops.set(f, h); // a loop the pool refused is retried next frame
         }
@@ -46,11 +46,6 @@ export function createFields({ E, S, at }) {
         } else if (def.kind === 'lance') {
           E.sample(v, 'railCrack', v.t, { gain: K.rail.gain * 0.6, rate: 0.7 });
           E.duck(S.duck.rail, 0.5, 1.5, 'strikes');
-        } else if (def.kind === 'resonance') {
-          K.lullaby.forEach((f, i) => E.tone(v, v.t + i * 0.35, 0.9, { freq: f, peak: K.lullabyGain, attack: 0.05 }));
-        } else if (def.kind === 'field') {
-          E.noise(v, v.t, 0.8, { freq: 3000, type: 'bandpass', q: 1, peak: K.stasis, attack: 0.05, sweep: 0.1 });
-          E.tone(v, v.t, 0.9, { freq: 600, type: 'triangle', peak: K.stasis * 0.5, slide: 0.25 });
         }
       },
       fieldEnd(ev) {

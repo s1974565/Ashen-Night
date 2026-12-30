@@ -1,12 +1,16 @@
 // Ground height: per-biome relief (warped fbm hills, badlands terraces), mountains framing the arena with passes where roads
 // and rivers leave, slag heaps, settlement pads, the slope clamp inside the arena and building pads under footprints.
 import { SLICE } from '../../config/game.js';
+import { CAPITAL } from '../../config/capital.js';
 import { RELIEF, WORLDGEN, PAD, PAD_KINDS } from '../../config/worldgen.js';
 import { clamp, lerp, smoothstep } from '../../core/math.js';
+import { plateauAt } from '../../core/plateau.js';
 import { warped, ridged, fbm } from '../../core/noise.js';
 import { eachCellSteps, everyCell, round1, stampObject } from './grid.js';
 import { sampleGrid } from '../terrain.js';
-import { baseGround, outside, perArea, perEdge } from './context.js';
+import { baseGround, outside, perArea, perEdge, viewShare } from './context.js';
+import { pitAt } from './pitwalls.js';
+import { valleyAt } from './valley.js';
 
 /** Soft terrace: steps of `step` with transitions of share `sharp` around each half step. */
 function terrace(v, step, sharp) {
@@ -57,7 +61,7 @@ function mountainAt(ctx, x, y, od) {
   const crest = ridged(x / (ms * 0.42), y / (ms * 0.42), ctx.seed + 47, RELIEF.mountainOctaves);
   let z = base * ((1 - R.ridge) + R.ridge * crest) * ramp;
   if (R.mesa) z = terrace(z, R.mesa, RELIEF.mesaSharp);
-  return z * passFactor(ctx, x, y);
+  return z * passFactor(ctx, x, y) * viewShare(ctx, x, y, CAPITAL.gap.land);
 }
 
 /** Slag/spoil heaps (industrial) as gaussian mounds placed outside the arena. */
@@ -95,11 +99,23 @@ export function planRelief(ctx) {
   }
 }
 
-/** Fill ctx.height with relief + mountains + heaps. */
+/** Fill ctx.height with relief + mountains + heaps, or the pit, the valley or the plateau there is instead of the mountains. */
 export function* baseHeights(ctx) {
-  const H = ctx.height;
+  const H = ctx.height, { pit } = ctx.recipe.special ?? {}, { plateau } = ctx;
   yield* everyCell(ctx.grid, (i, x, y) => {
     const od = outside(ctx, x, y);
+    if (pit) {
+      H[i] = reliefAt(ctx, x, y) * (1 - smoothstep(0, 200, od)) + pitAt(ctx, x, y, od, od > 0 ? passFactor(ctx, x, y) : 1);
+      return;
+    }
+    if (ctx.valley) {
+      H[i] = reliefAt(ctx, x, y) + valleyAt(ctx, i, x, y);
+      return;
+    }
+    if (plateau) {
+      H[i] = reliefAt(ctx, x, y) + plateauAt(plateau, x, y);
+      return;
+    }
     H[i] = reliefAt(ctx, x, y) + mountainAt(ctx, x, y, od) + (od > 0 ? heapsAt(ctx, x, y) : 0);
   });
 }
@@ -109,18 +125,18 @@ export const hAt = (ctx, x, y) => sampleGrid(ctx.hgrid, x, y);
 
 /** Pull the ground of settlements and bases toward its mean height (skips water cells; the water carve runs again afterwards). */
 export function* flattenSites(ctx) {
-  const g = ctx.grid, H = ctx.height;
+  const g = ctx.grid, H = ctx.height, rock = ctx.valley?.def.mesa ? ctx.valley.d : null; // nobody levels the rock of the canyon
   const bases = baseGround(ctx.anchors).map((b) => ({ ...b, blend: 1, level: 1 }));
-  for (const { pads } of [...ctx.sites, { pads: bases }]) {
+  for (const { pads } of [...ctx.sites, ctx, { pads: bases }]) {
     for (const p of pads) {
       let sum = 0, n = 0;
       yield* eachCellSteps(g, p.x - p.r, p.y - p.r, p.x + p.r, p.y + p.r, (i, x, y) => {
-        if (!ctx.wclass[i] && (x - p.x) ** 2 + (y - p.y) ** 2 < p.r * p.r) { sum += H[i]; n++; }
+        if (!ctx.wclass[i] && !(rock?.[i] > 0) && (x - p.x) ** 2 + (y - p.y) ** 2 < p.r * p.r) { sum += H[i]; n++; }
       });
       if (!n) continue;
       const target = sum / n, reach = p.r + RELIEF.padSkirt, blend = p.blend ?? RELIEF.padBlend;
       yield* eachCellSteps(g, p.x - reach, p.y - reach, p.x + reach, p.y + reach, (i, x, y) => {
-        if (ctx.wclass[i] > 1) return;
+        if (ctx.wclass[i] > 1 || rock?.[i] > 0) return;
         const d = Math.hypot(x - p.x, y - p.y);
         H[i] = lerp(H[i], target, blend * (1 - smoothstep(p.r * (p.level ?? RELIEF.padLevel), reach, d)));
       });
@@ -175,8 +191,9 @@ export function* flattenPads(ctx) {
   }
 }
 
-/** Set o.base: the lowest ground under the footprint (so nothing floats). */
+/** Set o.base: the lowest ground under the footprint (so nothing floats), or the level it was built to (`level`). */
 export function setBase(ctx, o) {
+  if (o.level !== undefined) { o.base = o.level; return; }
   let lo = hAt(ctx, o.x, o.y);
   if (o.shape === 'circle') {
     for (let k = 0; k < 4; k++) lo = Math.min(lo, hAt(ctx, o.x + Math.cos(k * 1.571) * o.r * 0.8, o.y + Math.sin(k * 1.571) * o.r * 0.8));

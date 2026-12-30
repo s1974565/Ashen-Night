@@ -1,7 +1,8 @@
 // Poses of the allied machines.
 import { ALLIES, VISUALS } from '../../config/index.js';
 import { TAU, angleDiff, approach, clamp } from '../../core/math.js';
-import { advancePhase, gaitStep, groundVelocity, wadeBase } from './motion.js';
+import { advancePhase, gaitStep, wadeBase } from '../../sim/gait.js';
+import { groundVelocity } from './motion.js';
 import { hitFlash } from './pose.js';
 
 const { allies: LOOK, allyAnim: ANIM } = VISUALS;
@@ -38,14 +39,14 @@ function turnToAim(t, a, speed, aiming, dt, time) {
 export function poseAlly(o, a, t, site, dt, time) {
   const vis = LOOK[a.type], def = ALLIES[a.type];
   const sinceShot = a.fireT ?? Infinity;
-  const aiming = sinceShot < (vis.aimHold ?? ANIM.aimHold) || a.pose === 'shoot';
+  const aiming = sinceShot < (vis.aimHold ?? ANIM.aimHold) || a.pose === 'shoot' || !!a.asleep; // one without power doesn't look around
   walkLegs(o, t, a.x, a.y, vis, def.height / t.batch.height, dt, (speed) => turnToAim(t, a, speed, aiming, dt, time));
   const bob = Math.abs(Math.sin(t.phase)) * vis.bob * def.height * Math.min(1, o.amp / vis.legAmp);
-  o.y = wadeBase(site.map, t, a.x, a.y, site.heightAt(a.x, a.y), def.height, dt) + bob;
+  o.y = wadeBase(site.map, t, a.x, a.y, site.heightAt(a.x, a.y), def.height, dt) + bob + (a.up ?? 0); // up: it walks into the hold of a carrier
   o.yaw = -t.yaw;
   o.twist = -t.twist;
   o.tilt = t.tilt;
   o.atk = Math.exp(-sinceShot * ANIM.recoil);
   o.flash = hitFlash(a, t, dt, a.radius);
-  o.glow = vis.glow * (sinceShot < ANIM.muzzleTime ? ANIM.muzzleGlow : 1);
+  o.glow = a.asleep ? 0 : vis.glow * (sinceShot < ANIM.muzzleTime ? ANIM.muzzleGlow : 1);
 }

@@ -2,6 +2,7 @@
 import { DIFFICULTY, SETTINGS } from '../../config/index.js';
 import { LANGUAGES, T } from '../../text/index.js';
 import { h } from '../dom.js';
+import { teachAgain } from '../taught.js';
 import { panel, sectionHead } from './kit.js';
 
 const percent = (v) => Math.round(v * 100) + '%';
@@ -24,7 +25,7 @@ export function createPerfCopy({ button, toast, copy }, perfText) {
 }
 
 /** settings(current) resolves with the edited copy (volumes, mouse, video, and where it has them the language and the difficulty); volumes are heard at once, those of weapons and strikes by a sample once let go. */
-export function createSettings({ audio, menu, button, segmented }, perfCopy) {
+export function createSettings({ audio, menu, button, segmented, toast }, perfCopy) {
   return (current) => menu((done) => {
     const s = { ...current }, words = T.screens.options;
     const row = (tag, label, control, value = h('span')) => h(tag, { class: 'set-row' }, h('span', { class: 'muted' }, label), control, value);
@@ -62,6 +63,7 @@ export function createSettings({ audio, menu, button, segmented }, perfCopy) {
       sectionHead(words.game),
       s.difficulty ? pick('difficulty', words.nextDifficulty, Object.fromEntries(Object.entries(DIFFICULTY).map(([id, d]) => [id, d.label]))) : null,
       check('allModes', words.allModes),
+      button(words.teachAgain, () => { teachAgain(); toast(words.teachesAgain); }),
       button(T.screens.done, () => done(s), { primary: true, style: 'margin-top:16px' }));
   });
 }

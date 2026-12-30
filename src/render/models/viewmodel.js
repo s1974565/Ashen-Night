@@ -1,7 +1,7 @@
 // First-person models in camera space (−Z forward): the mech's arms and shoulders, and the pilot's sidearm (main guns: guns.js, hull and legs: hull.js).
 import * as THREE from 'three';
 import { VISUALS } from '../../config/index.js';
-import { ball, box, collect, cyl, dome, mergeParts } from './kit.js';
+import { ball, box, collect, cyl, dome, mergeParts } from '../../models/kit.js';
 import { ARM, friendly, hazardStripe } from './paint.js';
 
 const PI = Math.PI;

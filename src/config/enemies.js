@@ -1,17 +1,18 @@
 // The swarm '잿떼': feral self-replicating mining machines. Enemy types and swarm AI tuning.
 // Shared keys: name, radius, height (3D size), hp, speed, damage (contact), mass, salvage (parts, added up over the night), color (emissive accent),
-// body (hull colour), flying?, static?, flat? (nothing is pushed aside by it), guards? (goes for whoever comes near, never for a distant
-// site), boss?, strides? (tall enough to step over cover: ignores obstacles and the flow field),
+// body (hull colour), flying?, static? (what cannot walk sees as far as it reaches), flat? (nothing is pushed aside by it),
+// sight? (ENEMY_AI.sight for this type), boss?, strides? (tall enough to step over cover: ignores obstacles and the flow field),
 // turnRate? (rad/s; the body moves along its facing, so it can be flanked),
 // facesTarget? (turret-like: the facing tracks the target at turnRate while the body moves freely),
 // armor: level of its shell (config/armor.js), which every blast and field meets, and every shot that finds no softer part:
 // plate? {arc, band: [lo, hi] (fraction of body height)}: the shell covers only this band within ±arc of the front, the rest is
 // of level `soft`; unaimed shots have no height and meet the shell from anywhere in the arc,
+// most? the largest share of the player's full armour that one attack of it takes, all of its hits together (sim/hazards.js).
 // weak? {band, side 'front'|'back'|'any', armor}: an aimed shot landing in the band, from that side (within
-// ENEMY_AI.weakArc), meets this level instead and does ARMOR.weak times its damage.
+// ENEMY_AI.weakArc), meets this level instead and does ARMOR.weak times its damage; the model glows there. lit, in place of a band: whatever glows on the model is its weak spot, and nothing else.
 // hull? [crown, rim]: only of large machines: how high it stands over its middle and over its edge (shares of `height`). What falls on one
 // bursts up there and not on the ground under it (sim/hull.js); past the small ones a shell goes on to the ground.
-// neck? (with a hull): what stands above that rim, as a share of the radius: a shot at it flies on to there (contactAt in sim/combat/armor.js).
+// An aimed shot meets such a machine, unless it has a plate, in the shape it is drawn with (sim/combat/shapes.js).
 // Every area attack is telegraphed for at least FAIRNESS.minTelegraph (addHazard enforces it).
 //
 // Scale (1 sim unit = 10 cm). The player mech is 5.2 m wide and ~6 m tall (radius 26, eye 44); a person is 1.8 m.
@@ -30,7 +31,7 @@
 //   brood     walking hive             11 m × 8 m                          55      80
 //   nest      hive mound               18 m × 11 m                         90     110
 //   colossus  boss                     29 m × 37 m                        145     370
-//   massif    walking mountain         44 m × 90 m                        220     900
+//   massif    walking mountain         66 m × 135 m                       330    1350
 // Fodder stays under 2.6 m so hordes still pour through 15 m streets six abreast. Only the mortar, brood, nest and
 // colossus reach ENEMY_AI.bigRadius (tested directly, outside the spatial grid), and few of them are ever alive.
 import { T, worded } from '../text/index.js';
@@ -94,7 +95,7 @@ export const ENEMIES = worded({
     diveRange: 230, cooldown: [1.5, 3], dive: 0.6, diveSpeed: 1.5, diveZ: 16, climb: 0.8, zRate: 5,
   },
   reaver: {
-    radius: 26, height: 140, hull: [0.98, 0.8], hp: 460, armor: 3, speed: 72, damage: 0, mass: 6, salvage: 1.5,
+    radius: 26, height: 140, hull: [0.98, 0.8], hp: 560, armor: 2, speed: 72, damage: 0, mass: 6, salvage: 1.5,
     color: '#ff4040', body: '#3c3436',
     // strafeSpeed: share of its speed between the two ranges
     facesTarget: true, turnRate: 3, rangeMin: 380, rangeMax: 620, strafe: 1.5, strafeSpeed: 0.5, cooldown: [2.2, 3.4],
@@ -106,12 +107,13 @@ export const ENEMIES = worded({
   mortar: {
     radius: 42, height: 60, hull: [0.78, 0.4], hp: 1000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 3,
     color: '#ff7a1f', body: '#433a33', static: true,
-    facesTarget: true, turnRate: 1.2, range: [450, 1500], reload: 6.5, vary: [0.85, 1.15], shells: 3, scatter: 100, flight: 1.8, stagger: 0.25,
+    facesTarget: true, turnRate: 1.2, sight: 1500, range: [450, 1500], reload: 6.5, vary: [0.85, 1.15], shells: 3, scatter: 85, flight: 1.8, stagger: 0.25,
+    lead: 260, leads: [0.35, 0.9, 1.15], // one shell short, one on the way they walk and one past it: × the flight of each, at no more than `lead` units a second
     splash: 88, shotDamage: 70, fireAnim: 0.5,
     weak: { band: [0.55, 1], side: 'back', armor: 1 }, // shell magazine behind the barrel: flank it
   },
   brood: {
-    radius: 55, height: 80, hull: [0.93, 0.6], hp: 1100, armor: 3, speed: 38, damage: 25, mass: 12, salvage: 4,
+    radius: 55, height: 80, hull: [0.93, 0.6], hp: 1350, armor: 2, speed: 38, damage: 25, mass: 12, salvage: 4,
     color: '#ff9b3d', body: '#4d4038', spawnEvery: 5, spawnCount: 4, spawnType: 'mite',
     weak: { band: [0.6, 0.95], side: 'any', armor: 1 }, // egg sacs along its back
   },
@@ -121,53 +123,93 @@ export const ENEMIES = worded({
     spawnMix: { mite: 26, beetle: 1, spitter: 1, leaper: 1 },
     weak: { band: [0.5, 1], side: 'any', armor: 1 }, // the vents and the furnace in its crater
   },
+  // the higher grades of the canyon's nests (NESTS). scutes: how many plates stand around it, hp and level of each (sim/combat/scutes.js); under them it is as soft as a nest
+  greatnest: {
+    radius: 130, height: 190, hull: [0.92, 0.1], hp: 9000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 18,
+    color: '#ff9a4d', body: '#40302e', static: true, spawnEvery: 27, spawnCount: 30, sendsPacks: true,
+    spawnMix: { mite: 24, beetle: 1, spitter: 1, leaper: 2 },
+    scutes: { n: 8, hp: 2600, armor: 2 },
+    weak: { band: [0.12, 0.9], side: 'any', armor: 1 }, // the flesh the scutes covered
+  },
+  mothernest: {
+    radius: 250, height: 440, hull: [0.94, 0.1], hp: 26000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 45,
+    color: '#ff7a3a', body: '#402a30', static: true, spawnEvery: 22, spawnCount: 36, sendsPacks: true,
+    spawnMix: { mite: 22, beetle: 1, spitter: 1, leaper: 2, bomber: 1 },
+    scutes: { n: 12, hp: 4800, armor: 2 },
+    weak: { band: [0.08, 0.85], side: 'any', armor: 1 },
+  },
+  gland: { // it feeds the shield over the mother of the nests: a sac on roots, soft all round
+    radius: 36, height: 120, hull: [0.9, 0.1], hp: 3800, armor: 2, speed: 0, damage: 0, mass: 999, salvage: 3,
+    color: '#ffb04a', body: '#4a3038', static: true,
+    weak: { band: [0.35, 1], side: 'any', armor: 1 },
+  },
+  // what shuts the convoy's road (CONVOY.blocks): wrecks, poles and slabs, held together by what has grown through them. It does nothing but lie there, and every gun gets through it
+  heap: {
+    radius: 88, height: 104, hull: [0.94, 0.14], hp: 13000, armor: 2, speed: 0, damage: 0, mass: 999, salvage: 4,
+    color: '#c06a4a', body: '#4a3c36', static: true,
+  },
   // what the swarm grows around its nests (GARRISON): guns that keep the approach under fire, and embers buried in it
   thorn: {
     radius: 26, height: 78, hull: [0.9, 0.1], hp: 420, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 1.5,
-    color: '#ff4f8a', body: '#3d3038', static: true, guards: true,
-    facesTarget: true, turnRate: 1.7, rangeMax: 680, cooldown: [1.6, 2.6],
+    color: '#ff4f8a', body: '#3d3038', static: true,
+    facesTarget: true, turnRate: 1.7, sight: 860, rangeMax: 860, cooldown: [1.5, 2.4],
     aim: 0.8, // the bulb swells and lights up before every burst
-    burst: { count: 7, gap: 0.09, speed: 560, damage: 13, radius: 7, spread: 0.035, life: 1.5, muzzle: 0.86, knock: 60 },
+    // lead: it aims at where they walk to, at no more than this many units a second, so a dash or a turn gets out of its way
+    burst: { count: 7, gap: 0.13, speed: 900, lead: 260, damage: 14, radius: 7, spread: 0.026, life: 1.3, muzzle: 0.86, knock: 60 },
     weak: { band: [0.64, 1], side: 'any', armor: 1 }, // the bulb on its stalk
   },
   // it burns for a screen that shuts something off (the core of a large base, a gate of the swarm's walls); with the last one the screen goes
   furnace: {
     radius: 36, height: 150, hull: [1, 0.7], hp: 3000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 2,
-    color: '#ff8b3a', body: '#3a302b', static: true, guards: true,
+    color: '#ff8b3a', body: '#3a302b', static: true,
     weak: { band: [0.22, 0.66], side: 'any', armor: 1 }, // the glowing mouths all around its belly, under the chimney
+  },
+  // plated, and larger: what the shield over the last base of a breakthrough lives off
+  greatfurnace: {
+    radius: 46, height: 192, hull: [1, 0.8], hp: 40000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 6,
+    color: '#ff8b3a', body: '#3a302b', static: true,
+    weak: { band: [0.22, 0.66], side: 'any', armor: 2 }, // the same mouths, between the plates
   },
   mine: {
     radius: 12, height: 8, hp: 14, armor: 0, speed: 0, damage: 0, mass: 999, salvage: 0.1,
-    color: '#ff4f8a', body: '#33282d', static: true, guards: true, flat: true,
+    color: '#ff4f8a', body: '#33282d', static: true, flat: true, sight: 120,
     fuseRange: 40, clears: 12, fuse: 0.8, // feet this near set it off, unless they pass higher than `clears`; the blast circle shows for the whole fuse
     ap: 3,
     blast: { r: 120, damage: 60, enemyDamage: 160, knock: 460 },
     deathBlast: { r: 100, damage: 60, knock: 300 }, // shot or bombed: goes off among the swarm, and sets off the next one
   },
   colossus: {
-    radius: 145, height: 370, hull: [0.82, 0.57], neck: 0.4, hp: 40000, armor: 5, speed: 46, damage: 35, mass: 999, salvage: 40,
-    color: '#ffcf70', body: '#544a40', boss: true, strides: true, turnRate: 0.9,
-    slam: { range: 310, radius: 315, windup: 1.5, damage: 120, cooldown: 6 },
-    beam: { minRange: 300, range: 1100, width: 72, windup: 1.3, time: 1.4, dps: 140, cooldown: 9 },
+    radius: 145, height: 370, hull: [0.82, 0.57], hp: 20000, most: 0.33, armor: 5, speed: 46, damage: 35, mass: 999, salvage: 40,
+    color: '#ffcf70', body: '#544a40', boss: true, strides: true, turnRate: 0.9, sight: 2000,
+    hold: 270, siege: { ahead: 200, near: 40, aim: 0.25 },
+    slam: { range: 310, radius: 315, windup: 1.5, rears: 0.32, damage: 120, cooldown: 6, batter: 400 }, // rears: rad it tips back meanwhile (sim/enemies/stance.js); batter: hull a gate in it loses, whatever its guard says; a beam takes it over the whole of its time
+    beam: { minRange: 300, range: 1100, width: 72, windup: 1.3, time: 1.4, dps: 140, cooldown: 9, batter: 500, maul: 1700, mouth: 0.36 }, // maul: hull that a great gun it lies on or the wall it was aimed at loses to a whole beam
     // back-mounted spore launchers: a staggered rain of circles around the target
     barrage: { range: 1200, cooldown: 12, cast: 0.8, count: 7, scatter: 300, delay: 1.1, stagger: 0.2, splash: 84, damage: 60 },
     summon: { cooldown: 10, cast: 0.9, count: 6, mix: { mite: 3, bomber: 1 } },
+    lies: { reach: 285, stands: 30, goes: 8 }, // reach: how far from its middle its legs lie; s its wreck lies where it fell, and s in which it then falls to ash; `stands` alone: for good
     enrage: { below: 0.5, cooldownMult: 0.7 }, // below half armour it attacks more often
     // it wades through the town: crushable things flatten under its feet, sturdier ones are ground down at `grind` hp/s
     crush: { grind: 900 },
-    weak: { band: [0.8, 0.93], side: 'any', armor: 2 }, // the burning eye under its crown
+    weak: { lit: true, side: 'any', armor: 2 }, // the orb in the crown on its back, its eyes, and the fire in its mouth while that is open (models/swarm/heavies.js)
   },
-  // 산괴: more than twice the height of the colossus, which walks at its side on the last night. A mine that got up and walked: seen on the horizon long before it is here, and what the
+  // 산괴: more than three times the height of the colossus, which walks at its side on the last night. A mine that got up and walked: seen on the horizon long before it is here, and what the
   // player carries has all that hull to get through. When it comes, its strikes and how it falls apart: config/giant.js
   massif: {
-    radius: 220, height: 900, hull: [0.94, 0.69], hp: 65000, armor: 5, speed: 48, damage: 0, mass: 9999, salvage: 60,
-    color: '#ff9a4a', body: '#4a4540', boss: true, strides: true, turnRate: 0.35, lobFrom: 0.8, // its launchers sit at this share of its height
-    slam: { range: 420, radius: 230, at: [205, 225], windup: 1.9, damage: 130, cooldown: 7.5, batter: 0.09 }, // at: where the reared foot comes down, ahead and to its left; batter: share of its hp a gate under it loses
-    beam: { minRange: 420, range: 1700, width: 96, windup: 2, time: 1.8, dps: 150, cooldown: 13 },
+    radius: 330, height: 1350, hull: [0.94, 0.69], hp: 170000, most: 0.4, armor: 5, speed: 48, damage: 0, mass: 9999, salvage: 60,
+    color: '#ff9a4a', body: '#4a4540', boss: true, strides: true, turnRate: 0.35, sight: 10000, lobFrom: 0.8, // its launchers sit at this share of its height
+    hold: 540, siege: { along: -150, ahead: 340, near: 60, aim: 0.15 },
+    /** Its beam runs once along the whole gate it stands before and the bridge on it, or across where its target stands (`across` long), from the end that lies farther from the player. step: how far behind the front of the gate its middle runs: whoever steps down behind the bridge is out of it. */
+    sweep: { range: 2600, across: 900, over: 110, step: 14, width: 120, windup: 2.4, time: 3.4, dps: 260, cooldown: 24, batter: 3600, maul: 3000 },
+    /** It rears up and comes down with both forefeet: a ring runs out from there over ground and water at `speed`, `width` broad, up to `reach`; who is `clear` off the ground lets it pass below. */
+    quake: { range: 1500, radius: 360, at: [330, 0], windup: 2.3, damage: 230, cooldown: 19, batter: 3600, ring: { speed: 520, width: 46, reach: 1700, damage: 120, clear: 14, knock: 420 } },
+    slam: { range: 620, radius: 480, at: [308, 338], windup: 1.9, rears: 0.05, damage: 260, cooldown: 7.5, batter: 3100 }, // at: where the reared foot comes down, ahead and to its left; radius: as far as whoever stands right before it
+    beam: { minRange: 620, range: 3600, above: 4700, width: 130, windup: 2, time: 4.5, dps: 150, cooldown: 15, batter: 3000, maul: 3400, follow: 225, mouth: 0.517 }, // follow: units/s at which it comes after whom it was aimed at: a little slower than a mech walks. mouth: height it comes out at, share of the body's. above: its range while it comes down a mountain
     summon: { cooldown: 18, cast: 1.4, count: 26, mix: { mite: 12, bomber: 1, leaper: 1 } }, // a flank opens and a pack pours out
+    lies: { reach: 620, stands: Infinity },
     enrage: { below: 0.35, cooldownMult: 0.75 },
     crush: { grind: 4000 },
-    weak: { band: [0.4, 0.64], side: 'any', armor: 2 }, // the furnaces glowing through its belly: even a gatling gets in there, a rocket all the more
+    weak: { band: [0.4, 0.64], shut: [0.43, 0.575], side: 'any', armor: 2 }, // the furnaces glowing through its belly: even a gatling gets in there, a rocket all the more. shut: as much of that as is left while its mouth is closed, which it is unless a beam of its own is on the way or burns (enemies/stance.js)
   },
 }, () => T.enemies);
 
@@ -176,12 +218,13 @@ export const ENEMY_AI = {
   gridCell: 64,
   crowdCell: 40, // cells the crowd is pushed apart in: machines up to half as wide in radius go by cell, larger ones one by one
   bigRadius: 40, // enemies at least this large skip the grid and are tested directly (keep at most a handful alive)
-  maxAlive: 2000, // performance budget (docs/ARCHITECTURE.md "Performance")
+  maxAlive: 2000, // machines on the field at once; who sets off beyond that waits in a queue (sim/crowd.js)
+  queued: 40, // that many of them come out in one step at most
   maxSpitInAir: 4, // fairness: cap simultaneous spitter globs
   maxShellsInAir: 9, // fairness: cap simultaneous mortar shells
   firstAttack: [1, 3], // s before a machine that has just appeared may attack
-  bossFirst: { slam: 3, beam: 6, barrage: 9, summon: 8 }, // the same for each attack of a boss
-  bossGap: { beam: 3, barrage: 6 }, // s between two of these from different bosses: several at once leave a way out
+  bossFirst: { sweep: 7, quake: 13, slam: 3, beam: 6, barrage: 9, summon: 8 }, // the same for each attack of a boss
+  bossGap: { sweep: 8, quake: 6, beam: 3, barrage: 6 }, // s between two of these from different bosses: several at once leave a way out
   reachSpeed: 0.2, // share of its speed a runner keeps while it touches its target
   minSpawnDist: 620, // a lone machine turns up at least this far from the player, and at most `spawnBand` farther
   spawnBand: 260,
@@ -189,14 +232,26 @@ export const ENEMY_AI = {
   nearSpawn: [420, 560], // ring for mission events with at: 'near' (ambushes)
   knockDecay: 7,
   slowRecover: 2,
+  far: 1300, // the small ones farther from the player than this think only every other step, for two
   steerRate: 6, // velocity smoothing toward the wanted heading
   bounds: 200, // how far outside the arena enemies may wander (the grid is offset by this)
   retarget: [1.5, 3], // s between target choices
-  allyAggro: 320, // allies closer than this (and closer than the player) may draw enemies
-  allyBias: 0.6,
-  siteBias: 0.45, // chance to go for a defended structure
-  siteNear: 420, // from here it goes straight at a site behind walls
-  truckBias: 0.55, // cumulative with siteBias: chance to go for the nearest driving truck
+  // the one rule of who goes for whom: the player, once this near, unless somebody else of the player's side is within `near` of the machine and closer than the player; beyond it whatever of
+  // the player's side is nearest (sim/quarry.js). A type with a `sight` of its own, the giants and what is rooted, goes for the player within that and never minds who is nearer
+  sight: 2800,
+  near: 500,
+  swap: 0.5, // × the distance of whom it goes for: only somebody that much nearer makes it change its mind
+  sightKeep: 1.15, // × sight: past that it loses the player again
+  grudge: { near: 220, time: 8 }, // whoever the player shoots at, and those within `near` of it, go for the player for `time` s, whoever else is around (sim/grudge.js)
+  /**
+   * Whoever has bitten or shot at something of the player's side stays with it (sim/grip.js), until it is gone, `idle` s have passed without another bite or shot, or the player comes within
+   * `pull` of it (`pulls`: farther for those who strike from farther off); where a wall that `seals` lies between, they may stand as near as they like. The same goes for the player: a machine that has struck them, or that they have pulled off something
+   * else, lets go of them only beyond `letGo`. behind: those within so much of one that bites at a wall push there with it, `rank` at most by each bite. look: s between two looks at that.
+   */
+  grip: { pull: 200, pulls: { spitter: 300, reaver: 300, charger: 300 }, letGo: 600, idle: 8, behind: 70, look: [0.4, 0.8] },
+  inTheWay: { gap: 8, reach: 45 }, // whoever of the player's side it all but touches (`gap` between them; reach: how far around them one looks) it takes on first
+  armed: 420, // whoever has nobody that can fight back this near goes for people and trains as well (sim/quarry.js)
+  straight: 120, // this near to a target other than the player it leaves the flow field and goes straight at it
   allyRadius: 6, // fallback when a target has no radius
   playerHitScale: 0.7, // area attacks and bolts use a slightly smaller player circle: near misses stay misses
   siteFrac: 0.6, // area damage share dealt to structures and trucks
@@ -204,20 +259,43 @@ export const ENEMY_AI = {
   contactRate: 1, // s between contact hits on allies and structures
   contactKnock: 120,
   contactZ: 26, // fliers only touch when dived below this (over the player's feet)
+  scales: 800, // a machine this near to a player who is up on a slope comes after them, over rock that it keeps out of otherwise
   climbReach: 44, // machines at an obstacle the player stands on get this much further up to it
+  /**
+   * Whom the beam, the sweep, the barrage and the volleys of a giant are for, drawn anew each time among what is in reach and within `arc` rad of its front (enemies/marks.js).
+   * player: how often it is the player where somebody else is there too; share: how often each of the others; walls: what counts as one (styles); looks: how many of each kind it looks at; afar: × `batter` against a gate that it does not stand before.
+   * The player is only a mark while they are `near` or have just hurt it (`stands`), and only for one giant at a time: until `rest` s after such an attack is over none begins another.
+   * One that burns a wall down (RAMPART.cutters) has these weapons for the others `between` two shots, while there are more than `spare` s to the next.
+   */
+  marks: { player: 0.3, share: { gun: 0.35, site: 0.35, ally: 0.15, wall: 0.15 }, rest: 2, afar: 0.5, arc: 1.2, looks: 4, walls: ['rampart', 'gatehouse', 'bulwark', 'patch'], between: ['beam', 'barrage'], spare: 2 },
+  /**
+   * What a giant's beam, sweep and stamp do not get through (sim/terrain/cover.js): the ground, the `walls` of a fortress (styles), and whatever stops rounds, is `height` high and `half` its width to either side.
+   * step: units between two looks at the ground; wall: so near to the middle of a wall that a beam is for nothing covers it, its own brow least of all; look: s between two looks along a beam that is told but does not burn yet; blow: how high over the ground a stamp strikes out from; again: s until a giant that found
+   * nobody to strike at looks round again; lob: what flies in an arc comes down as if along a line that rises `steep` per unit over the last `back` units.
+   */
+  cover: { walls: ['rampart', 'gatehouse', 'bulwark', 'gatetower'], height: 45, half: 17, step: 30, wall: 120, look: 0.25, blow: 40, again: 0.5, lob: { back: 420, steep: 1.3 } },
+  /**
+   * How the giants go about it (enemies/stands.js): they go for the player who is `near`, or within `far` and has hurt them in the last `grudge` s, and stay with whom they have chosen for `minds` s. Before a gate those who are not
+   * at it stand `apart` from each other. One keeps `gap` between its body and that of another that is before it (inWay: cosine of how far off its way still counts). turning: share of its speed at which it walks while
+   * it turns. Whoever has made less than `least` of its way in `patience` s `rests` for so long: it stands and strikes. leans: s for which it leaves alone what has stopped it.
+   */
+  stands: { near: 650, far: 1500, grudge: 6, minds: 5, apart: 380, gap: 60, inWay: 0.55, turning: 0.15, patience: 2, least: 0.3, rests: 5, leans: 2 },
   areaKnock: 260,
-  beamTick: 0.2,
+  // A giant's beam (enemies/beams.js): its line begins where one from the mouth at whom it is for is no higher than beamBurns above the ground. beamTick: s between two harms to what it lies on; beamPass: whoever its foot
+  // goes over loses so many s of its dps at once; beamRun: share of its time after which the foot has come to what has a hull, and rests there; beamTrail: radii between two scorches of the trail that it leaves.
+  beamTick: 0.2, beamBurns: 60, beamPass: 1, beamRun: 0.3, beamTrail: 0.6,
   cancelDelay: 1, // s before an enemy whose attack was cancelled by a stun may try again
   pulseAnim: 0.5, // spawn / summon animation state length
   decalScale: 0.5,
   boltImpact: 12,
   spawnRingGap: 14,
+  pour: { arc: 0.7, deep: 210 }, // what comes out of a flank all at once (GIANT.slabs): rad to either side of square to its body, units deep
   // height (z) a descending bolt aims at: the mech's chest, the pilot, a fraction of an ally's height, a structure
   aimZ: { mech: 40, pilot: 10, allyFrac: 0.6, site: 25 },
   crushReach: 6, // a crusher's feet reach this far past its body
   hatch: 0.5, // s what a seed pod held takes to climb out
   // landed area attacks also hit the map: obstacle damage per point of attack damage, by attack source
-  wreck: { slam: 8, barrage: 2, shell: 1.5, leap: 0.5, spore: 1, trail: 2, resin: 1, husk: 1 },
+  wreck: { slam: 8, quake: 8, barrage: 2, shell: 1.5, leap: 0.5, spore: 1, trail: 2, resin: 1, husk: 1 },
   weakArc: 75 * DEG, // a 'front'/'back' weak point counts within this angle of the body's facing (or its back)
   // packs march in step at `speed` until they are `close` to their target, then every machine runs its own race
   march: { speed: 135, close: 620 },

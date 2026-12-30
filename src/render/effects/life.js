@@ -240,7 +240,6 @@ export function createLife(fx) {
       explosion: (ev) => disturb(ev.x, ev.y, Math.max(S.min, (ev.radius || 60) * S.explosion)),
       chainBlast: (ev) => disturb(ev.x, ev.y, S.chainBlast),
       collapse: (ev) => disturb(ev.x, ev.y, S.collapse),
-      lightning: (ev) => { if (ev.phase !== 'warn') disturb(ev.x, ev.y, S.lightning); },
     },
     /** Per-frame: flocks, fireflies, moths, embers (and roosts/lamps for a new map). */
     draw(w, dt) {

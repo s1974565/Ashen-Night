@@ -1,26 +1,32 @@
-// How the scene looks on a map (time of day × biome × weather) and how that moves in a fight: lightning on the fog and wet ground, and
+// How the scene looks on a map (time of day × biome × weather) and how that moves in a fight: a flash on the fog and wet ground, and
 // the dawn. Only colours and numbers; the sky's own drawing is sky.js, the lamps are lights.js.
 //
 // env (part of the ctx of renderer3d.js) describes the current map's look and is live every frame:
 //   env.look      resolved look (render/look.js): time, biome, weather, intensity, wet, snow, key {dir, color, intensity}...
 //   env.wind      THREE.Vector3 wind (units/s, X/Z) for smoke, debris, flags, foliage
 //   env.wet       0..1 rain wetness (props can darken and gloss surfaces)    env.snow  0..1 snow cover on flat tops
-//   env.flash     { light 0..1 scene lightning flash, sky, dir, at (Vector3 strike point) }
-//   env.ship      { now (the ship, core/ship.js), guns (how they lie, effects/gundeck.js), fire, charge, berth, drawn }; fire, charge 0..1: gun flashes on
+//   env.flash     { light 0..1 on the scene, sky 0..1 in the clouds, dir, at (Vector3 what it is aimed at) }
+//   env.ship      { now (the ship, core/ship.js), guns (how they lie, effects/gundeck.js), fire, charge, berth, clear, drawn }; clear: share of the hull that the haze leaves; fire, charge 0..1: gun flashes on
 //                  the ship's belly and its lamp feeding the sunlance (set by the effects);
 //                  berth: where the ship lets the player go (a drop bay at (x, y, z), turned by yaw) and how it leaves for its place (shipLeaves of
-//                  core/opening.js), set by the camera;
+//                  core/opening.js) or goes from one place to another (jumpLook of core/ship.js: also leaving, glow), set by the camera;
 //                  drawn: uniform, how far away it is and how many times nearer and smaller it is drawn (sky/ship.js)
+//   env.fleet     { ships: the same of each of FLEET.ships, drawn (uniform: the nearest and the smallest drawn of all), at: s since the fleet showed, or -1 }: sky/fleet.js; their planes are effects/fleetplanes.js
 //   env.keyDir    THREE.Vector3 toward the key light (sun at dusk, moon otherwise); env.keyColor THREE.Color
 //   env.lights    the lights that carry the look (render/lights.js): { key, hemi, ambient, fill }
-//   env.uniforms  shared shader uniforms { gEnv (x wet, y snow, z rain, w time), gSnowCol, gSkyRefl } (see render/groundglsl.js)
+//   env.uniforms  shared shader uniforms { gEnv (x wet, y snow, z rain, w time), gSnowCol, gSkyRefl, gAsh } (see render/groundglsl.js)
 import * as THREE from 'three';
-import { RENDER } from '../config/index.js';
+import { FLEET, RENDER, SHIP } from '../config/index.js';
 import { colorDial, createDawn, dial } from './dawn.js';
 import { shipLeaves } from '../core/opening.js';
 import { restingGuns } from './effects/gundeck.js';
 
-const L = RENDER.light, LT = RENDER.weather.lightning;
+const L = RENDER.light, FL = RENDER.weather.flash;
+
+/** How a ship of a design is before any battle. */
+const shipState = (design) => ({
+  now: null, guns: restingGuns(design), fire: 0, charge: 0, clear: 1, berth: { x: 0, y: 0, z: 0, yaw: 0, ...shipLeaves(0, Infinity, {}) }, drawn: { value: new THREE.Vector2(1, 1) },
+});
 
 /** An env before any map. */
 export const createEnv = () => ({
@@ -28,14 +34,20 @@ export const createEnv = () => ({
   wind: new THREE.Vector3(),
   wet: 0,
   snow: 0,
-  flash: null,
-  ship: { now: null, guns: restingGuns(), fire: 0, charge: 0, berth: { x: 0, y: 0, z: 0, yaw: 0, ...shipLeaves(0, Infinity, {}) }, drawn: { value: new THREE.Vector2(1, 1) } },
+  flash: null, ark: null, arkDrawn: { value: new THREE.Vector2(1, 1) },
+  ship: shipState(SHIP),
+  fleet: { ships: FLEET.ships.map(shipState), drawn: { value: new THREE.Vector2(1, 1) }, at: -1 },
+  // the seat of the opening drop (render/camera.js): falling (its platform is in the air), eye, yaw, thrust, height, t (s since it began)
+  seat: { falling: false, eye: new THREE.Vector3(), yaw: 0, thrust: 0, height: 0, t: 0 },
+  apart: false, // one looks from elsewhere than the player's own eyes (render/camera.js)
+  stir: { share: 0, color: [0, 0, 0] },
   keyDir: new THREE.Vector3(...L.moon.dir).normalize(),
   keyColor: new THREE.Color(1, 1, 1),
   uniforms: {
     gEnv: { value: new THREE.Vector4() },
     gSnowCol: { value: new THREE.Color(RENDER.terrain.snowColor) },
     gSkyRefl: { value: new THREE.Color() },
+    gAsh: { value: 0 },
   },
 });
 
@@ -76,7 +88,9 @@ export function createSceneLook({ scene, env }, { lights, sky, weather }) {
       env.wet = look.wet;
       env.snow = look.snow;
       env.uniforms.gEnv.value.set(look.wet, look.snow, look.particles.rain ? look.intensity : 0, 0);
-      env.uniforms.gSnowCol.value.set(RENDER.terrain.snowColor).lerp(new THREE.Color(look.key.color), RENDER.terrain.snowKeyTint);
+      const { settled } = look.B;
+      env.uniforms.gAsh.value = settled ? RENDER.terrain.settled.thick : 0;
+      env.uniforms.gSnowCol.value.set(settled?.color ?? RENDER.terrain.snowColor).lerp(new THREE.Color(look.key.color), settled ? 0 : RENDER.terrain.snowKeyTint);
       tint(look);
       scene.fog.color.copy(fogBase);
       scene.fog.density = look.fogDensity;
@@ -89,9 +103,9 @@ export function createSceneLook({ scene, env }, { lights, sky, weather }) {
     /** Per frame: fog and reflections in the light of the flash there is. */
     update(time) {
       const flash = weather.flash.light;
-      scene.fog.color.copy(fogBase).multiplyScalar(1 + flash * LT.fogGain);
+      scene.fog.color.copy(fogBase).multiplyScalar(1 + flash * FL.fogGain);
       env.uniforms.gEnv.value.w = time % RENDER.shaderTimeWrap;
-      env.uniforms.gSkyRefl.value.copy(skyRefl).multiplyScalar(1 + flash * LT.reflectGain);
+      env.uniforms.gSkyRefl.value.copy(skyRefl).multiplyScalar(1 + flash * FL.reflectGain);
     },
   };
 }

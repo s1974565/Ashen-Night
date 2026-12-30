@@ -106,6 +106,7 @@ export function skylineMaterial(THREE) {
       #include <fog_pars_fragment>
       ${hashGLSL('wHash')}
       void main() {
+        if (hzH.w > 0.0 && hzH.w >= wHash(floor(gl_FragCoord.xy))) discard; // from high above it would be boards that stand about: there the sky draws the land (sky/capital.js)
         float h = max(vSk.y, 0.0), roof = vSk2.y;
         vec3 glow = vec3(0.0);
         if (vSk.w < 0.5) {

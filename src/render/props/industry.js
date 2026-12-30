@@ -1,8 +1,11 @@
 // Industry and tall structures: warehouses, factories (plant, refinery, smelter), tower crane, pipe rack, rail wagons,
 // containers, drilling rig, conveyor, mine mouth, tanks (fuel, water, gas sphere), chimney stack, water tower, comm tower,
 // power pylon, wind turbine.
+import { turbineHall } from './outskirts.js';
 import { PROPS } from '../../config/index.js';
 import { lerp } from '../../core/math.js';
+import { FUEL_LID, FUEL_RED, fuelBand, fuelBarrel } from './fuel.js';
+import { greatMouth } from './mine.js';
 import { HALF_PI, pick, range, chance, stoneTint, lattice, truss, ladder, flatRoof, door, pane, paneRows, chimneyStack } from './parts.js';
 
 const CONTAINER = { red: 0xb8503a, blue: 0x3a6a9a, green: 0x4a7a4a, rust: 0x8a5a3a, white: 0xd8dcd8 };
@@ -60,6 +63,7 @@ export function factory(b, k) {
   const W = k.W - 2, D = k.D - 2, H = k.H;
   b.box('concreteDark', 0, -6, 0, W * 2 + 2, 8, D * 2 + 2);
   if (k.style === 'refinery') return refinery(b, W, D, H);
+  if (k.style === 'turbines') return turbineHall(b, W, D, H);
   const smelter = k.style === 'smelter', hallH = H * (smelter ? 0.6 : 0.45);
   b.box(smelter ? 'brick' : 'corrugated', -W * 0.15, 2, 0, W * 1.7, hallH, D * 2, { tint: smelter ? 0x9a8a80 : 0xa8acaa });
   b.add('roofMetal', b.U.gable, -W * 0.15, hallH + 2 + 9, 0, W * 1.7 + 3, 18, D * 2 + 3, { tint: 0x6a6e72 });
@@ -121,7 +125,7 @@ function refinery(b, W, D, H) {
   b.blink(fx, fh * 0.6, fz + 5, 2);
 }
 
-/** Sphere tank on legs with braces and a stair. */
+/** Sphere tank for gas on legs with braces and a stair. */
 function gasSphere(b, x, z, r) {
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2, lx = x + Math.cos(a) * r * 0.85, lz = z + Math.sin(a) * r * 0.85;
@@ -129,8 +133,8 @@ function gasSphere(b, x, z, r) {
     const a2 = a + Math.PI / 3, mx = x + Math.cos(a2) * r * 0.85, mz = z + Math.sin(a2) * r * 0.85;
     b.beam('metalDark', lx, 2, lz, mx, r * 0.9, mz, 1);
   }
-  b.add('steel', b.U.ball, x, r * 1.2, z, r * 2, r * 2, r * 2, { tint: 0xe0e4e4 });
-  b.cyl('metalLight', x, r * 1.2 - 1, z, r + 0.6, 2, { cast: false });
+  b.add('paint', b.U.ball, x, r * 1.2, z, r * 2, r * 2, r * 2, FUEL_RED);
+  fuelBand(b, x, r * 1.2, z, r, r * 0.42);
   b.beam('metalDark', x + r * 1.3, 0, z, x + r * 0.5, r * 2, z, 2.5);
 }
 
@@ -169,9 +173,8 @@ export function wagon(b, k) {
     for (const s of [-1, 1]) b.box('metalDark', s * (L / 2 + 2), 8, 0, 4, 2, 3, { cast: false });
     const st = k.style ?? 'box';
     if (st === 'tanker') {
-      b.add('metal', b.U.cyl, 0, 11 + T * 0.45, 0, T * 0.95, L - 4, T * 0.95, { rz: HALF_PI, tint: pick(b, [0x2a2c30, 0xc8ccd0, 0x6a3a2a]) });
+      fuelBarrel(b, 0, 11 + T * 0.45, T * 0.95, L - 4);
       b.cyl('metal', 0, 11 + T * 0.9, 0, 3, 3, { tint: 0x2a2c30 });
-      b.box('hazard', 0, 11 + T * 0.4, T * 0.48, 10, 4, 0.5, { cast: false });
     } else if (st === 'hopper') {
       const h = H - 12;
       b.box('rust', 0, 11 + h * 0.35, 0, L - 2, h * 0.65, T, { tint: 0xb07a5a });
@@ -180,7 +183,7 @@ export function wagon(b, k) {
     } else if (st === 'flat') {
       const load = pick(b, ['container', 'pipes', 'logs']);
       if (load === 'container') {
-        b.box('corrugated', 0, 11, 0, L * 0.8, 24, T * 0.95, { tint: pick(b, Object.values(CONTAINER)) });
+        b.box('corrugated', 0, 11, 0, L * 0.8, H - 11, T * 0.95, { tint: pick(b, Object.values(CONTAINER)) });
       } else {
         for (let i = 0; i < 5; i++) {
           b.add(load === 'logs' ? 'bark' : 'rust', b.U.cyl8, 0, 13 + (i % 2) * 4 + Math.floor(i / 2) * 3.5, (i % 3 - 1) * 4.5,
@@ -245,6 +248,7 @@ export function conveyor(b, k) {
 
 /** Mine portal in a rock ridge: timber frame, lamps, rails out of the dark, headframe on top. */
 export function minemouth(b, k) {
+  if (k.style === 'great') { greatMouth(b, k); return; }
   const { W, D, H } = k, tint = stoneTint(b);
   for (const [bx, bz, bh, bs] of [[-0.45, 0, 1, 1.1], [-0.05, -0.55, 0.65, 0.75], [-0.05, 0.55, 0.6, 0.8], [0.25, 0, 0.45, 0.7]]) {
     b.add('rock', pick(b, b.rocks), bx * W, H * bh * 0.4, bz * D, W * 1.5 * bs, H * bh * 1.1, D * 1.4 * bs, { ry: range(b, 0, 6.3), tint });
@@ -264,17 +268,17 @@ export function minemouth(b, k) {
   b.blink(0, top + 14, 0, 3.5);
 }
 
-/** Tank: fuel (white, spiral stair, bund wall, warning lights), water (green, low) or a gas sphere. */
+/** Tank: fuel (red with a white band, spiral stair, bund wall, warning lights), water (green) or a gas sphere (red). */
 export function tank(b, k) {
   const R = k.W, H = k.H;
   if (k.style === 'gas') { gasSphere(b, 0, 0, Math.min(R * 0.8, H * 0.45)); b.box('hazard', R * 0.85, 0, 0, 1, 8, 16, { cast: false }); return; }
-  const water = k.style === 'water', r = R * (water ? 0.85 : 0.9), h = water ? H * 0.6 : H * 0.85;
+  const water = k.style === 'water', r = R * 0.9, h = H * 0.85;
   if (!water) for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
     b.box('concrete', Math.cos(a) * R * 0.98, 0, Math.sin(a) * R * 0.98, 5, 7, R * 0.42, { ry: -a, tint: 0x9a968c, cast: false });
   }
-  b.cyl(water ? 'paint' : 'steel', 0, 0, 0, r, h, { tint: water ? 0x6a8a7a : 0xe4e6e4 });
-  b.add(water ? 'paint' : 'steel', b.U.cone, 0, h + 4, 0, r * 2 + 1, 8, r * 2 + 1, { tint: water ? 0x5a7a6a : 0xd8dadc });
+  b.cyl('paint', 0, 0, 0, r, h, water ? { tint: 0x6a8a7a } : FUEL_RED);
+  b.add('paint', b.U.cone, 0, h + 4, 0, r * 2 + 1, 8, r * 2 + 1, water ? { tint: 0x5a7a6a } : FUEL_LID);
   for (let y = 18; y < h; y += 22) b.cyl('metalLight', 0, y, 0, r + 0.5, 1, { cast: false });
   for (let i = 0; i < 20; i++) {
     const a0 = (i / 20) * Math.PI * 1.6, a1 = ((i + 1) / 20) * Math.PI * 1.6;
@@ -282,8 +286,7 @@ export function tank(b, k) {
       Math.sin(a1) * (r + 3), 1.6, { cast: false });
   }
   if (!water) {
-    b.box('hazard', r * 0.72, h * 0.35, r * 0.72, 10, 8, 0.5, { ry: -Math.PI / 4, cast: false });
-    b.add('paint', b.U.plane, r + 0.4, h * 0.6, 0, r * 0.9, 10, 1, { ry: HALF_PI, tint: pick(b, [0xc83a2a, 0x2a6a9a, 0xd8a030]), cast: false });
+    fuelBand(b, 0, h * 0.62, 0, r, h * 0.24);
     b.blink(0, h + 9, 0, 2.2);
   }
 }
@@ -324,7 +327,7 @@ export function watertower(b, k) {
   b.beam('metalDark', 0, 0, 0, 0, legTop, 0, 4, { geo: b.U.cyl8 });
   b.add('steel', b.U.cone, 0, legTop + 2, 0, r * 2, 8, r * 2, { rx: Math.PI, tint: 0xb8bcc0 });
   b.cyl('steel', 0, legTop + 6, 0, r, tankH, { tint: pick(b, [0xc8ccd0, 0x9ab0b8, 0xb8c0a8]) });
-  b.cyl('paint', 0, legTop + 6 + tankH * 0.45, 0, r + 0.3, tankH * 0.22, { tint: pick(b, [0x3a6a9a, 0xc8402a, 0x2a6a5a]), cast: false });
+  b.cyl('paint', 0, legTop + 6 + tankH * 0.45, 0, r + 0.3, tankH * 0.22, { tint: pick(b, [0x3a6a9a, 0x2a6a5a]), cast: false });
   b.add('steel', b.U.cone, 0, legTop + 6 + tankH + 6, 0, r * 2 + 2, 12, r * 2 + 2, { tint: 0x8a9098 });
   b.cyl('metalDark', 0, legTop + 6, 0, r + 4, 1.2, { cast: false });
   ladder(b, R * 1.05, 0, 0, legTop + 6, { w: 4 });
@@ -384,8 +387,8 @@ export const INDUSTRY = { warehouse, factory, crane, piperack, wagon, container,
 
 /** Tower crane: lattice mast, slewing deck and cab, long jib with a trolley and hook, counter-jib with weights. */
 export function crane(b, k) {
-  const H = k.H, a = Math.min(k.W, k.D) * 0.45, mast = H * 0.82, jib = H * 0.62, cj = H * 0.2;
-  b.box('concrete', 0, -4, 0, a * 3.2, 8, a * 3.2, { tint: 0x9a968c });
+  const H = k.H, a = Math.min(k.W, k.D) * 0.9, mast = H * 0.82, jib = H * 0.62, cj = H * 0.2;
+  b.box('concrete', 0, -4, 0, a * 2.6, 8, a * 2.6, { tint: 0x9a968c });
   lattice(b, 'hazard', a, a, 4, mast, Math.round(mast / (a * 3)), 0.9, { single: true });
   b.box('metalDark', 0, mast, 0, a * 2.4, 6, a * 2.4);
   b.box('paint', a * 1.6, mast - 12, a * 1.4, 10, 12, 9, { tint: 0xd8b030 });

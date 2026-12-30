@@ -2,9 +2,11 @@
 import { ENEMY_AI, HUD, HUD_COLORS as COL } from '../../config/index.js';
 import { TAC_LABEL } from '../../config/ui.js';
 import { clamp } from '../../core/math.js';
-import { stillShut } from '../../sim/sites.js';
+import { roofPanels } from '../../core/roof.js';
+import { stillHeld } from '../../sim/sites.js';
+import { coming, standing } from '../../sim/roof.js';
 import { dprCanvas } from '../dom.js';
-import { buildMapLayers, drawBaseFronts, drawFrontier, drawLines, drawZoneLabels, haloText } from '../mapview.js';
+import { buildMapLayers, drawBaseFronts, drawFrontier, drawLines, drawRoof, haloText } from '../mapview.js';
 import { paintBlip, paintReach } from '../blips.js';
 import { enemyRadius, isBuried } from './util.js';
 
@@ -88,10 +90,11 @@ export function createTacMap(canvas) {
     ctx.strokeRect(sx(0), sy(0), map.arena.w * k, map.arena.h * k);
     ctx.setLineDash([]);
     const at = (x, y) => [sx(x), sy(y)];
-    drawZoneLabels(ctx, map.zones, at, { avoid: at(world.player.x, world.player.y) });
     const pass = world.defence ?? world.breach;
-    if (pass) drawLines(ctx, map, at, pass.index, (x, y) => world.barriers.some((g) => g.x === x && g.y === y && stillShut(world, g)));
+    if (pass) drawLines(ctx, map, at, pass.index, (x, y) => world.barriers.some((g) => g.x === x && g.y === y && stillHeld(world, g)));
     if (world.frontier !== null) drawFrontier(ctx, at, world.frontier, map.arena.w);
+    if (world.roof !== null) drawRoof(ctx, at, standing(world), map.arena.w);
+    if (world.falls.length) drawRoof(ctx, at, coming(world).map((o) => roofPanels[o.panel]), map.arena.w, 'falling');
     drawBaseFronts(ctx, map, at, (x, y) => world.bases.some((b) => b.x === x && b.y === y && b.state !== 'done'));
     for (const [list, color, r] of [[world.enemies, COL.enemy, 1.6], [world.allies, COL.ally, 2.2], [world.sentries, COL.ally, 2.4]]) {
       ctx.fillStyle = color;

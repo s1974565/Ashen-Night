@@ -2,7 +2,7 @@
 // different sides of the arena, in open country (in a city: a levelled block). What stands on them is the sim's.
 import { BASE_SITES } from '../../config/worldgen.js';
 import { BASES } from '../../config/swarm.js';
-import { segDist, TAU } from '../../core/math.js';
+import { TAU } from '../../core/math.js';
 import { M, anchorCircles, baseGround, keepClear, outside } from './context.js';
 import { polyDist } from './grid.js';
 import { forestDensity } from './nature.js';
@@ -19,13 +19,13 @@ function baseAvoid(ctx) {
 
 /** Can a base with radius R stand at (x, y)? Things already planned there always count; the distances shrink by `ease` on crowded maps. */
 function baseFree(ctx, x, y, R, avoid, ease) {
-  const B = BASE_SITES, a = ctx.anchors, sp = ctx.recipe.special ?? {};
+  const B = BASE_SITES, a = ctx.anchors;
   if (avoid.some(([ax, ay, r]) => Math.hypot(x - ax, y - ay) < r * ease)) return false;
-  if (a.road && segDist(x, y, a.road.x0, a.road.y, a.road.x1, a.road.y) < B.fromRoad * ease) return false;
+  if (a.road && polyDist(a.road.pts, x, y) < B.fromRoad * ease) return false;
   if (ctx.sites.some((s) => s.type !== 'city' && Math.hypot(x - s.x, y - s.y) < s.r + R + B.gap * ease)) return false;
   if (ctx.legs.some((leg) => leg.straight && polyDist(leg.way, x, y) < R)) return false;
   if (ctx.rivers.some((rv) => polyDist(rv.pts, x, y) < rv.half + R + B.fromWater)) return false;
-  return !sp.canyon?.ridges.some((ridge) => polyDist(ridge.map(([u, v]) => [u * ctx.w, v * ctx.h]), x, y) < R + sp.canyon.cliffR[1] * 1.3);
+  return true;
 }
 
 /** How good a place is: far from the other bases as seen from the start, and open ground rather than woods. */

@@ -1,6 +1,6 @@
 // What sounds inside a voice: bank samples, oscillator notes, filtered noise, loops, streams of short samples, and the ambience beds that
 // run beside the voice pool. The mixer, the places and the pool itself are the engine's (engine.js).
-import { clamp } from '../core/math.js';
+import { clamp, smoothstep } from '../core/math.js';
 
 /** A random number between the two of a pair. */
 export const between = ([a, b]) => a + Math.random() * (b - a);
@@ -9,6 +9,11 @@ export const between = ([a, b]) => a + Math.random() * (b - a);
 export const rightward = (yaw, x, y) => -Math.sin(yaw) * x + Math.cos(yaw) * y;
 
 /** Makes at(x, y, range (key of SOUND.ranges), prio, len, extra): a voice at a place, with the `defaults` a module gives all of its own. */
+/** How high over the ground the listener is: in the opening drop, or carried up on the way home. */
+export const heightOf = (E) => Math.max(E.L.fall, E.L.z);
+/** 0 high up .. 1 near the ground: how much is heard of what sounds all the time down there (SOUND.ambience.above). */
+export const nearGround = (E, S) => 1 - smoothstep(...S.ambience.above.gone, heightOf(E));
+
 export const placedVoices = (E, S, defaults) => (x, y, range, prio, len, extra) =>
   E.voice({ x, y, range: S.ranges[range], prio, len, ...defaults, ...extra });
 

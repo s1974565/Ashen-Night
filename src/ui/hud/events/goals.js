@@ -1,22 +1,26 @@
 // What the night asks for: buildings and lines to hold, side goals, the way out, the dawn.
-import { DEFENCE } from '../../../config/index.js';
-import { RADIO_RATE } from '../../../config/ui.js';
+import { DEFENCE, ENEMIES, TRAIN } from '../../../config/index.js';
+import { convoyLeft } from '../../../sim/director.js';
 import { T } from '../../../text/index.js';
 import { dirTo } from '../util.js';
 import { rewardText } from './reward.js';
 
 export function goalEvents({ world, banner, notice, radio }) {
-  /** Side objective started / done / failed: the panel shows it (goalpanel.js); here what it gave, and a radio line when the radio is free. */
-  function side(ev) {
-    const s = world.sides?.find((o) => o.id === ev.id), name = ev.name || s?.name || T.hud.marks.side, reward = rewardText(ev.reward ?? s?.reward);
-    if (ev.type === 'sideDone' && reward) notice(reward, 'side');
-    radio.react(ev.type, ev, { lines: T.radio.side[ev.type], rate: RADIO_RATE.side, vars: { name } });
+  let lost = 0; // carriers of the convoy
+
+  /** A side objective is done: the panel shows it (goalpanel.js), here what it gave. */
+  function sideDone(ev) {
+    const reward = rewardText(ev.reward ?? world.sides?.find((o) => o.id === ev.id)?.reward);
+    if (reward) notice(reward, 'side');
   }
 
   return {
-    sideStart: side, sideDone: side, sideFail: side,
+    sideDone, sideStart: () => radio.once('sideHow'),
+    positionOn: (ev) => { if (ev.first) radio.once(ev.kind === 'outpost' ? 'outpostOn' : 'quarryOn'); },
+    positionLost: (ev) => notice(T.hud.events.positionLost(ev.name), 'danger'),
 
     structureDown: (ev) => {
+      if (world.works && ev.kind !== 'generator') return; // coreLost says it (ward.js)
       const text = T.hud.events.collapsed(ev.name || T.hud.events.building);
       if (world.defence && ev.kind === 'gate') return notice(text, 'danger'); // the banner is for the whole line (lineFall)
       banner(text, 'danger');
@@ -30,12 +34,53 @@ export function goalEvents({ world, banner, notice, radio }) {
       banner(T.hud.events.lineFall(ev.next), 'danger');
       radio.react('lineFall', ev);
     },
-    lineReady: (ev) => {
-      banner(T.hud.events.lineReady, 'warn');
-      radio.react('lineReady', ev);
+    lineReady: () => banner(T.hud.events.lineReady, 'warn'),
+    doorFalls: (ev) => banner(T.hud.events.doorFalls(ev.name), 'warn'),
+    doorWaits: () => banner(T.hud.events.doorWaits, 'danger'),
+    shutOut: (ev) => {
+      banner(T.hud.events.shutOut, 'danger');
+      radio.react('shutOut', ev);
     },
-    truckSafe: () => notice(T.hud.events.truckSafe, 'ally'),
-    truckLost: () => notice(T.hud.events.truckLost, 'danger'),
+    convoyWaits: (ev) => {
+      notice(T.hud.events.convoyWaits, 'base');
+      radio.react('convoyWaits', ev);
+    },
+    convoyFlees: (ev) => {
+      notice(T.hud.events.convoyFlees(ev.n), 'danger');
+      radio.react('convoyFlees', ev);
+    },
+    convoyHalt: (ev) => banner(T.hud.events.convoyHalt(ev.name), 'danger'),
+    heapDown: (ev) => { if (ev.left) notice(T.hud.events.heapsLeft(ev.left), 'base'); }, // after the last one convoyGo speaks
+    legQuiet: () => notice(T.hud.events.legQuiet, 'base'),
+    scuteOff: (ev) => { if (ev.left) notice(T.hud.events.scuteOff(ENEMIES[ev.enemy].name, ev.left), 'base'); },
+    glandDown: (ev) => { if (ev.left) notice(T.hud.events.glandsLeft(ev.left), 'base'); }, // after the last one shieldDown speaks
+    convoyGo: (ev) => {
+      banner(T.hud.events.convoyGo, 'win');
+      if (!ev.left) radio.once('convoyLast');
+    },
+    convoyLost: () => banner(T.hud.events.convoyLost, 'danger'),
+    wallWorn: () => banner(T.hud.events.wallCracks, 'warn'),
+    wallCracks: () => banner(T.hud.events.wallCut, 'warn'),
+    wallBreaks: (ev) => (ev.n > 1 ? notice : banner)(T.hud.events.wallBreaks(dirTo(world.player, ev.x, ev.y)), 'danger'),
+    yardFalls: () => notice(T.hud.events.yardFalls, 'danger'),
+    innerFalls: (ev) => banner(T.hud.events.innerFalls(world.structures[0].name, dirTo(world.player, ev.x, ev.y)), 'danger'),
+    trainHit: (ev) => banner(T.hud.marks.train(Math.max(1, Math.ceil(ev.left * 100))), ev.left > TRAIN.warnAt.at(-1) ? 'warn' : 'danger'),
+    trainDown: (ev) => {
+      banner(`${T.hud.events.trainLost} · ${T.hud.events.lineBlocked(ev.line + 1)}`, 'danger');
+      if (ev.open === world.trains.length - 1) radio.once(ev.aboard ? 'trainLost' : 'trainLostEmpty');
+      else radio.react('trainLostAgain', ev);
+    },
+    stationBroken: (ev) => banner(`${T.hud.events.outerBroken} · ${dirTo(world.player, ev.x, ev.y)}`, 'danger'),
+    residentsHit: (ev) => { if (ev.by === 'swarm') radio.once('peopleHunted'); },
+    truckSafe: () => {
+      notice(T.hud.events.truckSafe, 'ally');
+      if (convoyLeft(world).length) radio.once('carrierIn'); // of the last one the end of the night speaks
+    },
+    truckLost: () => {
+      notice(T.hud.events.truckLost, 'danger');
+      lost++;
+      if (convoyLeft(world).length) radio.once(`carrierLost${lost}`);
+    },
 
     extractCall: () => banner(T.hud.events.extractCall, 'ally'),
     extractArrive: () => banner(T.hud.events.extractArrive, 'ally'),
@@ -45,7 +90,9 @@ export function goalEvents({ world, banner, notice, radio }) {
     objectiveMet: () => banner(T.hud.events.objectiveMet, 'win'),
     dawn: () => {
       banner(T.hud.events.dawnNear, 'dawn');
+      if (world.missionId === 2) radio.once(world.structures[0].hp <= 0 ? 'dawnFallen' : world.works ? 'dawnWorks' : 'dawnStation');
     },
-    missionWon: (ev) => { if (!ev.extracted) banner(T.hud.events.dawn, 'win'); }, // an extraction has its own banner
+    nightWon: () => banner(T.hud.events.nightWon, 'win'),
+    missionWon: (ev) => { if (!ev.extracted && !ev.lifted) banner(T.hud.events.dawn, 'win'); }, // an extraction has its own banner, and the way home none
   };
 }

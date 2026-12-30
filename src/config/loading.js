@@ -1,4 +1,4 @@
-// Loading: phases of a drop with their weights (share of the bar), slicing budget and fence polling.
+// Loading: slicing budget, fence polling, the warm-up and how long it is expected to take.
 
 export const LOADING = {
   budget: 8, // ms of work between two turns of the browser while a loading screen is up
@@ -9,15 +9,6 @@ export const LOADING = {
   drawAtOnce: 24, // objects drawn for the first time (geometry uploaded) in one step of the warm-up
   // how far (0..1) a phase is after: post-processing programs, unit batches; warm-up of scene programs, of shadow programs
   progress: { post: 0.1, units: 0.6, programs: 0.7, shadows: 0.85 },
-  // weight: roughly the time the phase takes on a mid-range PC, so the bar moves evenly
-  phases: [
-    { id: 'map', weight: 8 },
-    { id: 'textures', weight: 30 },
-    { id: 'terrain', weight: 8 },
-    { id: 'sky', weight: 4 },
-    { id: 'props', weight: 12 },
-    { id: 'units', weight: 6 },
-    { id: 'shaders', weight: 32 },
-    { id: 'sounds', weight: 2 },
-  ],
+  // ms a loading is expected to take (app/pace.js): the longest of the last `kept`, within bounds, and `first` where none is known; key: where they are stored, after GAME.saveKey
+  pace: { key: ':loading', first: 12000, least: 3000, most: 60000, kept: 3 },
 };

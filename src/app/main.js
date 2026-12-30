@@ -2,23 +2,27 @@
 // prepare and play one battlefield).
 import stories from 'story-json';
 import workerCode from 'sound-worker';
+import song from 'song-file';
 import { GAME, STRIKES, DIFFICULTY, LOADING, MISSIONS, SCREENS } from '../config/index.js';
-import { kitFor, newCampaign, newSeed, restoreCampaign, unlockStrike } from '../core/campaign.js';
+import { fillSlots, fitLevels, kitFor, newCampaign, refundClosed, unlockStrike } from '../core/campaign.js';
+import { nthOf } from '../core/nights.js';
 import { createPerf } from '../core/perf.js';
 import { forget, load, store } from '../core/storage.js';
 import { inBackground } from '../core/tasks.js';
-import { markFinished, modesOpen } from '../core/unlocks.js';
+import { markFinished, modesOpen, noteChoices } from '../core/unlocks.js';
 import { buildMissionMap } from '../sim/world.js';
 import { explode } from '../sim/combat.js';
 import { createStory } from '../story/story.js';
 import { readStory } from '../story/reader.js';
-import { nightAhead, resumeStory, STORY_EDITION } from '../story/resume.js';
-import { missionModsFromStory, applyMissionResult, describeMods } from '../story/consequences.js';
+import { nightAhead, printOf, resumeStory } from '../story/resume.js';
+import { applyMissionResult, describeMods, factsOf } from '../story/consequences.js';
 import { T, language } from '../text/index.js';
 import { createRenderer } from '../render/renderer3d.js';
 import { createBackdrop } from '../render/backdrop.js';
 import { createAudio } from '../audio/index.js';
 import { createHud } from '../ui/hud.js';
+import { forgetMet } from '../ui/met.js';
+import { landOf, ordersOf } from '../ui/orders.js';
 import { createScreens } from '../ui/screens.js';
 import { createPerfOverlay, perfReport } from '../ui/perf.js';
 import { codeText } from '../ui/dom.js';
@@ -27,13 +31,16 @@ import { createInput } from './input.js';
 import { rememberedLanguage, speak } from './language.js';
 import { createLoader } from './loading.js';
 import { createMissionRunner } from './mission.js';
+import { newerRelease } from './release.js';
 import { keepNight, nightAgain } from './replays.js';
-import { SHORTCUT_SALVAGE, breachOf, defenceOf, nightOf, skipTo, skirmishOf } from './shortcuts.js';
+import { createResults } from '../story/results.js';
+import { SHORTCUT_SALVAGE, nightOf, skipTo, skirmishOf } from './shortcuts.js';
+import { steady } from './steady.js';
 
 speak(rememberedLanguage());
 
 const canvas = document.getElementById('game');
-const audio = createAudio({ workerCode });
+const audio = createAudio({ workerCode, song });
 const perf = createPerf();
 const screens = createScreens(document.getElementById('screen'), audio, { perfText, calm: () => settings.reduceShake || matchMedia('(prefers-reduced-motion: reduce)').matches });
 const hud = createHud(document.getElementById('hud'));
@@ -43,24 +50,28 @@ audio.setVolume(settings);
 hud.applySettings(settings);
 let renderer, backdrop, loader, missions, overlay; // made in start()
 let campaign = null, story = null;
+const storyPrint = printOf(stories), newer = newerRelease();
 
 function save() {
   campaign.storyState = story.save();
-  campaign.edition = STORY_EDITION;
+  campaign.print = storyPrint;
   store(GAME.saveKey, campaign);
 }
 
 // ---------- frame loop ----------
 /** mode: 'menu' (2D backdrop), 'loading' (nothing is drawn: the loading screen covers the page) or 'mission' (onFrame). */
 const loop = { mode: 'menu', world: null, last: 0, mood: 0, onFrame: null };
-function frame(now) {
-  const dt = Math.min(GAME.maxFrame, (now - (loop.last || now)) / 1000);
-  loop.last = now;
+const draw = steady((now, dt) => {
   if (loop.mode === 'mission') {
     perf.frame(now);
     loop.onFrame(dt);
   } else if (loop.mode === 'menu') backdrop(dt, loop.mood);
-  requestAnimationFrame(frame);
+});
+function frame(now) {
+  requestAnimationFrame(frame); // first: whatever goes wrong in this one, there is a next
+  const dt = Math.min(GAME.maxFrame, (now - (loop.last || now)) / 1000);
+  loop.last = now;
+  draw(now, dt);
 }
 
 // ---------- story ----------
@@ -79,7 +90,7 @@ async function runStory() {
       save();
       if (!(await playMission(id))) return false;
       openView();
-      loop.mood = id >= SCREENS.lateFrom ? 1 : 0;
+      loop.mood = nthOf(id) >= SCREENS.lateFrom ? 1 : 0;
       return true;
     },
   });
@@ -88,7 +99,7 @@ async function runStory() {
   const opened = !modesOpen(settings);
   markFinished();
   forget(GAME.saveKey);
-  await screens.ending(story.get('final'), opened);
+  await screens.ending(opened);
   campaign = null;
   return boot();
 }
@@ -102,12 +113,16 @@ function unlock(id) {
 // ---------- missions ----------
 /** Play a night of the story until it is won. Resolves false when the player left for the title. */
 async function playMission(id) {
-  campaign.seed ??= newSeed(); // saves from before generated maps
-  const left = await playNight(id, missionModsFromStory(id, story), {
+  let paid = null; // the salvage of the night as far as it has been given out
+  const facts = factsOf(story);
+  noteChoices(facts);
+  const left = await playNight(id, createResults(id, facts, true, undefined, settings.swarm), {
     keep: save,
-    onWon(result) { // before the results: a page closed on them has still won the night
-      campaign.salvage += result.salvage;
-      applyMissionResult(id, story, result);
+    begun: () => keepNight(id, campaign, facts),
+    onWon(result) { // as soon as the night is won, and again before the results: a page closed in between has still won it
+      campaign.salvage += result.salvage - (paid ?? 0);
+      if (paid === null) applyMissionResult(id, story, result);
+      paid = result.salvage;
       campaign.pendingMission = null;
       save();
     },
@@ -121,10 +136,10 @@ async function runReplay() {
   story = null; // the settings of the pause would save it with this mech
   let setup = {};
   while ((setup = await screens.replay(setup))) {
-    const { night, difficulty } = setup, again = nightAgain(night, stories[language]);
+    const { night, difficulty } = setup, again = nightAgain(night, stories[language], settings.swarm);
     campaign = { ...again.campaign, difficulty };
-    const keep = () => keepNight(night, campaign, again.mods);
-    const left = await playNight(night, again.mods, { keep, replay: true });
+    const keep = () => keepNight(night, campaign);
+    const left = await playNight(night, again.results, { keep, begun: keep, replay: true });
     setup.difficulty = campaign.difficulty; // it may have been changed on the way
     campaign = null;
     if (left === 'title') return;
@@ -132,76 +147,73 @@ async function runReplay() {
 }
 
 /**
- * Prepare and play a night with the campaign's mech until it is won, then show the results. how: {keep() stores the campaign when it
- * changed, onWon(result), replay: a past night, whose preparation may be left}. Resolves null when won, else how the player left:
- * 'back' or 'title'.
+ * Prepare and play a night with the campaign's mech until it is won, then show the results. results: how the nights before it went (createResults), which can be picked
+ * for a past one. how: {keep() stores the campaign when it changed, begun() remembers how the night is begun, onWon(result) once the night is won and once more when the player leaves it, replay: a past night, whose preparation may be left}. Resolves null when won, else how the player left:
+ * 'back' or 'title'. The first night of the story has no preparation: there is nothing to spend and nothing to choose from yet.
  */
-async function playNight(id, mods, { keep, onWon, replay = false }) {
-  const { title, brief } = MISSIONS[id];
+async function playNight(id, results, { keep, begun, onWon, replay = false }) {
+  refundClosed(campaign, id);
+  fillSlots(campaign, id);
+  const prepared = replay || nthOf(id) > 1, told = () => ({ ...ordersOf(id, results.mods, campaign.refunds), rewards: describeMods(results.mods, undefined, settings.swarm) });
+  let again = false; // the last attempt was lost
   for (;;) {
     // fresh each attempt: the last one may lie in ruins
-    const mapJob = inBackground(buildMissionMap(id, { seed: campaign.seed, mods }), LOADING.idleBudget);
-    if (await screens.prep(campaign, id, describeMods(mods), mapJob.done, replay) === 'back') {
+    const mapFor = (mods) => inBackground(buildMissionMap(id, { seed: campaign.seed, mods }), LOADING.idleBudget);
+    let mapJob = mapFor(results.mods), place = landOf(id, results.mods);
+    /** Other results were picked: what is told of the night then, and its map, a new one where they lead elsewhere. */
+    const repick = () => {
+      if (landOf(id, results.mods) !== place) {
+        mapJob.stop();
+        mapJob = mapFor(results.mods);
+        place = landOf(id, results.mods);
+      }
+      return { orders: told(), map: mapJob.done };
+    };
+    if (prepared && await screens.prep(campaign, id, { orders: told(), ...(replay && { results, repick }) }, mapJob.done, replay) === 'back') {
       mapJob.stop();
       return 'back';
     }
-    keepNight(id, campaign, mods);
-    const out = await missions.run(id, { ...kitFor(campaign, id), mods, replay }, { mapJob, info: { title, brief } });
+    begun();
+    const { mods } = results, orders = told();
+    const kit = { ...kitFor(campaign, id), mods };
+    const info = { eyebrow: MISSIONS[id].title, title: landOf(id, mods), ...orders, arena: MISSIONS[id].arena };
+    const out = await missions.run(id, { ...kit, replay, again }, { mapJob, info, onWon });
     if (out.status === 'won') {
       onWon?.(out.result);
       await screens.results(out.result, id, replay);
       return null;
     }
-    if (out.status === 'title') return 'title';
+    if (out.status === 'title') { keep(); return 'title'; }
     if (out.status === 'restart') continue;
+    again = true;
     const order = Object.keys(DIFFICULTY);
     const di = order.indexOf(campaign.difficulty);
-    const pickFail = await screens.fail(di > 0);
+    const pickFail = await screens.fail(di > 0, out.result);
     if (pickFail === 'ease') campaign.difficulty = order[di - 1];
     if (pickFail === 'title') { keep(); return 'title'; }
   }
 }
 
-const walledMode = (id, fromAddress) => ({
-  setup: screens[id], results: (result, setup) => screens.walledResults(id, result, setup), fromAddress, title: (_, title) => title,
-});
-
-/** The modes beside the story, which never touch its save: the setup screen, the results, what the address asks for and the title of a setup while loading. */
-const FREE_MODES = {
-  skirmish: {
-    setup: screens.skirmish, results: screens.endlessResults, fromAddress: addressedSkirmish,
-    title: ({ name }, title) => (name ? `${T.screens.freePlay} · ${name}` : title),
-  },
-  defence: walledMode('defence', defenceOf),
-  breach: walledMode('breach', breachOf),
-};
-
-function addressedSkirmish(params) {
-  const setup = skirmishOf(params);
-  return setup && { ...setup, code: shareCode(setup.skirmish, setup.seed) };
-}
-
-/** Set a mode up (or take the `first` setup as it is), play it, see the record; again with the same setup or with another. */
-async function runFreeMode(id, first) {
-  const mode = FREE_MODES[id];
-  let setup = first ?? await mode.setup();
+/** Free play, which never touches the save of the story: set it up (or take the `setup` as it is), play it, see the record; again with the same setup or with another. */
+async function runFreePlay(setup) {
+  setup ??= await screens.skirmish();
   while (setup) {
     let map = setup.map; // the exact map the preview showed
     for (;;) {
-      const out = await playFreeMode(id, setup, map);
+      const out = await playFreely(setup, map);
       if (out.status === 'title') return;
       map = undefined; // the played one is wrecked: the seed makes it anew
       if (out.status === 'restart') continue;
-      const pick = await mode.results(out.result, { ...out.result.place, ...setup });
+      const pick = await screens.endlessResults(out.result, { ...out.result.place, ...setup });
       if (pick === 'menu') return;
-      if (pick === 'setup') { setup = await mode.setup(); break; }
+      if (pick === 'setup') { setup = await screens.skirmish(); break; }
     }
   }
 }
 
-function playFreeMode(id, setup, map) {
-  const { title, brief } = MISSIONS[id];
-  return missions.run(id, { ...kitFor(setup, id), skirmish: setup.skirmish, map }, { info: { title: FREE_MODES[id].title(setup, title), brief } });
+function playFreely(setup, map) {
+  const id = 'skirmish', kit = kitFor(setup, id);
+  return missions.run(id, { ...kit, skirmish: setup.skirmish, map }, { info: { eyebrow: MISSIONS[id].title, title: setup.name ?? landOf(id), ...ordersOf(id) } });
 }
 
 /**
@@ -234,18 +246,14 @@ function perfText() {
 async function runShortcut(params) {
   const night = nightOf(params);
   if (night) return jumpTo(night);
-  for (const [id, { fromAddress }] of Object.entries(FREE_MODES)) {
-    const setup = fromAddress(params);
-    if (!setup) continue;
-    await runFreeMode(id, setup);
-    break;
-  }
+  const setup = skirmishOf(params);
+  if (setup) await runFreePlay({ ...setup, code: shareCode(setup.skirmish, setup.seed) });
   return boot();
 }
 
 async function jumpTo(night) {
   campaign = newCampaign('normal');
-  campaign.salvage = SHORTCUT_SALVAGE * (night - 1);
+  campaign.salvage = SHORTCUT_SALVAGE * (nthOf(night) - 1);
   story = createStory(stories[language]);
   if (!skipTo(story, night, unlock)) return boot();
   return playFrom(night);
@@ -258,14 +266,21 @@ async function playFrom(night) {
 }
 
 // ---------- title ----------
+/** The story where a save left it. */
+function storyOf(saved) {
+  const at = createStory(stories[language]);
+  resumeStory(at, saved, storyPrint);
+  return at;
+}
+
 async function boot() {
   loop.mode = 'menu';
   loop.mood = 0;
   audio.stopMusic();
   const saved = load(GAME.saveKey);
-  const hasSave = !!(saved && saved.storyState && !saved.finished);
+  if (saved) noteChoices(factsOf(storyOf(structuredClone(fitLevels(saved)))));
   for (;;) {
-    const pick = await screens.title({ night: hasSave ? nightAhead(saved) : null, modesOpen: modesOpen(settings) });
+    const pick = await screens.title({ night: saved && nightAhead(saved), modesOpen: modesOpen(settings), newer });
     audio.resume();
     if (pick.language) {
       speak(pick.language);
@@ -273,25 +288,26 @@ async function boot() {
       continue;
     }
     if (pick === 'controls') { await screens.controls(); continue; }
+    if (pick === 'credits') { await screens.credits(); continue; }
     if (pick === 'settings') {
-      await openSettings(hasSave ? saved : null);
-      if (hasSave) store(GAME.saveKey, saved);
+      await openSettings(saved);
+      if (saved) store(GAME.saveKey, saved);
       if (!renderer.intact(settings.quality)) await loader.setQuality(settings.quality);
       continue;
     }
     if (pick === 'replay') { await runReplay(); continue; }
-    if (FREE_MODES[pick]) { await runFreeMode(pick); continue; }
+    if (pick === 'skirmish') { await runFreePlay(); continue; }
     if (pick === 'new') {
       const diff = await screens.difficulty();
       if (!diff) continue;
       campaign = newCampaign(diff);
       story = createStory(stories[language]);
+      forgetMet();
       return runStory();
     }
     if (pick === 'continue') {
-      campaign = restoreCampaign(saved);
-      story = createStory(stories[language]);
-      resumeStory(story, campaign);
+      campaign = saved;
+      story = storyOf(campaign);
       if (campaign.pendingMission) {
         audio.startMusic('story');
         return playFrom(campaign.pendingMission);

@@ -1,4 +1,4 @@
-// How a screen of the swarm's (the curtain in one of its gates, props/gates.js, or the dome over a large base's core, effects/bases.js)
+// How a screen of the swarm's (the dome over a large base's core, effects/bases.js, and the light of its gates, props/gates.js)
 // shows how its furnaces are doing: it thins with each one that dies, and falters for a moment as it happens.
 import { PROPS, VISUALS } from '../config/index.js';
 import { approach, clamp, lerp } from '../core/math.js';

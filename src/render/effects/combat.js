@@ -1,11 +1,12 @@
 // Combat effects: explosions, kills, enemy hits (ichor, crits, cover), hazard telegraphs, enemy impacts and the
 // data-driven small bursts (FX.bursts), one file each in combat/. Bullets, tracers and muzzle flashes live in weapons.js; shots into
 // the ground in ground.js.
-import { ENEMIES, FX } from '../../config/index.js';
+import { ENEMIES, FX, VISUALS } from '../../config/index.js';
 import { fallsOn } from '../../sim/hull.js';
 import { rgb, rand } from './util.js';
 import { createBlast } from './combat/blast.js';
 import { createBursts } from './combat/bursts.js';
+import { createGroundWaves } from './combat/groundwave.js';
 import { createHits } from './combat/hits.js';
 import { createIchor } from './combat/ichor.js';
 import { createKills } from './combat/kills.js';
@@ -17,6 +18,7 @@ export { colorOf, eachPop, namedColor } from './combat/style.js';
 const X = FX.explosion;
 const TG = FX.telegraph;
 const H = FX.hit;
+const STAMPS = new Set(['slam', 'quake']);
 
 /** The toolkit's palette with the colours of combat. */
 const createPalette = (shared) => ({
@@ -26,7 +28,7 @@ const createPalette = (shared) => ({
   allyHull: rgb(FX.debris.allyHull),
   hit: rgb(H.sparks.color, H.sparks.gain),
   crit: rgb(H.crit.color, H.crit.gain),
-  pin: rgb(H.flashColor),
+  pin: rgb(H.flashColor), thrownOff: rgb(H.bounce.off.color),
   wallDust: rgb(H.wall.dustColor),
 });
 
@@ -38,13 +40,15 @@ export function createCombat(fx) {
   const wound = createIchor(fx);
   const kills = createKills(fx, C, { explosion, wound });
   const { burst, enemyBurst, impact } = createBursts(fx, C);
-  const drawHazards = createTelegraphs(fx, C);
+  const waves = createGroundWaves(fx);
+  const drawHazards = createTelegraphs(fx, C, waves);
 
   /** An 'explosion' event: one blast, or the bomblets of a round, each where it comes down. */
-  function blast({ x, y, radius = 60, big, source, lift }) {
+  function blast({ x, y, radius = 60, big, source, lift, roof }) {
+    if (source === 'ark') return; // effects/arkblast.js
     const pops = X.sources[source]?.pops;
     if (!pops) return explosion(x, y, radius, big, source, lift);
-    eachPop(pops, x, y, (i, px, pz) => kills.laterBoom(i * pops.gap, px, pz, radius * pops.size, fallsOn(fx.world, px, pz), false, source));
+    eachPop(pops, x, y, (i, px, pz) => kills.laterBoom(i * pops.gap, px, pz, radius * pops.size, roof ? lift : fallsOn(fx.world, px, pz), false, source));
   }
 
   function allyDown(ev) {
@@ -55,11 +59,13 @@ export function createCombat(fx) {
 
   const handlers = {
     explosion: blast,
-    impact,
+    impact(ev) {
+      impact(ev);
+      if (VISUALS.giants[ev.by] && STAMPS.has(ev.source) && !ev.lift) waves.strike(ev);
+    },
     kill: kills.kill,
     hit: createHits(fx, C, wound),
     allyHit: (ev) => burst('allyHit', ev.x, ev.y),
-    shieldHit: (ev) => burst('shieldHit', ev.x, ev.y),
     allyDown,
     spawn: (ev) => burst('spawn', ev.x, ev.y, ENEMIES[ev.enemy]?.radius || 10),
     leap: (ev) => burst('leap', ev.x, ev.y),
@@ -73,7 +79,6 @@ export function createCombat(fx) {
     resupplied: (ev) => burst('resupplied', ev.x, ev.y),
     cache: (ev) => burst('cache', ev.x, ev.y),
     structureDown: (ev) => ev.kind !== 'gate' && explosion(ev.x, ev.y, X.structureRadius, true, 'structure'), // gates: effects/gates.js
-    truckLost: (ev) => explosion(ev.x, ev.y, X.truckRadius, true, 'truck'),
   };
 
   return {
@@ -82,6 +87,8 @@ export function createCombat(fx) {
     draw(w, dt) {
       kills.runLater(dt);
       drawHazards(w);
+      waves.draw();
     },
+    dispose: waves.dispose,
   };
 }

@@ -1,6 +1,7 @@
 // Shared modelling parts used by the kind modules: wall faces, windows, doors, roofs, lattices, roof clutter.
 // All take the builder `b` in its current local frame (origin on the ground, +X = front).
 import { lerp } from '../../core/math.js';
+import { ashOnFlat, ashOnSlope } from './drifts.js';
 
 export const HALF_PI = Math.PI / 2;
 
@@ -71,6 +72,11 @@ export function gableRoof(b, surf, W, D, y0, rise, o = {}) {
   const ov = o.overhang ?? 4, along = o.alongZ ? { ry: HALF_PI } : {};
   const sx = (o.alongZ ? D : W) * 2 + ov * 2, sz = (o.alongZ ? W : D) * 2 + ov * 2;
   b.add(surf, o.hip ? b.U.hip : b.U.gable, 0, y0 + rise / 2, 0, sx, rise, sz, { tint: o.tint, ...along });
+  if (!o.hip) {
+    const slopes = () => { for (const s of [-1, 1]) ashOnSlope(b, sx, [y0 + rise, 0], [y0, (s * sz) / 2]); };
+    if (o.alongZ) b.sub(0, 0, 0, HALF_PI, slopes);
+    else slopes();
+  }
   // fascia boards under the eaves
   if (o.fascia !== false) {
     const fw = (o.alongZ ? W : D) + ov, fl = (o.alongZ ? D : W) + ov;
@@ -92,6 +98,7 @@ export function chimneyStack(b, x, z, y0, y1, o = {}) {
 /** Flat-roof clutter: parapet, AC units, vents, water tank, antenna. */
 export function flatRoof(b, W, D, y, o = {}) {
   const p = o.parapet ?? 4;
+  ashOnFlat(b, W - 1.5, D - 1.5, y);
   if (p > 0) {
     for (const s of [-1, 1]) {
       b.box(o.surf ?? 'concreteDark', 0, y, s * (D - 1), W * 2 + 1, p, 2.5, { tint: o.tint, cast: false });

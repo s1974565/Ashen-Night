@@ -1,9 +1,12 @@
-// Build: compile the ink story of every language, bundle src/app/main.js with esbuild, inline into one HTML file. usage: node build.mjs [--min]
+// Build: compile the ink story of every language, bundle src/app/main.js with esbuild, inline into one HTML file. usage: node build.mjs [--min] [--trial]
+// --trial: the page to try everything on (src/config/trial.js), dist/trial.html
 import fs from 'node:fs';
 import { Compiler } from 'inkjs/compiler/Compiler';
 import { bundle, inline } from './bundle.mjs';
+import { SOUND } from './src/config/audio.js';
 import { TABLES } from './src/text/index.js';
 import { sameInAll, storyShape, tableShape } from './languages.mjs';
+import { TRIAL } from './trial.mjs';
 
 /** esbuild plugin: `import … from '<name>'` gives what make() returns ({ contents, loader }) instead of a file. */
 const generated = (name, make) => ({
@@ -15,6 +18,7 @@ const generated = (name, make) => ({
 });
 
 const LANGUAGES = Object.keys(TABLES);
+const trial = process.argv.includes('--trial'), define = { TRIAL_PAGE: JSON.stringify(trial ? TRIAL : null) };
 
 function compileInk(file) {
   const compiler = new Compiler(fs.readFileSync(file, 'utf8'));
@@ -32,14 +36,18 @@ function compileStories() {
 }
 
 /** src/audio/worker.js bundled on its own, as text the page can open a Worker from. */
-const bundleWorker = async () => ({ contents: await bundle('src/audio/worker.js', { minify: true }), loader: 'text' });
+const bundleWorker = async () => ({ contents: await bundle('src/audio/worker.js', { minify: true, define }), loader: 'text' });
+
+/** The recording of the song on the last night (SOUND.song.file) as base64. */
+const packSong = () => ({ contents: fs.readFileSync(SOUND.song.file), loader: 'base64' });
 
 sameInAll(TABLES, tableShape, 'words');
 const js = await bundle('src/app/main.js', {
-  minify: process.argv.includes('--min'),
-  plugins: [generated('story-json', compileStories), generated('sound-worker', bundleWorker)],
+  minify: process.argv.includes('--min'), define,
+  plugins: [generated('story-json', compileStories), generated('sound-worker', bundleWorker), generated('song-file', packSong)],
 });
-const html = inline(fs.readFileSync('src/ui/page.html', 'utf8'), js);
+const page = fs.readFileSync('src/ui/page.html', 'utf8'), html = inline(trial ? page.replace(/(?<=<title>).*(?=<\/title>)/, TRIAL.titles.ko) : page, js);
+const file = trial ? 'dist/trial.html' : 'dist/index.html';
 fs.mkdirSync('dist', { recursive: true });
-fs.writeFileSync('dist/index.html', html);
-console.log('dist/index.html', (html.length / 1024).toFixed(1) + ' KB');
+fs.writeFileSync(file, html);
+console.log(file, (html.length / 1024).toFixed(1) + ' KB');

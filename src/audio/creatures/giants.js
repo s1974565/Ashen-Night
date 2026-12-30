@@ -64,11 +64,11 @@ export function createGiants({ E, S, at }) {
 
     /** Its beam: `t` s of charging, then the burning. */
     beam(ev, t) {
-      const type = ev.enemy ?? last ?? 'colossus', { hum } = soundsOf(type), v = at(ev.x, ev.y, 'huge', 5, t + 2.4);
+      const type = ev.enemy ?? last ?? 'colossus', { hum } = soundsOf(type), v = at(ev.x, ev.y, 'huge', 5, t + 5);
       if (!v) return;
       E.tone(v, v.t, 0.08, { freq: hum * 1.6, type: 'sawtooth', peak: C.beam * 0.4, attack: t, slide: 8 });
       E.sample(v, 'reaverCharge', v.t, { gain: C.beam, rate: 0.9 / t });
-      const active = ENEMIES[type].beam.time;
+      const active = (ENEMIES[type][ev.source] ?? ENEMIES[type].beam).time;
       E.noise(v, v.t + t, active, { color: 'pink', freq: 2200, type: 'bandpass', q: 0.6, peak: C.beam, attack: 0.05 });
       E.tone(v, v.t + t, active, { freq: hum, type: 'sawtooth', peak: C.beam * 0.6, attack: 0.05 });
     },
@@ -81,6 +81,22 @@ export function createGiants({ E, S, at }) {
         if (!v) return;
         playScore(E, v, G.arrive);
         E.duck(S.duck.boss, 2.5, 2);
+      },
+      /** Before anybody sees it: everything falls silent, and the ground begins to tremble for `t` s. */
+      giantStir({ t }) {
+        const v = E.voice({ prio: 9, len: t + 1 });
+        E.duck(S.duck.boss, t, 2);
+        if (!v) return;
+        E.noise(v, v.t, t * 0.35, { color: 'brown', freq: 70, peak: 0.9, attack: t * 0.65 });
+        for (const share of [0.3, 0.55, 0.75, 0.9]) E.tone(v, v.t + t * share, 1.6, { freq: 34, type: 'sine', peak: 0.5 + share * 0.4, attack: 0.05, slide: 0.7 }); // steps, far off
+      },
+      /** It gets up out of the ground, far off, for `t` s: the ground groans and its joints with it. */
+      giantRises({ x, y, t }) {
+        const v = E.voice({ x, y, range: S.ranges.sky, prio: 8, len: t + 2, er: 1, wet: 1.6, occlusion: false });
+        if (!v) return;
+        E.noise(v, v.t, t * 0.4, { color: 'brown', freq: 80, peak: 0.8, attack: t * 0.6 });
+        for (const share of [0.08, 0.34, 0.6, 0.82]) E.sample(v, 'creak', v.t + t * share, { gain: 0.9, rate: 0.2 + share * 0.08 });
+        E.sample(v, 'debrisRain', v.t + t * 0.3, { gain: 1, rate: 0.5 });
       },
       /** It shows on the horizon: its horn, twice; from then on its steps come nearer (walk). */
       titanWarn(ev) {

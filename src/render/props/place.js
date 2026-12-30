@@ -1,6 +1,6 @@
 // Puts every obstacle, decor item and supply cache of a map into the builder (merged models) or the instance templates.
 // `site` = { ctx, b (builder), inst (instances.js), slots, map, decks (bridge.js), chunkOf(x, y) }.
-import { PROPS, STYLES } from '../../config/index.js';
+import { PROPS, usualStyles } from '../../config/index.js';
 import { createRng } from '../../core/rng.js';
 import { hash2 } from '../../core/noise.js';
 import { onDeck } from './bridge.js';
@@ -9,14 +9,22 @@ import { CITY } from './city.js';
 import { RURAL, RURAL_DECOR } from './rural.js';
 import { INDUSTRY } from './industry.js';
 import { MILITARY } from './military.js';
+import { dam } from './dam.js';
+import { doorlight, floodgate } from './doors.js';
+import { MINE_DECOR, excavator } from './mine.js';
+import { OUTSKIRTS, OUTSKIRTS_DECOR } from './outskirts.js';
+import { NEWFIELD_DECOR } from './newfield.js';
+import { QUARTERS_DECOR } from './quarters.js';
 import { VEHICLES } from './vehicles.js';
 import { NATURE, NATURE_DECOR } from './nature.js';
 import { HIVE, HIVE_DECOR } from './hive.js';
+import { scarSlots, scarsOf } from './wallscars.js';
+import { pillar } from './pillar.js';
 import { STREET, cacheModel, linkCables } from './street.js';
 
 const P = PROPS, S = PROPS.slots;
-const KINDS = { ...HOMES, ...CITY, ...RURAL, ...INDUSTRY, ...MILITARY, ...VEHICLES, ...NATURE, ...HIVE };
-const DECOR = { ...STREET, ...NATURE_DECOR, ...RURAL_DECOR, ...HIVE_DECOR };
+const KINDS = { ...HOMES, ...CITY, ...RURAL, ...INDUSTRY, ...MILITARY, ...VEHICLES, ...NATURE, ...HIVE, ...OUTSKIRTS, pillar, excavator, floodgate, dam, crag: () => {} }; // crag: the ground itself rises there
+const DECOR = { ...STREET, ...NATURE_DECOR, ...RURAL_DECOR, ...HIVE_DECOR, ...MINE_DECOR, ...OUTSKIRTS_DECOR, ...QUARTERS_DECOR, ...NEWFIELD_DECOR, doorlight };
 const SWAY_DECOR = new Set(S.swayDecor);
 
 /** Every obstacle there is or will be: those of the camps wait (map.stowed) until they are set up. */
@@ -25,13 +33,13 @@ export const standing = (map) => [...map.obstacles ?? [], ...map.stowed ?? []];
 /** Object slots the placed things of a map need. */
 export function slotsNeeded(map) {
   const decor = map.decor || [];
-  return standing(map).length + (map.caches?.length ?? 0) + decor.reduce((n, d) => n + (SWAY_DECOR.has(d.kind) ? 1 : 0), 0);
+  return standing(map).length + scarSlots(standing(map)) + (map.caches?.length ?? 0) + decor.reduce((n, d) => n + (SWAY_DECOR.has(d.kind) ? 1 : 0), 0);
 }
 
 /** Lowest ground under a footprint so nothing floats on a slope (foundations sink in). */
-function footprintBase(heightAt, x, y, W, D) {
-  const r = Math.max(W, D);
-  return Math.min(heightAt(x, y), heightAt(x - r, y - r), heightAt(x + r, y - r), heightAt(x - r, y + r), heightAt(x + r, y + r));
+function footprintBase(heightAt, x, y, W, D, rot = 0) {
+  const c = Math.cos(rot), s = Math.sin(rot), corner = (u, v) => heightAt(x + c * u * W - s * v * D, y + s * u * W + c * v * D);
+  return Math.min(heightAt(x, y), corner(-1, -1), corner(1, -1), corner(-1, 1), corner(1, 1));
 }
 
 /** Style for an obstacle: its own, the biome default, or a stable pick from the catalog. */
@@ -39,7 +47,7 @@ function styleOf(kind, style, biome, id) {
   if (style) return style;
   const byBiome = P.biomeStyles[biome]?.[kind];
   if (byBiome) return byBiome;
-  const list = STYLES[kind];
+  const list = usualStyles(kind);
   return list ? list[Math.floor(hash2(id ?? 0, 17) * list.length)] : undefined;
 }
 
@@ -53,12 +61,12 @@ export function* buildObstacles(site) {
     const box = o.shape === 'box';
     const W = box ? o.hw : o.r, D = box ? o.hh : o.r, H = o.height ?? P.defaultHeight[o.kind] ?? P.defaultHeight.other;
     const deck = onDeck(decks, o.x, o.y);
-    const base = deck ? deck.top : o.base !== undefined ? Math.min(o.base, ctx.heightAt(o.x, o.y)) : footprintBase(ctx.heightAt, o.x, o.y, W, D);
+    const base = deck ? deck.top : o.crest !== undefined ? o.base : o.base !== undefined ? Math.min(o.base, ctx.heightAt(o.x, o.y)) : footprintBase(ctx.heightAt, o.x, o.y, W, D, o.rot);
     const slot = slots.alloc(o.x, base, o.y, H), seed = ((o.id ?? 0) * 977 + seedOf(o)) | 0;
-    const k = { W, D, H, style: styleOf(o.kind, o.style, map.biome, o.id), floors: o.floors, biome: map.biome, o, rnd: createRng(seed) };
+    const k = { W, D, H, style: styleOf(o.kind, o.style, map.biome, o.id), floors: o.floors, biome: map.biome, o, damage: o.damage, thirds: o.scars && scarsOf(slots, o, base, H), rnd: createRng(seed) };
     yield* place(site, KINDS[o.kind] ?? genericBlock, k, { x: o.x, base, y: o.y, yaw: -(o.rot || 0), slot, seed, cast: true });
-    if (k.damage) slots.setDamage(slot, k.damage); // models may start pre-damaged (ruins)
-    records.push({ o, style: k.style, slot, base, H, R: Math.max(W, D), cx: o.x, cz: o.y, down: false, dmg: k.damage ?? 0 });
+    if (k.damage) slots.setDamage(slot, o.damage ? o.damage * P.damage.standing : k.damage); // models may start pre-damaged (ruins)
+    records.push({ o, style: k.style, slot, thirds: k.thirds, base, H, R: Math.max(W, D), cx: o.x, cz: o.y, down: false, dmg: k.damage ?? 0 });
     yield records.length / list.length;
   }
   yield* linkCables(b, list, map.decor || [], ctx, chunkOf);

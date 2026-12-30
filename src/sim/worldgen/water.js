@@ -1,6 +1,7 @@
 // Water: meandering rivers that cross the arena and leave through gorges, lakes in basins (frozen in frost), and the carve
 // ceiling (ctx.wcone) that cuts beds, shallow rims and banks into the ground. Classes per cell go to ctx.wclass and the mask.
 import { WATER, RELIEF } from '../../config/worldgen.js';
+import { CONVOY } from '../../config/convoy.js';
 import { MAP_RULES } from '../../config/maps.js';
 import { lerp, smoothstep, TAU } from '../../core/math.js';
 import { valueNoise } from '../../core/noise.js';
@@ -47,7 +48,7 @@ function riverClear(ctx, pts, half) {
 
 /** The convoy river: through the bridge on the road, of a few courses the one that stays farthest from the start and the squad. */
 function* pinnedRiver(ctx, half) {
-  const x = ctx.w * (ctx.mission.bridgeX ?? 0.5), y = ctx.anchors.road.y, avoid = waterAvoid(ctx);
+  const x = ctx.w * CONVOY.bridgeX, [, y] = ctx.anchors.road.pts.find((p) => p[0] >= x), avoid = waterAvoid(ctx);
   let best = null;
   for (let t = 0; t < WATER.courses; t++) {
     yield;
@@ -58,7 +59,7 @@ function* pinnedRiver(ctx, half) {
   return best.pts;
 }
 
-/** Plan rivers: the night-4 convoy river (pinned at bridgeX on the road) or random crossings for the biome. */
+/** Plan rivers: the convoy's river (pinned at CONVOY.bridgeX on its road) or random crossings for the biome. */
 export function* planRivers(ctx) {
   const rng = ctx.rng, B = ctx.biome.water, n = ctx.recipe.water?.rivers ?? rng.int(...B.rivers);
   const pinned = ctx.recipe.special?.convoyRiver && ctx.anchors.road;
@@ -96,7 +97,7 @@ export function planLakes(ctx) {
       if (ctx.sites.some((s) => Math.hypot(x - s.x, y - s.y) < s.r * 0.6 + m * 0.8)) continue;
       if (ctx.rivers.some((rv) => polyDist(rv.pts, x, y) < m + rv.half + 200)) continue;
       if (ctx.lakes.some((l) => Math.hypot(x - l.x, y - l.y) < l.r + m + 200)) continue;
-      if (ctx.anchors.road && Math.abs(y - ctx.anchors.road.y) < m + MAP_RULES.roadClear) continue;
+      if (ctx.anchors.road && polyDist(ctx.anchors.road.pts, x, y) < m + MAP_RULES.roadClear) continue;
       const lake = { kind: 'lake', x, y, r, seed: rng.int(1, 1e6), level: 0, frozen: B.frozen };
       lake.poly = Array.from({ length: WATER.lakePoints }, (_, i) => {
         const a = (i / WATER.lakePoints) * TAU, rr = lakeRadius(lake, a);
@@ -114,8 +115,9 @@ function coneAt(level, d, depth, slope, frozen) {
   return level + WATER.bankRise * smoothstep(0, 24, d) + Math.max(0, d - 24) * slope;
 }
 
-function classify(ctx, i, d, bank) {
-  const c = d <= -WATER.rim ? W.DEEP : d <= 0 ? W.SHALLOW : d <= bank ? W.BANK : W.NONE;
+/** ford: shallow all the way across. */
+function classify(ctx, i, d, bank, ford = false) {
+  const c = d <= -WATER.rim && !ford ? W.DEEP : d <= 0 ? W.SHALLOW : d <= bank ? W.BANK : W.NONE;
   if (c > ctx.wclass[i]) ctx.wclass[i] = c;
 }
 
@@ -124,19 +126,22 @@ export function* planCarve(ctx) {
   const g = ctx.grid, bank = ctx.biome.water.bank;
   for (const rv of ctx.rivers) {
     const inside = rv.pts.filter(([x, y]) => inArena(ctx, x, y));
-    rv.level = Math.min(...(inside.length ? inside : rv.pts).map(([x, y]) => hAt(ctx, x, y))) - WATER.levelDrop;
-    const pts = resample(rv.pts, WATER.carveStep);
-    for (let i = 1; i < pts.length; i++) {
-      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], od = Math.min(outside(ctx, ax, ay), outside(ctx, bx, by));
-      const reach = rv.half + (od > 0 ? WATER.reachOut : WATER.reachIn);
-      stampSegment(g, ax, ay, bx, by, reach, (k, d) => {
+    rv.level ??= Math.min(...(inside.length ? inside : rv.pts).map(([x, y]) => hAt(ctx, x, y))) - WATER.levelDrop;
+    const pts = rv.ford ? rv.pts : resample(rv.pts, WATER.carveStep), last = pts.length - 1;
+    for (let i = 1; i <= last; i++) {
+      const [ax, ay, ah = rv.half] = pts[i - 1], [bx, by, bh = rv.half] = pts[i], od = Math.min(outside(ctx, ax, ay), outside(ctx, bx, by));
+      const reach = Math.max(ah, bh) + (od > 0 ? WATER.reachOut : WATER.reachIn), dx = bx - ax, dy = by - ay;
+      stampSegment(g, ax, ay, bx, by, reach, (k, d, _qx, _qy, t) => {
         const x = g.x0 + (k % g.cols) * g.cell, y = g.y0 + ((k / g.cols) | 0) * g.cell;
-        const slope = lerp(WATER.innerSlope, WATER.outerSlope, smoothstep(0, 300, outside(ctx, x, y)));
-        const v = coneAt(rv.level, d - rv.half, WATER.depth, slope, rv.frozen);
+        if (rv.ends && ((i === 1 && rv.ends[0] && (x - ax) * dx + (y - ay) * dy < 0) || (i === last && rv.ends[1] && (x - bx) * dx + (y - by) * dy > 0))) return; // it ends straight at a door
+        const slope = lerp(WATER.innerSlope, WATER.outerSlope, smoothstep(0, 300, outside(ctx, x, y))), off = d - lerp(ah, bh, t);
+        const v = coneAt(rv.level, off, rv.depth ?? WATER.depth, slope, rv.frozen);
         if (v < ctx.wcone[k]) ctx.wcone[k] = v;
-        if (d - rv.half < bank) classify(ctx, k, d - rv.half, bank);
+        if (off >= bank) return;
+        classify(ctx, k, off, bank, rv.ford);
+        if (!rv.frozen) ctx.top[k] = Math.max(ctx.top[k], rv.level);
       });
-      yield;
+      if (i % 8 === 0) yield;
     }
   }
   for (const lk of ctx.lakes) {
@@ -148,6 +153,7 @@ export function* planCarve(ctx) {
       const v = coneAt(lk.level, d, WATER.lakeDepth, WATER.innerSlope, lk.frozen);
       if (v < ctx.wcone[k]) ctx.wcone[k] = v;
       classify(ctx, k, d, bank);
+      if (d < bank && !lk.frozen) ctx.top[k] = Math.max(ctx.top[k], lk.level);
     });
   }
   for (let i = 0; i < ctx.mask.length; i++) {
@@ -169,10 +175,10 @@ export function waterRecords(ctx) {
   return [
     ...ctx.lakes.map((l) => ({ kind: 'lake', level: round1(l.level), poly: l.poly.map(roundPt), ...(l.frozen ? { frozen: true } : {}) })),
     ...ctx.rivers.map((r) => ({
-      kind: 'river', level: round1(r.level), half: round1(r.half), pts: resample(r.pts, WATER.step * 2).map(roundPt),
+      kind: 'river', level: round1(r.level), half: round1(r.half), pts: (r.ford ? r.pts : resample(r.pts, WATER.step * 2)).map(roundPt), ...(r.wild && { wild: r.wild }), ...(r.ends?.[1] && { sluice: true }), // sluice: a door stands at its last point, and it comes out below that
       ...(r.frozen ? { frozen: true } : {}),
     })),
   ];
 }
 
-const roundPt = ([x, y]) => [round1(x), round1(y)];
+const roundPt = (p) => p.map(round1);

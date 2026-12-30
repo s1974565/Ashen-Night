@@ -2,80 +2,66 @@
 // heading (`steer`); both are scratch, refilled for each machine (no allocation in the hot loop).
 import { ENEMY_AI as AI } from '../../config/index.js';
 import { clamp, dist2, norm } from '../../core/math.js';
-import { breakable } from '../sentries.js';
-import { nearestSite, nearestX } from '../sites.js';
+import { nearestOn } from '../../core/gate.js';
+import { nearestOfOurs } from '../quarry.js';
+import { keeps } from '../grip.js';
+import { luredBy, wayTo } from '../lure.js';
 import { radiusOf, roll } from './body.js';
 
-// the target: what, its nearest point, which kind, distance, direction, radius, can it be hit
-export const seen = { t: null, x: 0, y: 0, kind: 'player', d: 0, ux: 1, uy: 0, r: 0, ok: true };
+// the target: what, its nearest point, which kind, distance, direction, radius, how high over the ground it is aimed at (marks.js), can it be hit
+export const seen = { t: null, x: 0, y: 0, kind: 'player', d: 0, ux: 1, uy: 0, r: 0, up: 0, ok: true };
 export const steer = { x: 0, y: 0, speed: 0 }; // wanted heading and speed multiplier (of def.speed)
 
 function gone(t) {
-  return t.dead || t.hp <= 0 || (t.kind === 'truck' && t.state !== 'driving');
+  return t.dead || t.hp <= 0 || (t.wall && (t.o.dead || t.o.open || t.o.hp <= 0)) || (t.kind === 'truck' && t.state !== 'driving') || (t.kind === 'train' && t.state !== 'stand');
 }
 
+function goFor(e, t, kind) {
+  e.target = t;
+  e.tk = kind;
+}
+
+/**
+ * Whom it goes for: what it is at already (grip.js), or else the player in its sight (ENEMY_AI.sight) or whom it has a grudge against, unless another of the player's side is near and nearer; beyond that the nearest of the
+ * player's side, or the player where nothing else is left. One that an old position draws goes there (lure.js). It changes from one to another only where that is clearly nearer (`swap`), or two that are equally far would have it run to and fro.
+ */
 export function pickTarget(world, e, def) {
+  const p = world.player, d2 = p.mode === 'dropping' ? Infinity : dist2(p.x, p.y, e.x, e.y);
+  if (e.grip && keeps(world, e, d2)) return void (e.retarget = roll(world, AI.grip.look));
   e.retarget = roll(world, AI.retarget);
-  e.target = null;
-  e.tk = 'player';
-  if (def.boss) return;
-  const p = world.player;
-  const rng = world.rng;
-  let best = null, bd = AI.allyAggro ** 2, kind = 'ally';
-  for (const a of world.allies) {
-    const d2 = a.dead ? Infinity : dist2(a.x, a.y, e.x, e.y);
-    if (d2 < bd) { bd = d2; best = a; }
-  }
-  for (const s of world.sentries) {
-    const d2 = breakable(s) ? dist2(s.x, s.y, e.x, e.y) : Infinity;
-    if (d2 < bd) { bd = d2; best = s; kind = 'sentry'; }
-  }
-  if (best && bd < dist2(p.x, p.y, e.x, e.y) && rng.chance(AI.allyBias)) {
-    e.target = best;
-    e.tk = kind;
-    return;
-  }
-  if (def.guards) return;
-  const r = rng.next();
-  if (r < (world.mission.siteBias ?? AI.siteBias)) e.target = nearestSite(world, e.x, e.y);
-  else if (r < AI.truckBias) e.target = nearestTruck(world, e);
-  if (e.target) e.tk = 'site';
-}
-
-function nearestTruck(world, e) {
-  let best = null, bd = Infinity;
-  for (const t of world.trucks) {
-    const d2 = t.state === 'driving' ? dist2(t.x, t.y, e.x, e.y) : Infinity;
-    if (d2 < bd) { bd = d2; best = t; }
-  }
-  return best;
+  const sight = (def.sight ?? AI.sight) * (e.sees ? AI.sightKeep : 1), angry = world.time < e.grudge, d = Math.sqrt(d2);
+  e.sees = p.mode !== 'dropping' && (angry || d < sight);
+  if (e.sees && (angry || def.sight)) return goFor(e, null, 'player');
+  const lure = e.lure && luredBy(e, d);
+  if (lure) return goFor(e, lure.t, lure.kind);
+  const t = e.target && e.tk !== 'resident' && e.tk !== 'person' && !gone(e.target) ? e.target : null, at = t && nearestOn(t, e.x, e.y), far = t ? Math.hypot(at.x - e.x, at.y - e.y) : Infinity;
+  const free = e.sees && (d < far * AI.swap || far > AI.near / AI.swap), { t: other, kind } = nearestOfOurs(world, e.x, e.y, free ? Math.min(AI.near, d * AI.swap) : far * AI.swap);
+  if (other) goFor(e, other, kind);
+  else if (free || !t) goFor(e, null, 'player');
 }
 
 export function sense(world, e) {
-  if (e.target && gone(e.target)) { e.target = null; e.tk = 'player'; }
+  if (e.target && gone(e.target)) { e.target = e.grip = null; e.tk = 'player'; e.retarget = 0; }
   const t = e.target || world.player;
-  seen.x = nearestX(t, e.x);
-  seen.y = t.y;
+  ({ x: seen.x, y: seen.y } = nearestOn(t, e.x, e.y));
   const dx = seen.x - e.x, dy = seen.y - e.y;
   const d = Math.hypot(dx, dy);
   seen.t = t;
   seen.kind = e.tk;
   seen.r = radiusOf(t);
+  seen.up = 0;
   seen.d = d;
   seen.ux = d > 1e-6 ? dx / d : 1;
   seen.uy = d > 1e-6 ? dy / d : 0;
-  seen.ok = e.target !== null || world.player.mode !== 'dropping';
+  seen.ok = e.target !== null ? !e.target.wall : world.player.mode !== 'dropping';
 }
 
-/** Is the way there the player's? A walled site is reached the way the player is, until it is close. */
-const byField = () => seen.kind === 'player' || (seen.t.walled && seen.d > AI.siteNear);
-
-/** Head for the target: ground units hunting the player follow the flow field around buildings. */
+/** Head for the target: ground units follow a flow field around buildings, the one toward the player or the one toward the rest of the player's side. */
 export function seek(world, e, def) {
   steer.x = seen.ux;
   steer.y = seen.uy;
-  if (byField() && !def.flying && !def.strides) {
-    const [dx, dy] = world.nav.dir(e.x, e.y);
+  if (!def.flying && !def.strides && !e.scales && seen.kind !== 'person' && seen.kind !== 'wall' && (seen.kind === 'player' || seen.d > seen.r + AI.straight)) {
+    const [dx, dy] = seen.kind === 'player' ? world.nav.dir(e.x, e.y) : wayTo(e) ?? world.nav.toOurs(e.x, e.y);
     if (dx || dy) { steer.x = dx; steer.y = dy; }
   }
   if (e.flank) arc(e);

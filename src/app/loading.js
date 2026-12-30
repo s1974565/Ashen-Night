@@ -1,14 +1,20 @@
 // Loading: gets a world and its scene ready in slices behind the loading screen. What does not depend on the map (textures,
-// post-processing programs) is prepared while a menu is open, so a drop usually only has the map's own work left.
+// post-processing programs, the shapes of the large machines that shots meet) is prepared while a menu is open, so a drop usually only has the map's own work left.
 import { LOADING } from '../config/index.js';
 import { inBackground, runSliced } from '../core/tasks.js';
+import { buildShapes } from '../sim/combat.js';
 import { buildWorld } from '../sim/world.js';
 import { T } from '../text/index.js';
+import { expectedTime, noteTime } from './pace.js';
 
 /** Creates the loader and starts preparing at once. */
 export function createLoader({ renderer, audio, hud, screens, perf }) {
   let preparing;
-  const prepare = () => { preparing = inBackground(renderer.prepare(), LOADING.idleBudget); };
+  function* ahead() {
+    yield* renderer.prepare();
+    yield* buildShapes();
+  }
+  const prepare = () => { preparing = inBackground(ahead(), LOADING.idleBudget); };
   prepare();
 
   /** Drop everything on the GPU and prepare anew for a quality preset. */
@@ -18,34 +24,25 @@ export function createLoader({ renderer, audio, hud, screens, perf }) {
     prepare();
   }
 
-  /** The phases of LOADING in `ids` as one bar on a loading screen: run(id, work(how) -> promise) for each in turn. */
-  function progress(view, ids) {
-    const phases = LOADING.phases.filter((p) => ids.includes(p.id));
-    const total = phases.reduce((sum, p) => sum + p.weight, 0);
-    let before = 0;
-    return function run(id, work) {
-      const { weight } = phases.find((p) => p.id === id), from = before;
-      const onProgress = (f) => view.set((from + weight * f) / total, id);
-      before += weight;
-      perf.phase(id);
-      onProgress(0);
-      return work({ budget: LOADING.budget, onProgress, onSlice: perf.phaseSlice });
-    };
+  /** Do a phase of a loading: work(how) -> promise. */
+  function run(id, work) {
+    perf.phase(id);
+    return work({ budget: LOADING.budget, onSlice: perf.phaseSlice });
   }
 
-  /** Textures first, then the scene of a world, stage by stage. */
-  async function loadScene(run, world) {
+  /** What does not depend on the map first, then the scene of a world, stage by stage. */
+  async function loadScene(world) {
     if (!renderer.intact()) await reset();
     await run('textures', (how) => preparing.join(how));
     for (const [id, steps] of renderer.buildScene(world)) await run(id, (how) => runSliced(steps, how));
     if (!renderer.intact()) throw new Error('the graphics context was lost while loading');
   }
 
-  /** Show a loading screen while work(view) runs. Resolves its result, or null once the player has dismissed a failure. */
-  async function behindScreen(info, work) {
-    const view = screens.loading(info);
+  /** Show a loading screen while work(view, done) runs; it calls done() once everything is there. kind: 'drop' | 'redraw' (pace.js). Resolves its result, or null once the player has dismissed a failure. */
+  async function behindScreen(kind, info, work) {
+    const view = screens.loading({ ...info, expected: expectedTime(kind) }), since = performance.now();
     try {
-      return await work(view);
+      return await work(view, () => { perf.phasesDone(); noteTime(kind, performance.now() - since); });
     } catch (err) {
       console.error(err);
       perf.phasesDone();
@@ -62,17 +59,17 @@ export function createLoader({ renderer, audio, hud, screens, perf }) {
      * Build the world buildWorld(missionId, options) describes and its scene; resolves the world once the player has clicked to
      * drop, or null when loading failed. mapJob: an inBackground() job that builds options.map. onDrop() runs inside the click.
      */
-    enter: (missionId, options, { info, mapJob, onDrop }) => behindScreen(info, async (view) => {
-      const run = progress(view, LOADING.phases.map((p) => p.id));
+    enter: (missionId, options, { info, mapJob, onDrop }) => behindScreen('drop', info, async (view, done) => {
       const world = await run('map', async (how) => {
         const map = mapJob ? await mapJob.join(how) : options.map;
         const built = await runSliced(buildWorld(missionId, { ...options, map }), how);
         await runSliced(hud.prepare(built), how);
+        await runSliced(view.show(built), how);
         return built;
       });
-      await loadScene(run, world);
+      await loadScene(world);
       await run('sounds', (how) => runSliced(audio.prepare(), how));
-      perf.phasesDone();
+      done();
       await view.ready(onDrop);
       return world;
     }),
@@ -83,9 +80,8 @@ export function createLoader({ renderer, audio, hud, screens, perf }) {
     /** Make the scene of a paused mission's world again, for a quality preset. Resolves false on failure. */
     async rebuild(quality, world) {
       await reset(quality);
-      const ids = LOADING.phases.map((p) => p.id).filter((id) => !['map', 'sounds'].includes(id));
       const info = { eyebrow: T.screens.loading.again, title: T.screens.loading.redraw };
-      return !!(await behindScreen(info, async (view) => { await loadScene(progress(view, ids), world); perf.phasesDone(); return true; }));
+      return !!(await behindScreen('redraw', info, async (view, done) => { await loadScene(world); done(); return true; }));
     },
   };
 }

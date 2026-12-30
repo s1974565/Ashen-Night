@@ -5,6 +5,7 @@ import { ALLIES, VISUALS, FX } from '../../config/index.js';
 import { TAU, clamp } from '../../core/math.js';
 import { rgb, rand, pick, hash, memo, budget, emits, NO_FLOOR } from './util.js';
 import { createMainGuns } from './maingun.js';
+import { muzzleOf } from './siegeshells.js';
 
 const T = VISUALS.team;
 const TR = FX.tracer;
@@ -18,6 +19,7 @@ const CASING = Object.keys(FX.debris.shapes).indexOf('casing');
 const TIP = {
   gun: [(TURRET.barrel.from + TURRET.barrel.length) * TURRET.scale.gun, TURRET.axis * TURRET.scale.gun],
   rocket: [TURRET.scale.rocket, TURRET.axis * TURRET.scale.rocket],
+  turret: [TURRET.turret.tip * TURRET.turret.scale, TURRET.turret.axis * TURRET.turret.scale],
   light: [TURRET.town.tip * TURRET.town.scale, TURRET.town.axis * TURRET.town.scale],
 };
 
@@ -33,8 +35,8 @@ export function createWeapons(fx) {
   /** Colour of the bolts an enemy fires. */
   const boltColor = memo((enemy) => rgb(FX.bolt.colors[enemy] || T.enemyShot));
 
-  /** Is this round a tracer? Stable for a bullet's whole flight (its velocity never changes), so no per-bullet state. */
-  const isTracer = (b, every) => hash(b.vx * 0.0731 + b.vy * 0.0173 + (b.vz || 0) * 0.11) * every < 1;
+  /** Is this round a tracer? Stable for a bullet's whole flight (its velocity never changes, but for the fall of a lobbed one), so no per-bullet state. */
+  const isTracer = (b, every) => hash(b.vx * 0.0731 + b.vy * 0.0173 + (b.fall ? 0 : b.vz || 0) * 0.11) * every < 1;
 
   const starts = new WeakMap(), tip = new THREE.Vector3(); // shot of the player's -> {dx, dy, dz (the drawn barrel's end off where it left), seen}
   const seen = { b: null, gun: null, x: 0, y: 0, high: 0, ux: 0, s: 0, uz: 0, room: 0, first: false };
@@ -176,7 +178,7 @@ export function createWeapons(fx) {
       const h = clamp((heat.get(s) || 0) + (s.firing ? dt / G.heat : -dt / G.cool), 0, 1);
       heat.set(s, h);
       if (h <= 0) continue;
-      const a = s.aim || 0, p = s.pitch || 0, flat = Math.cos(p), uy = Math.sin(p), ux = Math.cos(a) * flat, uz = Math.sin(a) * flat, g = ground(s.x, s.y);
+      const a = s.aim || 0, p = s.pitch || 0, flat = Math.cos(p), uy = Math.sin(p), ux = Math.cos(a) * flat, uz = Math.sin(a) * flat, g = ground(s.x, s.y) + s.up;
       const x = s.x + ux * TIP.gun[0], y = g + TIP.gun[1] + uy * TIP.gun[0], z = s.y + uz * TIP.gun[0];
       const S = G.smoke;
       if (near(x, z, M.range)) {
@@ -200,7 +202,6 @@ export function createWeapons(fx) {
   const eject = new THREE.Vector3();
   let twin = 1; // which of a walker's guns fires next
   const handlers = {
-    ignite: guns.ignite,
     explosion: (ev) => ev.source === 'autocannon' && guns.crack(ev),
     hit: (ev) => { if (ev.shell) guns.slam(ev.x, ev.z, ev.y); else guns.hit(ev); },
     reload: guns.vent,
@@ -230,8 +231,15 @@ export function createWeapons(fx) {
       if (def.rocket) backblast(x - Math.cos(a) * ahead, ground(x, z) + up, z - Math.sin(a) * ahead, a);
     },
     sentryShot: (ev) => {
-      const a = ev.aim ?? 0, p = ev.pitch ?? 0, y = ground(ev.x, ev.y), [reach, high] = TIP[ev.kind], d = reach * Math.cos(p), up = high + reach * Math.sin(p), rocket = ev.kind === 'rocket';
-      if (ev.kind !== 'gun') muzzle(ev.x + Math.cos(a) * d, ev.y + Math.sin(a) * d, up, a, rocket ? M.rocket : M.town, rocket ? C.rocket : C.sentry, p);
+      if (ev.kind === 'siege') {
+        const { x, y, z } = muzzleOf(ev, ground(ev.x, ev.y));
+        muzzle(x, z, y - ground(x, z), ev.aim, M.siege, C.rocket, ev.pitch);
+        guns.cannonade(x, y, z, ev.aim);
+        return;
+      }
+      const a = ev.aim ?? 0, p = ev.pitch ?? 0, y = ground(ev.x, ev.y) + ev.up, [reach, high] = TIP[ev.kind], d = reach * Math.cos(p), up = high + reach * Math.sin(p), rocket = ev.kind === 'rocket';
+      const beside = ev.kind === 'turret' ? (ev.side ?? 0) * TURRET.apart * TURRET.turret.scale : 0, mx = ev.x + Math.cos(a) * d - Math.sin(a) * beside, mz = ev.y + Math.sin(a) * d + Math.cos(a) * beside;
+      if (ev.kind !== 'gun') muzzle(mx, mz, up + y - ground(mx, mz), a, rocket ? M.rocket : M.town, rocket ? C.rocket : C.sentry, p);
       if (rocket) backblast(ev.x, y + high, ev.y, a);
       else if (near(ev.x, ev.y, B.range)) casing(ev.x, y + high, ev.y, a, -1);
     },

@@ -1,18 +1,19 @@
 // The cards that guns, strikes, abilities and upgrades are chosen and bought by.
-import { T } from '../../text/index.js';
 import { h } from '../dom.js';
 
-const MOST = 5; // pips of a meter
+export const MOST = 5; // pips of every meter
 
-/** Pips a value is worth: how many of the five rising `steps` it has reached; undefined stays undefined. */
-export const pips = (value, steps) => (value === undefined ? undefined : steps.filter((step) => value >= step).length);
+/** Pips a value is worth: how many of the rising `steps` it has reached. */
+export const pips = (value, steps) => steps.filter((step) => value >= step).length;
 
-/** A small bar of pips; {label, pips, text (behind them, or a line of its own without; a dash without either), wait: more is worse}. */
-function meter({ label, pips: n, text = null, wait = false }) {
-  const bar = n !== undefined, said = bar ? `${label} ${n}/${MOST}` : text === null ? T.screens.cards.none(label) : `${label} ${text}`;
-  return h('span', { class: `meter ${wait ? 'wait' : ''} ${bar || text === null ? '' : 'wide'}`, role: 'img', 'aria-label': said },
-    h('span', {}, label), bar && h('i', { style: `--fill:${n / MOST}` }), (!bar || text !== null) && h('b', {}, text ?? '–'));
-}
+const gauge = (n) => h('span', { class: 'gauge' }, Array.from({ length: MOST }, (_, i) => h('i', { class: i < n ? 'on' : '' })));
+
+/** Pips for a level of penetration or armour (config/armor.js): the very level, and all of them for whatever is above. */
+export const levelPips = (level) => Math.min(MOST, level);
+
+/** A label with a row of pips behind it, or with a `text` in their place. */
+export const meter = ({ label, pips: n, text }) => h('span', { class: 'meter', role: 'img', 'aria-label': `${label} ${text ?? `${n}/${MOST}`}` },
+  h('span', {}, label), text === undefined ? gauge(n) : h('b', {}, text));
 
 export const pill = (text, cls = '') => h('span', { class: `pill ${cls}` }, text);
 
@@ -20,16 +21,15 @@ export const pill = (text, cls = '') => h('span', { class: `pill ${cls}` }, text
 export const remark = (text) => h('span', { class: 'muted' }, text);
 
 /**
- * parts: {icon (markup), color, name, tags (after the name), desc, weak, meters (what meter() takes), under (below the text),
+ * parts: {icon (markup), color, name, tags (after the name), desc, meters (what meter() takes), under (below the text),
  * end (its last part), cls, plus attributes}.
  */
-export function card({ icon = null, color = null, name, tags = [], desc, weak = null, meters = null, under = null, end = null, cls = '', ...attrs }) {
+export function card({ icon = null, color = null, name, tags = [], desc, meters = null, under = null, end = null, cls = '', ...attrs }) {
   return h('div', { class: `card ${cls}`, style: color && `--c:${color}`, ...attrs },
     icon && h('span', { class: 'ic', html: icon }),
     h('div', { class: 'grow' },
       h('div', { class: 'name' }, name, ...tags),
       h('div', { class: 'desc' }, desc),
-      weak && h('div', { class: 'desc weak' }, h('b', {}, T.screens.cards.weak), weak),
       meters && h('div', { class: 'meters' }, meters.map(meter)),
       under),
     end);

@@ -1,12 +1,10 @@
-// What every hull of 등대 carries: twin turrets, the rail gun, drop bays, the hangar, engines and the head of the lamp. Ship space as in
-// config/ship.js. What moves is marked by `ship` (aShip, see render/sky/ship.js); guns are listed level, looking along +Z.
+// What every ship of the kind of 등대 carries, whatever its hull: twin turrets, the rail gun, drop bays, the hangar, engines and the head of the lamp,
+// each where its design (SHIP, FLEET.ships) has it. Ship space as in config/ship.js. What moves is marked by `ship` (aShip, see render/sky/ship.js); guns are listed level, looking along +Z.
 import { SHIP } from '../../config/index.js';
-import { ball, box, cyl, lathe, slab } from './kit.js';
+import { ball, box, cyl, lathe, slab } from '../../models/kit.js';
 
 const PI = Math.PI;
 const AHEAD = [PI / 2, 0, 0], TURNED = [0, PI / 2, 0];
-const { ports: PORTS, guns: GUNS } = SHIP;
-const [X, LANTERN] = PORTS.lamp[0];
 /** Walls with rooms behind them, and open machinery between plates. */
 export const ROOMS = [0, 0, 0, 1], WORKS = [0, 0, 0, 2];
 
@@ -19,9 +17,9 @@ function listBarrel(k, [x, y, z], length, w, ship) {
   k.glow(cyl(w * 0.72, w * 0.72, w * 0.5, 8), { at: [x, y, z + length], rot: AHEAD, c: 'muzzle', ship });
 }
 
-/** The four twin turrets, low and angular, hanging from the belly. */
-export function listTurrets(k) {
-  const { mounts, length, apart } = GUNS, u = length / 165;
+/** The twin turrets, low and angular, hanging from the belly. */
+export function listTurrets(k, { mounts, length, apart }) {
+  const u = length / 165;
   mounts.forEach(([x, y, z], i) => {
     const turns = [0, i + 1, 0, 0], lifts = [0, i + 1, 3, 0];
     k.body(cyl(48 * u, 56 * u, 14 * u, 12), { at: [x, y + 26 * u, z], m: 'dark' });
@@ -34,8 +32,8 @@ export function listTurrets(k) {
 }
 
 /** The rail gun: two rails with the coils that drive the slug, open on both sides. */
-export function listRail(k) {
-  const { mount: [x, y, z], length: far } = GUNS.rail, u = far / 240, n = GUNS.mounts.length + 1;
+export function listRail(k, { mounts, rail: { mount: [x, y, z], length: far } }) {
+  const u = far / 240, n = mounts.length + 1;
   const lifts = { ship: [0, n, 3, 0] }, slides = { ship: [0, n, 1, 0] }, turns = { ship: [0, n, 0, 0] };
   const part = (size, [dx, dy, dz], o) => k.body(slab(...size.map((v) => v * u)), { at: [x + dx * u, y + dy * u, z + dz * u], ...o });
   k.body(cyl(56 * u, 64 * u, 16 * u, 12), { at: [x, y + 30 * u, z], m: 'dark' });
@@ -52,8 +50,8 @@ export function listRail(k) {
 }
 
 /** Drop bays: hatches in the belly with their doors hanging open and the light of the racks inside. [w, d]: along and across the hull. */
-export function listBays(k, [w, d], deep) {
-  for (const [x, y, z] of PORTS.bays) {
+export function listBays(k, bays, [w, d], deep) {
+  for (const [x, y, z] of bays) {
     k.mirror((s) => {
       k.body(slab(w + 14, deep, 9, 3), { at: [x, y + deep / 2, z + s * (d / 2)], m: 'plate' });
       k.body(slab(d, deep, 9, 3), { at: [x + s * (w / 2), y + deep / 2, z], rot: TURNED, m: 'dark' });
@@ -64,9 +62,9 @@ export function listBays(k, [w, d], deep) {
   }
 }
 
-/** The hangar mouth in the near flank, `w` × `h`, lit inside. */
-export function listHangar(k, w, h, deep) {
-  const [x, y, z] = PORTS.hangar[0], back = z - deep;
+/** The hangar mouth in the near flank at a port, `w` × `h`, lit inside. */
+export function listHangar(k, [x, y, z], [w, h, deep]) {
+  const back = z - deep;
   k.body(slab(w + 44, 16, deep + 26, 6), { at: [x, y + h / 2 + 8, z - deep / 2], m: 'plate' });
   k.body(slab(w + 44, 14, deep + 44, 6), { at: [x, y - h / 2 - 7, z - deep / 2 + 9], m: 'hull' });
   k.mirror((s) => {
@@ -96,8 +94,8 @@ export function listSlot(k, [x, y, z], w, d, rot = [0, 0, 0]) {
   for (let i = 1; i < vanes; i++) k.body(box(4, 6, d), { at: put(-w / 2 + (i * w) / vanes, -12, 0), rot, m: 'dark' });
 }
 
-/** The lamp: a bright core between two lenses, one for each beam, in a yoke that turns with them. */
-export function listLamp(k) {
+/** The lamp at a port: a bright core between two lenses, one for each beam, in a yoke that turns with them. */
+export function listLamp(k, [X, LANTERN]) {
   const { tilt } = SHIP.look.lamp, on = { ship: [1, 0, 0, 0] }, lit = { c: 'lamp', ship: [1, 0, 0, 1] };
   k.glow(ball(24, 1), { at: [X, LANTERN, 0], ...lit });
   k.body(lathe([[16, -48], [32, -42], [28, -33], [10, -29]], 8), { at: [X, LANTERN, 0], m: 'dark', ...on });

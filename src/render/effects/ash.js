@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { FX } from '../../config/index.js';
-import { clamp } from '../../core/math.js';
+import { clamp, lerp } from '../../core/math.js';
 import { ADD } from './glsl.js';
 
 const ASH_VERT = `
-uniform vec3 uCam; uniform float uTime; uniform float uBox; uniform float uFocal; uniform vec3 uDrift; uniform float uSize; uniform float uMaxPx;
+uniform vec3 uCam; uniform vec2 uBlown; uniform float uTime; uniform float uBox; uniform float uFocal; uniform vec3 uDrift; uniform float uSize; uniform float uMaxPx;
 attribute float aSeed;
 varying float vA; varying float vEmber;
 void main() {
-  vec3 p = position + uDrift * uTime + vec3(sin(uTime * 0.7 + aSeed * 40.0), 0.0, cos(uTime * 0.5 + aSeed * 30.0)) * 6.0;
+  vec3 p = position + vec3(uBlown.x, 0.0, uBlown.y) + uDrift * uTime + vec3(sin(uTime * 0.7 + aSeed * 40.0), 0.0, cos(uTime * 0.5 + aSeed * 30.0)) * 6.0;
   p = mod(p - uCam, uBox) + uCam - uBox * 0.5;
   vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
   float d = length(p - uCam) / (uBox * 0.5);
@@ -40,7 +40,7 @@ export function createAsh(scene, count, uniforms) {
   geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
   const mat = new THREE.ShaderMaterial({
     uniforms: {
-      uTime: uniforms.uTime, uFocal: uniforms.uFocal, uCam: { value: new THREE.Vector3() }, uBox: { value: A.box },
+      uTime: { value: 0 }, uFocal: uniforms.uFocal, uCam: { value: new THREE.Vector3() }, uBox: { value: A.box }, uBlown: { value: new THREE.Vector2() },
       uDrift: { value: new THREE.Vector3(A.drift, -A.fall, A.drift * 0.4) }, uSize: { value: A.size }, uMaxPx: { value: A.maxPx },
       uAsh: { value: new THREE.Color(A.color) }, uEmber: { value: new THREE.Color(A.emberColor) },
     },
@@ -51,8 +51,17 @@ export function createAsh(scene, count, uniforms) {
   points.frustumCulled = false;
   points.renderOrder = 7;
   scene.add(points);
+  const gust = new THREE.Vector2(), blown = mat.uniforms.uBlown.value;
   return {
-    update(cam) { mat.uniforms.uCam.value.copy(cam); },
+    /** still: 0..1, how much of its motion a hush over the field has taken. */
+    update(cam, dt, still) {
+      mat.uniforms.uCam.value.copy(cam);
+      mat.uniforms.uTime.value += dt * lerp(1, A.hush, still);
+      blown.addScaledVector(gust, dt);
+      gust.multiplyScalar(Math.exp(-dt * 1.6));
+    },
+    /** A blow of air: it takes the flakes along at (x, z) units a second, less and less. */
+    gust(x, z) { gust.set(x, z); },
     /** Share 0..1 of the flakes drawn (weather and biome decide how much ash falls). */
     setDensity(f) {
       geo.setDrawRange(0, Math.round(count * clamp(f, 0, 1)));

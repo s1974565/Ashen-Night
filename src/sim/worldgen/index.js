@@ -2,10 +2,9 @@
 // (core/tasks.js), buildMap for the same in one go, plus the skirmish recipe builder. Pipeline: plan sites, roads, rivers, bases, lakes and
 // the country between them -> heights (relief, mountains, passes, water carve, pads,
 // road profiles, bridges, slope clamp) -> surfaces -> special pieces, settlements, set pieces, fields, nature, furniture ->
-// building pads and bases -> caches, named zones, the settlements' guns, the building of the night dug in -> terrain finalizeMapSteps -> caches settled on the nav grid.
-import { T } from '../../text/index.js';
+// building pads and bases -> caches, zones, the settlements' guns, the building of the night dug in -> terrain finalizeMapSteps -> caches settled on the nav grid.
 import {
-  NIGHT_RECIPES, BIOME_DEFS, WEATHER_DEFS, SKIRMISH_SIZES, SKIRMISH_BASES, SKIRMISH_SETPIECES, SKIRMISH_SITE_R, SKIRMISH_SITE_OFFSET, PLAN,
+  NIGHT_PLACES, NIGHT_RECIPES, BIOME_DEFS, WEATHER_DEFS, SKIRMISH_SIZES, SKIRMISH_BASES, SKIRMISH_SETPIECES, SKIRMISH_SITE_R, SKIRMISH_SITE_OFFSET, PLAN,
   FIELDS, WORLDGEN,
 } from '../../config/worldgen.js';
 import { BIOMES, SETTLEMENTS } from '../../config/catalog.js';
@@ -18,7 +17,15 @@ import { planRivers, planLakes, planCarve, applyCarve, waterRecords } from './wa
 import { planRelief, baseHeights, flattenSites, clampSlopes, flattenPads, setBases } from './heightfield.js';
 import { routeRoads, smoothRoads, buildBridges, paintRoads, roadFurniture, roadRecords } from './roads.js';
 import { paintBase } from './surface.js';
+import { creepOf, growthGrid } from './growth.js';
+import { abandon } from './abandoned.js';
+import { overgrow, paintPit } from './pit.js';
+import { closeWalls, lockWalls, paintValley, planValley } from './valley.js';
+import { layRamps, paintRamps, raiseHills } from './damvalley.js';
+import { layLair } from './lair.js';
 import { round1, stampShape } from './grid.js';
+import { levelArrival } from './arrival.js';
+import { batter, planRampart, raiseTerraces } from './rampart.js';
 import { placeSpecials, placeSetpieces } from './setpieces.js';
 import { fillFields } from './fields.js';
 import { growNature } from './nature.js';
@@ -26,8 +33,11 @@ import { planBases, dressBases } from './bases.js';
 import { planCountry } from './country.js';
 import { hideCaches, settleCaches } from './caches.js';
 import { placeEmplacements } from './emplacements.js';
+import { planPowerplant } from './powerplant.js';
+import { planStation } from './station.js';
+import { placePositions } from './positions.js';
 import { placeStrongpoint } from './strongpoint.js';
-import { buildZones, placeName } from './names.js';
+import { buildZones, regionName } from './names.js';
 import { objDist } from '../../core/geom.js';
 import { occNear } from './occupancy.js';
 import * as village from './settlements/village.js';
@@ -41,13 +51,13 @@ import * as ruins from './settlements/ruins.js';
 
 const SETTLE = { village, farmstead, town, city, industrial, outpost, mining, ruins };
 
-/** Weather record from the recipe (kind/intensity may be given) or the biome's choices. */
+/** Weather record from the recipe (kind/intensity may be given; open: no clouds, whatever falls) or the biome's choices. */
 function makeWeather(ctx) {
   const rng = ctx.rng, w = ctx.recipe.weather || {}, kind = w.kind ?? rng.pick(ctx.biome.weather), D = WEATHER_DEFS[kind];
   const a = rng.next() * Math.PI * 2, speed = rng.range(...D.wind);
   return {
     kind, intensity: w.intensity ?? Math.round(rng.range(...D.intensity) * 100) / 100,
-    wind: [round1(Math.cos(a) * speed), round1(Math.sin(a) * speed)],
+    wind: [round1(Math.cos(a) * speed), round1(Math.sin(a) * speed)], open: !!w.open,
   };
 }
 
@@ -62,7 +72,7 @@ function markSites(ctx) {
 }
 
 const roundTurn = (rot) => Math.round(rot * 1000) / 1000;
-const OBSTACLE_KEEP = ['id', 'kind', 'shape', 'x', 'y', 'r', 'hw', 'hh', 'rot', 'height', 'blocksShots', 'style', 'floors', 'base', 'camp'];
+const OBSTACLE_KEEP = ['id', 'kind', 'shape', 'x', 'y', 'r', 'hw', 'hh', 'rot', 'height', 'blocksShots', 'style', 'floors', 'base', 'camp', 'block', 'swept', 'piled', 'damage', 'brim', 'crest', 'posts', 'vital', 'fuel', 'side'];
 
 /** Clean obstacle record (rounded, internal fields dropped). */
 function obstacleRecord(o, id) {
@@ -93,18 +103,17 @@ function* assemble(ctx) {
     obstacles.push(obstacleRecord(o, n));
   }
   const decor = yield* keptDecor(ctx);
-  const main = ctx.sites.find((s) => s.main) || ctx.sites[0];
-  const name = ctx.recipe.name || (main ? T.places.map(main.name, T.biomes[ctx.biomeId]) : placeName(ctx, 'wasteland'));
+  const name = ctx.recipe.name || regionName(ctx);
   return {
     map: {
-      seed: ctx.seed, biome: ctx.biomeId, name, arena: { w: ctx.w, h: ctx.h }, weather: ctx.weather, time: ctx.time,
-      height: { ...ctx.grid, data: ctx.height }, surface: { ...ctx.grid, data: ctx.surface },
-      water: waterRecords(ctx), roads: roadRecords(ctx),
+      seed: ctx.seed, biome: ctx.biomeId, place: ctx.recipe.place, name, arena: { w: ctx.w, h: ctx.h }, weather: ctx.weather, time: ctx.time, moon: ctx.recipe.moon ?? null, capital: ctx.mission.capital ?? null,
+      growth: ctx.growth, height: { ...ctx.grid, data: ctx.height }, surface: { ...ctx.grid, data: ctx.surface },
+      water: waterRecords(ctx), top: ctx.rivers.length + ctx.lakes.length ? { ...ctx.grid, data: ctx.top } : null, outflow: ctx.recipe.special?.valley?.outflow ?? null, reservoir: ctx.recipe.special?.valley?.lake ?? null, roads: roadRecords(ctx),
       bridges: ctx.bridges.map((b) => ({
         x: round1(b.x), y: round1(b.y), rot: roundTurn(b.rot), len: round1(b.len), half: round1(b.half), top: round1(b.top),
       })),
-      passes: ctx.passes.map((p) => ({ x: round1(p.x), y: round1(p.y), dx: p.dx, dy: p.dy })), // where the mountains around it open, and which way
-      zones: ctx.zones, obstacles, decor, rubble: [], caches: ctx.caches,
+      passes: ctx.passes.map((p) => ({ x: round1(p.x), y: round1(p.y), dx: p.dx, dy: p.dy, road: !!p.road })), // where the mountains around it open, and which way
+      zones: ctx.zones, obstacles, decor, rubble: ctx.rubble, caches: ctx.caches, plateau: ctx.plateau, crown: ctx.crown ?? null, breaches: ctx.breaches ?? null, pall: ctx.recipe.special?.pall ?? null, creep: creepOf(ctx), signal: ctx.signal ?? null, steep: !!ctx.valley, decks: ctx.decks ?? null,
       emplacements: ctx.emplacements.map((e) => ({ ...e, x: round1(e.x), y: round1(e.y) })), strongpoint: ctx.strongpoint, anchors: ctx.anchors, rev: 0,
     },
     fixedIds: new Set([...ctx.fixed].map((o) => ids.get(o))),
@@ -131,20 +140,20 @@ function openFields(ctx) {
 
 /** The pipeline in order. Steps are plain functions of the context or step generators. */
 const PIPELINE = [
-  planSites, planRoads, planRivers, planBases, planLakes, planCountry, (ctx) => settlements(ctx, ctx.sites, 'plan'), markSites,
-  planRelief, baseHeights, planCarve, applyCarve, routeRoads, flattenSites, smoothRoads, applyCarve, buildBridges, clampSlopes,
-  paintBase, paintRoads, placeSpecials, (ctx) => settlements(ctx, gridFirst(ctx.sites), 'build'), placeSetpieces, openFields,
-  growNature, roadFurniture, dressBases, flattenPads, clampSlopes, setBases, hideCaches,
-  function* (ctx) { ctx.zones = yield* buildZones(ctx); }, placeEmplacements, placeStrongpoint,
+  planRampart, planSites, planStation, planPowerplant, planRoads, planValley, planRivers, planBases, planLakes, planCountry, (ctx) => settlements(ctx, ctx.sites, 'plan'), markSites,
+  planRelief, baseHeights, raiseHills, lockWalls, planCarve, applyCarve, routeRoads, flattenSites, levelArrival, smoothRoads, applyCarve, layRamps, buildBridges, clampSlopes, layLair,
+  paintBase, paintPit, paintValley, paintRamps, paintRoads, placeSpecials, (ctx) => settlements(ctx, gridFirst(ctx.sites), 'build'), placeSetpieces, openFields,
+  growNature, abandon, overgrow, closeWalls, roadFurniture, dressBases, batter, flattenPads, clampSlopes, raiseTerraces, setBases, hideCaches,
+  function* (ctx) { ctx.growth = yield* growthGrid(ctx); }, function* (ctx) { ctx.zones = yield* buildZones(ctx); }, placeEmplacements, placeStrongpoint, placePositions,
 ];
 
 /**
  * Step generator that builds a map (yields progress 0..1). `source` is the id of a night in NIGHT_RECIPES or a recipe object
  * (skirmishRecipe). Deterministic per rng.
- * @param {number|object} source  @param rng core/rng  @param arena {w, h}  @param mission MISSIONS row (bridgeX)
+ * @param {number|object} source  @param rng core/rng  @param arena {w, h}  @param mission MISSIONS row (defendTarget)
  */
 export function* buildMapSteps(source, rng, arena, mission = {}) {
-  const recipe = typeof source === 'object' ? source : NIGHT_RECIPES[source];
+  const recipe = typeof source === 'object' ? source : NIGHT_PLACES[source]?.[mission.defendTarget] ?? NIGHT_RECIPES[source];
   if (!recipe) throw new Error(`no worldgen recipe for ${source}`);
   const ctx = createContext(recipe, rng, arena, mission);
   ctx.weather = makeWeather(ctx);

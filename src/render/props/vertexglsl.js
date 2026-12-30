@@ -15,7 +15,7 @@ attribute vec2 aUv;
 attribute float aIPid;
 #endif
 #ifndef P_DEPTH
-varying vec3 vPW; varying vec3 vPN; varying vec4 vPS;
+varying vec3 vPW; varying vec3 vPN; varying vec4 vPS; varying vec3 vPHeat;
 #endif
 #if !defined(P_DEPTH) || defined(P_CUTOUT)
 varying vec2 vPUv; varying vec4 vPMat; varying vec3 vPRM;
@@ -131,6 +131,12 @@ vPN = pWN;
 vNormal = normalize(mat3(viewMatrix) * (pR * (transpose(mat3(viewMatrix)) * vNormal)));
 vPW = pW4.xyz;
 vPS = vec4(pS1.w, uPTime - pS2.x, pS0.y, pPid);
+// how hot it is (0 to 1), how far round toward its vent, how high up
+vPHeat = vec3(0.0);
+if (int(pS1.y + 0.5) == ${MODE.crumble} && pS2.w > 0.0) {
+  vec3 pFrom = pW4.xyz - pS0.xyz;
+  vPHeat = vec3(clamp(1.0 + (uPTime - pS1.x) / pS2.w, 0.0, 1.0), 0.5 + 0.5 * dot(pFrom.xz / max(length(pFrom.xz), 1.0), vec2(cos(pS1.z), sin(pS1.z))), pFrom.y / max(pS0.w, 1.0));
+}
 #endif
 #if !defined(P_DEPTH) || defined(P_CUTOUT)
 vPUv = aUv;

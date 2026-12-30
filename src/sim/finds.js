@@ -1,5 +1,5 @@
 // What the player finds by walking around: hidden supply caches and named places.
-import { CACHE_REWARDS, STRIKE_RULES, ZONE_RULES } from '../config/index.js';
+import { CACHE_REWARDS, ZONE_RULES } from '../config/index.js';
 import { dist2 } from '../core/math.js';
 import { quicken } from './calls.js';
 import { earn } from './salvage.js';
@@ -10,15 +10,9 @@ const GRANT = {
     earn(world, 'caches', r.salvage);
     return r.salvage;
   },
-  ammo(world, r) {
-    const p = world.player;
-    if (p.mode === 'mech' && !world.abilities.has('rockets')) return (p.overcharge = STRIKE_RULES.station.afterglow);
-    if (p.mode === 'mech') {
-      p.rocketCd = 0;
-      return world.rocketCount;
-    }
-    p.recall = Math.min(1, p.recall + r.recall);
-    return r.recall;
+  ammo(world) {
+    world.player.rocketCd = 0;
+    return world.rocketCount;
   },
   medkit(world, r) {
     const p = world.player;
@@ -28,6 +22,9 @@ const GRANT = {
   },
   intel: (world, r) => quicken(world, r.cooldownCut),
 };
+
+/** Rockets are of no use on foot: a pilot finds bandages among them. */
+const kindFor = (p, { kind }) => (kind === 'ammo' && p.mode === 'pilot' ? 'medkit' : kind);
 
 /** The player (mech or pilot) touching a hidden cache takes it, once. */
 export function updateCaches(world) {
@@ -39,12 +36,12 @@ export function updateCaches(world) {
     if (c.taken || dist2(p.x, p.y, c.x, c.y) > reach * reach) continue;
     c.taken = true;
     world.stats.caches++;
-    const amount = GRANT[c.kind](world, CACHE_REWARDS[c.kind]);
-    world.events.emit('cache', { id: c.id, kind: c.kind, x: c.x, y: c.y, amount });
+    const kind = kindFor(p, c), amount = GRANT[kind](world, CACHE_REWARDS[kind]);
+    world.events.emit('cache', { id: c.id, kind, x: c.x, y: c.y, amount });
   }
 }
 
-/** Announce the smallest named zone the player walks into (each zone at most once per ZONE_RULES.repeat). */
+/** Announce the smallest zone the player walks into (each zone at most once per ZONE_RULES.repeat). */
 export function updateZones(world, dt) {
   const z = world.zone;
   const zones = world.map.zones;
@@ -62,5 +59,5 @@ export function updateZones(world, dt) {
   const last = z.seen.get(best);
   if (last !== undefined && world.time - last < ZONE_RULES.repeat) return;
   z.seen.set(best, world.time);
-  world.events.emit('zoneEnter', { name: best.name, kind: best.kind, x: best.x, y: best.y, r: best.r });
+  world.events.emit('zoneEnter', { kind: best.kind, place: best.place, x: best.x, y: best.y, r: best.r });
 }

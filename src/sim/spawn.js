@@ -6,8 +6,8 @@ import { overlapsObstacle, surfaceAt } from './terrain.js';
 const BORDER = 30; // border spawns stand this far inside the arena
 const AWAY = 24; // directions tried for a spot away from the player
 
-/** Machines climb out of the ground, never out of deep water or a building. */
-const blockedSpawn = (world, x, y, r = 20) => overlapsObstacle(world.map, x, y, r) || surfaceAt(world.map, x, y) === SURFACE_ID.water;
+/** Machines climb out of the ground, never out of deep water or a building, nor behind an outer line that stands (ward.js). */
+const blockedSpawn = (world, x, y, r = 20) => (world.ward && !world.ward.broken && world.ward.inside(x, y)) || overlapsObstacle(world.map, x, y, r) || surfaceAt(world.map, x, y) === SURFACE_ID.water;
 
 /** A clear spot (radius `clear`) at a distance in [lo, hi] from (cx, cy), at least `edge` inside the arena, or null. */
 export function findSpot(world, cx, cy, [lo, hi], clear, edge = 20, tries = 16) {
@@ -46,12 +46,6 @@ const nearestHead = ({ heads, player: p }) => heads.reduce((a, b) => (Math.abs(b
 export function headFor(world, other) {
   const { lean } = world.mission;
   return lean && world.rng.chance(lean) ? nearestHead(world) : other();
-}
-
-/** The share of an assault that climbs out at each of world.heads. */
-export function headShares(world) {
-  const { heads, mission: { lean = 0 } } = world, nearest = nearestHead(world);
-  return heads.map((head) => (1 - lean) / heads.length + (head === nearest ? lean : 0));
 }
 
 /** Somewhere in the crowd around one of world.heads, the only places the swarm comes from where they are set. */
@@ -108,8 +102,8 @@ function packedSpot(world, cx, cy, r) {
 }
 
 /** How far the arena goes from the player toward angle `a`. */
-export function roomToward(world, a) {
-  const p = world.player, { w, h } = world.arena, c = Math.cos(a), s = Math.sin(a);
+export function roomToward(world, a, p = world.player) {
+  const { w, h } = world.arena, c = Math.cos(a), s = Math.sin(a);
   const along = (d, pos, size) => (d > 1e-6 ? (size - pos) / d : d < -1e-6 ? -pos / d : Infinity);
   return Math.min(along(c, p.x, w), along(s, p.y, h));
 }

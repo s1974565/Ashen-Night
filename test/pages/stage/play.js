@@ -1,7 +1,7 @@
 // Scenarios that show a world as it is, or play it.
 import { sendCarrier } from '../../../src/sim/carriers.js';
 import { killEnemy } from '../../../src/sim/combat.js';
-import { BREACH, ENEMIES, STRIKES, STRUCTURES, WEAPONS } from '../../../src/config/index.js';
+import { BREACH, ENEMIES, STRIKES, STRUCTURES, WEAPONS, TURRETS } from '../../../src/config/index.js';
 import { fillMagazine } from '../../../src/sim/player/guns.js';
 import { query, number } from '../../lib/scene.js';
 import { NORTH, SOUTH } from './director.js';
@@ -59,7 +59,7 @@ export const PLAY = {
       const stand = (type, n, far) => { for (let i = 0; i < n; i++) S.ally(type, ahead(far + (i % 2) * 40, (i - (n - 1) / 2) * 52)); };
       stand('trooper', number('troopers', 10), 110);
       stand('launcher', number('launchers', 3), 60);
-      const [x, y] = ahead(150, number('side', 130)), kind = query.get('turret') || 'gun', def = STRIKES[kind === 'gun' ? 'sentry' : 'rocketSentry'];
+      const [x, y] = ahead(150, number('side', 130)), kind = query.get('turret') || 'gun', def = TURRETS[kind === 'gun' ? 'gun' : 'rocket'];
       world.sentries.push({ id: 900, x, y, kind, aim: NORTH, life: def.life, maxLife: def.life, cd: 0, spin: 0, firing: false, kills: 0, target: null, def });
       if (query.has('strike')) S.at(0.2, () => callStrike(S, query.get('strike')));
       if (query.get('overcharge')) S.each(() => { p.overcharge = 10; });
@@ -79,6 +79,19 @@ export const PLAY = {
         S.world.enemies = S.world.enemies.filter((o) => o === e);
       });
       S.look([S.p.x + off, def.height * 0.45, S.p.y - far * 0.5], [S.p.x, def.height * 0.42, S.p.y - far * 0.5]);
+    },
+  },
+  /** The player's rounds off the shell of a colossus ?far= ahead, from the seat; ?pitch= (0.6: at its eye). */
+  bounce: {
+    map: 'flat', seconds: 1.2,
+    run(S) {
+      const far = number('far', 500), e = S.enemy('colossus', S.ahead(far), { facing: SOUTH }), [x, y] = [e.x, e.y];
+      Object.assign(S, { live: true, fire: true });
+      S.view.pitch = number('pitch', 0.2);
+      S.each(() => {
+        Object.assign(e, { x, y, vx: 0, vy: 0, facing: SOUTH, hp: e.maxHp, cds: { slam: 99, beam: 99, barrage: 99, summon: 99 } });
+        S.world.enemies = S.world.enemies.filter((o) => o === e);
+      });
     },
   },
   /** The push of a breakthrough from above, ?walls= of them broken: ?high=, ?back= behind the newest camp. */
@@ -113,7 +126,7 @@ export const PLAY = {
       Object.assign(S, { live: true, fire: false });
       const [x, y] = ahead(160, 0), e = S.enemy(query.get('enemy') || 'colossus', ahead(160 + number('far', 620), 40));
       if (kind) {
-        const def = STRIKES[kind === 'rocket' ? 'rocketSentry' : 'sentry'];
+        const def = TURRETS[kind === 'rocket' ? 'rocket' : 'gun'];
         world.sentries.push({ id: 900, x, y, kind, town: kind === 'light', aim: NORTH, life: 99, maxLife: 99, ammo: 900, maxAmmo: 900, look: 0, cd: 0, spin: 0, firing: false, kills: 0, target: null, def });
       } else Object.assign(S.ally(ally, [x, y]), { mode: 'hold' });
       S.each(() => { S.p.hp = S.p.maxHp; if (e) e.hp = e.maxHp; });
@@ -143,7 +156,7 @@ export const PLAY = {
       });
       for (let n = 0; n < 3; n++) {
         const [x, y] = ahead(220, (n - 1) * 130);
-        world.trucks.push({ kind: 'truck', x, y, radius: STRUCTURES.truck.radius, hp: 800, maxHp: 800, state: n === 2 ? 'lost' : 'driving', flash: 0, n });
+        world.trucks.push({ kind: 'truck', x, y, radius: STRUCTURES.truck.radius, hp: 800, maxHp: 800, state: n === 2 ? 'lost' : 'driving', heading: NORTH, v: 0, flash: 0, n });
       }
       const [x, y] = ahead(200, 330);
       world.wreck = { x, y, t: 1 };

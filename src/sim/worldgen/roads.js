@@ -4,10 +4,11 @@
 import { ROADS, WATER } from '../../config/worldgen.js';
 import { SURFACE_ID } from '../../config/catalog.js';
 import { SLICE } from '../../config/game.js';
+import { chaikin } from '../../core/curve.js';
 import { MinHeap } from '../../core/heap.js';
 import { clamp, lerp, smoothstep } from '../../core/math.js';
 import { closestOnSeg } from '../../core/geom.js';
-import { stampSegment, stampShape, resample, chaikin, polyLength, alongPoly, round1 } from './grid.js';
+import { stampSegment, stampShape, resample, polyLength, alongPoly, round1 } from './grid.js';
 import { M, W, baseGround, cellIndex, inArena } from './context.js';
 import { hAt } from './heightfield.js';
 import { makeObstacle, commitObstacle, addDecor } from './place.js';
@@ -107,11 +108,11 @@ function snapToRoads(ctx, x, y, site) {
 
 // ---------- routing ----------
 
-/** Outward extension from an edge exit through its pass. */
-function exitTail(ctx, e) {
+/** Outward extension from an edge exit through its pass; that of the convoy's road runs on straight, as the carriers do, and so does one that has swept out (e.on). */
+function exitTail(ctx, e, straight) {
   const px = -e.dy, py = e.dx, ph = ctx.rng.next() * 6, out = [];
-  for (let s = 100; s <= ROADS.exitOut; s += 100) {
-    const wig = Math.sin(s / 600 + ph) * 40 * smoothstep(0, 400, s);
+  for (let s = 100; s <= ROADS.exitOut + (e.dy > 0.7 ? ctx.onward : 0); s += 100) {
+    const wig = straight ? 0 : Math.sin(s / 600 + ph) * 40 * smoothstep(0, 400, s);
     out.push([e.x + e.dx * s + px * wig, e.y + e.dy * s + py * wig]);
   }
   return out;
@@ -163,6 +164,7 @@ export function* routeRoads(ctx) {
         pts.push(...(pts.length ? seg.slice(1) : seg));
       }
       if (leg.straight && pts.length > 2) pts = chaikin(pts, 1);
+      if (leg.sweep) pts.push(...leg.sweep);
     }
     if (pts.length < 2) continue;
     pushRoad(ctx, leg, pts);
@@ -178,7 +180,7 @@ function pushRoad(ctx, leg, pts) {
 function attachExit(ctx, leg, e) {
   for (const rd of ctx.roads) {
     if (rd.leg !== leg) continue;
-    const first = rd.pts[0], last = rd.pts[rd.pts.length - 1], tail = exitTail(ctx, e);
+    const first = rd.pts[0], last = rd.pts[rd.pts.length - 1], tail = exitTail(ctx, e, leg.convoy || e.on);
     if (Math.hypot(first[0] - e.x, first[1] - e.y) < 30) { rd.pts = [...tail.reverse(), ...rd.pts]; return; }
     if (Math.hypot(last[0] - e.x, last[1] - e.y) < 30) { rd.pts = [...rd.pts, ...tail]; return; }
   }
@@ -217,7 +219,7 @@ function* cellsAlong(ctx, rd, reach, best, closer) {
 // ---------- heights ----------
 
 /** Road height profile along the resampled centreline (water skipped, smoothed, slope-limited). */
-function profile(ctx, pts) {
+function profile(ctx, pts, steep = ROADS.profileSlope) {
   const n = pts.length, h = new Float32Array(n), ok = new Uint8Array(n), step = 40;
   pts.forEach(([x, y], i) => { const k = cellIndex(ctx, x, y); h[i] = hAt(ctx, x, y); ok[i] = k >= 0 && ctx.wclass[k] < W.SHALLOW ? 1 : 0; });
   let last = -1;
@@ -234,7 +236,7 @@ function profile(ctx, pts) {
     for (let j = Math.max(0, i - w); j <= Math.min(n - 1, i + w); j++) { s += h[j]; c++; }
     out[i] = s / c;
   }
-  const lim = ROADS.profileSlope * step;
+  const lim = steep * step;
   for (let i = 1; i < n; i++) out[i] = clamp(out[i], out[i - 1] - lim, out[i - 1] + lim);
   for (let i = n - 2; i >= 0; i--) out[i] = clamp(out[i], out[i + 1] - lim, out[i + 1] + lim);
   return out;
@@ -244,7 +246,7 @@ function profile(ctx, pts) {
 export function* smoothRoads(ctx) {
   const H = ctx.height, best = farAway(ctx), tgt = new Float32Array(H.length);
   for (const rd of ctx.roads) {
-    const prof = profile(ctx, rd.pts), reach = rd.half + (ROADS.shoulder[rd.kind] || 0) + (rd.sidewalk || 0) + ROADS.blend, edge = reach - ROADS.blend;
+    const prof = profile(ctx, rd.pts, rd.leg?.steep), reach = rd.half + (ROADS.shoulder[rd.kind] || 0) + (rd.sidewalk || 0) + ROADS.blend, edge = reach - ROADS.blend;
     const cells = yield* cellsAlong(ctx, rd, reach, best, (k, i, t) => { tgt[k] = lerp(prof[i - 1], prof[i], t); });
     for (const k of cells) {
       if (ctx.wclass[k] < W.SHALLOW) H[k] = lerp(tgt[k], H[k], smoothstep(edge, reach, best[k]));
@@ -339,7 +341,7 @@ export function* paintRoads(ctx) {
 
 /** Street lamps along streets and power poles with cables along highways and country roads. */
 export function* roadFurniture(ctx) {
-  const rng = ctx.rng;
+  const { rng, fort } = ctx;
   for (const rd of ctx.roads) {
     yield;
     const cum = polyLength(rd.pts), total = cum[cum.length - 1];
@@ -357,7 +359,7 @@ export function* roadFurniture(ctx) {
     let prev = null;
     for (let s = rng.range(0, ROADS.poleStep); s < total; s += ROADS.poleStep) {
       const p = alongPoly(rd.pts, cum, s), x = p.x - p.ty * side * off, y = p.y + p.tx * side * off;
-      if (!inArena(ctx, x, y, -900) || wetAt(ctx, x, y) || nearSite(ctx, x, y)) { prev = null; continue; }
+      if (!inArena(ctx, x, y, -900) || wetAt(ctx, x, y) || nearSite(ctx, x, y) || (fort && Math.hypot(x - fort.x, y - fort.y) < fort.r)) { prev = null; continue; }
       addDecor(ctx, 'powerpole', x, y, Math.atan2(p.ty, p.tx));
       if (prev) {
         const len = Math.hypot(x - prev[0], y - prev[1]);

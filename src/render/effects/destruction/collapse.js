@@ -10,7 +10,7 @@ const CO = FX.collapse;
 
 /** Returns collapse(ev) for what does not topple. */
 export function createCollapse(fx) {
-  const { em, ground, discGround, smokePuff, spark, flash, decals, debris, varied, wind } = fx;
+  const { em, ground, smokePuff, spark, flash, decals, debris, varied, wind } = fx;
 
   /**
    * The dust of a collapse, from the first crack to the haze it leaves. The site: m: material; ext: reach of the footprint; perim: its outline
@@ -98,6 +98,6 @@ export function createCollapse(fx) {
     rubble(ev, site);
     if (WINDOWED.has(ev.kind) || m.glints) glints(ev, H, perim, fall, m.glints ? 2 : 1);
     if (m.sparks) metalSparks(ev, H, fall);
-    decals.add(ev.x, discGround(ev.x, ev.y, ext) + FX.decal.lift, ev.y, ext * CO.decal, DECAL.DUST, fx.now);
+    decals.add(ev.x, ev.y, ext * CO.decal, DECAL.DUST, fx.now);
   };
 }

@@ -1,7 +1,6 @@
-// Big lines over the view: the banner of an event and the name of a place the player walks into.
+// Big lines over the view: the banner of an event and what was refused.
 import { HUD } from '../../config/index.js';
-import { TITAN_UI, WORLD_HUD } from '../../config/ui.js';
-import { T } from '../../text/index.js';
+import { WORLD_HUD } from '../../config/ui.js';
 import { h, createDiff } from '../dom.js';
 
 export function createBanner() {
@@ -19,12 +18,11 @@ export function createBanner() {
   };
 }
 
-/** Title in the middle of the view: the name of a place, or the giant's announcement, which no place name replaces. */
+/** Title over the crosshair: that something was refused. */
 export function createTitle() {
   const set = createDiff();
   const el = h('div', { class: 'hud-zone hidden' });
-  const shownAt = {}; // zone name → when it was last up
-  let until = 0, heldUntil = 0;
+  let until = 0;
 
   function put(cls, life, now, ...lines) {
     el.className = `hud-zone ${cls}`;
@@ -33,18 +31,8 @@ export function createTitle() {
   }
   return {
     el,
-    /** Show the name of the zone in a zoneEnter event; false when it was up a moment ago or something greater is. */
-    zone(ev, now) {
-      if (!ev.name || now < heldUntil || now - (shownAt[ev.name] ?? -Infinity) < WORLD_HUD.zone.repeat) return false;
-      shownAt[ev.name] = now;
-      put('', WORLD_HUD.zone.life, now, ['kd', T.zones[ev.kind] || ''], ['nm', ev.name]);
-      return true;
-    },
-    /** The giant is on its way: over, name and under are lines of text. */
-    titan(over, name, under, now) {
-      put('titan', TITAN_UI.title, now, ['kd', over], ['nm', name], ['un', under]);
-      heldUntil = until;
-    },
+    /** Something was refused: what, and why, in the middle of the view; nothing holds it back. */
+    denied(what, why, now) { put('denied', WORLD_HUD.denied, now, ['nm', what], ['un', why]); },
     update(now) { set('on', now < until, (v) => el.classList.toggle('hidden', !v)); },
   };
 }

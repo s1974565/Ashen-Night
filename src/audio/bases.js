@@ -74,7 +74,10 @@ export function createBases({ E, S }) {
 
   return {
     on: {
-      furnaceDown: (ev) => tell(B.furnaceDown, ev, ev.left ? undefined : B.lastFurnace),
+      furnaceDown(ev) {
+        tell(B.furnaceDown, ev, ev.left ? undefined : B.lastFurnace);
+        if (ev.takes) tell(B.shieldBlow, ev);
+      },
       coreBared: (ev) => tell(B.coreBared, ev),
       shieldDown: (ev) => tell(B.shieldDown, ev),
       shieldTouch: (ev) => tell(B.shieldTouch, ev),
@@ -85,6 +88,8 @@ export function createBases({ E, S }) {
       },
       baseAlert: bySize(B.alert),
       raid: bySize(B.raid),
+      nestStirs: (ev) => tell(B.stirs, ev),
+      nestPours: (ev) => tell(B.pours, ev),
       baseDown: bySize(B.down),
     },
   };

@@ -3,6 +3,7 @@
 // fields, convoy, ambience, adaptive score).
 import { SOUND } from '../config/audio.js';
 import { clamp } from '../core/math.js';
+import { fallOf } from '../core/opening.js';
 import { playScore } from './playback.js';
 import { createBank } from './synth.js';
 import { createEngine } from './engine.js';
@@ -16,20 +17,34 @@ import { createWorldSounds } from './world.js';
 import { createMech } from './mech.js';
 import { createSquad } from './squad.js';
 import { createTurrets } from './turret.js';
+import { createSiegeGuns } from './siegeguns.js';
+import { createStill } from './still.js';
 import { createStation } from './station.js';
 import { createEscorts } from './escorts.js';
 import { createCarriers } from './carriers.js';
+import { createEvacuation } from './evacuation.js';
+import { createWorksSounds } from './works.js';
+import { createSiren } from './siren.js';
+import { createRaid } from './raid.js';
+import { createThunder } from './thunder.js';
+import { createRailway } from './railway.js';
 import { createGates } from './gates.js';
 import { createBases } from './bases.js';
+import { createScream } from './scream.js';
+import { createSignals } from './signals.js';
+import { createSong } from './song.js';
+import { createDam } from './dam.js';
+import { createWall } from './wall.js';
 import { createMission } from './mission.js';
 import { createAmbience } from './ambience.js';
 import { createMusic } from './music.js';
 import { createOpeningSounds } from './opening.js';
+import { createLiftSounds } from './lift.js';
 import { createUi } from './ui.js';
 
 /** The modules with loops or sounds still to come, in the order they are cleared. */
 const LASTING = [
-  'ambience', 'strikes', 'world', 'mech', 'opening', 'squad', 'turrets', 'station', 'escorts', 'gates', 'mission', 'creatures', 'weapons',
+  'ambience', 'still', 'strikes', 'world', 'railway', 'evacuation', 'siren', 'raid', 'thunder', 'works', 'mech', 'opening', 'squad', 'turrets', 'station', 'escorts', 'carriers', 'lift', 'gates', 'dam', 'wall', 'mission', 'creatures', 'weapons', 'signals', 'song',
 ];
 
 /** Opens a render worker from its bundled source; null where the browser has none or refuses it. */
@@ -58,6 +73,7 @@ function throttleKey(ev) {
 /**
  * Creates the audio system; nothing is built until resume() (or the first event) runs after a user gesture.
  * opts.workerCode: source of the bundled ./worker.js, so the sounds are made beside the page instead of in its idle time.
+ * opts.song: the recording of the song on the last night, base64 (build.mjs).
  * opts.context: an existing (Offline)AudioContext (offline tests render scenes through it).
  */
 export function createAudio(opts = {}) {
@@ -66,7 +82,7 @@ export function createAudio(opts = {}) {
   const pendingVol = { ...SOUND.volume };
   let pendingReduce = false, wantMusic = null;
   const lastAt = {};
-  const listener = { x: 0, y: 0, z: 0, yaw: 0 };
+  const listener = { x: 0, y: 0, z: 0, yaw: 0, fall: 0 };
 
   function ensure() {
     if (ac) return true;
@@ -78,6 +94,7 @@ export function createAudio(opts = {}) {
     E.setVolume({ ...pendingVol, reduceShake: pendingReduce });
     space = createSpace(E, SOUND);
     const explosions = createExplosions({ E, S: SOUND });
+    const still = createStill({ E, S: SOUND });
     const creatures = createCreatures({ E, S: SOUND });
     const squad = createSquad({ E, S: SOUND, space });
     music = createMusic({ E, S: SOUND });
@@ -85,11 +102,24 @@ export function createAudio(opts = {}) {
       weapons: createWeapons({ E, S: SOUND, space }),
       squad,
       turrets: createTurrets({ E, S: SOUND }),
+      siegeGuns: createSiegeGuns({ E, S: SOUND, blast: explosions.blast }),
       station: createStation({ E, S: SOUND }),
       escorts: createEscorts({ E, S: SOUND }),
       carriers: createCarriers({ E, S: SOUND }),
+      railway: createRailway({ E, S: SOUND }),
+      evacuation: createEvacuation({ E, S: SOUND }),
+      still,
+      works: createWorksSounds({ E, S: SOUND, still }),
+      siren: createSiren({ E, S: SOUND }),
+      raid: createRaid({ E, S: SOUND }),
+      thunder: createThunder({ E, S: SOUND }),
       gates: createGates({ E, S: SOUND }),
       bases: createBases({ E, S: SOUND }),
+      scream: createScream({ E, S: SOUND }),
+      signals: createSignals({ E, S: SOUND }),
+      song: createSong({ E, S: SOUND, file: opts.song }),
+      dam: createDam({ E, S: SOUND }),
+      wall: createWall({ E, S: SOUND }),
       mission: createMission({ E, S: SOUND, music, radio: squad.radio }),
       explosions,
       creatures,
@@ -97,7 +127,8 @@ export function createAudio(opts = {}) {
       world: createWorldSounds({ E, S: SOUND, space }),
       mech: createMech({ E, S: SOUND, space }),
       opening: createOpeningSounds({ E, S: SOUND }),
-      ambience: createAmbience({ E, S: SOUND, space }),
+      lift: createLiftSounds({ E, S: SOUND }),
+      ambience: createAmbience({ E, S: SOUND, space, still }),
       ui: createUi({ E, S: SOUND, music }),
     };
     handlers = {};
@@ -118,8 +149,9 @@ export function createAudio(opts = {}) {
     listener.x = l.x;
     listener.y = l.y;
     listener.z = l.z ?? 0;
+    listener.fall = l.fall ?? 0;
     listener.yaw = l.yaw ?? l.aim ?? listener.yaw;
-    if (E) { E.L.x = listener.x; E.L.y = listener.y; E.L.z = listener.z; E.L.yaw = listener.yaw; }
+    if (E) { E.L.x = listener.x; E.L.y = listener.y; E.L.z = listener.z; E.L.fall = listener.fall; E.L.yaw = listener.yaw; }
   }
 
   /** The frame loop stopped calling update (menus, results): let the world's sounds go. */
@@ -145,12 +177,13 @@ export function createAudio(opts = {}) {
     if (!world || !running()) return;
     const now = ac.currentTime;
     mods.strikes.postpone(now - lastUpdate);
+    mods.song.postpone(now - lastUpdate);
     lastUpdate = now;
     E.hold(true);
     music.hold(true);
   }
 
-  /** Play the sound for a simulation or UI event. listener: {x, y, yaw}. */
+  /** Play the sound for a simulation or UI event. listener: {x, y, z, yaw, fall}. */
   function play(ev, l) {
     if (l) setListener(l);
     if (!ensure() || !running()) return;
@@ -173,7 +206,7 @@ export function createAudio(opts = {}) {
     if (w !== world) setWorld(w);
     E.hold(false);
     music.hold(false);
-    setListener(l || { x: w.player.x, y: w.player.y, yaw: listener.yaw });
+    setListener(l || { x: w.player.x, y: w.player.y, yaw: listener.yaw, fall: fallOf(w) });
     lastUpdate = ac.currentTime;
     space.update();
     const threat = mods.creatures.update(w);
@@ -182,14 +215,27 @@ export function createAudio(opts = {}) {
     mods.opening.update(w);
     mods.squad.update(w, dt);
     mods.turrets.update(w);
+    mods.siegeGuns.update(w);
     mods.station.update(w);
     mods.escorts.update(w);
     mods.carriers.update(w, dt);
+    mods.lift.update(w);
+    mods.railway.update(w);
+    mods.evacuation.update(w);
+    mods.works.update(w);
+    mods.siren.update();
+    mods.raid.update(w);
+    mods.thunder.update(w);
     mods.gates.update(w);
+    mods.dam.update(w);
+    mods.signals.update(w);
+    mods.wall.update(w);
+    mods.song.update();
     mods.mission.update(w, dt);
     mods.strikes.update(w);
     mods.world.update(w);
-    mods.ambience.update(dt, w.player.mode === 'mech' || !!w.opening);
+    mods.ambience.update(dt, w.player.mode === 'mech' || !!w.opening || !!w.lift?.from, !!w.after?.calm, !!w.after);
+    if (w.after?.calm && music.kind === 'combat') music.start((wantMusic = 'after'));
     const p = w.player, frac = p.maxHp ? p.hp / p.maxHp : 1;
     const M = SOUND.music;
     const boss = !!w.boss && !w.boss.dead; // world.boss outlives its machine

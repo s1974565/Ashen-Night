@@ -71,7 +71,7 @@ function mineMouth(site, ctx) {
   const d = [[site.x, 0, Math.PI / 2], [site.x, ctx.h, -Math.PI / 2], [0, site.y, 0], [ctx.w, site.y, Math.PI]]
     .map(([x, y, a]) => [Math.hypot(site.x - x, site.y - y), x, y, a]).sort((p, q) => p[0] - q[0])[0];
   if (d[0] > site.r * 1.4) return;
-  const [, x, y, a] = d, o = makeObstacle(ctx, 'minemouth', { x, y, rot: a + Math.PI / 2, hw: 200, hh: 80 });
+  const [, x, y, a] = d, o = makeObstacle(ctx, 'minemouth', { x, y, rot: a + Math.PI / 2, hw: 200, hh: 80, style: 'ridge' });
   o.x -= Math.cos(a) * 10; o.y -= Math.sin(a) * 10;
   commitObstacle(ctx, o);
   ctx.fixed.add(o);

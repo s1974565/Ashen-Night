@@ -1,5 +1,6 @@
 // Rounds that strike something: a wall, a shell they bounce off, or a machine that bleeds ichor.
 import { FX } from '../../../config/index.js';
+import { clamp } from '../../../core/math.js';
 import { rand, pick, count, budget } from '../util.js';
 import { DECAL } from '../decals.js';
 import { enemyColor } from './style.js';
@@ -8,7 +9,7 @@ const H = FX.hit;
 
 /** wound: {ichor, mist} of ichor.js; C: palette of combat.js. Returns hit(ev). */
 export function createHits(fx, C, { ichor, mist }) {
-  const { em, ground, sparkBurst, flash, puff, splats, debris } = fx;
+  const { em, ground, spark, sparkBurst, flash, puff, splats, debris } = fx;
 
   // nearest live enemy to a hit (its type colours the ichor); the callback is built once
   let probeX = 0, probeY = 0, probeBest = Infinity, probeType = null;
@@ -38,10 +39,16 @@ export function createHits(fx, C, { ichor, mist }) {
     for (let i = 0; i < W.chips; i++) debris.spawn(ev.x, y, ev.y, g0, FX.debris.speed * 0.4, rand(0.6, 1.2), C.rock);
   }
 
+  /** How much larger something is drawn that has to be seen from where one shoots. */
+  const largeFrom = (x, y, z, { far, most }) => clamp(Math.hypot(x - fx.camPos.x, y - fx.camPos.y, z - fx.camPos.z) / far, 1, most);
+
   function bounceHit(ev, y, g0) {
-    const B = H.bounce;
-    flash(ev.x, y, ev.y, B.flash, C.pin, 1.5, H.flashLife);
-    sparkBurst(ev.x, y, ev.y, count(B.sparks * em, 2), B.speed, C.hit, B.life, B.width, 800, 0.025, g0 + 0.5, 0.15);
+    const B = H.bounce, large = largeFrom(ev.x, y, ev.y, B);
+    flash(ev.x, y, ev.y, B.flash * large, C.pin, 1.5, H.flashLife);
+    sparkBurst(ev.x, y, ev.y, count(B.sparks * em, 2), B.speed, C.hit, B.life, B.width * large, 800, 0.025, g0 + 0.5, 0.15);
+    if (!ev.off) return;
+    const O = B.off, a = Math.atan2(ev.off[1], ev.off[0]) + rand(-O.astray, O.astray), up = pick(O.up), v = pick(O.speed), flat = v * Math.cos(up);
+    spark(ev.x, y, ev.y, Math.cos(a) * flat, Math.sin(up) * v, Math.sin(a) * flat, C.thrownOff, O.gain, pick(O.life), O.width * large, O.width * large * 0.5, O.gravity, 0.4, O.trail, g0 + 0.5);
   }
 
   function fleshHit(ev, y, g0) {
@@ -59,11 +66,12 @@ export function createHits(fx, C, { ichor, mist }) {
     ichor(ev.x, y, ev.y, count(H.ichor.drops * g * em * (crit ? crit.drops : ev.part ? H.part : 1), 1), H.ichor.speed, g0, g, col.ichor, bx, bz);
     mist(ev.x, y, ev.y, count(H.ichor.mist * em, 1), g, col.ichor, g0);
     if (crit) { // a sharp star of white sparks and a torn-off chunk of shell
-      flash(ev.x, y, ev.y, crit.flash, C.crit, 1.4, H.flashLife * 1.3);
-      sparkBurst(ev.x, y, ev.y, count(crit.sparks * em, 3), crit.speed, C.crit, crit.life, crit.width, 900, 0.02, g0 + 0.5, 0.15);
+      const large = largeFrom(ev.x, y, ev.y, crit);
+      flash(ev.x, y, ev.y, crit.flash * large, C.crit, 1.4, H.flashLife * 1.3);
+      sparkBurst(ev.x, y, ev.y, count(crit.sparks * em, 3), crit.speed, C.crit, crit.life, crit.width * large, 900, 0.02, g0 + 0.5, 0.15);
       debris.spawn(ev.x, y, ev.y, g0, FX.debris.speed * 0.7, pick(crit.chunk), col.body);
     }
-    if (Math.random() < H.ichor.splat * g) splats.add(ev.x + rand(-6, 6), g0 + FX.decal.lift, ev.y + rand(-6, 6), pick(H.ichor.splatSize), DECAL.OIL, fx.now);
+    if (Math.random() < H.ichor.splat * g) splats.add(ev.x + rand(-6, 6), ev.y + rand(-6, 6), pick(H.ichor.splatSize), DECAL.OIL, fx.now);
   }
 
   return function hit(ev) {

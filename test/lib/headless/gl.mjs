@@ -36,10 +36,10 @@ const nothing = () => {};
 
 /**
  * script: the game's code, whose upper-case names become the context's constants. report(text): told what `checks` find.
- * Returns { gl, counts: {calls, instances, triangles} since the caller last set them to 0 }.
+ * Returns { gl, counts: {calls, instances, triangles, linked [names of the programs]} since the caller last set them to 0 }.
  */
 export function createGl(canvas, { script, attributes, checks = false, report }) {
-  const counts = { calls: 0, instances: 0, triangles: 0 };
+  const counts = { calls: 0, instances: 0, triangles: 0, linked: [] };
   const enums = { ...KNOWN }, names = new Map();
   let next = 0x10000, program = null, lost = false;
   const reflected = new Map();
@@ -104,7 +104,10 @@ export function createGl(canvas, { script, attributes, checks = false, report })
     createProgram: () => ({ shaders: [], bound: new Map(), variables: null, locations: new Map() }),
     attachShader(p, shader) { p.shaders.push(shader); },
     bindAttribLocation(p, location, name) { p.bound.set(name, location); },
-    linkProgram(p) { p.variables = null; },
+    linkProgram(p) {
+      p.variables = null;
+      counts.linked.push(/#define SHADER_NAME (.+)/.exec(p.shaders[0]?.source)?.[1] ?? 'a program');
+    },
     getProgramInfoLog: () => '',
     getProgramParameter: (p, what) => answer[names.get(what)]?.(p) ?? null,
     getActiveUniform: (p, i) => variables(p).uniforms[i],

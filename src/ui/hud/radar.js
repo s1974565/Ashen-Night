@@ -1,9 +1,12 @@
 // Top-right radar, rotated so the view direction points up, over prepared map layers.
 import { ENEMY_AI, HUD, HUD_COLORS as COL } from '../../config/index.js';
 import { MAPVIEW, RADAR_MAP } from '../../config/ui.js';
+import { besideGate } from '../../core/gate.js';
 import { clamp } from '../../core/math.js';
+import { roofPanels } from '../../core/roof.js';
+import { coming, standing } from '../../sim/roof.js';
 import { dprCanvas } from '../dom.js';
-import { buildMapLayers, drawFrontier, drawZoneLabels } from '../mapview.js';
+import { buildMapLayers, drawFrontier, drawRoof } from '../mapview.js';
 import { paintBlip, paintPointer, paintReach, paintSpan } from '../blips.js';
 import { enemyRadius, isBuried } from './util.js';
 
@@ -62,7 +65,7 @@ export function createRadar(canvas) {
     ctx.globalAlpha = 1;
   }
 
-  /** Ground, water, roads and buildings under the dots; zone names stay upright. */
+  /** Ground, water, roads and buildings under the dots. */
   function drawMap(world) {
     layers.refresh();
     ctx.save();
@@ -76,10 +79,6 @@ export function createRadar(canvas) {
     ctx.restore();
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, S, S);
-    const m = range * (1 - RADAR_MAP.labelRange);
-    drawZoneLabels(ctx, world.map.zones, (x, y) => (inside(x, y, m) ? at(x, y) : null), {
-      font: RADAR_MAP.labelFont, kindFont: null, color: 'rgba(240,230,210,0.9)', avoid: [R, R],
-    });
   }
 
   /** Step generator: the map layers, before the first draw. */
@@ -112,12 +111,13 @@ export function createRadar(canvas) {
     ctx.stroke();
     for (const o of approaches) drawApproach(o, yaw);
     if (world.frontier !== null) drawFrontier(ctx, at, world.frontier, world.arena.w);
+    if (world.roof !== null) drawRoof(ctx, at, standing(world), world.arena.w);
+    if (world.falls.length) drawRoof(ctx, at, coming(world).map((o) => roofPanels[o.panel]), world.arena.w, 'falling');
     for (const t of targets) {
       if (t.r) paintReach(ctx, t, rx(t.x, t.y), ry(t.x, t.y), t.r * k);
       if (t.half) {
-        paintSpan(
-          ctx, t.color, rx(t.x - t.half, t.y), ry(t.x - t.half, t.y), rx(t.x + t.half, t.y), ry(t.x + t.half, t.y), MAPVIEW.lines.width * 0.6
-        );
+        const from = besideGate(t, -t.half), to = besideGate(t, t.half);
+        paintSpan(ctx, t.color, rx(...from), ry(...from), rx(...to), ry(...to), MAPVIEW.lines.width * 0.6);
       }
     }
     // enemy telegraphs
@@ -135,7 +135,7 @@ export function createRadar(canvas) {
     }
     const size = (e) => clamp(enemyRadius(e) * enemyScale, enemyMin, enemyMax);
     dots(world.enemies, COL.enemy, (e) => !e.objective && !isBuried(e) && enemyRadius(e) < ENEMY_AI.bigRadius, size);
-    dots(world.enemies, COL.big, (e) => !e.objective && enemyRadius(e) >= ENEMY_AI.bigRadius, size);
+    dots(world.enemies, COL.big, (e) => !e.objective && e.type !== 'heap' && enemyRadius(e) >= ENEMY_AI.bigRadius, size);
     dots(world.allies, COL.ally, () => true, () => 2.2);
     dots(world.sentries, COL.ally, () => true, () => 2.6);
     ctx.restore();

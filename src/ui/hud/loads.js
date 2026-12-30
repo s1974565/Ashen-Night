@@ -42,9 +42,7 @@ function gunState({ player: p, weapon: { mag, reload } }) {
   return p.reload > 0 ? { share: 1 - p.reload / reload, loading: true } : { share: p.rounds / mag, loading: false };
 }
 
-function rocketState({ player: p, abilities, rocketCooldown }) {
-  return abilities.has('rockets') ? { share: 1 - p.rocketCd / rocketCooldown, loading: p.rocketCd > 0 } : null;
-}
+const rocketState = ({ player: p, rocketCooldown }) => ({ share: 1 - p.rocketCd / rocketCooldown, loading: p.rocketCd > 0 });
 
 /** Both gauges: {el, update(world, now)}. */
 export function createLoads() {

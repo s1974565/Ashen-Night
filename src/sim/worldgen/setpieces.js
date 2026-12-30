@@ -1,19 +1,27 @@
 // Set pieces that tell what happened without words — a crashed dropship with its gouge, an abandoned convoy, a barricaded
 // street, a burned bus, a sandbag last stand, a filling station —, the landmarks of the open country (landmarks.js) and the
-// night-specific pieces: the landing pad, the canyon ridges with nest pockets, the mine mouth, the defence's walls (stronghold.js).
+// pieces of a night (recipe.special): the landing field, the walls and rings around Reedwater, the station, the power complex, the pit, the gate the convoy drives to (arrival.js), and the walls with gates (stronghold.js).
 import { SETPIECES, ROADS, COUNTRY } from '../../config/worldgen.js';
-import { MAP_RULES } from '../../config/maps.js';
 import { TAU, lerp } from '../../core/math.js';
-import { M, maskAt, inArena } from './context.js';
+import { M, maskAt, inArena, keepClear } from './context.js';
 import { pave } from './surface.js';
-import { ANYWHERE, OFF_ROAD, place, makeObstacle, commitObstacle, addDecor, strew } from './place.js';
+import { ANYWHERE, OFF_ROAD, place, addDecor, strew } from './place.js';
 import { findSpot } from './plan.js';
-import { cliff, cliffRow } from './cliffs.js';
 import { roomAt } from './country.js';
+import { rampart } from './rampart.js';
+import { arrival } from './arrival.js';
+import { rings } from './rings.js';
+import { quarters } from './quarters.js';
+import { powerplant } from './powerplant.js';
+import { station } from './station.js';
+import { signalHouse } from './signalhouse.js';
+import { placePillars } from './pillars.js';
+import { placePit } from './pit.js';
 import { stronghold } from './stronghold.js';
 import { chapel, mast, battery, depot, orchard, turbines, drill, wreckfield } from './landmarks.js';
 import { polyLength, alongPoly } from './grid.js';
 import { frame, lineOf, addCar, xy } from './settlements/common.js';
+import { roadblocks } from './roadblocks.js';
 
 /** Crashed dropship: hull, torn wing and tail, a gouge ploughed behind it, spilled cargo and the crew. */
 function dropship(ctx, x, y, rot) {
@@ -209,67 +217,20 @@ export function* placeSetpieces(ctx) {
 
 // ---------- night specials ----------
 
-/** Night 1: a concrete landing pad around the start with lamps and a ring of cargo with lanes between. */
-function landingPad(ctx, def) {
-  const rng = ctx.rng, [px, py] = ctx.anchors.player;
-  pave(ctx, px, py, 0, 0, 0, def.r, 'concrete', M.PAVED);
+/** A round field of concrete with lamps around it. */
+function pad(ctx, x, y, r) {
+  pave(ctx, x, y, 0, 0, 0, r, 'concrete', M.PAVED);
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * TAU;
-    addDecor(ctx, 'lamp', px + Math.cos(a) * (def.r - 12), py + Math.sin(a) * (def.r - 12), a);
-    addDecor(ctx, 'cone', px + Math.cos(a + 0.3) * (def.r + 10), py + Math.sin(a + 0.3) * (def.r + 10), a);
-  }
-  for (let k = 0; k < 7; k++) {
-    const a = (k / 7) * TAU + rng.range(-0.15, 0.15), d = MAP_RULES.startClear + rng.range(80, 160);
-    if (rng.chance(0.65)) {
-      place(ctx, 'container', {
-        x: px + Math.cos(a) * d, y: py + Math.sin(a) * d, rot: a + Math.PI / 2 + rng.range(-0.3, 0.3),
-        style: rng.pick(['blue', 'white', 'rust']),
-      }, OFF_ROAD);
-    } else {
-      for (let j = 0, g = ctx.groupSeq++; j < 3; j++) {
-        place(ctx, 'crate', { x: px + Math.cos(a) * d + j * 34, y: py + Math.sin(a) * d, rot: 0, hw: 17, hh: 17, group: g }, OFF_ROAD);
-      }
-    }
+    addDecor(ctx, 'lamp', x + Math.cos(a) * (r - 12), y + Math.sin(a) * (r - 12), a);
+    addDecor(ctx, 'cone', x + Math.cos(a + 0.3) * (r + 10), y + Math.sin(a + 0.3) * (r + 10), a);
   }
 }
 
-/** Night 3: cliff ridges splitting the canyon into corridors with passes, and cliff pockets around the nests. */
-function canyon(ctx, def) {
-  const rng = ctx.rng;
-  for (const ridge of def.ridges) cliffRow(ctx, ridge.map(([u, v]) => [u * ctx.w, v * ctx.h]), def.cliffR, { gaps: def.gaps });
-  const [px, py] = ctx.anchors.player;
-  for (const [nx, ny] of ctx.anchors.nests || []) {
-    const face = Math.atan2(py - ny, px - nx), group = ctx.groupSeq++, R = def.pocketR, step = ((def.cliffR[0] + def.cliffR[1]) / 2) * 1.2;
-    for (let a = def.pocketOpen / 2; a < TAU - def.pocketOpen / 2; a += step / R) {
-      const x = nx + Math.cos(face + a) * R, y = ny + Math.sin(face + a) * R;
-      if (inArena(ctx, x, y, -200)) cliff(ctx, x, y, rng.range(...def.cliffR), group);
-    }
-  }
-}
-
-/** Night 5: the mine mouth cut into the north edge (fixed). */
-function mineMouth(ctx, def) {
-  const o = makeObstacle(ctx, 'minemouth', { x: def.at[0] * ctx.w, y: def.at[1] * ctx.h, rot: 0 });
-  commitObstacle(ctx, o);
-  ctx.fixed.add(o);
-  pave(ctx, o.x, o.y + o.hh + 120, 0, o.hw * 0.7, 140, 0, 'gravel');
-  for (let k = 0; k < 6; k++) addDecor(ctx, k % 2 ? 'lamp' : 'barrel', o.x + (k - 2.5) * 90, o.y + o.hh + 40, 0);
-}
-
-/** A long ore conveyor in runs with walkable gaps between them, on lamp-lit supports. */
-function conveyorLine(ctx, pts) {
-  const C = SETPIECES.conveyor, P = pts.map(([u, v]) => [u * ctx.w, v * ctx.h]), cum = polyLength(P), total = cum[cum.length - 1];
-  let s = 0, group = ctx.groupSeq++, n = 0;
-  while (s < total) {
-    const a = alongPoly(P, cum, s), b = alongPoly(P, cum, Math.min(total, s + C.seg)), len = Math.hypot(b.x - a.x, b.y - a.y);
-    if (len > 30) {
-      place(ctx, 'conveyor', {
-        x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, rot: Math.atan2(b.y - a.y, b.x - a.x), hw: len / 2 + 1, hh: 13, group,
-      }, OFF_ROAD);
-    }
-    s += C.seg;
-    if (++n % C.run === 0) { addDecor(ctx, 'lamp', b.x, b.y, 0); s += C.gap; group = ctx.groupSeq++; }
-  }
+/** The last night: open ground beside the village for the ships that take everybody away. */
+function landingField(ctx, { at: [u, v], r }) {
+  pad(ctx, u * ctx.w, v * ctx.h, r);
+  keepClear(ctx, u * ctx.w, v * ctx.h, r + 40);
 }
 
 /** Mesas standing in a badlands arena. */
@@ -283,10 +244,16 @@ function mesas(ctx, n) {
 /** Place the recipe's special pieces (before settlements fill in). */
 export function placeSpecials(ctx) {
   const sp = ctx.recipe.special || {};
-  if (sp.landingPad) landingPad(ctx, sp.landingPad);
-  if (sp.canyon) canyon(ctx, sp.canyon);
-  if (sp.minemouth) mineMouth(ctx, sp.minemouth);
+  if (sp.landingField) landingField(ctx, sp.landingField);
+  if (sp.rampart) rampart(ctx, sp.rampart);
+  if (sp.arrival) arrival(ctx);
+  if (sp.rings) rings(ctx);
+  if (sp.quarters) quarters(ctx, sp.rampart.damage);
   if (sp.mesas) mesas(ctx, sp.mesas);
-  if (sp.conveyor) conveyorLine(ctx, sp.conveyor);
   if (sp.stronghold) stronghold(ctx);
+  if (sp.pit) { placePillars(ctx); placePit(ctx, sp.pit); }
+  if (sp.roadblocks) roadblocks(ctx);
+  if (sp.station) station(ctx);
+  if (sp.powerplant) powerplant(ctx);
+  if (sp.signal) signalHouse(ctx);
 }

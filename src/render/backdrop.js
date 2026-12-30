@@ -1,7 +1,10 @@
 // Animated backdrop for menus and story scenes (#bg, 2D canvas): night sky and moon, valley ridges with
-// silhouetted mechs on watch, burning villages and smoke, a far swarm's glinting eyes, searchlights,
+// silhouetted mechs on watch, the capital beyond them, burning villages and smoke, a far swarm's glinting eyes, searchlights,
 // the orbital station crossing and the odd strike falling far away. Static layers are cached per size.
+import { capitalPicture } from './sky/capital/silhouette.js';
+
 const DPR_CAP = 1.5;
+const CAPITAL = { x: 0.5, y: 0.71, width: 0.86, pixels: 1600 }; // where it stands and how wide it is: shares of the width and height; pixels: width of the picture
 const STRIKE_EVERY = 7; // s between distant orbital strikes
 const STRIKE_LEN = 1.2; // s from streak to fading flash
 const SWARM = 70; // glinting eyes in the far valley
@@ -12,7 +15,7 @@ const MECHS = [
   { x: 0.74, ground: 0.815, scale: 1.05, face: -1, light: 2.1 },
   { x: 0.83, ground: 0.8, scale: 0.8, face: -1, light: 4.0 },
 ];
-const RIDGES = { far: [0.66, 0.05, 5, 1.3, '#121821'], mid: [0.77, 0.035, 8, 4.1, '#0b0e13'], near: [0.88, 0.03, 13, 2.2, '#060709'] };
+const RIDGES = { far: [0.685, 0.028, 5, 1.3, '#121821'], mid: [0.77, 0.035, 8, 4.1, '#0b0e13'], near: [0.88, 0.03, 13, 2.2, '#060709'] };
 
 // Mech silhouette in unit space (height ≈ 110, facing +x, feet at y = 0).
 const HULL = [[-30, -60], [16, -63], [36, -74], [38, -86], [22, -97], [-10, -102], [-31, -92]];
@@ -27,7 +30,7 @@ export function createBackdrop(canvas) {
   const swarm = Array.from({ length: SWARM }, () => ({ x: rnd(), y: 0.715 + rnd() * 0.035, v: 0.004 + rnd() * 0.01, p: rnd() * 6 }));
   const strike = { t: 3, x: 0.7 };
   const layers = { back: document.createElement('canvas'), front: document.createElement('canvas'), key: '' };
-  let t = 0;
+  let t = 0, capital = null; // the city's picture, made once and scaled
 
   function fit() {
     const dpr = Math.min(DPR_CAP, globalThis.devicePixelRatio || 1);
@@ -91,6 +94,9 @@ export function createBackdrop(canvas) {
   function buildLayers(W, H) {
     for (const cv of [layers.back, layers.front]) { cv.width = W; cv.height = H; }
     const b = layers.back.getContext('2d');
+    capital ??= capitalPicture(CAPITAL.pixels);
+    const w = CAPITAL.width * W, h = (w * capital.height) / capital.width;
+    b.drawImage(capital, CAPITAL.x * W - w / 2, CAPITAL.y * H - h, w, h);
     ridge(b, W, H, RIDGES.far);
     const f = layers.front.getContext('2d');
     ridge(f, W, H, RIDGES.mid);

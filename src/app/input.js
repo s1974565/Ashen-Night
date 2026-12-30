@@ -12,11 +12,6 @@ const ALL_BOUND = new Set([...Object.values(CONTROLS.move).flat(), ...Object.key
 /** Perk card index (0..2) for a key code, or -1. */
 const pickOf = (code) => CONTROLS.pick.findIndex((keys) => keys.includes(code));
 
-/** All settings, from those that were kept (null: none). Weapons and strikes were once under the volume of the effects: they stay as loud as it was set. */
-export const settingsFrom = (kept) => ({
-  ...SETTINGS.defaults, ...SOUND.volume, ...(typeof kept?.sfx === 'number' && { weapons: kept.sfx, strikes: kept.sfx }), ...kept,
-});
-
 /** Fullscreen (optional) + pointer lock + keyboard lock. Must run inside a click handler. */
 function lockDisplay(canvas, fullscreen) {
   const lockKeys = () => navigator.keyboard?.lock?.(CONTROLS.lockKeys).catch(() => {});
@@ -32,15 +27,17 @@ export function createInput(canvas) {
   const keys = new Set();
   const btn = { left: false, right: false };
   const state = { yaw: 0, pitch: 0, locked: false };
-  const settings = settingsFrom(load(SETTINGS.storageKey));
+  const settings = { ...SETTINGS.defaults, ...SOUND.volume, ...load(SETTINGS.storageKey) };
+  settings.swarm = clamp(settings.swarm, SETTINGS.swarm.min, SETTINGS.swarm.max); // what is stored may be from before these limits
   let codes = [], enabled = false, selfExit = false, lockAt = -1e9;
-  let dashEdge = false, jumpEdge = false, leftEdge = false, cancelEdge = false, pauseEdge = false, extractEdge = false, anyEdge = false, pickEdge = -1;
+  let dashEdge = false, jumpEdge = false, leftEdge = false, rightEdge = false, cancelEdge = false, pauseEdge = false, extractEdge = false, pickEdge = -1;
 
+  const letGo = () => { btn.left = btn.right = leftEdge = rightEdge = false; };
   const reset = () => {
     keys.clear();
-    btn.left = btn.right = false;
+    letGo();
     codes = [];
-    dashEdge = jumpEdge = leftEdge = cancelEdge = extractEdge = anyEdge = false;
+    dashEdge = jumpEdge = cancelEdge = extractEdge = false;
     pickEdge = -1;
   };
 
@@ -50,7 +47,6 @@ export function createInput(canvas) {
     if (CONTROLS.pause.includes(e.code)) { pauseEdge = true; return; }
     if (e.repeat) return;
     keys.add(e.code);
-    anyEdge = true;
     const dir = CONTROLS.codes[e.code];
     if (dir) codes.push(dir);
     if (CONTROLS.dash.includes(e.code)) dashEdge = true;
@@ -77,9 +73,8 @@ export function createInput(canvas) {
 
   function onMouseDown(e) {
     if (!enabled || !state.locked) return;
-    anyEdge = true;
     if (e.button === 0) { btn.left = true; leftEdge = true; }
-    if (e.button === 2) btn.right = true;
+    if (e.button === 2) { btn.right = true; rightEdge = true; }
   }
 
   function onMouseUp(e) {
@@ -90,7 +85,7 @@ export function createInput(canvas) {
   function onLockChange() {
     state.locked = document.pointerLockElement === canvas;
     if (state.locked) return;
-    btn.left = btn.right = false;
+    letGo();
     if (selfExit || !enabled) { selfExit = false; return; }
     if (performance.now() - lockAt < CONTROLS.lockGrace) canvas.requestPointerLock?.()?.catch?.(() => {});
     else pauseEdge = true; // Esc in a browser that eats it, alt-tab, etc.
@@ -122,19 +117,19 @@ export function createInput(canvas) {
     inp.ax = player.x + c * CONTROLS.aimDist;
     inp.ay = player.y + s * CONTROLS.aimDist;
     ({ x: inp.tx, y: inp.ty } = throwPoint(player, state.yaw, aimPoint));
-    inp.fire = btn.left;
-    inp.alt = btn.right;
+    inp.fire = btn.left || leftEdge; // a click counts though it was over before anybody looked
+    inp.alt = btn.right || rightEdge;
+    inp.firePressed = inp.throwPressed = leftEdge;
+    inp.altPressed = rightEdge;
     inp.dash = dashEdge;
     inp.jump = jumpEdge;
-    inp.throwPressed = leftEdge;
     inp.cancel = cancelEdge;
     inp.codes = codes;
     inp.mapHeld = has(keys, CONTROLS.map); // HUD only (tactical map overlay)
     inp.extract = extractEdge;
     inp.pick = pickEdge;
-    inp.skip = anyEdge;
     codes = [];
-    dashEdge = jumpEdge = leftEdge = cancelEdge = extractEdge = anyEdge = false;
+    dashEdge = jumpEdge = leftEdge = rightEdge = cancelEdge = extractEdge = false;
     pickEdge = -1;
     return inp;
   }

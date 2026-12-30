@@ -1,13 +1,14 @@
-// Where the guns of the settlements stand (EMPLACEMENTS): around the edge, looking out over open OFF_ROAD, behind sandbags. They come
+// Where the guns of the settlements stand (EMPLACEMENTS): around the edge, looking out over open ground, behind a barricade of their own. They come
 // after all of that and draw from their own random numbers, so everything else on a map stays where its seed put it. Leaves map.emplacements.
 import { EMPLACEMENTS as E } from '../../config/emplacements.js';
 import { ENEMIES } from '../../config/enemies.js';
 import { TAU } from '../../core/math.js';
 import { createRng } from '../../core/rng.js';
 import { baseGround, inArena } from './context.js';
+import { screenGun } from './hasty.js';
 import { hAt, setBase } from './heightfield.js';
 import { occNear } from './occupancy.js';
-import { OFF_ROAD, canPlace, place } from './place.js';
+import { OFF_ROAD, canPlace } from './place.js';
 
 const SALT = 0x6d1a;
 const near = (list, x, y, r) => list.some((o) => Math.hypot(o.x - x, o.y - y) < r);
@@ -17,7 +18,7 @@ function level(ctx, x, y) {
   return Math.max(...h) - Math.min(...h) < E.slope;
 }
 
-/** How much open OFF_ROAD lies in front of (x, y) when it faces `a`. */
+/** How much open ground lies in front of (x, y) when it faces `a`. */
 function view(ctx, x, y, a) {
   const { rays, step, reach, over } = E.view;
   let sum = 0;
@@ -32,7 +33,7 @@ function view(ctx, x, y, a) {
 }
 
 /** Would a gun at (x, y) reach the swarm's bases or the nests of the night? Those are the player's to break. */
-const reaches = ({ anchors }, x, y) => [...baseGround(anchors), ...(anchors.nests ?? []).map(([ax, ay]) => ({ x: ax, y: ay, r: ENEMIES.nest.radius }))]
+const reaches = ({ anchors }, x, y) => [...baseGround(anchors), ...(anchors.nests ?? []).map(([ax, ay, grade = 'nest']) => ({ x: ax, y: ay, r: ENEMIES[grade].radius }))]
   .some((t) => Math.hypot(t.x - x, t.y - y) < E.gun.range + t.r);
 
 /** The best place for the gun of sector k of n around a settlement: {x, y, aim}, or null. */
@@ -50,25 +51,25 @@ function findPlace(ctx, site, k, n) {
   return best;
 }
 
-function build(ctx, { x, y, aim }) {
-  const { at, turns, ...bag } = E.bags, group = ctx.groupSeq++;
-  const parts = turns.map((t) => place(ctx, 'sandbag', {
-    x: x + Math.cos(aim + t) * at, y: y + Math.sin(aim + t) * at, rot: aim + t + Math.PI / 2, group, ...bag,
-  }, OFF_ROAD));
-  for (const o of parts) if (o) setBase(ctx, o);
+/** Pile up what there is before it, on the ground as it lies. */
+function build(ctx, spot) {
+  const from = ctx.obstacles.length;
+  screenGun(ctx, spot, E.barricade, { ...OFF_ROAD, gap: 0 });
+  for (const o of ctx.obstacles.slice(from)) setBase(ctx, o);
 }
 
-/** Set up the guns of every settlement (after the zones: their names are the settlements'). */
+/** Set up the guns of every settlement (after the zones: which settlement is which is told there). */
 export function* placeEmplacements(shared) {
   const ctx = { ...shared, rng: createRng(shared.seed ^ SALT) };
   for (const site of ctx.sites) {
     yield;
+    if (site.def.deserted) continue;
     const n = E.count[site.def.small ? 'small' : 'main'][site.type] ?? 0;
     for (let k = 0; k < n; k++) {
       const spot = findPlace(ctx, site, k, n);
       if (!spot) continue;
       build(ctx, spot);
-      ctx.emplacements.push({ ...spot, place: site.name });
+      ctx.emplacements.push({ ...spot, place: site.place });
     }
   }
 }

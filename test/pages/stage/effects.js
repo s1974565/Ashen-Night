@@ -1,7 +1,10 @@
 // Scenarios for effects (render/effects): strikes and hits on flat ground, and a breaking, burning, wet world on the sample map.
-import { ENEMIES, STRIKES, OBSTACLE_SHAPES, SURFACE_ID } from '../../../src/config/index.js';
+import { ENEMIES, STRIKES, OBSTACLE_SHAPES, SURFACE_ID, TURRETS } from '../../../src/config/index.js';
 import { killEnemy } from '../../../src/sim/combat.js';
+import { wearDome } from '../../../src/sim/domes.js';
 import { planSalvo } from '../../../src/sim/salvo.js';
+import { addSentry } from '../../../src/sim/sentries.js';
+import { addStation } from '../../../src/sim/supply.js';
 import { number } from '../../lib/scene.js';
 import { SOUTH, NORTH } from './director.js';
 
@@ -22,6 +25,8 @@ const line = (S, from, to, w, t, total, source, more) => {
   const [x, y] = S.ahead(...from), [x2, y2] = S.ahead(...to);
   S.world.hazards.push({ kind: 'line', x, y, x2, y2, w, t, total, source, ...more });
 };
+/** The foot of a beam. */
+const spotAt = (S, at) => { const [x, y] = S.ahead(...at); return { x, y, z: 0 }; };
 
 /** Effects in front of the player on the flat map; what has to be seen fresh is timed back from the end. */
 const ON_FLAT = {
@@ -45,7 +50,7 @@ const ON_FLAT = {
     circle(S, [240, 80], 72, 0.5, 1.15, 'spit', { from: [600, 250] });
     circle(S, [120, 160], 60, 0.9, 1.15, 'spit', { from: [500, 300] });
     circle(S, [200, -100], 110, 0.3, 1.4, 'slam', { big: true });
-    line(S, [700, 300], [200, 150], 60, 0, 1.3, 'beam', { firing: true, active: 1 });
+    line(S, [700, 300], [200, 150], 60, 0, 1.3, 'beam', { firing: true, active: 1, spot: spotAt(S, [350, 195]) });
     S.enemy('colossus', S.ahead(740, 300), { facing: Math.atan2(500, -150), state: 'beam' });
     for (let i = 0; i < 8; i++) {
       const [x, y] = S.ahead(400 - i * 20, i * 30);
@@ -62,7 +67,7 @@ const ON_FLAT = {
     for (let i = 0; i < 8; i++) S.at(duration * (0.4 + i * 0.08), () => S.boom(...S.ahead(600 + i * 20, -100 + i * 50), 85));
     S.sendAt(duration - 0.25, 'rail', ...S.ahead(550, 250), { id: 'railgun' });
     const [x0, y0] = S.ahead(700, -600), [x1, y1] = S.ahead(600, 700);
-    S.sendAt(duration - 0.8, 'jet', x0, y0, { id: 'strafe', pass: 0, x0, y0, x1, y1, dur: 1.6, lead: 0 });
+    S.sendAt(duration - 0.8, 'jet', x0, y0, { id: 'strafe', pass: 0, top: 900, x0, y0, x1, y1, dur: 1.6, lead: 0 });
     for (let i = 0; i < 5; i++) S.sendAt(duration - 0.3 + i * 0.05, 'strafe', ...S.ahead(600, -50 + i * 30), { id: 'strafe' });
     S.sendAt(duration - 0.3, 'emp', ...S.ahead(450, -350), { id: 'emp', r: 200 });
     S.at(duration - 0.05, () => S.boom(...S.ahead(450, 100), 140));
@@ -90,9 +95,31 @@ const ON_FLAT = {
     S.each((time, dt) => { b.timer -= dt; });
     for (const pod of pods) S.sendAt(0.4 + pod.after, 'pod', pod.x, pod.y, { id: 'squad' });
   },
+  /** The station from orbit under its dome, allies and a turret in it and the swarm at its foot: ?left= of its hull, ?beam=1 with a colossus that burns into it. */
+  dome(S) {
+    S.watch(-0.12);
+    const [x, y] = S.ahead(number('far', 420), 0), { world } = S, left = number('left', 1);
+    addStation(world, STRIKES.resupply, x, y);
+    world.pickups[0].life *= 0.5; // long up
+    const [dome] = world.domes;
+    dome.hp = dome.maxHp * left;
+    for (let i = 0; i < 10; i++) S.ally(i % 5 ? 'trooper' : 'walker', [x + Math.cos(i * 0.63) * 130, y + Math.sin(i * 0.63) * 130], { overcharge: 9 });
+    Object.assign(addSentry(world, TURRETS.gun, x + 40, y - 60), { overcharge: 9 });
+    for (let i = 0; i < 90; i++) S.enemy(i % 9 ? 'mite' : 'beetle', [x + Math.cos(i * 0.07) * (dome.r + 16 + (i % 4) * 22), y + Math.sin(i * 0.07) * (dome.r + 16 + (i % 4) * 22)], {});
+    for (let i = 0; i < 20; i++) S.at(S.duration * (0.3 + i * 0.03), () => wearDome(world, dome, 60, x - dome.r * Math.cos(i), y - dome.r * Math.sin(i) * 0.4, dome.ground + 60));
+    if (!number('beam', 0)) return;
+    const e = S.enemy('colossus', [x + 900, y], {});
+    world.hazards.push({ kind: 'line', x: x + 400, y, x2: x - 300, y2: y, w: 72, t: 0, total: 1, active: 9, lasts: 9, runs: true, firing: true, owner: e, source: 'beam', spot: { x: x + 200, y, z: 0 }, stop: { dome, x: x + dome.r * 0.8, y, z: dome.ground + dome.h * 0.6 } });
+  },
+  /** The sunlance on a massif: it goes into the middle of its body. ?far= */
+  lance(S) {
+    const e = S.enemy('massif', S.ahead(number('far', 1500)), { vx: 0, vy: 0 });
+    S.watch(number('pitch', 0.3));
+    S.world.fields.push({ id: 'sunlance', def: STRIKES.sunlance, x: e.x, y: e.y, prey: e, t: 2 });
+  },
   fields(S) {
     S.watch(-0.12);
-    for (const [id, at] of [['stasis', [600, -350]], ['napalm', [550, 0]], ['sunlance', [650, 300]], ['resonance', [1000, 0]], ['shield', [350, 350]]]) {
+    for (const [id, at] of [['emp', [600, -350]], ['napalm', [550, 0]], ['sunlance', [650, 300]]]) {
       const [x, y] = S.ahead(...at);
       const def = STRIKES[id] || { kind: id, radius: 150, life: 8 };
       S.world.fields.push({ id, def, x, y, t: 2, pools: def.kind === 'fire' ? planSalvo(S.world.rng, { x, y }, def) : null });
@@ -114,7 +141,7 @@ const ON_FLAT = {
       S.at(duration - before, () => killEnemy(S.world, e, 'player'));
     });
     const [x, y] = S.ahead(70, 150);
-    S.world.sentries.push({ id: 900, x, y, kind: 'gun', aim: -2.2, life: 20, maxLife: 40, spin: 1, firing: true, def: STRIKES.sentry });
+    S.world.sentries.push({ id: 900, x, y, kind: 'gun', aim: -2.2, life: 20, maxLife: 40, spin: 1, firing: true, def: TURRETS.gun });
     for (let i = 0; i < 6; i++) S.sendAt(duration - 0.3 + i * 0.05, 'sentryShot', x, y, { aim: -2.2, kind: 'gun' });
   },
   /** Huge blasts: an airstrike bomb, a railgun shot and a colossus dying, staggered so all read at once. */
@@ -220,12 +247,6 @@ const IN_TOWN = {
       S.live = true;
       S.at(T0, () => S.collapse(tank));
     }, { biome: 'township' }),
-  lightning: inTown(1.65, [1350, 3200, 0.12], [['tree', 'pine', 1150, 2550], ['house', 'farmhouse', 1500, 2550]], (S) => {
-    S.sendAt(T0, 'lightning', 1330, 2650, { phase: 'warn', t: 1.2 });
-    S.sendAt(T0 + 0.5, 'lightning', 1600, 2750, { phase: 'warn', t: 1.3 });
-    S.sendAt(T0 + 1.2, 'lightning', 1330, 2650, { phase: 'strike' });
-    march(S, ['mite', 'beetle', 'leaper'], 30, 10, [1200, 2780], [30, 40], { vy: 60, facing: SOUTH });
-  }, { weather: { kind: 'storm', intensity: 0.9, wind: [30, 10] } }),
   /** Machines of both sides wading, a mech's steps and a blast in the water. */
   wade: inTown(1.6, [840, 1330, -0.1, NORTH - 0.75], [], (S) => {
     const river = S.world.map.water.find((w) => w.kind === 'river'), [x, y] = river.pts[1];
@@ -248,7 +269,7 @@ const IN_TOWN = {
     (S) => S.sendAt(T0, 'chainBlast', 1350, 2700, { radius: 90, kind: 'car' }), { biome: 'industrial', weather: { kind: 'ash', intensity: 0.7, wind: [25, 5] } }),
   rain: inTown(1.5, [1350, 3250, -0.02], [], (S) => {
     march(S, ['mite', 'mite', 'beetle', 'spitter', 'charger'], 80, 16, [1100, 2500], [32, 60], { vy: 60, facing: SOUTH });
-    ['trooper', 'launcher', 'walker', 'proxy'].forEach((type, i) => S.ally(type, [1250 + i * 60, 2850]));
+    ['trooper', 'launcher', 'walker'].forEach((type, i) => S.ally(type, [1250 + i * 60, 2850]));
   }, { weather: { kind: 'rain', intensity: 1, wind: [18, 6] } }),
 };
 

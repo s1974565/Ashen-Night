@@ -57,7 +57,7 @@ test('a strike outside it waits for the ship to swing, just as long as was annou
     world.events.drain();
     launchStrike(world, id, x, y);
     const { delay } = world.events.drain().find((ev) => ev.type === 'beacon');
-    assert.ok(delay > STRIKES[id].delay + 0.5 && delay < STRIKES[id].delay + 5, `${id}: ${delay}`);
+    assert.ok(delay > STRIKES[id].delay + 0.5 && delay < STRIKES[id].delay + SHIP.swing.patience, `${id}: ${delay}`);
     assert.ok(!bears(world.ship, x, y));
     let aimed = 0;
     const took = until(world, (events) => { if (!aimed && bears(world.ship, x, y)) aimed = world.time; return lands(id)(events); });

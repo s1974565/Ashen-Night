@@ -4,9 +4,10 @@ import { createWorld, stepWorld, emptyInput } from '../src/sim/world.js';
 import { spawnAlly } from '../src/sim/allies.js';
 import { spawnEnemy } from '../src/sim/enemies.js';
 import { openGround, overlapsObstacle } from '../src/sim/terrain.js';
-import { launchStrike } from '../src/sim/calls.js';
+import { availableStrikes, launchStrike } from '../src/sim/calls.js';
+import { hurtPlayer } from '../src/sim/combat.js';
 import { jetRun } from '../src/sim/salvo.js';
-import { STRIKES, STRIKE_RULES, PLAYER, GAME, SHIP, STRONGPOINT } from '../src/config/index.js';
+import { DIFFICULTY, STRIKES, STRIKE_RULES, PLAYER, GAME, SHIP } from '../src/config/index.js';
 
 const finite = (o) => Number.isFinite(o.x) && Number.isFinite(o.y);
 
@@ -15,6 +16,21 @@ test('strike codes are unique and prefix-free', () => {
   for (const [i, a] of codes.entries()) {
     assert.ok(a.length >= 3 && a.length <= 5, a);
     for (const [j, b] of codes.entries()) if (i !== j) assert.ok(!b.startsWith(a), `${a} is a prefix of ${b}`);
+  }
+});
+
+test('no other code begins like the one of a new mech, which also goes through after a slip', () => {
+  const { mechdrop: { code }, ...others } = STRIKES, codes = Object.values(others).map((def) => def.code);
+  assert.ok(codes.every((other) => other.slice(0, 2).join('') !== code.slice(0, 2).join('')));
+  const loadout = Object.keys(others).filter((id) => !STRIKES[id].special), known = loadout.map((id) => STRIKES[id].code), w = createWorld(2, { seed: 5, loadout });
+  const begins = (keys) => known.some((other) => keys.every((dir, i) => other[i] === dir));
+  for (const other of known) for (let n = 0; n < other.length; n++) {
+    const slip = other.slice(0, n);
+    if (n && begins([...slip, code[0]])) continue; // nobody can tell yet which of the two it is
+    Object.assign(w.player, { mode: 'pilot', hp: w.player.maxHp });
+    Object.assign(w.call, { entered: [], ready: null });
+    for (const dir of [...slip, ...code]) stepWorld(w, { ...emptyInput(), codes: [dir] }, GAME.fixedDt);
+    assert.equal(w.call.ready, 'mechdrop', [...slip, ...code].join(''));
   }
 });
 
@@ -115,23 +131,60 @@ test('a replacement mech lands where the pilot can reach it, even when its beaco
   assert.ok(!overlapsObstacle(map, pod.x, pod.y, r));
 });
 
-
-for (const kind of ['clinic', 'generator']) {
-  test(`the ${kind} is dug in behind barricades, and machines bite their way through`, () => {
-    const w = createWorld(2, { seed: 5, mods: { defendTarget: kind } }), [site] = w.structures, { ring, guns } = STRONGPOINT;
-    const walls = w.map.obstacles.filter((o) => o.gnawed), [wall] = walls;
-    assert.ok(walls.length >= 9 && walls.every((o) => Math.hypot(o.x - site.x, o.y - site.y) < ring.r + 1), `${walls.length} barricades`);
-    assert.equal(w.sentries.filter((s) => s.place === site.name).length, ring.openings * guns.turns.length);
-    w.sentries.length = w.allies.length = 0;
-    const share = (ring.r + 30) / ring.r, mite = spawnEnemy(w, 'mite', site.x + (wall.x - site.x) * share, site.y + (wall.y - site.y) * share);
-    for (let t = 0; t < 4 && wall.hp === wall.maxHp; t += GAME.fixedDt) {
-      Object.assign(mite, { target: site, tk: 'site', retarget: 1, hp: mite.maxHp });
-      stepWorld(w, emptyInput(), GAME.fixedDt);
+test('a new mech can be called at once as long as there are any in reserve, and takes one of them', () => {
+  const w = createWorld(2, { seed: 7 }), p = w.player, had = w.reinforce;
+  for (let loss = 0; loss < had; loss++) {
+    assert.ok(!availableStrikes(w).includes('mechdrop'));
+    p.iframes = 0;
+    hurtPlayer(w, 1e6, { own: true });
+    assert.equal(p.mode, 'pilot');
+    assert.ok(availableStrikes(w).includes('mechdrop'));
+    w.call.ready = 'mechdrop';
+    for (let t = 0; t < 20 && p.mode === 'pilot'; t += GAME.fixedDt) {
+      w.enemies.length = 0;
+      p.iframes = 1;
+      const to = w.pickups.find((k) => k.kind === 'mech'), ax = p.x + 100, ay = p.y;
+      stepWorld(w, { ...emptyInput(), ax, ay, throwPressed: w.call.ready === 'mechdrop', ...(to && { mx: to.x - p.x, my: to.y - p.y }) }, GAME.fixedDt);
     }
-    assert.ok(wall.hp < wall.maxHp, 'bitten');
-    assert.equal(site.hp, site.maxHp, 'kept out');
-  });
-}
+    assert.equal(p.mode, 'mech', `aboard again after loss ${loss + 1}`);
+  }
+  assert.equal(w.reinforce, 0);
+  p.iframes = 0;
+  hurtPlayer(w, 1e6, { own: true });
+  assert.ok(p.mode === 'pilot' && !availableStrikes(w).includes('mechdrop'), 'on foot, and none left to call');
+  p.iframes = 0;
+  hurtPlayer(w, 1e6, { own: true });
+  assert.equal(w.status, 'lost');
+});
+
+test('who falls on foot gets the mech they had called, or one more out of the reserve; the numbers are those of the difficulty on every night', () => {
+  for (const called of [false, true]) {
+    const w = createWorld(2, { seed: 7 }), p = w.player, had = w.reinforce, spent = [];
+    p.iframes = 0;
+    hurtPlayer(w, 1e6, { own: true });
+    if (called) {
+      w.call.ready = 'mechdrop';
+      stepWorld(w, { ...emptyInput(), ax: p.x + 100, ay: p.y, throwPressed: true }, GAME.fixedDt);
+      assert.ok(w.mechPending && w.reinforce === had - 1);
+    }
+    p.iframes = 0;
+    hurtPlayer(w, 1e6, { own: true });
+    spent.push(...w.events.drain().filter((ev) => ev.type === 'mechSpent'));
+    assert.ok(w.status === 'running' && w.respawn && !w.mechPending);
+    assert.equal(w.reinforce, had - 1);
+    if (!called) assert.deepEqual(spent.map((ev) => ev.left), [had - 1]);
+  }
+  for (const difficulty of Object.keys(DIFFICULTY)) for (const id of [1, 4, 6, 7, 'defence', 'skirmish']) assert.equal(createWorld(id, { seed: 1, difficulty }).reinforce, DIFFICULTY[difficulty].reinforce);
+});
+
+test('a pilot on foot finds something of use in a cache of rockets too', () => {
+  const w = createWorld(2, { seed: 7 }), p = w.player;
+  Object.assign(p, { mode: 'pilot', maxHp: 100, hp: 10 });
+  w.map.caches = [{ id: 1, kind: 'ammo', x: p.x, y: p.y }];
+  w.events.drain();
+  stepWorld(w, emptyInput(), GAME.fixedDt);
+  assert.ok(p.hp > 40 && w.events.drain().some((e) => e.type === 'cache' && e.kind === 'medkit'));
+});
 
 test('napalm: every canister sets its own ground alight, together they leave no hole, and nothing burns twice', () => {
   const def = STRIKES.napalm, w = createWorld(1, { seed: 4 }), x = w.player.x + 600, { y } = w.player;
@@ -156,7 +209,9 @@ test('napalm: every canister sets its own ground alight, together they leave no 
 });
 
 test('the sunlance hunts giants by itself, sweeps on to the next one and follows the crosshair only without them', () => {
-  const w = createWorld(1, { seed: 9, loadout: [], giant: false }), p = w.player, def = STRIKES.sunlance, aim = { x: p.x, y: p.y - 400 };
+  const w = createWorld(1, { seed: 9, loadout: [], giant: false }), p = w.player, def = STRIKES.sunlance, aim = {};
+  [p.x, p.y] = w.map.anchors.again; // out of the village, where no strike goes
+  Object.assign(aim, { x: p.x, y: p.y - 400 });
   w.allies.length = 0;
   const giant = (dx, dy, hp) => Object.assign(spawnEnemy(w, 'colossus', p.x + dx, p.y + dy), { hp, cds: { slam: 999, beam: 999, summon: 999, barrage: 999 } });
   const first = giant(500, 0, 12000), second = giant(500, 500, 9000), off = (e) => Math.hypot(e.x - w.fields[0].x, e.y - w.fields[0].y);

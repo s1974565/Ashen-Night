@@ -28,13 +28,13 @@ function createWhere(script) {
 
 /**
  * Opens a built page. query: the address after "?"; storage: {key: value} there already; checks: look at every draw (glwatch.mjs).
- * report(problem): thrown errors, rejected promises, console.error and what the checks find.
+ * released: the version that the page is told is out; there is no network without it. report(problem): thrown errors, rejected promises, console.error and what the checks find.
  */
-export function openPage(html, { query = '', storage = {}, checks = true, report }) {
+export function openPage(html, { query = '', storage = {}, checks = true, released = null, report }) {
   const { elements, script } = readPage(html), where = createWhere(script);
   const { body, window } = installDom(), head = document.createElement('html'), ids = {};
   head.append(body);
-  Object.assign(document, { documentElement: head, activeElement: body, getElementById: (id) => ids[id] ?? null, pointerLockElement: null, fullscreenElement: null, visibilityState: 'visible' });
+  Object.assign(document, { documentElement: head, activeElement: body, getElementById: (id) => ids[id] ?? null, querySelector: (selector) => head.querySelector(selector), pointerLockElement: null, fullscreenElement: null, visibilityState: 'visible' });
   for (const { tag, id } of elements) body.append((ids[id] = Object.assign(document.createElement(tag), { id })));
   for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
 
@@ -65,8 +65,9 @@ export function openPage(html, { query = '', storage = {}, checks = true, report
   const { setTimeout: later, setInterval: every } = globalThis;
   const page = {
     matchMedia: () => ({ matches: false }),
+    fetch: async () => { if (released) return Response.json({ version: released }); throw new TypeError('no network'); },
     ...VIEW, window, location: { search: query && `?${query}`, href: 'file:///game' }, AudioContext: AudioStandIn, Worker: WorkerStandIn, Blob,
-    navigator: { userAgent: 'stand-in', hardwareConcurrency: 4, clipboard: { async writeText(text) { copied = text; } }, keyboard: { async lock() {}, unlock() {} } },
+    navigator: { userAgent: 'stand-in', hardwareConcurrency: 4, languages: [process.env.GAME_LANGUAGE ?? 'ko'], clipboard: { async writeText(text) { copied = text; } }, keyboard: { async lock() {}, unlock() {} } },
     requestAnimationFrame(f) { waiting.push({ id: ++handles, f }); return handles; },
     cancelAnimationFrame(id) { waiting = waiting.filter((w) => w.id !== id); },
     setTimeout: (f, ms, ...args) => later(f, ms / HASTE, ...args),

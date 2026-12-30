@@ -3,7 +3,7 @@ import { clamp, lerp, smoothstep } from '../../core/math.js';
 import { rightward } from '../playback.js';
 
 /**
- * L: the listener {x, y, z, yaw}; room: how reverberant the place is (room.js).
+ * L: the listener {x, y, z, yaw, fall}; room: how reverberant the place is (room.js).
  * @param {{S: object, L: object, room: object}} ctx S: SOUND
  */
 export function createPlaces({ S, L, room }) {
@@ -14,7 +14,7 @@ export function createPlaces({ S, L, room }) {
   return {
     /** Spatial parameters of a world point (x, y), h above the ground, for a sound audible out to `range` units. */
     locate(x, y, range, occlusion = true, h = 0) {
-      const dx = x - L.x, dy = y - L.y, d = Math.hypot(dx, dy, h);
+      const dx = x - L.x, dy = y - L.y, d = Math.hypot(dx, dy, h - L.fall);
       const right = d > 1e-3 ? rightward(L.yaw, dx, dy) / d : 0;
       const front = d > 1e-3 ? (Math.cos(L.yaw) * dx + Math.sin(L.yaw) * dy) / d : 1;
       where.d = d;

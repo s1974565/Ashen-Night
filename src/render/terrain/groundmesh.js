@@ -10,13 +10,24 @@ export function* buildGround(ctx, grid, hAt, material) {
   const { THREE, quality: Q } = ctx;
   const group = new THREE.Group();
   group.name = 'ground';
-  const { x0, y0, nx, ny, w, h } = chunkLayout(grid);
+  const { x0, y0, nx, ny, w, h } = chunkLayout(grid), laid = [];
+  /** The heights in this box have changed (map.regraded): lay the chunks over it anew. */
+  group.regrade = (box) => {
+    for (const { b, cell, geo } of laid) {
+      if (b.x1 < box.x0 || b.x0 > box.x1 || b.y1 < box.y0 || b.y0 > box.y1) continue;
+      const fresh = chunkGeometry(THREE, b, cell, hAt, grid.cell);
+      for (const name of ['position', 'normal']) { geo.attributes[name].array.set(fresh.attributes[name].array); geo.attributes[name].needsUpdate = true; }
+      fresh.dispose();
+    }
+  };
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const b = { x0: x0 + i * w, y0: y0 + j * h, x1: x0 + (i + 1) * w, y1: y0 + (j + 1) * h };
     const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
     const levels = [];
     for (let l = 0; l <= (Q.lod || 0); l++) {
-      levels.push(chunkGeometry(THREE, b, Q.terrainCell * 2 ** l, hAt, grid.cell));
+      const cell = Q.terrainCell * 2 ** l, geo = chunkGeometry(THREE, b, cell, hAt, grid.cell);
+      levels.push(geo);
+      laid.push({ b, cell, geo });
       yield (j * nx + i) / (nx * ny);
     }
     if (levels.length === 1) {

@@ -35,6 +35,9 @@ export function createKit(root, audio) {
     return h('button', { class: `btn ${primary ? 'primary' : quiet ? 'quiet' : ''}`, ...attrs, onclick: () => { click(); onPress(); } }, content);
   }
 
+  /** A link that opens in a tab of its own, so that the game stays where it is. content: its address without the scheme if none is given. */
+  const link = (address, content = address.replace('https://', '')) => h('a', { class: 'link', href: address, target: '_blank', rel: 'noopener noreferrer', onclick: click }, content);
+
   /** Row of toggle buttons for [[id, label]] choices; onPick(id) runs on a click. */
   function segmented(choices, current, onPick) {
     const box = h('div', { class: 'seg' }, choices.map(([id, text]) => {
@@ -65,5 +68,5 @@ export function createKit(root, audio) {
     return true;
   }
 
-  return { root, audio, click, show, menu, button, segmented, toast, copy };
+  return { root, audio, click, show, menu, button, link, segmented, toast, copy };
 }

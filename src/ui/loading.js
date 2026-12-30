@@ -1,55 +1,30 @@
-// Loading screen of a drop: mission title and brief, progress bar with percent, the phases ticking off, a rotating tip,
-// then the "ready" prompt. Everything that moves is a CSS transform or opacity, so it keeps moving through a long slice.
-import { LOADING } from '../config/loading.js';
-import { clamp } from '../core/math.js';
+// Loading screen of a drop: the name of the land, the mission's title and goals (ui/orders.js), a drawing of the field with the landing (ui/dropmap.js), a thin progress bar with percent,
+// then the prompt to drop. Nothing else: what one sees anyway is not explained. Everything that moves is a CSS transform or opacity, so it keeps moving through a long slice.
 import { LOADING_SCREEN } from '../config/ui.js';
 import { T } from '../text/index.js';
-import { h, createDiff } from './dom.js';
+import { h } from './dom.js';
+import { createDropMap } from './dropmap.js';
+import { createLoadBar } from './loadbar.js';
+import { briefing } from './orders.js';
 
 /**
- * Creates the loading screen inside root and shows it. info: {eyebrow, title, brief}.
- * Returns {set(fraction, phase), ready(onDrop), fail(text), hide()}.
+ * Creates the loading screen inside root and shows it. info: {eyebrow (the mission), title (the name of the land), goals, limits: as in ordersOf(), rewards: as in describeMods(), arena: [w, h] of its field, if that is known, expected: ms it will probably take}.
+ * Returns {hold(share): the bar stands there, for pictures, show(world): step generator that draws the field once it is there, ready(onDrop), fail(text), hide()}.
  */
-export function createLoadingScreen(root, audio, { eyebrow = T.screens.loading.title, title = '', brief = '' }) {
+export function createLoadingScreen(root, audio, { eyebrow = '', title = '', goals = [], limits = [], rewards = [], arena, expected }) {
   const words = T.screens.loading;
-  const fill = h('i');
-  const percent = h('span', { class: 'pc' }, '0%');
-  const now = h('span', { class: 'now' }, words.preparing);
-  const steps = LOADING.phases.map((p) => h('li', {}, words.phases[p.id]));
-  const tip = h('p', { class: 'tip' });
-  const foot = h('div', { class: 'load-foot' }, tip);
+  const bar = createLoadBar(expected), heading = h('h2', {}, title), field = createDropMap(arena);
+  const now = h('span', { class: 'now' }), foot = h('div', { class: 'load-foot' });
   const ash = Array.from({ length: LOADING_SCREEN.ash }, (_, i) => h('i', { style: `--n:${i};--x:${(i * 61.8) % 100}` }));
   const el = h('div', { class: 'overlay loading' }, h('div', { class: 'load-ash' }, ash),
     h('div', { class: 'load-box' },
-      h('div', { class: 'eyebrow' }, eyebrow), h('h2', {}, title), h('p', { class: 'brief' }, brief),
-      h('div', { class: 'load-line' }, now, percent),
-      h('div', { class: 'load-bar' }, fill, h('b')),
-      h('ul', { class: 'load-steps' }, steps), foot));
-  let tipAt = Math.floor(Math.random() * words.tips.length), onKey = null;
-
-  function nextTip() {
-    tipAt = (tipAt + 1) % words.tips.length;
-    tip.textContent = words.tips[tipAt];
-    tip.classList.remove('in');
-    requestAnimationFrame(() => tip.classList.add('in')); // restarts the fade
-  }
-  nextTip();
-  const tipTimer = setInterval(nextTip, LOADING_SCREEN.tipEvery * 1000);
+      h('div', { class: 'load-about' },
+        h('div', {}, h('div', { class: 'eyebrow' }, eyebrow), heading, goals.length ? briefing({ goals, limits, rewards }) : null),
+        goals.length ? field.el : null),
+      h('div', { class: 'load-line' }, now, bar.percent),
+      bar.el, foot));
+  let onKey = null;
   root.replaceChildren(el);
-
-  const write = createDiff();
-  /** Progress 0..1 and the id of the running phase (LOADING.phases), which ticks the list. Cheap to call after every slice. */
-  function set(fraction, phase) {
-    write('percent', Math.round(clamp(fraction, 0, 1) * 100), (p) => {
-      fill.style.transform = `scaleX(${p / 100})`;
-      percent.textContent = `${p}%`;
-    });
-    if (phase) write('phase', phase, () => {
-      const at = LOADING.phases.findIndex((p) => p.id === phase);
-      now.textContent = words.phases[phase];
-      steps.forEach((s, i) => { s.className = i < at ? 'done' : i === at ? 'on' : ''; });
-    });
-  }
 
   /** Add a button and wait for it, or for a click anywhere; onPress() runs inside the click or key handler itself. */
   function ask(text, { anywhere = false, onPress } = {}) {
@@ -75,24 +50,26 @@ export function createLoadingScreen(root, audio, { eyebrow = T.screens.loading.t
 
   return {
     el,
-    set,
+    hold: bar.hold,
+    * show(world) {
+      heading.textContent = world.map.name;
+      yield* field.prepare(world);
+    },
     /** Everything is loaded: resolves when the player clicks or presses Space or Enter; onDrop() runs inside that gesture. */
     ready(onDrop) {
-      set(1);
-      steps.forEach((s) => { s.className = 'done'; });
-      now.textContent = words.ready;
+      bar.finish();
       return ask(words.drop, { anywhere: true, onPress: onDrop });
     },
     /** Loading failed: shows why; resolves when the player dismisses it. */
     fail(text) {
+      bar.hold();
       el.classList.add('failed');
       now.textContent = words.failed;
-      tip.textContent = text;
-      clearInterval(tipTimer);
+      foot.append(h('p', { class: 'why' }, text));
       return ask(words.back);
     },
     hide() {
-      clearInterval(tipTimer);
+      bar.stop();
       stopKeys();
       el.remove();
     },

@@ -1,6 +1,7 @@
 // What makes the player's side stronger during a run: the perks of free play (world.perks) and mechs in reserve.
 import { PERKS } from '../config/index.js';
 import { TAU } from '../core/math.js';
+import { scaled } from '../core/heads.js';
 import { joinSquad } from './allies.js';
 
 /** One more (or `n` more) mechs in reserve. */
@@ -22,8 +23,8 @@ const PERK = {
   },
   squad(world, P) {
     world.squadBonus += P.per;
-    const p = world.player, joined = joinSquad(world, P.ally, P.join, p.x, p.y, P.ring, world.rng.next() * TAU);
-    if (joined < P.join) gainReinforcement(world); // no room for all of them on the field
+    const p = world.player, n = scaled(P.join, world.swarm), joined = joinSquad(world, P.ally, n, p.x, p.y, P.ring, { turn: world.rng.next() * TAU });
+    if (joined < n) gainReinforcement(world); // no room for all of them on the field
   },
   servo(world, P) {
     world.speedMult *= 1 + P.speed;

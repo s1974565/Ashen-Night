@@ -76,34 +76,31 @@ export const EXPLOSION_SAMPLES = {
       d[i] = (lp.run(brown()) * 1.6 + grit.run(rnd()) * 0.08) * e;
     }
   } },
-  // stones, splinters and scrap raining back down
+  // earth, stone and concrete raining back down: dull and heavy, nothing in it rings (a ringing bit is a cartridge case)
   debrisRain: { seconds: 3.2, variants: 4, make([d], sr, rnd) {
-    scatter(rnd, 140, 0.05, 2.9, 1.7, (t, k, u) => {
-      const g = (1 - u * 0.85) * rnd.range(0.2, 1);
-      const kind = rnd.next01();
-      if (kind < 0.55) { // stone and concrete chips
-        const f = rnd.range(500, 2200);
-        addModes(d, sr, t, [[f, 0.012, g * 0.5], [f * 1.9, 0.008, g * 0.3]]);
-        addBurst(d, sr, t, { type: 'bp', f: f * 1.5, q: 1, attack: 0.0003, decay: 0.006, gain: g * 0.5, gen: rnd });
-      } else if (kind < 0.8) { // dirt clods
-        addBurst(d, sr, t, { type: 'lp', f: rnd.range(500, 1200), attack: 0.001, decay: 0.02, gain: g * 0.7, gen: rnd });
-      } else if (kind < 0.93) { // scrap metal
-        const f = rnd.range(1200, 4200);
-        addModes(d, sr, t, [[f, 0.06, g * 0.25], [f * 2.7, 0.03, g * 0.15], [f * 0.53, 0.08, g * 0.12]]);
+    scatter(rnd, 120, 0.05, 2.9, 1.7, (t, k, u) => {
+      const g = (1 - u * 0.85) * rnd.range(0.2, 1), kind = rnd.next01();
+      if (kind < 0.58) { // clods
+        addBurst(d, sr, t, { type: 'lp', f: rnd.range(320, 850), attack: 0.0015, decay: rnd.range(0.018, 0.035), gain: g * 0.9, gen: rnd });
+      } else if (kind < 0.84) { // stones
+        const f = rnd.range(150, 300);
+        addThump(d, sr, t, { f, f2: f * 0.55, glide: 0.01, decay: 0.022, gain: g * 0.45 });
+        addBurst(d, sr, t, { type: 'bp', f: f * 3, q: 0.7, attack: 0.0008, decay: 0.011, gain: g * 0.8, gen: rnd });
+      } else if (kind < 0.91) { // a chip of concrete
+        addBurst(d, sr, t, { type: 'bp', f: rnd.range(1000, 1700), q: 0.8, attack: 0.0004, decay: 0.005, gain: g * 0.45, gen: rnd });
       } else { // a heavy chunk
-        addThump(d, sr, t, { f: rnd.range(110, 180), f2: 60, glide: 0.02, decay: 0.05, gain: g * 0.8 });
-        addBurst(d, sr, t, { type: 'lp', f: 900, attack: 0.001, decay: 0.04, gain: g * 0.6, gen: rnd });
+        addThump(d, sr, t, { f: rnd.range(95, 150), f2: 52, glide: 0.02, decay: 0.06, gain: g });
+        addBurst(d, sr, t, { type: 'lp', f: 700, attack: 0.001, decay: 0.04, gain: g * 0.7, gen: rnd });
       }
     });
   } },
-  shrapnel: { seconds: 1.3, variants: 3, make([d], sr, rnd) {
-    scatter(rnd, 14, 0.01, 1, 1.4, (t) => {
-      const f = rnd.range(2000, 6000);
-      addModes(d, sr, t, [[f, rnd.range(0.03, 0.08), 0.3], [f * 1.53, 0.03, 0.15]]);
-      const bq = new Biquad(sr), n = Math.floor(0.15 * sr), i0 = Math.floor(t * sr), f0 = rnd.range(3000, 7000);
+  // splinters that fly past: short breaths of air
+  shrapnel: { ...LOW, seconds: 1.3, variants: 3, make([d], sr, rnd) {
+    scatter(rnd, 9, 0.01, 1, 1.4, (t) => {
+      const bq = new Biquad(sr), n = Math.floor(0.2 * sr), i0 = Math.floor(t * sr), f0 = rnd.range(1100, 2200);
       for (let i = 0; i < n && i0 + i < d.length; i++) {
-        if ((i & 31) === 0) bq.set('bp', f0 * (1 - 0.5 * i / n), 6);
-        d[i0 + i] += bq.run(rnd()) * ad(i / sr, 0.01, 0.04) * 0.5;
+        if ((i & 31) === 0) bq.set('bp', f0 * (1 - 0.6 * i / n), 1.6);
+        d[i0 + i] += bq.run(rnd()) * ad(i / sr, 0.02, 0.05) * 0.5;
       }
     });
   } },
@@ -120,8 +117,8 @@ export const EXPLOSION_SAMPLES = {
   } },
 };
 
-/** Whose fader a blast is under: what the mech fires, what is called in, or the rest (its stomp and the ship that picks it up among them). */
-const busOf = ({ owner, source }) => (owner === 'player' && source !== 'stomp' ? 'weapons' : owner === 'strike' && source !== 'dropship' ? 'strikes' : 'sfx');
+/** The bus of a blast: by whose fader it is under, what the mech fires, what is called in (the great bombardment on its own), or the rest (its stomp and the ship that picks it up among them). */
+const busOf = ({ owner, source }) => (source === 'fleet' ? 'siege' : owner === 'player' && source !== 'stomp' ? 'weapons' : owner === 'strike' && source !== 'dropship' ? 'strikes' : 'sfx');
 
 /**
  * @param {{E: object, S: object}} ctx engine and SOUND
@@ -144,8 +141,8 @@ export function createExplosions({ E, S }) {
    */
   function blast(x, y, o) {
     const r = o.radius || 60, k = clamp(r / X.ref, 0.3, 2.4), big = o.big || r > X.bigFrom;
-    const range = k > 1 ? S.ranges.huge : k > 0.55 ? S.ranges.large : S.ranges.medium;
-    const own = X.kinds[o.kind] ?? X.kinds.any, crowd = crowding(E.ac.currentTime), level = own.level * lerp(1, own.dense ?? X.crowd.level, crowd), bus = o.bus ?? 'sfx';
+    const own = X.kinds[o.kind] ?? X.kinds.any, range = S.ranges[own.range ?? (k > 1 ? 'huge' : k > 0.55 ? 'large' : 'medium')];
+    const crowd = crowding(E.ac.currentTime), level = own.level * lerp(1, own.dense ?? X.crowd.level, crowd), bus = o.bus ?? 'sfx';
     const v = E.voice({ x, y, range, prio: 3 + 2 * k + own.prio, bus, len: 0.5, lag: true, er: 1, wet: 1.2, level: (o.gain ?? 1) * level });
     if (!v) return null;
     const t = v.t, d = v.dist, rate = clamp(X.rateFrom - X.rateK * k, 0.55, 1.3) * own.rate;
@@ -161,13 +158,13 @@ export function createExplosions({ E, S }) {
     const layered = t - tailAt > X.tailGap;
     if (layered) tailAt = t;
     if (layered && !o.noDebris && k > X.debrisFrom) {
-      E.sample(v, 'debrisRain', t + 0.1 + Math.random() * 0.1, { gain: X.debris * Math.min(1.2, k), rate: rate * 1.2 });
+      E.sample(v, 'debrisRain', t + 0.1 + Math.random() * 0.1, { gain: X.debris * Math.min(1.2, k) * lerp(1, X.crowd.falls, crowd), rate });
     }
     if (layered && (big || d > X.farFrom)) {
       const gain = X.tail * Math.min(1.3, k) * (d > X.farFrom ? 1.4 : 1);
       E.sample(v, 'blastTail', t + 0.05, { gain, rate: 0.9 + Math.random() * 0.2 });
     }
-    if (k > X.shrapnelFrom && !own.layers && Math.random() < 0.6) E.sample(v, 'shrapnel', t + 0.02, { gain: X.shrapnel });
+    if (k > X.shrapnelFrom && !own.layers && Math.random() < 0.6) E.sample(v, 'shrapnel', t + 0.02, { gain: X.shrapnel * lerp(1, X.crowd.falls, crowd) });
     if (o.fire) E.sample(v, 'fireball', t + 0.03, { gain: X.fire, rate: rate * 1.1 });
     impactFeel(v, r, k, big, own);
     return v;
@@ -196,6 +193,7 @@ export function createExplosions({ E, S }) {
   function impact(ev) {
     const r = ev.r || 40, x = ev.x, y = ev.y;
     switch (ev.source) {
+      case 'quake':
       case 'slam': {
         const v = blast(x, y, { radius: r * 0.8, big: true, noDebris: false });
         if (v) E.sample(v, 'subThump', v.t, { gain: X.slamSub, rate: 0.45 });
@@ -228,9 +226,10 @@ export function createExplosions({ E, S }) {
     blast,
     on: {
       explosion(ev) {
-        if (STRIKES[ev.source]?.kind === 'strafe') return; // gun-run rounds have their own impact (strafe event)
-        const kind = ev.source === 'rocket' && ev.owner !== 'player' ? 'support' : ev.source;
-        blast(ev.x, ev.y, { radius: ev.radius, big: ev.big, fire: ev.source === 'napalm', kind, bus: busOf(ev) });
+        if (STRIKES[ev.source]?.kind === 'strafe' || X.apart.includes(ev.source)) return; // rounds with an impact of their own (strafe event, strikes/fleet.js, siegeguns.js)
+        const kind = ev.roof ? 'roof' : ev.source === 'rocket' && ev.owner !== 'player' ? 'support' : ev.source;
+        if (Math.hypot(ev.x - E.L.x, ev.y - E.L.y) > (X.kinds[kind]?.reach ?? Infinity)) return;
+        blast(ev.x, ev.y, { radius: ev.radius, big: ev.big, fire: ev.source === 'napalm' && !ev.roof, noDebris: ev.roof, kind, bus: busOf(ev) });
       },
       impact,
     },

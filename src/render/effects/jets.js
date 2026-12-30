@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { ENEMIES, FX, SHIP } from '../../config/index.js';
+import { FX, SHIP } from '../../config/index.js';
 import { planFlight } from '../../core/flight.js';
 import { approach, clamp, dist2, lerp, smoothstep } from '../../core/math.js';
 import { jetRun, passStarts, rowRuns } from '../../sim/salvo.js';
-import { buildBomberModel, buildJetModel } from '../models.js';
-import { rgb, rand, NO_FLOOR } from './util.js';
+import { buildBomberModel, buildFighterModel } from '../models.js';
+import { craftMaterials } from './craftmaterial.js';
+import { newTrail } from './trails.js';
+import { rgb } from './util.js';
 import { colorOf } from './combat.js';
 
 const J = FX.strike.jet, HOME = SHIP.aircraft.home;
@@ -15,11 +17,11 @@ const at = {}, before = {}, ahead = {}; // scratch points on a flight
  * into the hangar (core/flight.js, on the sim's time): engine glow, contrails and blinking wingtip lights.
  */
 export function* buildJets(fx, fromShip) {
-  const { scene, ground, tracers, smokePuff, em, camPos } = fx;
-  const C = { engine: rgb(J.engine, J.glowGain), contrail: rgb(J.contrail), port: rgb(J.nav[0], J.glowGain), starboard: rgb(J.nav[1], J.glowGain) };
-  const models = { fighter: yield* buildJetModel(), bomber: yield* buildBomberModel() }, crafts = Object.keys(models);
-  const body = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: J.roughness, metalness: J.metalness });
-  const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const { scene, tracers, trails, camPos } = fx;
+  const C = { engine: rgb(J.engine, J.glowGain), contrail: rgb(J.contrail, J.smoke.gain), port: rgb(J.nav[0], J.glowGain), starboard: rgb(J.nav[1], J.glowGain) };
+  const models = { fighter: yield* buildFighterModel(), bomber: yield* buildBomberModel() }, crafts = Object.keys(models);
+  const { body, glow } = craftMaterials(J);
+  const looks = Object.fromEntries(crafts.map((craft) => [craft, { width: J.smoke.width.map((w) => w * J.craft[craft].light), life: J.smoke.life }]));
   const pool = Array.from({ length: J.pool }, (_, i) => {
     const g = new THREE.Group(), craft = crafts[i % crafts.length], model = models[craft]; // each kind is in the scene from the start
     g.add(new THREE.Mesh(model.body, body), new THREE.Mesh(model.glow, glow));
@@ -28,33 +30,12 @@ export function* buildJets(fx, fromShip) {
     scene.add(g);
     // craft: which model it is; way: planFlight's of its pass and top: how high, mid: the run of the middle of that; run: its own (rowRuns); t: s since that
     // began (< 0: before it), from, to: when it leaves the hangar and is back in it; begun: its pass began since the last frame, late: s its strike is
-    // ahead of it; puffs: how many of its contrail are due
-    return { g, craft, way: null, top: 0, mid: null, run: null, pass: 0, c: null, t: 0, from: 0, to: 0, begun: false, late: 0, puffs: 0, on: false, x: 0, y: 0, z: 0 };
+    // ahead of it; smoke: the contrail of each engine
+    return { g, craft, way: null, top: 0, mid: null, run: null, pass: 0, c: null, t: 0, from: 0, to: 0, begun: false, late: 0, smoke: [newTrail(), newTrail()], on: false, x: 0, y: 0, z: 0 };
   });
 
-  /** The top of the tallest machine on the field, wherever it is: the planes come in from far off. */
-  function giants() {
-    let top = -Infinity;
-    for (const e of fx.world?.enemies ?? []) {
-      const { height } = ENEMIES[e.type];
-      if (height >= J.tall && !e.dead) top = Math.max(top, ground(e.x, e.y) + height + J.over);
-    }
-    return top;
-  }
-
-  /** How high the planes fly over their lane: level, over the highest ground under it, clear of mountains near its ends and of giants. */
-  function level({ x0, y0, x1, y1, dur }) {
-    const past = J.beyond / dur;
-    let top = giants();
-    for (let i = 0; i <= J.looks; i++) {
-      const u = lerp(-past, 1 + past, i / J.looks), over = u < 0 || u > 1 ? J.clear : J.altitude;
-      top = Math.max(top, ground(lerp(x0, x1, u), lerp(y0, y1, u)) + over);
-    }
-    return top;
-  }
-
   /** Where plane j is at time t of its run. */
-  const course = (j, t, out) => j.way(t, j.run.side, out);
+  const course = (j, t, out) => j.way(t, j.run.offset * (J.craft[j.craft].apart ?? 0), out);
 
   /** Makes a plane of the pool one of the kind `craft`. */
   function fit(j, craft) {
@@ -62,13 +43,14 @@ export function* buildJets(fx, fromShip) {
     [j.g.children[0].geometry, j.g.children[1].geometry] = [models[craft].body, models[craft].glow];
   }
 
-  /** Pass `pass` of strike `id`: a plane over each row, the first of them on its run in `wait` s, `out` s after it has left the ship. */
-  function launchPass(id, def, mid, pass, out, wait) {
-    const top = level(mid), way = planFlight(mid, fromShip.place(), top, out);
-    for (const run of rowRuns(def, mid)) {
+  /** Pass `pass` of strike `id`: a plane over each row, at the height `top`, the first of them on its run in `wait` s, `out` s after it has left the ship. */
+  function launchPass(id, def, mid, top, pass, out, wait) {
+    const way = planFlight(mid, fromShip.place(), top, out);
+    for (const run of rowRuns(def, mid, pass)) {
       const j = pool.find((p) => !p.on) ?? pool.reduce((a, b) => (b.to - b.t < a.to - a.t ? b : a)), t = -wait - run.after;
       fit(j, def.jet.craft);
-      Object.assign(j, { way, top, mid, run, pass, c: colorOf(id), t, from: -out, to: run.dur + HOME, begun: false, late: 0, puffs: 0, on: true });
+      Object.assign(j, { way, top, mid, run, pass, c: colorOf(id), t, from: -out, to: run.dur + HOME, begun: false, late: 0, on: true });
+      for (const trail of j.smoke) trail.on = false;
       j.g.visible = false; // until it leaves
     }
   }
@@ -82,7 +64,7 @@ export function* buildJets(fx, fromShip) {
     const near = fromShip.nearer(j);
     j.g.position.set(lerp(camPos.x, j.x, near), lerp(camPos.y, j.y, near), lerp(camPos.z, j.z, near));
     j.g.rotation.set(at.bank, -Math.atan2(at.dz, at.dx), Math.atan2(at.dy, Math.hypot(at.dx, at.dz)));
-    j.g.scale.setScalar(J.scale * near * Math.max(shown(j), 0.01));
+    j.g.scale.setScalar(J.craft[j.craft].scale * near * Math.max(shown(j), 0.01));
   }
 
   /** The glowing way behind a plane, which dies down over its lane; away from it, it shows from afar and in fog. */
@@ -100,45 +82,38 @@ export function* buildJets(fx, fromShip) {
   }
 
   /** Afterburner, blinking wingtip lights and, around its lane, the contrail of plane j. */
-  function drawTrail(j, dt, now) {
-    const { flame: F, navLight: N, puff: P } = J, s = J.scale * shown(j), { tail, out, wing, every } = J.craft[j.craft];
+  function drawTrail(j, now) {
+    const { flame: F, navLight: N, smoke: P } = J, { scale, light, tail, out, wing } = J.craft[j.craft], s = scale * shown(j), l = light * shown(j); // of its places, of its lights
     const speed = Math.hypot(at.dx, at.dy, at.dz) || 1, dx = at.dx / speed, dy = at.dy / speed, dz = at.dz / speed;
     const tx = j.x - dx * tail * s, ty = j.y - dy * tail * s, tz = j.z - dz * tail * s;
     const flat = Math.hypot(dx, dz) || 1, sx = -dz / flat, sz = dx / flat; // toward the right wing
     for (const side of out) {
       const ex = tx + sx * side * s, ez = tz + sz * side * s;
-      tracers.add(ex - dx * F.len * s, ty - dy * F.len * s, ez - dz * F.len * s, ex, ty, ez, F.width * s, C.engine, F.gain, 0);
-      tracers.glow(ex, ty, ez, fromShip.wide(F.glow * s, j, J.far.least), C.engine, F.glowGain);
+      tracers.add(ex - dx * F.len * l, ty - dy * F.len * l, ez - dz * F.len * l, ex, ty, ez, F.width * l, C.engine, F.gain, 0);
+      tracers.glow(ex, ty, ez, fromShip.wide(F.glow * l, j, J.far.least), C.engine, F.glowGain);
     }
     const blink = (now * J.navBlink) % 1 < N.on ? 1 : N.dim;
     for (let side = 1; side >= -1; side -= 2) {
       const half = wing.half * s * side, back = wing.back * s;
-      tracers.glow(j.x - dx * back + sx * half, j.y + N.lift * s, j.z - dz * back + sz * half, N.size * s, side > 0 ? C.starboard : C.port, N.gain * blink);
+      tracers.glow(j.x - dx * back + sx * half, j.y + wing.lift * s, j.z - dz * back + sz * half, fromShip.wide(N.size * l, j, N.least), side > 0 ? C.starboard : C.port, N.gain * blink);
     }
-    const thick = Math.min(j.t + P.before, j.run.dur + P.after - j.t) / P.fade;
-    if (thick <= 0) return;
-    for (j.puffs += (dt * em * Math.min(1, thick)) / every; j.puffs >= 1; j.puffs--) {
-      const f = Math.random() * dt * speed, side = out[Math.floor(Math.random() * out.length)] * s; // spread the puffs along this frame's path
-      smokePuff(tx - dx * f + sx * side, ty, tz - dz * f + sz * side, rand(-P.drift, P.drift), rand(-P.drift, P.drift), rand(-P.drift, P.drift), C.contrail,
-        P.size[0] * s, P.size[1] * s, P.life, 0, P.drag, 0, NO_FLOOR);
-    }
+    const thick = clamp(Math.min(j.t + P.before, j.run.dur + P.after - j.t) / P.fade, 0, 1);
+    if (thick) out.forEach((side, i) => trails.lay(j.smoke[i], tx + sx * side * s, ty, tz + sz * side * s, looks[j.craft], C.contrail, thick * P.opacity));
   }
 
   return {
-    /** A strike with planes is called at the beacon {id, x, y, dirX, dirY}: its first pass begins in `wait` s, `out` s after its planes have left the ship. */
+    /** A strike with planes is called at the beacon {id, x, y, dirX, dirY, top (how high they fly)}: its first pass begins in `wait` s, `out` s after its planes have left the ship. */
     launch(beacon, def, out, wait = out) {
       const mid = jetRun(beacon, def);
-      passStarts(def).forEach((after, pass) => launchPass(beacon.id, def, mid, pass, out, wait + after));
+      passStarts(def).forEach((after, pass) => launchPass(beacon.id, def, mid, beacon.top, pass, out, wait + after));
     },
     /** A pass begins now: its planes fall in with it, whatever the frames in between did. */
     begin(run, def) {
       if (!Number.isFinite(run.x0 + run.y0 + run.x1 + run.y1 + run.dur) || run.dur <= 0) return;
       const planes = pool.filter((p) => p.on && p.pass === run.pass && p.t <= p.run.dur && dist2(p.mid.x0, p.mid.y0, run.x0, run.y0) < 1);
       for (const j of planes) j.begun = true;
-      if (!planes.length) launchPass(run.id, def, run, run.pass, def.delay, 0);
+      if (!planes.length) launchPass(run.id, def, run, run.top, run.pass, def.delay, 0);
     },
-    /** How high the planes of the run `mid` fly. */
-    topOf: (mid) => pool.find((p) => p.on && dist2(p.mid.x0, p.mid.y0, mid.x0, mid.y0) < 1)?.top ?? level(mid),
     /** The plane of the kind `craft` on a pass that is nearest to (x, y), or null. */
     nearest(x, y, craft) {
       let best = null, bd = Infinity;
@@ -160,7 +135,7 @@ export function* buildJets(fx, fromShip) {
         course(j, j.t, at);
         j.x = at.x; j.y = at.y; j.z = at.z;
         steer(j);
-        drawTrail(j, dt, now);
+        drawTrail(j, now);
         drawFarTrail(j);
       }
     },

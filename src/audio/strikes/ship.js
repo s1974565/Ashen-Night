@@ -1,10 +1,11 @@
 // 등대 high over the map, as the ground hears it: its guns, what it lets go, the aircraft that leave it.
 import { norm } from '../../core/math.js';
 import { shipOver } from '../../core/ship.js';
+import { playScore } from '../playback.js';
 
-/** A place {x, y, h} in the ship's direction, near enough to be heard from anywhere on the map. */
-export function towardShip({ E, S }, ship) {
-  const dx = ship.x - E.L.x, dy = ship.z - E.L.y, k = S.strikes.ship.far / Math.hypot(dx, dy, ship.y);
+/** A place {x, y, h} in the ship's direction, `far` away: near enough to be heard from anywhere on the map. */
+export function towardShip({ E, S }, ship, far = S.strikes.ship.far) {
+  const dx = ship.x - E.L.x, dy = ship.z - E.L.y, k = far / Math.hypot(dx, dy, ship.y);
   return { x: E.L.x + dx * k, y: E.L.y + dy * k, h: ship.y * k };
 }
 
@@ -20,7 +21,15 @@ export function createShipSounds({ E, S, at }) {
     play(x, y, h);
   }
 
+  /** What the ship itself does on its way to another place, from where it is. */
+  const jumping = (score) => aloft((x, y, h) => playScore(E, at(x, y, 'sky', 6, 4, { h, wet: 1.5, occlusion: false }), score, { vary: 0 }));
+
   return {
+    on: {
+      shipLeaps: () => jumping(K.leap),
+      shipComes: () => jumping(K.arrive),
+    },
+
     /** Every frame. */
     follow(world) { ({ ship } = world); },
 

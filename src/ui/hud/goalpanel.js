@@ -17,11 +17,11 @@ function createBar() {
   } };
 }
 
-/** A line of the panel, with a marker, lamps if there are any, and a bar: {el, set, show(text, percent | null)}. */
-export function createRow(cls, name, lamps = []) {
+/** A line of the panel, with a marker and a bar: {el, set, bar (its element), show(text, percent | null)}. */
+export function createRow(cls, name) {
   const set = createDiff(), state = h('span', { class: 'st' }), bar = createBar();
-  const el = h('div', { class: `task ${cls}` }, h('div', { class: 'ln' }, h('b', { class: 'ic' }), h('span', { class: 'nm' }, name), ...lamps, state), bar.el);
-  return { el, set, show(text, pct) {
+  const el = h('div', { class: `task ${cls}` }, h('div', { class: 'ln' }, h('b', { class: 'ic' }), h('span', { class: 'nm' }, name), state), bar.el);
+  return { el, set, bar: bar.el, show(text, pct) {
     set('text', text, (v) => { state.textContent = v; });
     bar.show(pct);
   } };
@@ -57,13 +57,12 @@ export function createSideGoals() {
     rows.set(id, row);
     return row;
   }
-  function show(row, { n, of, share = null, clock: t, state, contested }, now) {
+  function show(row, { n, of, share = null, clock: t, state }, now) {
     const active = state === 'active', pct = share === null || !active ? null : percentLeft(share);
     row.seen = now;
     if (!active) row.endAt = Math.min(row.endAt, now + doneLife);
     row.set('state', state, (v) => { row.el.dataset.state = v; });
-    row.set('contested', !!contested && active, (v) => row.el.classList.toggle('contested', v));
-    const progress = of ? `${n}/${of}` : contested ? T.hud.panel.contested : `${pct}%`;
+    const progress = of ? `${n}/${of}` : `${pct}%`;
     row.show(active ? [progress, time(t)].filter(Boolean).join(' · ') : state === 'done' ? T.hud.panel.done : T.hud.panel.failed, pct);
   }
   return { el, update(goals, now) {

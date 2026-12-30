@@ -50,18 +50,26 @@ export function createFrameQuads(scene, max, layout, material, quad, order) {
 export function createSlotQuads(scene, max, layout, material, quad, order) {
   const { geometry, buffer, stride, data, dispose } = createQuads(scene, max, layout, material, quad, order);
   let head = 0, first = 0, fresh = 0;
+  // when the last quad of this lap (slots before the head) and of the lap before it (the slots after) is done
+  let lapEnd = -Infinity, oldEnd = -Infinity;
   return {
     geometry, stride, data, dispose,
     /** Slot after the newest one; 0 right after the ring came round. */
     get head() { return head; },
-    /** Offset in data of the slot to write now. */
-    next() {
+    /** Offset in data of the slot to write now; until: when it is done. */
+    next(until = Infinity) {
       const slot = head;
       if (!fresh) first = slot;
       fresh = Math.min(max, fresh + 1);
       head = (head + 1) % max;
+      lapEnd = Math.max(lapEnd, until);
+      if (head === 0) { oldEnd = lapEnd; lapEnd = -Infinity; }
       return slot * stride;
     },
+    /** Slots all over have been rewritten. */
+    renew() { first = head; fresh = max; },
+    /** How many slots from the first on hold all that is not done at `time`. */
+    live: (time) => (time < oldEnd ? max : time < lapEnd ? head : 0),
     flush() {
       if (!fresh) return;
       const tail = Math.min(fresh, max - first);

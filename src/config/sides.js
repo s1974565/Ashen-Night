@@ -1,34 +1,37 @@
 // Side objectives: optional jobs on the map with a reward (sim/director/sides.js).
 import { T, worded } from '../text/index.js';
 
+const position = () => ({ r: 72, limit: 0, near: 'position', score: 150, reward: { kind: 'position' } });
+
 /**
- * Side objectives (world.sides): optional jobs on the map with a reward. Hold kinds fill `progress` while the player
- * stands inside r and fewer than SIDE_RULES.contest machines are in it; `limit` s to finish (0: none). `near`:
- * 'building' puts it at a house or block (r grows by the footprint). `guard`: machines already at the site. `score`: free-play points.
- * reward.kind: squad (stopped machines wake and join; for those the field has no room for a mech goes into reserve), strike (a free
+ * Side objectives (world.sides): optional jobs on the map with a reward. `progress` fills while the player stands inside r,
+ * whoever else is in there; `limit` s to finish (0: none). `near`:
+ * 'building' puts it at a house or block (r grows by the footprint), 'position' at the switch of the old position of that name (POSITIONS). `guard`: machines already at the site. `score`: free-play points.
+ * reward.kind: squad (stopped machines wake and join, `force` of them; for those the field has no room for a mech goes into reserve), position (what stands there wakes), strike (a free
  * salvo on the swarm nearby, cooldowns cut), salvage, reinforce. `some`, `none`: its name when only part of it could be given.
  */
 export const SIDES = worded({
+  outpost: position(), quarryWest: position(), quarryEast: position(),
   survivors: {
-    hold: 9, r: 80, limit: 150, near: 'building', guard: { mite: 8, leaper: 1 }, score: 150,
-    reward: { kind: 'squad', amount: 5, ring: 40 },
+    r: 80, limit: 150, near: 'building', guard: { mite: 8, leaper: 1 }, score: 150,
+    reward: { kind: 'squad', force: { trooper: 12, launcher: 2 }, ring: 64 },
   },
   beacon: {
-    hold: 10, r: 80, limit: 180, guard: { mite: 6, beetle: 1 }, score: 120,
+    r: 80, limit: 180, guard: { mite: 6, beetle: 1 }, score: 120,
     reward: { kind: 'strike', strike: 'barrage', cut: 0.35 },
   },
   cache: {
-    hold: 6, r: 70, limit: 200, guard: { mite: 5 }, score: 100,
+    r: 70, limit: 200, guard: { mite: 5 }, score: 100,
     reward: { kind: 'salvage', amount: 40 },
   },
 }, () => T.sides);
 
 /** Where side objectives go and how they resolve (sim/director/sides.js). */
 export const SIDE_RULES = {
+  hold: 5, // s in the circle until a job is done, of whatever kind; what is done stays done when the player leaves it
   dist: [550, 1300], // from the player when the job comes up
   edge: 180, // kept this far inside the arena
   clear: 45, // free radius around an open-ground site (an enemy site uses its body radius)
-  contest: 3, // this many machines inside the circle pause the progress
   guardRing: [110, 220],
   buildings: ['house', 'shop', 'church', 'barn', 'apartment', 'building', 'warehouse'],
   strikeReach: 800, // a free strike falls on the machine nearest the site within this

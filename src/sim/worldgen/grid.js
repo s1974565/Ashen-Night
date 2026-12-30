@@ -2,7 +2,9 @@
 // Generators here and in the pipeline steps are step generators (core/tasks.js): they yield where the page may take a turn.
 import { SLICE } from '../../config/game.js';
 import { clamp } from '../../core/math.js';
-import { closestOnSeg, shapeDist } from '../../core/geom.js';
+import { alongPoly, closestOnSeg, polyLength, shapeDist } from '../../core/geom.js';
+
+export { alongPoly, polyLength };
 
 /** Places and sizes in a finished map are kept to a tenth of a unit. */
 export const round1 = (v) => Math.round(v * 10) / 10;
@@ -71,21 +73,6 @@ export function stampObject(g, o, margin, fn) {
   else stampShape(g, o.x, o.y, o.rot || 0, o.hw, o.hh, 0, margin, fn);
 }
 
-/** Polyline length and cumulative distances. */
-export function polyLength(pts) {
-  const cum = [0];
-  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  return cum;
-}
-
-/** Point and unit tangent at distance s along a polyline (cum from polyLength). */
-export function alongPoly(pts, cum, s) {
-  let i = 1;
-  while (i < pts.length - 1 && cum[i] < s) i++;
-  const a = pts[i - 1], b = pts[i], seg = cum[i] - cum[i - 1] || 1, t = clamp((s - cum[i - 1]) / seg, 0, 1);
-  return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, tx: (b[0] - a[0]) / seg, ty: (b[1] - a[1]) / seg };
-}
-
 /** Distance from (x, y) to a polyline. */
 export function polyDist(pts, x, y) {
   let m = Infinity;
@@ -104,19 +91,4 @@ export function resample(pts, step) {
     out.push([p.x, p.y]);
   }
   return out;
-}
-
-/** Chaikin corner cutting (keeps the end points). */
-export function chaikin(pts, passes) {
-  let p = pts;
-  for (let k = 0; k < passes && p.length > 2; k++) {
-    const out = [p[0]];
-    for (let i = 0; i < p.length - 1; i++) {
-      const [ax, ay] = p[i], [bx, by] = p[i + 1];
-      out.push([ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25], [ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75]);
-    }
-    out.push(p[p.length - 1]);
-    p = out;
-  }
-  return p;
 }

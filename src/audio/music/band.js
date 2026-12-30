@@ -1,7 +1,7 @@
 // Who plays: notes and hits on the sampled instruments, the layers of every beat, and the stingers.
 import { mtof } from './instruments.js';
 
-const RATE = { pluck: 220, string: 220, horn: 110, bell: 880 }; // Hz the pitched instruments are rendered at
+const RATE = { pluck: 220, string: 220, horn: 110, bell: 880, felt: 220 }; // Hz the pitched instruments are rendered at
 const ARP = [0, 1, 2, 1];
 
 /**
@@ -38,8 +38,24 @@ export function createBand({ E, M }) {
     if (boss && change && bar % 8 === 0) hit(b, 'gong', t, G.gong);
   }
 
+  /** One sixteenth of the quiet piece that follows a battle (SOUND.music.after). */
+  function quiet(m, t, step, six) {
+    const { bars, gain: G, left } = M.after, s = step % 16, bar = Math.floor(step / 16), { chord, tune } = bars[bar % bars.length], b = m.pad.bus;
+    const late = () => t + Math.random() * 0.018, alone = Math.floor(bar / bars.length) % 2 === 1; // nobody plays like a clock
+    if (s === 0) {
+      m.pad.setChord(chord, t);
+      note(b, 'string', t, chord[0], G.string, six * 15);
+      note(b, 'string', t + six * 0.5, chord[2] - 12, G.string * 0.7, six * 14);
+      if (alone && bar % 2 === 1) bell(b, t + six * 8, G.bell);
+    }
+    const hand = left.indexOf(s);
+    if (hand >= 0) note(b, 'felt', late(), [chord[0], chord[0] + 7, chord[1] - 12, chord[2] - 12][hand], G.left * (hand ? 0.75 : 1));
+    if (!alone) for (const [at, midi, k] of tune) if (at === s) note(b, 'felt', late(), midi, G.felt * k);
+  }
+
   /** One sixteenth, `six` s long: chord changes, bells in the calm, then the layers. */
   function beat(m, t, step, six) {
+    if (m.kind === 'after') { quiet(m, t, step, six); return; }
     const s = step % 16, bar = Math.floor(step / 16), b = m.pad.bus;
     const prog = m.boss ? M.bossChords : M.chords;
     const chord = prog[Math.floor(bar / M.barsPerChord) % prog.length];

@@ -1,6 +1,6 @@
 // Browser smoke test of the built page: title → story → prep → night 1 in first person → strike → results, with sound on.
 // usage: node test/smoke.mjs [outdir] (env: see page.mjs)
-import { openGame, loaded, drop, toFirstBriefing, launchButton } from './page.mjs';
+import { openGame, loaded, drop, toFirstNight } from './page.mjs';
 import { finish, viewSize } from './lib/browser.mjs';
 import { shots } from './lib/checks.mjs';
 
@@ -19,12 +19,9 @@ const { width, height } = viewSize();
 
 await page.waitForTimeout(800);
 await shot('1-title');
-await toFirstBriefing(page, (i) => i === 20 && shot('2-story'));
-console.log('at prep:', await launchButton(page).count(), (await page.evaluate(() => document.querySelector('#screen').innerText)).slice(0, 80));
-await shot('3-prep');
-await launchButton(page).click();
+await toFirstNight(page, (i) => i === 20 && shot('2-story'));
 await page.waitForTimeout(1500);
-await shot('4-loading');
+await shot('3-loading');
 await loaded(page);
 await shot('4-ready');
 await drop(page);

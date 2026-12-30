@@ -2,16 +2,20 @@
 // its furnaces in the haze, dust under its feet, the horizon that lights up behind it as it comes, the wounds in its hull, and its fall.
 import { ENEMIES, FX, VISUALS } from '../../config/index.js';
 import { clamp, lerp, smoothstep, TAU } from '../../core/math.js';
-import { count, emits, hash, memo, pick, rand, rgb } from './util.js';
+import { risen, sunkOf } from '../../sim/enemies.js';
+import { blend, count, emits, hash, memo, pick, rand, rgb } from './util.js';
 import { MARK } from './marks.js';
 import { DECAL } from './decals.js';
+import { createBulk } from './giantbulk.js';
 
 const G = FX.giants;
 
 /** The giants' effects on the shared toolkit; combat: the combat effects (for blasts). Returns {handlers, draw(world, dt)}. */
 export function createGiants(fx, combat) {
   const { smokePuff, spark, sparkBurst, flash, dustRing, transient, streaks, marks, decals, debris, lights, em, ground } = fx;
-  const color = memo((css) => rgb(css));
+  const color = memo((css) => rgb(css)), listening = memo((k) => memo((css) => blend(css, VISUALS.enemyAnim.listen.color, k)));
+  /** The CSS colour of a light on one that a sound may have: violet for as far as it has it. */
+  const lightOf = ({ rapt }, css) => (rapt ? listening(rapt)(css) : css), hue = (g, css) => color(lightOf(g, css));
   const at = [0, 0, 0];
   /** Three-space place of a model point [ahead, up, right] on giant g (a scratch array). */
   function place(g, ahead, up, right) {
@@ -21,6 +25,8 @@ export function createGiants(fx, combat) {
     at[2] = g.y + (ahead * s + right * c) * k;
     return at;
   }
+
+  const { mist, slide, searchlight } = createBulk(fx, place);
 
   function stackSmoke(g, dt, amount = 1) {
     const S = G.stack, [wx, wz] = fx.wind();
@@ -49,7 +55,7 @@ export function createGiants(fx, combat) {
           spark(x, y0 + 2, z, rand(-1, 1) * S.throw, rand(0.3, 1) * S.throw, rand(-1, 1) * S.throw, color(S.color), 1.6,
             rand(0.5, 1), 1.8, 0.5, 420, 0.5, 0.04, y0 + 0.5, fall);
         }
-        decals.add(x, y0 + FX.decal.lift, z, pick(S.pool), DECAL.EMBER, fx.now);
+        decals.add(x, z, pick(S.pool), DECAL.EMBER, fx.now);
       }
     }
   }
@@ -58,15 +64,15 @@ export function createGiants(fx, combat) {
   function fires(g) {
     const H = G.halo, charge = H.states[g.state] ?? 1, breath = 1 + H.breath * Math.sin(fx.now * H.rate + g.id);
     const [bx, by, bz] = place(g, 0, g.model.belly, 0), lift = fx.through(bx, by, bz, H.floor) * g.glow * breath;
-    streaks.glow(bx, by, bz, H.size, color(H.color), H.gain * lift * lerp(1, charge, 0.4));
+    streaks.glow(bx, by, bz, H.size, hue(g, H.color), H.gain * lift * lerp(1, charge, 0.4));
     if (!g.down) { // the maw is shut by the fall
       const open = clamp(1 - 2.5 * g.sunk, 0, 1);
       const [ahead, up] = g.model.maw, [mx, my, mz] = place(g, ahead, up, 0);
-      streaks.glow(mx, my, mz, H.maw * charge, color(H.mawColor), H.mawGain * charge * lift * open);
+      streaks.glow(mx, my, mz, H.maw * lerp(H.shut, 1, g.open) * charge * (1 + H.bared * g.slabs), hue(g, H.mawColor), H.mawGain * charge * lift * open);
     }
     const y0 = fx.discGround(g.x, g.y, H.ground) + FX.telegraph.lift;
-    marks.add(MARK.GLOW, g.x, y0, g.y, 0, H.ground, H.ground, 0, color(H.color), H.groundGain * g.glow * breath * charge, 0, 0);
-    if (lights.size > H.lightFrom) lights.pulse(bx, y0 + H.lightUp, bz, H.color, H.light * g.glow * charge, H.reach, 0.3, g);
+    marks.add(MARK.GLOW, g.x, y0, g.y, 0, H.ground, H.ground, 0, hue(g, H.color), H.groundGain * g.glow * breath * charge, 0, 0);
+    if (lights.size > H.lightFrom) lights.pulse(bx, y0 + H.lightUp, bz, lightOf(g, H.color), H.light * g.glow * charge, H.reach, 0.3, g);
   }
 
   // the giants alive, by id: what their effects need, and where they were when they fell
@@ -78,7 +84,10 @@ export function createGiants(fx, combat) {
       g = { id: e.id, type: e.type, down: false, model: VISUALS.giants[e.type], unit, sunk: 0, glow: 1, since: fx.now, stepAt: -Infinity, pour: 0 };
       giants.set(e.id, g);
     }
-    Object.assign(g, { x: e.x, y: e.y, facing: e.facing || 0, state: e.state, seen: fx.now, slabs: e.slabs ?? 0 });
+    Object.assign(g, { x: e.x, y: e.y, facing: e.facing || 0, state: e.state, seen: fx.now, slabs: e.slabs ?? 0, whole: e.whole, open: e.stance.open, rapt: Math.round((e.rapt || 0) * 20) / 20 });
+    g.up = risen(e);
+    if (e.state === 'rise' || g.sunk) g.sunk = sunkOf(e);
+    g.glow = g.up;
     g.far = Math.hypot(e.x - fx.camPos.x, e.y - fx.camPos.z);
     return g;
   }
@@ -90,13 +99,13 @@ export function createGiants(fx, combat) {
     if (!show) return;
     const c = Math.cos(g.facing), s = Math.sin(g.facing), x = g.x - c * O.behind, z = g.y - s * O.behind, y = ground(x, z);
     const lift = fx.through(x, y + O.up, z, G.halo.floor) * show * g.glow, flicker = 1 + 0.12 * Math.sin(fx.now * 1.7) + 0.06 * Math.sin(fx.now * 5.3);
-    streaks.glow(x, y + O.up, z, O.size, color(O.color), O.gain * lift * flicker);
-    streaks.glow(x, y + O.up * 1.2, z, O.size * 0.35, color(O.core), O.coreGain * lift * flicker);
+    streaks.glow(x, y + O.up, z, O.size, hue(g, O.color), O.gain * lift * flicker);
+    streaks.glow(x, y + O.up * 1.2, z, O.size * 0.35, hue(g, O.core), O.coreGain * lift * flicker);
     const jump = clamp(1 - (fx.now - g.stepAt) / O.jump, 0, 1) ** 2;
     for (let i = 0; i < O.clouds; i++) {
       const side = ((i + 0.5) / O.clouds - 0.5) * 2 + (hash(i) - 0.5) * 0.3, k = 1 - side * side,
         size = O.cloud * (0.6 + 0.8 * hash(i + 9)) * (0.8 + 0.35 * jump);
-      streaks.glow(x - s * O.bank * side, y + size * (0.1 + 0.3 * jump * hash(i + 5)), z + c * O.bank * side, size, color(O.color),
+      streaks.glow(x - s * O.bank * side, y + size * (0.1 + 0.3 * jump * hash(i + 5)), z + c * O.bank * side, size, hue(g, O.color),
         O.cloudGain * k * lift * lerp(0.4, 1, jump));
     }
     const [wx, wz] = fx.wind();
@@ -116,6 +125,24 @@ export function createGiants(fx, combat) {
     }
   }
 
+  // ---------- it gets up ----------
+  /** Earth runs off it in sheets and boils up around it as it heaves itself out of the ground. */
+  function rise(g, dt) {
+    const R = G.rise;
+    shed(g, dt * R.shed);
+    if (Math.random() < R.slides * dt) slide(g);
+    for (let i = emits(R.walls * (g.whole ? R.whole : 1) * dt); i > 0; i--) dustWall(g.x, g.y, pick(R.dust), count(R.puffs * em, 4), 0.8);
+  }
+
+  /** Before one gets up close by the ground there heaves: dust and earth thrown up, ever harder until it breaks out. */
+  const beds = [];
+  function heave(b, dt) {
+    const H = G.rise.heave, k = (b.t += dt) / b.total, y0 = ground(b.x, b.y);
+    for (let i = emits(H.dust * k * em * dt); i > 0; i--) dustWall(b.x + rand(-1, 1) * H.wide, b.y + rand(-1, 1) * H.wide, pick(H.size), 4, 0.8);
+    for (let i = emits(H.clods * k * em * dt); i > 0; i--) debris.spawn(b.x + rand(-1, 1) * H.wide, y0 + 6, b.y + rand(-1, 1) * H.wide, y0, rand(0.4, 1) * H.up * k, rand(4, 16), color(G.fall.rubble));
+    return k < 1;
+  }
+
   // ---------- its hull ----------
   /** A slab of its hull breaks away. */
   function hurt(ev) {
@@ -126,16 +153,16 @@ export function createGiants(fx, combat) {
       const [x, y, z] = place(g, rand(-1.9, 1.9), rand(3.4, 7.4), rand(-1.7, 1.7));
       combat.explosion(x, z, pick(H.blast), true, 'kill', y - ground(x, z));
     }
-    const [x, y, z] = place(g, ...H.wounds[(ev.slabs - 1) % H.wounds.length]);
+    const [x, y, z] = place(g, ...g.model.wounds.at[ev.slabs - 1]);
     flash(x, y, z, G.fall.flash, color(G.halo.mawColor), 1.4, 0.45, 1.6);
     sparkBurst(x, y, z, count(H.sparks * em), 460, color(G.slag.color), 2.6, 4, 260, 0.06, 0, -0.1);
     dustWall(ev.x, ev.y, H.dust, count(H.puffs * em), 0.8);
   }
-  /** What the slabs it has lost laid bare glows and smokes. */
+  /** What the slabs it has lost laid bare smoulders and smokes. */
   function wounds(g, dt) {
     const W = G.hurt.wound, [wx, wz] = fx.wind();
-    for (let i = 0; i < g.slabs && i < G.hurt.wounds.length; i++) {
-      const [x, y, z] = place(g, ...G.hurt.wounds[i]), flicker = 0.75 + 0.25 * Math.sin(fx.now * (5 + i) + i * 2.1);
+    for (let i = 0; i < g.slabs; i++) {
+      const [x, y, z] = place(g, ...g.model.wounds.at[i]), flicker = 0.75 + 0.25 * Math.sin(fx.now * (5 + i) + i * 2.1);
       streaks.glow(x, y, z, W.size, color(W.color), W.gain * flicker * fx.through(x, y, z, G.halo.floor));
       for (let n = emits(W.rate * em * dt); n > 0; n--) {
         smokePuff(x, y, z, wx + rand(-15, 15), pick(W.up), wz + rand(-15, 15), color(G.stack.color), W.size0, pick(W.size1), pick(W.life), G.stack.rise,
@@ -205,16 +232,17 @@ export function createGiants(fx, combat) {
     }
     transient('shock', ev.x, ev.y, y0, F.wall * 1.6, 1.4, color(FX.explosion.ringColor), 0.35);
     lights.pulse(ev.x, y0 + 260, ev.y, G.halo.color, F.light, F.wall * 4, 2.2);
-    decals.add(ev.x, fx.discGround(ev.x, ev.y, ev.r) + FX.decal.lift, ev.y, ev.r * 1.7, DECAL.SCORCH, fx.now);
+    decals.add(ev.x, ev.y, ev.r * F.scorch, DECAL.SCORCH, fx.now);
   }
 
   function footfall(ev) {
     const S = G.step, y0 = ground(ev.x, ev.y), g = VISUALS.giants[ev.enemy] && nearest(ev);
     if (g) g.stepAt = fx.now;
+    if (g?.far < G.slide.within) slide(g);
     if (g?.far > G.omen.away[1]) return dustWall(ev.x, ev.y, G.omen.dust, count(G.omen.puffs * em, 4), 0.6);
     dustRing(ev.x, ev.y, y0, ev.r * S.ring, count(S.puffs * em, 6), fx.blastDust(fx.surface(ev.x, ev.y)));
     transient('shock', ev.x, ev.y, y0, ev.r * S.shock, 0.6, color(FX.explosion.ringColor), 0.12);
-    decals.add(ev.x, y0 + FX.decal.lift, ev.y, ev.r * 1.25, DECAL.DUST, fx.now);
+    decals.add(ev.x, ev.y, ev.r * 1.25, DECAL.DUST, fx.now);
     for (let i = count(S.clods * em); i > 0; i--) {
       debris.spawn(ev.x + rand(-1, 1) * ev.r, y0 + 6, ev.y + rand(-1, 1) * ev.r, y0, rand(90, 220), rand(2, 7), color(G.fall.rubble));
     }
@@ -252,6 +280,8 @@ export function createGiants(fx, combat) {
   return {
     handlers: {
       footfall,
+      giantStir: ({ x, y, t }) => { if (x !== undefined) beds.push({ x, y, t: 0, total: t }); },
+      giantRises: ({ x, y, t, whole }) => { if (whole) beds.push({ x, y, t: 0, total: t * G.rise.breaks }); },
       giantDown: crash,
       kill: fall,
       enemyShot: launch,
@@ -259,14 +289,20 @@ export function createGiants(fx, combat) {
       giantHurt: hurt,
     },
     draw(w, dt) {
-      for (const e of w.enemies) {
+      for (let i = beds.length - 1; i >= 0; i--) if (!heave(beds[i], dt)) beds.splice(i, 1);
+      let sought = false; // by the ship's light, one at a time
+      for (const e of [...w.enemies, ...w.rising]) {
         if (e.dead || !VISUALS.giants[e.type]) continue;
         const g = follow(e);
         stackSmoke(g, dt, 1 + G.hurt.smoke * g.slabs);
         if (g.far < G.slagWithin) slag(g, dt);
         fires(g);
         horizon(g, dt);
+        mist(g, dt);
+        if (!sought) searchlight(g, w.ship);
+        sought = true;
         wounds(g, dt);
+        if (g.up < 1) rise(g, dt);
       }
       for (const [id, g] of giants) if (g.seen !== fx.now) giants.delete(id); // walked off
       for (let i = falls.length - 1; i >= 0; i--) if (!drawFall(falls[i], dt)) falls.splice(i, 1);

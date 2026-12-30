@@ -236,7 +236,7 @@ export function hiveRubble(b, kind, W, D, h, fall) {
     const s = range(b, 0.3, 0.6) * Math.min(W + D, 90) * (burst ? 0.6 : 0.8);
     plate(b, surface, range(b, -1, 1) * W, burst ? 1 : h * 0.15, range(b, -1, 1) * D, s, pick(b, tints));
   }
-  if (!fall || (kind !== 'spire' && kind !== 'rib')) return;
+  if (!fall || !['pillar', 'spire', 'rib'].includes(kind)) return;
   for (let t = 0.2; t < 0.95; t += 0.09) {
     const d = fall.len * t;
     plate(b, 'chitin', Math.cos(fall.a) * d + range(b, -8, 8), 1, Math.sin(fall.a) * d + range(b, -8, 8), W * range(b, 0.8, 1.5) * (1.2 - t), tone(b));

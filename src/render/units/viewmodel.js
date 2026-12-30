@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { FIRST_WEAPON, VISUALS, WEAPONS } from '../../config/index.js';
 import { TAU, angleDiff, clamp, lerp, smoothstep } from '../../core/math.js';
 import { buildMechArmsModel, buildMechGunModel, buildMechHullModel, buildPistolModel, createFlameTexture } from '../models.js';
+import { buildPassenger } from './passenger.js';
 
 const C = VISUALS.viewModel;
 const SPRING_STEP = 1 / 120, SPRING_MAX = 0.25; // seconds per sub-step, and at most per frame
@@ -137,11 +138,10 @@ function* buildCannons(mats, flashMat, tess) {
     group,
     get flash() { return gun.flash; },
     /** Mounts what a world's mech has with it. */
-    equip({ weapon, abilities }) {
+    equip({ weapon }) {
       gun = guns[weapon.id];
       for (const id in guns) guns[id].show(guns[id] === gun);
       for (const { sprite } of flashes) sprite.position.set(gun.muzzle[0], gun.muzzle[1], gun.muzzle[2] - 1);
-      pod.visible = abilities.has('rockets');
     },
     /** Fires the right (side 1) or left (-1) arm with a flash of its size × k, no larger than `most`; writes where its muzzle light goes into `at`. */
     fire(at, side, k, most) {
@@ -213,8 +213,8 @@ function* buildSidearm(mats, flashMat, tess) {
   };
 }
 
-/** Step generator: the hull. It follows the eye's position and heading but not its pitch, so looking down reveals it. */
-function* buildHull(camera, mats, tess) {
+/** Step generator: the hull. It follows the eye's position and heading but not its pitch, so looking down reveals it; in the opening drop it stays where it stands as the eye leans out (seat). */
+function* buildHull(camera, mats, tess, seat) {
   const model = yield* buildMechHullModel(tess);
   const group = assemble(model, mats);
   group.rotation.order = 'YXZ';
@@ -226,7 +226,7 @@ function* buildHull(camera, mats, tess) {
       if (!visible) return;
       camera.getWorldPosition(eye);
       camera.getWorldDirection(dir);
-      group.position.copy(eye);
+      group.position.copy(seat.falling ? seat.eye : eye);
       group.position.y -= bob * C.hull.bob;
       group.rotation.set(0, Math.atan2(-dir.x, -dir.z), 0);
     },
@@ -258,7 +258,7 @@ function createSway(root) {
 }
 
 /** Step generator: the whole view model, on the camera, with the light its muzzles throw. */
-export function* buildViewModel(camera, scene, mats, tess) {
+export function* buildViewModel(camera, scene, mats, tess, seat) {
   if (!camera.parent) scene.add(camera); // children of the camera only render when the camera is in the scene
   const root = new THREE.Group();
   camera.add(root);
@@ -266,27 +266,28 @@ export function* buildViewModel(camera, scene, mats, tess) {
   const flashMat = new THREE.SpriteMaterial({ map: flameTex, color: C.muzzle.color, blending: THREE.AdditiveBlending,
     depthWrite: false, toneMapped: false, fog: false });
   const cannons = yield* buildCannons(mats, flashMat, tess);
-  const hull = yield* buildHull(camera, mats, tess);
+  const hull = yield* buildHull(camera, mats, tess, seat);
   scene.add(hull.group);
-  const sidearm = yield* buildSidearm(mats, flashMat, tess);
+  const sidearm = yield* buildSidearm(mats, flashMat, tess), passenger = yield* buildPassenger(mats);
   const light = new THREE.PointLight(C.muzzle.color, 0, C.muzzle.lightDist, VISUALS.lights.decay);
-  root.add(cannons.group, sidearm.group, light);
+  root.add(cannons.group, sidearm.group, passenger.group, light);
   const sway = createSway(root);
   const hot = new THREE.Color(C.muzzle.hot);
   let lightT = 0, level = 1, calm = false, overcharged = false, dressed = null, lowered = 0; // lowered 0..1: the arms still down after a drop
 
   return {
-    sync(world, dt, viewState) {
+    /** apart: one looks from elsewhere, where the player is not. */
+    sync(world, dt, viewState, apart = false) {
       if (world !== dressed) cannons.equip((dressed = world));
       const p = world.player;
       const mech = p.mode === 'mech', pilot = p.mode === 'pilot';
-      cannons.group.visible = mech;
-      sidearm.group.visible = pilot;
+      cannons.group.visible = mech && !apart;
+      sidearm.group.visible = pilot && !apart;
       const bob = sway.sync(p, pilot ? C.pilot : C.mech, viewState?.yaw ?? 0, dt);
       lowered = p.mode === 'dropping' ? 1 : lowered * Math.exp(-C.raise.rate * dt);
       root.position.y -= C.raise.drop * lowered;
       root.rotation.x -= C.raise.pitch * lowered;
-      hull.sync(mech || !!world.opening, bob);
+      hull.sync(!apart && (mech || !!world.opening || (!!world.lift?.from && world.lift.mode === 'mech')), bob);
       overcharged = p.overcharge > 0;
       calm = !!viewState?.reduceShake;
       const { color, time } = (pilot ? sidearm : cannons).flash;
@@ -294,6 +295,7 @@ export function* buildViewModel(camera, scene, mats, tess) {
       flashMat.color.copy(light.color).multiplyScalar(C.muzzle.gain);
       cannons.sync(dt, mech && p.reload > 0 && world.status === 'running' ? 1 - p.reload / world.weapon.reload : 1);
       sidearm.sync(dt);
+      passenger.sync(world, dt);
       lightT -= dt;
       light.intensity = lightT > 0 ? C.muzzle.light * level * (lightT / time) : 0;
     },
@@ -313,7 +315,7 @@ export function* buildViewModel(camera, scene, mats, tess) {
     dispose() {
       camera.remove(root);
       scene.remove(hull.group);
-      for (const p of [cannons, hull, sidearm]) p.dispose();
+      for (const p of [cannons, hull, sidearm, passenger]) p.dispose();
       flashMat.dispose();
       flameTex.dispose();
     },

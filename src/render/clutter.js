@@ -7,7 +7,7 @@ import { lerp } from '../core/math.js';
 import { hash2 } from '../core/noise.js';
 import { overlapsObstacle } from '../sim/terrain.js';
 import { channels, surfacePalette } from './look.js';
-import { gridBounds } from './terrain/grid.js';
+import { gridBounds } from '../core/valley.js';
 
 const C = RENDER.terrain.clutter;
 const NATURAL = ['ash', 'grass', 'dirt', 'field', 'sand', 'rock', 'mud', 'gravel'].map((k) => SURFACE_ID[k]);

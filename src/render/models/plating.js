@@ -52,21 +52,22 @@ export function frameAt(frames, x) {
   return p0.map(([y, z], j) => [lerp(y, p1[j][0], t), lerp(z, p1[j][1], t)]);
 }
 
-/** Both sides of an outline as points of a ring at x. */
-const ringAt = (x, outline) => [...outline.map(([y, z]) => [x, y, z]), ...outline.toReversed().map(([y, z]) => [x, y, -z])];
+/** Both sides of an outline as points of a ring at x, `off` beside the middle of the ship. */
+const ringAt = (x, outline, off = 0) => [...outline.map(([y, z]) => [x, y, off + z]), ...outline.toReversed().map(([y, z]) => [x, y, off - z])];
 
 /**
  * A hull through its frames: the core, and armour on its faces. cuts: where the plates end, from bow to stern; faces: for each face (0 between the
- * first two points of the outline) a function (n) => material of the plate n, or null for none.
+ * first two points of the outline) a function (n) => material of the plate n, or null for none. off: how far beside the middle of the ship it is;
+ * rake(x, y): where a point of the frame at x stands, for a stem that leans.
  */
-export function clad(k, frames, { cuts, faces, ship, plate }) {
-  k.body(body(frames.map(([x, o]) => ringAt(x, o))), { m: 'dark', ship });
+export function clad(k, frames, { cuts, faces, off = 0, ship, plate, rake = (x) => x }) {
+  k.body(body(frames.map(([x, o]) => ringAt(x, o, off).map(([px, y, z]) => [rake(px, y), y, z]))), { m: 'dark', ship });
   for (let n = 1; n < cuts.length; n++) {
     const a = frameAt(frames, cuts[n - 1]), b = frameAt(frames, cuts[n]), xa = cuts[n - 1], xb = cuts[n];
     faces.forEach((of, f) => {
       const m = of?.(n - 1);
       if (!m) return;
-      const at = (x, o, j, s) => [x, o[j][0], s * o[j][1]], from = [(xa + xb) / 2, (a[0][0] + a.at(-1)[0]) / 2, 0];
+      const at = (x, o, j, s) => [rake(x, o[j][0]), o[j][0], off + s * o[j][1]], from = [(xa + xb) / 2, (a[0][0] + a.at(-1)[0]) / 2, off];
       k.mirror((s) => k.body(armour(at(xa, a, f, s), at(xb, b, f, s), at(xb, b, f + 1, s), at(xa, a, f + 1, s), from, plate), { m }));
     });
   }

@@ -44,7 +44,6 @@ export const sceneReport = async (which, mute) => {
       if (at(t, 12)) a.play({ type: 'explosion', x: w.player.x + 300, y: w.player.y + 100, radius: 160, big: true }, l);
       if (at(t, 14)) a.play({ type: 'collapse', id: 99, kind: 'apartment', x: w.player.x + 250, y: w.player.y - 150, hw: 110, hh: 60, height: 220 }, l);
       if (at(t, 16)) a.play({ type: 'explosion', x: w.player.x + 50, y: w.player.y + 20, radius: 160, big: true }, l);
-      if (at(t, 18)) a.play({ type: 'lightning', x: w.player.x + 2000, y: w.player.y, phase: 'strike' }, l);
     }, { yaw: (t) => Math.sin(t * 0.7) * 1.5 });
   }
   // b: quiet: ambience tour across the sample map (lake, field, river) on foot, nothing attacking
@@ -72,7 +71,7 @@ export const sceneReport = async (which, mute) => {
       if (at(t, 1)) a.play({ type: 'bossArrive', x: boss.x, y: boss.y }, l);
       if (at(t, 3)) a.play({ type: 'beacon', id: 'barrage', x: w.player.x + 350, y: w.player.y }, l);
       if (t > 5.4 && t < 7.6 && (t - 5.4) % 0.22 < FRAME) a.play({ type: 'explosion', x: w.player.x + 300 + Math.random() * 200, y: w.player.y - 100 + Math.random() * 200, radius: 85 }, l);
-      if (at(t, 8)) a.play({ type: 'jet', id: 'airstrike', x0: w.player.x - 1100, y0: w.player.y - 200, x1: w.player.x + 1997, y1: w.player.y - 200, dur: 3.5, lead: 1.25, pass: 0 }, l);
+      if (at(t, 8)) a.play({ type: 'jet', id: 'airstrike', top: 2300, x0: w.player.x - 1100, y0: w.player.y - 200, x1: w.player.x + 1997, y1: w.player.y - 200, dur: 3.5, lead: 1.25, pass: 0 }, l);
       held(t, t > 4 && t % 2 < 1.2, () => a.play({ type: 'shot', mode: 'mech', side: 1 }, l));
       if (Math.random() < 0.25) a.play({ type: 'hit', x: w.player.x + 200, y: w.player.y, owner: 'player' }, l);
       if (Math.random() < 0.15) a.play({ type: 'kill', x: w.player.x + 200, y: w.player.y + 50, enemy: 'mite', radius: 13 }, l);
@@ -152,7 +151,7 @@ export const sceneReport = async (which, mute) => {
       const want = t < 6 ? 0 : t < 30 ? Math.floor((t - 6) * 8) : 0;
       while (w.enemies.length < want) { const ang = Math.random() * 6.28; w.enemies.push({ type: 'beetle', x: w.player.x + Math.cos(ang) * 500, y: w.player.y + Math.sin(ang) * 500 }); }
       if (t >= 30) w.enemies.length = 0;
-      if (at(t, 10)) a.play({ type: 'wave' }, l);
+      if (at(t, 10)) a.play({ type: 'wave', n: 2 }, l);
       if (at(t, 20)) { w.boss = { type: 'colossus', x: 0, y: 0 }; a.play({ type: 'bossArrive' }, l); }
       if (at(t, 30)) { w.boss = null; a.play({ type: 'missionWon' }, l); }
     });
@@ -163,7 +162,7 @@ export const sceneReport = async (which, mute) => {
     world.player.hp = 90;
     for (let i = 0; i < 80; i++) world.enemies.push({ type: i ? ['mite', 'flyer', 'beetle'][i % 3] : 'nest', x: world.player.x + 200 + i * 4, y: world.player.y + (i % 9) * 40 });
     await run('pause', 13, world, (t, w, a, l) => {
-      if (at(t, 1)) a.play({ type: 'titanWarn', x: w.player.x + 2600, y: w.player.y, a: 0, t: 11 }, l);
+      if (at(t, 1)) a.play({ type: 'titanWarn', x: w.player.x + 2600, y: w.player.y }, l);
     }, { music: false, paused: (t) => t > 4 && t < 9 });
   }
   // h: the shells or bombs of a salvo alone, all as far away, to hold one strike against another

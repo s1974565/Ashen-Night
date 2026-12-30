@@ -6,6 +6,7 @@ import { createBurners } from './destruction/burners.js';
 import { createChainBlast } from './destruction/chainblast.js';
 import { createChips } from './destruction/chips.js';
 import { createCollapse } from './destruction/collapse.js';
+import { createPlates } from './destruction/plates.js';
 import { createTankWarnings } from './destruction/tankwarnings.js';
 import { createTopples } from './destruction/topple.js';
 
@@ -22,26 +23,33 @@ function createObstacleIndex() {
   };
 }
 
-/** Destruction effects on the shared toolkit: returns {handlers, draw(world, dt), burner(x, z, r, life), onLand, onTrail}. */
+/** Destruction effects on the shared toolkit: returns {handlers, draw(world, dt), onLand, onTrail}. */
 export function createDestruction(fx) {
   const obstacles = createObstacleIndex();
   const collapse = createCollapse(fx);
   const { topple, drawPending, drawArcs } = createTopples(fx);
   const { tankWarn, endNear, drawWarns } = createTankWarnings(fx, obstacles);
   const { burner, drawBurners, onLand, onTrail } = createBurners(fx);
+  const chainBlast = createChainBlast(fx, { burner, endNear }), standing = []; // the collapses of what stands until it goes off
 
   return {
     handlers: {
       collapse(ev) {
         if (!Number.isFinite(ev.x + ev.y)) return;
-        if (ev.topple) topple(ev);
+        if (ev.stands) standing.push(ev);
+        else if (ev.topple) topple(ev);
         else collapse(ev);
       },
       obstacleHit: createChips(fx, obstacles),
+      plateFalls: createPlates(fx),
       tankWarn,
-      chainBlast: createChainBlast(fx, { burner, endNear }),
+      chainBlast(ev) {
+        const i = standing.findIndex((c) => c.x === ev.x && c.y === ev.y);
+        if (i >= 0) collapse(standing.splice(i, 1)[0]);
+        chainBlast(ev);
+      },
     },
-    burner, onLand, onTrail,
+    onLand, onTrail,
     /** Per-frame: due topple impacts, tank warnings, lingering fires and pylon arcs. */
     draw(w, dt) {
       obstacles.sync(w.map);

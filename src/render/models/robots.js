@@ -1,14 +1,13 @@
 // The machines that fight beside the player, in metres (+X forward, ground at y = 0): 경기갑 (trooper), 포격 기갑 (launcher),
-// 다라's remote mech (proxy) and 파수꾼 (walker), which walk on two reverse-jointed legs, and 대장갑 전차 (tank) on tracks; everything above the hips turns with
+// 중기갑 (walker), which walk on two reverse-jointed legs, and 대장갑 전차 (tank) on tracks; everything above the hips turns with
 // the aim ({ torso } joint) and the guns kick back (recoil: metres) and go up and down about their `cradle`. Lamps sit front and back, so that a
 // machine reads as a friend from behind as well.
-import { ball, box, collect, cone, cyl, dome, ring } from './kit.js';
+import { ball, box, collect, cone, cyl, dome, ring } from '../../models/kit.js';
 import { ALLY, HAZARD, friendly } from './paint.js';
 
 const PI = Math.PI;
 const ALONG = [0, 0, PI / 2]; // turns a cylinder from +Y to the barrel axis (X)
 const ACROSS = [PI / 2, 0, 0]; // … and to the shoulder axis (Z)
-const AMBER = '#b06a1c';
 
 /** Both legs: [x, y] of hip, knee, ankle and foot, their distances z from the middle, thickness w, foot [length, height, width]. */
 function legs(k, { hip, knee, ankle, foot, z: [zh, zk, zf], w, pad: [len, h, wide], shin = 'steel', armorM = 'paint' }) {
@@ -119,61 +118,7 @@ export function rocketBox(k, [x, y, z], len, h, wide) {
   k.glow(box(len * 0.4, 0.05, 0.07), { at: [x, y + h / 2 + 0.02, z] });
 }
 
-/** 다라의 원격 기갑: tall and slender with broad pauldrons in amber, a long twin gun, and the two masts of the remote link. */
-function listProxy(k) {
-  legs(k, { hip: [0, 1.62], knee: [0.38, 1.14], ankle: [-0.22, 0.52], foot: [0.06, 0.06], z: [0.25, 0.34, 0.37], w: 0.115,
-    pad: [0.54, 0.09, 0.25], armorM: 'armor' });
-  k.body(box(0.38, 0.24, 0.44), { at: [0, 1.62, 0], m: 'steel' });
-  k.body(cyl(0.13, 0.13, 0.62, 9), { at: [0, 1.62, 0], rot: ACROSS, m: 'joint' });
-  k.mirror((s) => k.body(box(0.3, 0.34, 0.06), { at: [0.06, 1.54, 0.33 * s], rot: [0.16 * s, 0, 0], m: 'paint' })); // hip skirts
-  k.on({ torso: {} }, () => {
-    k.body(cyl(0.15, 0.2, 0.3, 9), { at: [0, 1.88, 0], m: 'joint' });
-    k.body(box(0.46, 0.34, 0.5), { at: [0, 2.16, 0], m: 'paint' });
-    k.body(box(0.6, 0.36, 0.78), { at: [0, 2.46, 0], m: 'armor' }); // the chest widens to the shoulders
-    k.body(box(0.2, 0.46, 0.56), { at: [0.3, 2.34, 0], rot: [0, 0, 0.32], m: 'paint' });
-    k.mirror((s) => k.body(box(0.04, 0.09, 0.3), { at: [0.44, 2.46, 0.14 * s], rot: [0.5 * s, 0, 0.32], m: 'paint', color: AMBER })); // chevron
-    k.glow(box(0.04, 0.05, 0.18), { at: [0.4, 2.24, 0], c: 'hot' }); // link lamp
-    // head: a low helmet with a wide visor and a crest
-    k.body(cyl(0.08, 0.1, 0.12, 8), { at: [0.04, 2.7, 0], m: 'joint' });
-    k.body(dome(0.2, 9, 4), { at: [0.06, 2.84, 0], scale: [1.15, 1.1, 0.85], m: 'armor' });
-    k.body(box(0.3, 0.1, 0.28), { at: [0.09, 2.81, 0], m: 'plate' });
-    k.glow(box(0.05, 0.065, 0.26), { at: [0.24, 2.86, 0], c: 'eye' });
-    k.body(box(0.3, 0.16, 0.035), { at: [-0.04, 3.08, 0], rot: [0, 0, 0.35], m: 'paint', color: AMBER });
-    k.mirror((s) => {
-      k.body(dome(0.27, 9, 4), { at: [0, 2.6, 0.6 * s], scale: [1.15, 0.85, 0.95], rot: [0.35 * s, 0, 0], m: 'paint' }); // pauldrons
-      k.body(ring(0.27, 0.028, 14), { at: [0, 2.61, 0.6 * s], rot: [PI / 2 + 0.35 * s, 0, 0], scale: [1.15, 0.95, 1], m: 'paint', color: AMBER });
-      k.glow(box(0.1, 0.035, 0.1), { at: [0, 2.84, 0.67 * s], rot: [0.35 * s, 0, 0], c: 'hot' });
-      k.body(ball(0.13, 1), { at: [0, 2.52, 0.58 * s], m: 'joint' });
-      k.glow(box(0.03, 0.34, 0.07), { at: [-0.5, 2.42, 0.14 * s] }); // pack lamps
-      // remote link: two swept masts with an amber tip
-      k.strut('body', [-0.4, 2.62, 0.2 * s], [-0.72, 3.75, 0.34 * s], 0.026, { taper: 0.4, seg: 6, m: 'steel' });
-      k.glow(ball(0.045, 0), { at: [-0.72, 3.77, 0.34 * s], c: 'hot' });
-    });
-    k.body(box(0.26, 0.5, 0.5), { at: [-0.36, 2.42, 0], m: 'plate' }); // pack
-    k.body(cone(0.2, 0.09, 12), { at: [-0.44, 2.86, 0], rot: [0, 0, 0.9], m: 'steel' }); // dish
-    // right: the long gun
-    k.strut('body', [-0.02, 2.46, 0.62], [-0.12, 2.12, 0.66], 0.085, { taper: 0.85, seg: 7, m: 'steel' });
-    k.strut('body', [-0.12, 2.12, 0.66], [0.3, 2.36, 0.64], 0.085, { taper: 0.85, seg: 7, m: 'paint' });
-    k.on({ torso: { recoil: 0.1, cradle: [0.02, 2.5, 0.64] } }, () => {
-      k.body(box(0.76, 0.24, 0.2), { at: [0.32, 2.5, 0.64], m: 'gun' });
-      k.body(box(0.5, 0.07, 0.23), { at: [0.36, 2.65, 0.64], m: 'accent' });
-      k.body(box(0.24, 0.26, 0.16), { at: [0.18, 2.3, 0.64], rot: [0, 0, 0.15], m: 'plate' }); // magazine
-      for (const dy of [0.055, -0.055]) {
-        k.body(cyl(0.032, 0.038, 1.0, 8), { at: [1.18, 2.5 + dy, 0.64], rot: ALONG, m: 'gun' });
-        k.body(cyl(0.048, 0.048, 0.16, 8), { at: [1.62, 2.5 + dy, 0.64], rot: ALONG, m: 'steel' });
-      }
-      k.body(box(0.5, 0.2, 0.08), { at: [0.95, 2.5, 0.64], m: 'steel' });
-    });
-    // left: a long guard along the forearm
-    k.strut('body', [-0.02, 2.46, -0.62], [-0.1, 2.02, -0.68], 0.085, { taper: 0.85, seg: 7, m: 'steel' });
-    k.strut('body', [-0.1, 2.02, -0.68], [0.36, 1.92, -0.6], 0.08, { taper: 0.8, seg: 7, m: 'steel' });
-    k.body(box(0.72, 0.3, 0.06), { at: [0.24, 1.96, -0.74], rot: [0.1, 0, -0.2], m: 'paint' });
-    k.body(box(0.5, 0.07, 0.07), { at: [0.26, 2.03, -0.755], rot: [0.1, 0, -0.2], m: 'paint', color: AMBER });
-    k.body(ball(0.09, 1), { at: [0.38, 1.9, -0.6], m: 'joint' });
-  });
-}
-
-/** 파수꾼: heavy machinery on hydraulic legs, an armoured cab, twin autocannons on both sides. */
+/** 중기갑: heavy machinery on hydraulic legs, an armoured cab, twin autocannons on both sides. */
 function listWalker(k) {
   legs(k, { hip: [0, 1.85], knee: [0.5, 1.15], ankle: [-0.3, 0.5], foot: [0.05, 0.06], z: [0.5, 0.62, 0.62], w: 0.17, pad: [0.78, 0.12, 0.42] });
   k.body(box(0.85, 0.45, 1.0), { at: [0, 1.95, 0], m: 'steel' }); // hip block
@@ -266,7 +211,7 @@ function listTank(k) {
 
 /** What each type is built by, and its height in metres without antennas (ALLIES[type].height decides the drawn size). */
 const ROBOTS = {
-  trooper: [listTrooper, 2.4], launcher: [listLauncher, 2.8], proxy: [listProxy, 3.2], walker: [listWalker, 3.6], tank: [listTank, 3.25],
+  trooper: [listTrooper, 2.4], launcher: [listLauncher, 2.8], walker: [listWalker, 3.6], tank: [listTank, 3.25],
 };
 
 /** Step generator: {body, glow, height} of an allied machine. */

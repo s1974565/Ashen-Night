@@ -6,7 +6,7 @@ import { makeSampleMap } from '../../fixtures/sample-map.js';
 import { query, number, freePlay } from '../../lib/scene.js';
 
 const CLEAR = { kind: 'clear', intensity: 0, wind: [18, 6] };
-const LOADOUT = ['barrage', 'cluster', 'napalm', 'stasis'];
+const LOADOUT = ['barrage', 'cluster', 'napalm', 'emp'];
 
 /** The sample map without anything on it, level, all of one surface. */
 function flatMap(options) {
@@ -33,7 +33,7 @@ export function stageWorld({ map: usual = 'flat', mission, look = {}, edit }) {
   const map = Object.assign(HAND_MADE[spec]({ seed, biome: query.get('biome') || look.biome }), { weather: CLEAR, time: 'night' }, look);
   applyLook(map);
   edit?.(map);
-  const world = createWorld(1, { map: finalizeMap(map), seed, loadout: LOADOUT });
+  const world = createWorld('skirmish', { map: finalizeMap(map), seed, loadout: LOADOUT });
   for (const things of ['structures', 'enemies', 'allies']) world[things].length = 0;
   return world;
 }

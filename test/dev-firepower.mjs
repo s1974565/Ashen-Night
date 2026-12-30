@@ -26,7 +26,7 @@ function field({ weapon = FIRST_WEAPON }) {
     arena: { w: SIZE, h: SIZE }, obstacles: [], height: grid(Float32Array), surface: grid(Uint8Array),
     water: [], roads: [], bridges: [], zones: [], decor: [], caches: [], anchors: { player: [c, c], allies: [[c + 60, c]], bases: [] },
   }, []);
-  const w = createWorld(1, { seed: 9, map, loadout: [], weapon });
+  const w = createWorld(2, { seed: 9, map, loadout: [], weapon }); // a night that sends nothing down with the player
   w.allies.length = 0;
   w.mission = { ...w.mission, events: [], phases: [{ t: 0, rate: 0, mix: { mite: 1 } }], duration: 999 };
   return w;
@@ -67,7 +67,7 @@ function colossusScene(row) {
 const still = (inp) => { inp.mx = inp.my = 0; inp.dash = false; inp.codes = []; inp.throwPressed = false; return inp; };
 const front = (w, d) => [w.player.x + Math.cos(w.front) * d, w.player.y + Math.sin(w.front) * d];
 /** Thrown where a player would: turrets, stations and squads beside the mech, the rest into the crowd. */
-const REACH = { sentry: 60, resupply: 0, squad: 60, shield: 0, resonance: 100 };
+const REACH = { sentry: 60, resupply: 0, squad: 60, };
 const aimed = (w, reach) => { const big = w.enemies.find((e) => e.maxHp > BIG); return big && reach === undefined ? [big.x, big.y] : front(w, reach ?? 380); };
 const gun = (weapon) => ({ weapon, input: (w, inp) => { inp.alt = false; return still(inp); } });
 const strike = (id) => ({ at: (w) => launchStrike(w, id, ...aimed(w, REACH[STRIKES[id].kind]), -Math.sin(w.front), Math.cos(w.front)), cd: STRIKES[id].cooldown });

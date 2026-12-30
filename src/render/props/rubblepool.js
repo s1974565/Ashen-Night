@@ -31,9 +31,9 @@ export function* buildRubblePool(ctx, shading, group, chunkOf) {
     return page;
   }
 
-  function model({ e, slot, base, info }) {
+  function model({ e, slot, base, info, breach }) {
     b.begin(e.x, base, e.y, -(e.rot || 0), { pid: slot, seed: Math.round(e.x * 31 + e.y * 17) });
-    rubbleModel(b, e, info);
+    rubbleModel(b, e, info, breach && { ...breach, base });
     const chunk = chunkOf(e.x, e.y);
     b.drain((bk) => pageFor(chunk, bk).append(bk));
   }
@@ -50,8 +50,8 @@ export function* buildRubblePool(ctx, shading, group, chunkOf) {
     yield;
   }
   return {
-    /** Queue a pile: map.rubble entry e, its object slot, ground height, collapse info (or null) and the time it starts to rise. */
-    add(e, slot, base, info, start) { queue.push({ e, slot, base, info, start }); },
+    /** Queue a pile: map.rubble entry e, its object slot, ground height, collapse info (or null), the time it starts to rise and, of a wall's, what lies there (map.breaches). */
+    add(e, slot, base, info, start, breach) { queue.push({ e, slot, base, info, start, breach }); },
     /** Model this frame's share of the queue, soonest first, and everything that is already due. */
     update(time) {
       for (let n = Math.max(R.perFrame, Math.ceil(queue.length / R.spread)); queue.length; n--) {

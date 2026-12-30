@@ -41,3 +41,10 @@ export const NO_FLOOR = -1e5;
 export const WET = new Set(['shallow', 'water']);
 /** Surface name for an id from map.surface (config/catalog.js SURFACE). */
 export const surfaceName = (id) => SURFACE[id] || 'ash';
+
+/** Takes the leading items of a list that are due, in order, and hands each to fn. */
+export function drain(list, due, fn) {
+  let n = 0;
+  while (n < list.length && due(list[n])) fn(list[n++]);
+  if (n) list.splice(0, n);
+}

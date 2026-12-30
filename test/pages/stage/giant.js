@@ -33,7 +33,7 @@ function attack(S, e, far) {
   const def = ENEMIES.massif, { x, y } = S.p;
   const hazards = {
     slam: () => ({ kind: 'circle', ...footOf(e), r: def.slam.radius, t: def.slam.windup - S.duration, total: def.slam.windup, source: 'slam', big: true }),
-    beam: () => ({ kind: 'line', x: e.x, y: e.y, x2: x + 160, y2: y - 420, w: def.beam.width, t: 0, total: def.beam.windup, active: 1, firing: true, source: 'beam', owner: e }),
+    beam: () => ({ kind: 'line', x: e.x, y: e.y, x2: x + 160, y2: y - 420, w: def.beam.width, t: 0, total: def.beam.windup, active: 1, firing: true, spot: { x: x + 160, y: y - 420, z: 0 }, source: 'beam', owner: e }),
   };
   if (hazards[e.state]) S.world.hazards.push(hazards[e.state]());
   if (e.state === 'volley') {

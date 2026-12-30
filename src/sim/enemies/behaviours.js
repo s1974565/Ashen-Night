@@ -8,6 +8,6 @@ import { boss, charger, spawner } from './heavies.js';
 const stand = () => false;
 
 export const BEHAVIOUR = {
-  mite: chase, beetle: chase, leaper, spitter, bomber, charger, flyer, reaver, mortar, thorn, mine, furnace: stand,
-  brood: spawner, nest: spawner, colossus: boss, massif: giant,
+  mite: chase, beetle: chase, leaper, spitter, bomber, charger, flyer, reaver, mortar, thorn, mine, furnace: stand, greatfurnace: stand, gland: stand, heap: stand,
+  brood: spawner, nest: spawner, greatnest: spawner, mothernest: spawner, colossus: boss, massif: giant,
 };

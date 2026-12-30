@@ -171,7 +171,7 @@ export function createBaseEffects(fx, combat) {
       transient('shock', base.x, base.y, y0, base.r * 1.8, 0.9, color(FX.explosion.ringColor), 0.3);
       sparkBurst(base.x, y0 + 60, base.y, count(F.fountain * em), 480, color(B.haze.ember), 2.8, 2.4, 260, 0.06, y0, -0.1);
       lights.pulse(base.x, y0 + 120, base.y, B.haze.color, 1.4, base.r * 5, 1.6);
-      decals.add(base.x, fx.discGround(base.x, base.y, base.r * 0.6) + FX.decal.lift, base.y, base.r * 0.6, DECAL.SCORCH, fx.now);
+      decals.add(base.x, base.y, base.r * 0.6, DECAL.SCORCH, fx.now);
     }
   }
 

@@ -4,7 +4,6 @@ import { addBurst, addModes, Biquad, ad } from './dsp.js';
 import { mono } from './synth.js';
 import { motifOf } from './motifs.js';
 import { TAU } from '../core/math.js';
-import { ALLIES } from '../config/index.js';
 
 /** Generated samples for this module. */
 export const UI_SAMPLES = {
@@ -61,6 +60,12 @@ export function createUi({ E, S, music }) {
     return v;
   };
 
+  const won = () => {
+    play('codeOk', { gain: U.won, rate: 0.75 });
+    play('uiChoice', { gain: U.won, rate: 1.5, delay: 0.15 }, 1.2);
+    music.sting('won');
+  };
+
   return {
     on: {
       ui: () => play('uiClick', { gain: U.click }),
@@ -69,27 +74,29 @@ export function createUi({ E, S, music }) {
       codeKey: (ev) => play('codeBeep', { gain: U.code, rate: 2 ** ((DIR_STEP[ev.dir] + (ev.step || 0) * 1) / 12) }),
       codeOk: (ev) => play(motifOf(ev.id), { gain: U.code }, 1),
       codeFail: () => play('codeFail', { gain: U.code * 0.8 }),
+      strikeDenied: () => { play('codeFail', { gain: U.code }); play('codeFail', { gain: U.code, rate: 0.72, delay: 0.24 }); },
+      strikeAsk: () => { play('notify', { gain: U.notify, rate: 0.8 }); play('notify', { gain: U.notify, rate: 0.8, delay: 0.3 }); },
       codeCancel: () => play('codeBeep', { gain: U.code * 0.5, rate: 0.7 }),
       allySpawn: () => play('notify', { gain: U.notify, rate: 1.2 }),
-      allyDown: (ev) => { // a line machine only goes dark where it stands (squad.js); losing the hero is news
-        if (!ALLIES[ev.allyType].hero) return;
-        play('notify', { gain: U.notify, rate: 0.75 });
-        play('notify', { gain: U.notify * 0.8, rate: 0.6, delay: 0.25 });
-      },
       truck: () => play('notify', { gain: U.notify }),
       truckSafe: () => play('codeOk', { gain: U.notify, rate: 0.8 }),
       truckLost: () => play('codeFail', { gain: U.notify, rate: 0.7 }),
       reinforce: () => play('notify', { gain: U.notify, rate: 0.9 }),
-      wave: (ev) => (ev.n ? play('klaxon', { gain: U.klaxon * 0.5, dur: 0.6, fadeOut: 0.1 }, 0.8) : play('notify', { gain: U.notify, rate: 0.8 })),
-      surge() { play('klaxon', { ...U.surge, fadeOut: 0.12 }); music.sting('surge'); },
+      wave: (ev) => { if (ev.n) play('klaxon', { gain: U.klaxon * 0.5, dur: 0.6, fadeOut: 0.1 }, 0.8); },
+      surge({ n }) { // without a number it is the mass of the first night, for which the sirens go (raid.js)
+        if (n) play('klaxon', { ...U.surge, fadeOut: 0.12 });
+        music.sting('surge');
+      },
       assault(ev) {
         if (ev.phase !== 'warn') return;
         play('klaxon', { gain: U.klaxon }, 2);
         if (ev.horde) play('klaxon', { gain: U.klaxon, delay: 2 }, 4);
         music.sting(ev.horde ? 'horde' : 'wave');
       },
+      fleetArrive: () => music.sting('won'),
       bossArrive: () => { play('klaxon', { gain: U.klaxon }, 2); music.sting('boss'); },
-      missionWon: () => { play('codeOk', { gain: U.won, rate: 0.75 }); play('uiChoice', { gain: U.won, rate: 1.5, delay: 0.15 }, 1.2); music.sting('won'); },
+      nightWon: () => won(),
+      missionWon: (ev) => { if (!ev.lifted) won(); }, // the night was won before the way home
       pilotDown: () => music.sting('down'),
     },
   };

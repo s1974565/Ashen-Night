@@ -35,7 +35,7 @@ export default function run() {
   perCall('shotBlocked (per call)', 200000, (i) => shotBlocked(map, (i * 37) % 3600, (i * 53) % 3600));
   perCall('lineOfSight 600 units (per call)', 50000, (i) => lineOfSight(map, (i * 37) % 3000, 2000 + (i % 1000), (i * 37) % 3000 + 600, 2200));
   perCall('terrainSpeed (per call)', 200000, (i) => terrainSpeed(map, (i * 37) % 3600, (i * 53) % 3600));
-  const world = { arena: map.arena, map, player: { x: 1800, y: 1700 } };
+  const world = { arena: map.arena, map, player: { x: 1800, y: 1700 }, allies: [], sentries: [], structures: [], trucks: [], trains: [] };
   perCall('createNav (raster + Dijkstra)', 1, () => { world.nav = createNav(world); });
   perCall('nav.update full recompute', 20, () => world.nav.update(world, NAV.interval));
   perCall('damageObstacles r=160 dmg=520 (bomb, city)', 200, (i) => damageObstacles(map, 300 + (i * 61) % 3000, 1950 + (i * 29) % 1500, 160, 520));

@@ -54,6 +54,6 @@ function land(world, x) {
   const X = ENDLESS.extract;
   x.state = 'boarding';
   x.t = x.total = X.window;
-  explode(world, x.x, x.y, x.r, X.landDamage, { ap: STRIKE_RULES.podAp, knock: X.landKnock, source: 'dropship' });
+  explode(world, x.x, x.y, x.r, X.landDamage, { ap: STRIKE_RULES.podAp, knock: X.landKnock, source: 'dropship', spareFuel: true });
   world.events.emit('extractArrive', { x: x.x, y: x.y, t: x.t, r: x.r });
 }

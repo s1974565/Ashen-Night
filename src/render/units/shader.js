@@ -1,9 +1,15 @@
 // Vertex animation and surface shading of units, patched into three.js's built-in materials.
 // Shader safety: no pow of negatives, no normalize of a possibly zero vector, no division by zero, sqrt clamped.
 
-// Joints of every unit. aAnim = (walk phase, leg sweep, hit flash, 4 × stun + mark (units/pose.js));
-// aPose = (attack, fold, break apart, char). The swarm's attack is
-// 0..1 for heads, jaws and sacs (negative: they sag); a giant adds 2 to rear its foreleg and 4 to lower its gates instead (units/pose.js ACT).
+import { BELT } from '../../models/kit.js';
+import { BELT_VARYINGS, BELT_VERT, OPEN, beltGlow, beltOf } from './belt.js';
+
+/** In how many steps a pose's `rapt` travels beside the hit flash. */
+export const RAPT_STEPS = 60;
+
+// Joints of every unit. aAnim = (walk phase, leg sweep, hit flash + 2 × rapt in RAPT_STEPS, 4 × stun + bare + 8 × open in OPEN_STEPS of belt.js (units/pose.js));
+// aPose = (attack, fold, break apart, char; over 1: how much of it has fallen to ash). The swarm's attack is
+// 0..1 for heads, jaws and sacs (negative: they sag); a giant adds 2 to rear its foreleg, 4 to lower its gates and 6 to rear both forelegs instead (units/pose.js ACT).
 // With UNIT_ALLY (the player's side, which is never stunned) aAnim.w is the turn of the torso over the legs instead, and
 // aPose.x the recoil of the guns (0..1) or how far a drop pod has opened its petals.
 const VERT_ANIM_PARS = `
@@ -40,6 +46,14 @@ vec3 gunTurn(vec3 v) { // up and down in its cradle: a part of the torso marked 
   return vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z);
 }
 #endif
+#ifndef UNIT_ALLY
+/** A wreck falls to ash: part after part (h: of each its own number) and grain after grain it comes down and spreads out, those on top a little before the rest; gone: 0..1. */
+vec3 unitAsh(vec3 v, float h, float gone) {
+  float grain = fract(sin(dot(floor(v * 2.7), vec3(41.3, 289.1, 113.5))) * 43758.5453);
+  float k = clamp(gone * 1.75 - h * 0.35 - grain * 0.25 - 0.15 * exp(-max(v.y, 0.0)), 0.0, 1.0);
+  return vec3(v.x * (1.0 + 0.22 * k), mix(v.y, -0.25, k * k), v.z * (1.0 + 0.22 * k));
+}
+#endif
 vec3 unitAnim(vec3 p) {
   float ph = aAnim.x + aLeg.x;
   float w = aLeg.y;
@@ -47,7 +61,8 @@ vec3 unitAnim(vec3 p) {
   float atk = aPose.x;
 #else
   float act = max(floor(aPose.x * 0.5), 0.0), force = aPose.x - 2.0 * act;
-  float atk = act < 0.5 ? force : 0.0, rear = act > 0.5 && act < 1.5 ? force : 0.0, gate = act > 1.5 ? force : 0.0;
+  float open = ${OPEN};
+  float atk = act < 0.5 ? force : 0.0, rear = act > 0.5 && act < 1.5 ? force : 0.0, gate = act > 1.5 && act < 2.5 ? force : 0.0, stamp = act > 2.5 ? force : 0.0;
 #endif
   vec3 d = p - aPivot;
   if (aLeg.z > 0.5 && aLeg.z < 1.5) { // leg: sweep the foot, lift and bend the knee on the swing, fold up in death
@@ -56,7 +71,7 @@ vec3 unitAnim(vec3 p) {
     float bend = sin(clamp(w, 0.0, 1.0) * 3.14159);
     p.y += g.y * aAnim.y * (0.35 * w + 0.9 * bend);
 #ifndef UNIT_ALLY
-    p.xy += rear * aLeg.w * vec2(0.45 * w + 0.4 * bend, w);
+    p.xy += (rear * max(aLeg.w, 0.0) + stamp * abs(aLeg.w)) * vec2(0.45 * w + 0.4 * bend, w);
 #endif
     vec3 fp = aPivot + vec3(d.x * 0.35, abs(d.y) * 0.2 + length(d) * 0.55 * w, d.z * 0.3);
     p = mix(p, fp, aPose.y);
@@ -78,10 +93,24 @@ vec3 unitAnim(vec3 p) {
   else if (aLeg.z > 6.5 && aLeg.z < 7.5) p = aPivot + petalTurn(d, atk);
   p = aPivot + gunTurn(p - aPivot);
 #else
-  if (aLeg.z > 6.5) p = aPivot + petalTurn(d, gate * aLeg.w);
+  if (aLeg.z > 10.5) { // the jaw of a giant, as far as its mouth is open
+    float a = open * aLeg.w, c = cos(a), s = sin(a);
+    p = aPivot + vec3(d.x * c - d.y * s, d.x * s + d.y * c, d.z);
+  } else if (aLeg.z > 9.5) { // what comes up its throat as the head rises
+    float a = atk * aLeg.w, c = cos(a), s = sin(a);
+    d *= mix(0.2, 1.0, clamp(atk, 0.0, 1.0));
+    p = aPivot + vec3(d.x * c - d.y * s, d.x * s + d.y * c, d.z);
+  } else if (aLeg.z > 8.5) { // a wheel: about its level axle, for as long as it lives
+    vec3 axle = vec3(sin(w), 0.0, cos(w));
+    float a = uTime * aLeg.w * step(aPose.y, 0.001), c = cos(a), s = sin(a);
+    p = aPivot + d * c + cross(axle, d) * s + axle * dot(axle, d) * (1.0 - c);
+  } else if (aLeg.z > 6.5) p = aPivot + petalTurn(d, gate * aLeg.w);
   else if (aLeg.z > 5.5) p.z += sin(ph) * aAnim.y * w; // tail, segment of a long body: sways as it walks
 #endif
   float h = fract(sin(dot(aPivot, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+#ifndef UNIT_ALLY
+  if (aPose.w > 1.0) p = unitAsh(p, h, aPose.w - 1.0);
+#endif
   p.xz += aPivot.xz * aPose.z * (0.35 + 0.65 * h);
   p.y -= aPivot.y * aPose.z * (0.45 + 0.35 * h);
 #ifdef UNIT_ALLY
@@ -100,23 +129,31 @@ const LIT_VARYINGS = `varying vec4 vMat;
 varying vec3 vObj;
 varying vec3 vObjS;
 varying vec3 vObjN;
-varying vec4 vFx;`;
+varying vec4 vFx;
+varying float vRapt;
+${BELT_VARYINGS}`;
 const LIT_PARS = `
-attribute vec4 aMat;
+attribute vec4 aMat;${BELT_VERT}
 ${LIT_VARYINGS}
 `;
 const FRAG_PARS = `
-uniform vec3 uRim, uFlash, uFlashShape, uStun, uEmber, uWeak, uWeakGlow, uBurning, uBare;
-uniform float uFlicker, uRimPow, uStunMix, uGrime, uGrimeScale, uChar, uTime, uWeakMix, uWeakPulse;
+uniform vec3 uRim, uFlash, uFlashShape, uStun, uEmber, uWeak, uWeakGlow, uBare, uRapt, uRaptGlow;
+uniform vec3 uBeltGlow;
+uniform float uBeltEdge; // how softly it ends (model units)
+uniform vec4 uWounds[3]; // where slabs of a giant break off (model units), and with how much char
+uniform vec2 uWoundEdge; // how far a wound reaches, share of that which is its burnt rim
+uniform vec3 uTorn, uTornGlow;
+uniform float uRimPow, uStunMix, uGrime, uGrimeScale, uChar, uTime, uWeakMix, uWeakPulse;
 uniform vec4 uRimDist; // near, far, gain far, gain near
 uniform vec4 uDetail; // tiles per sim unit, colour, roughness, bump depth (sim units)
 #ifdef UNIT_DETAIL_TEX
 uniform sampler2D uDetailMap;
 #endif
-${LIT_VARYINGS} // hit flash, stun, char, mark
+${LIT_VARYINGS} // hit flash, stun, char, bare
 float panelNoise;
 float detailH = 0.5, detailR = 0.5; // micro height and roughness
 vec2 detailMean = vec2(0.5);
+vec3 raptHue(vec3 c) { return mix(c, uRaptGlow * max(c.r, max(c.g, c.b)), vRapt); } // a light on one that listens to a sound: as bright as it was, in the colour of that
 float uHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float vNoise(vec3 p) {
   vec3 i = floor(p), q = fract(p);
@@ -141,17 +178,34 @@ void sampleDetail(vec3 p, vec3 n) {
 }
 `;
 const FRAG_COLOR = `
+float weakW = vMat.w, belted = step(float(${BELT}) - 0.5, vMat.w), cracks = 0.0, torn = 0.0, raw = 0.0, flesh = 0.0;
+if (belted > 0.5) { // the belt of a giant: cracks run through it to the fire behind
+  weakW = smoothstep(vBelt.x, vBelt.x + uBeltEdge, vObj.y) * (1.0 - smoothstep(vBelt.y - uBeltEdge, vBelt.y, vObj.y));
+  float wide = clamp(length(fwidth(vObj)) * 1.5, 0.0, 0.12);
+  cracks = weakW * (1.0 - smoothstep(0.012, 0.05 + wide, abs(vNoise(vObj * vec3(2.6, 3.4, 2.6)) * 0.65 + vNoise(vObj * 6.5) * 0.35 - 0.5)));
+  for (int i = 0; i < 3; i++) { // where its shell is torn open
+    float off = distance(vObj, uWounds[i].xyz) / uWoundEdge.x, open = step(off, 1.0) * smoothstep(0.85, 0.97, vFx.z / uWounds[i].w);
+    torn = max(torn, open);
+    raw = max(raw, open * (1.0 - smoothstep(1.0 - 2.0 * uWoundEdge.y, 1.0 - uWoundEdge.y, off)));
+  }
+  torn *= step(vBelt.y, vObj.y) + step(vObj.y, vBelt.x);
+  raw *= torn;
+}
 panelNoise = fract(sin(dot(floor(vObj * uGrimeScale), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 diffuseColor.rgb *= 1.0 - uGrime + 2.0 * uGrime * panelNoise;
 #ifdef UNIT_DETAIL
 sampleDetail(vObjS * uDetail.x, vObjN);
 diffuseColor.rgb *= 1.0 + (detailH - detailMean.x) * uDetail.y * 2.0;
 #endif
-diffuseColor.rgb = mix(diffuseColor.rgb, uWeak, vMat.w * uWeakMix);
+diffuseColor.rgb = mix(diffuseColor.rgb, uWeak, weakW * uWeakMix);
 diffuseColor.rgb = mix(diffuseColor.rgb, uStun, vFx.y * uStunMix);
-diffuseColor.rgb *= 1.0 - vFx.z * uChar;`;
+diffuseColor.rgb *= 1.0 - vFx.z * uChar;
+if (torn > 0.0) {
+  flesh = smoothstep(0.36, 0.62, vNoise(vObj * vec3(9.0, 3.4, 9.0)) * 0.62 + vNoise(vObj * 21.0) * 0.38); // strands, with the dark between them
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.012), uTorn * (0.12 + 1.5 * flesh), raw), torn);
+}`;
 const FRAG_ROUGH = `
-roughnessFactor = clamp(vMat.x + (detailR - detailMean.y) * uDetail.z - vMat.w * 0.15, 0.04, 1.0);`;
+roughnessFactor = clamp(vMat.x + (detailR - detailMean.y) * uDetail.z - weakW * 0.15, 0.04, 1.0);`;
 const FRAG_BUMP = `
 #ifdef UNIT_DETAIL
 { // bump from the detail height: tilt = height slope in sim units (screen derivatives, no tangents needed)
@@ -175,10 +229,14 @@ const FRAG_EMISSIVE = `
   rimF *= mix(uRimDist.w, uRimDist.z, smoothstep(uRimDist.x, uRimDist.y, vl));
   float cells = length(fwidth(vObj)) * uGrimeScale; // per pixel: from afar an even smoulder instead of flickering dots
   float ember = mix(step(0.93, panelNoise), 0.025, smoothstep(0.3, 1.0, cells)) * clamp(vFx.z * (1.0 - vFx.z) * 4.0, 0.0, 1.0);
-  float weakGlow = vMat.w * (0.65 + 0.35 * sin(uTime * uWeakPulse + vObj.x * 3.0)) * (1.0 - vFx.z);
-  totalEmissiveRadiance += uRim * rimF * (1.0 - vFx.z) + uFlash * vFx.x * mix(uFlashShape.x, 1.0, facing * facing) * mix(uFlashShape.y, 1.0, smoothstep(0.0, uFlashShape.z, vl)) + uStun * vFx.y * 0.25 + uEmber * ember + uWeakGlow * weakGlow;
-  float lick = panelNoise * (0.6 + 0.4 * sin(uTime * uFlicker + panelNoise * 40.0 + vObj.y * 3.0));
-  totalEmissiveRadiance += (uBurning * max(vFx.w, 0.0) * (0.25 + lick) + uBare * max(-vFx.w, 0.0) * (0.4 + 0.6 * (1.0 - facing))) * (1.0 - vFx.z);
+  float weakGlow = weakW * (0.65 + 0.35 * sin(uTime * uWeakPulse + vObj.x * 3.0)) * (1.0 - vFx.z);
+  totalEmissiveRadiance += raptHue(uRim) * rimF * (1.0 - vFx.z) + uFlash * vFx.x * mix(uFlashShape.x, 1.0, facing * facing) * mix(uFlashShape.y, 1.0, smoothstep(0.0, uFlashShape.z, vl)) + uStun * vFx.y * 0.25 + uEmber * ember + raptHue(uWeakGlow) * weakGlow;
+  totalEmissiveRadiance += raptHue(uBeltGlow) * (cracks + weakW * belted * 0.1) * (0.8 + 0.2 * sin(uTime * uWeakPulse + vObj.x * 2.0 + vObj.z)) * (1.0 - smoothstep(0.5, 0.95, vFx.z)) + uTornGlow * raw * (1.0 - flesh) * (1.0 - smoothstep(0.5, 0.95, vFx.z));
+  if (vRapt > 0.0) { // it rises from the feet, runs along the edges and breathes
+    float up = smoothstep(0.0, 0.8, vRapt * 6.0 - vObj.y), edge = 1.0 - facing;
+    totalEmissiveRadiance += uRapt * (up * vRapt * (0.09 + edge * edge * edge) * (0.8 + 0.2 * sin(uTime * 1.6 - vObj.y * 2.5)) * (1.0 - vFx.z));
+  }
+  totalEmissiveRadiance += uBare * vFx.w * (0.4 + 0.6 * (1.0 - facing)) * (1.0 - vFx.z);
 }`;
 
 // How far away the fog takes it to be: from uFar.x on only uFar.y of the way counts, so that what is huge stands out on the horizon.
@@ -191,13 +249,16 @@ const VERT_FOG = `
 }
 #endif`;
 
-/** The vertex varyings of lit unit surfaces; animated: with the per-instance attributes. */
+/** The same for what glows by itself (raptHue). */
+const RAPT_GLOW = '\nvColor.rgb = mix(vColor.rgb, uRaptGlow * max(vColor.r, max(vColor.g, vColor.b)), floor(aAnim.z * 0.5 + 0.001) / ' + RAPT_STEPS.toFixed(1) + ');';
+
+/** The vertex varyings of lit unit surfaces; animated: whose per-instance attributes there are ('swarm', 'ally') or null. */
 function litVaryings(animated) {
   const scale = '\n#ifdef USE_INSTANCING\nfloat objScale = length(instanceMatrix[0].xyz);\n#else\nfloat objScale = length(modelMatrix[0].xyz);\n#endif';
-  const fx = animated ? '\n#ifdef UNIT_ALLY\nvFx = vec4(aAnim.z, 0.0, aPose.w, 0.0);\n#else'
-    + '\nfloat stunned = step(2.0, aAnim.w);\nvFx = vec4(aAnim.z, stunned, aPose.w, aAnim.w - 4.0 * stunned);\n#endif'
-    : 'vFx = vec4(0.0);';
-  return `${scale}\nvMat = aMat; vObj = position; vObjS = position * objScale; vObjN = normal; ${fx}`;
+  const fx = animated ? '\nvRapt = 0.0;\n#ifdef UNIT_ALLY\nvFx = vec4(aAnim.z, 0.0, aPose.w, 0.0);\n#else'
+    + '\nfloat hit = mod(aAnim.w, 8.0), stunned = step(2.0, hit), raptAt = floor(aAnim.z * 0.5 + 0.001);\nvRapt = raptAt / ' + RAPT_STEPS.toFixed(1) + ';\nvFx = vec4(aAnim.z - 2.0 * raptAt, stunned, min(aPose.w, 1.0) - 0.14 * clamp((aPose.w - 1.0) * 5.0, 0.0, 1.0), hit - 4.0 * stunned);\n#endif'
+    : 'vFx = vec4(0.0); vRapt = 0.0;';
+  return `${scale}\nvMat = aMat; vObj = position; vObjS = position * objScale; vObjN = normal; ${beltOf(animated === 'swarm')} ${fx}`;
 }
 
 /**
@@ -220,6 +281,13 @@ export function patchUnit(mat, kind, anim, shared) {
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + FRAG_BUMP)
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + FRAG_COAT)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + FRAG_EMISSIVE);
+    }
+    if (kind === 'glow' && anim === 'swarm') {
+      head += beltGlow.head;
+      body = beltGlow.body + body;
+      sh.fragmentShader = beltGlow.fragment(sh.fragmentShader);
+      head += '\nuniform vec3 uRaptGlow;\n';
+      sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>' + RAPT_GLOW);
     }
     let vs = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + body);
     if (mat.fog) {

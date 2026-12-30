@@ -1,7 +1,7 @@
 // Every place and every strike: loads each map and fights there without the drawing itself, so minutes of battle pass quickly. Looks
 // for page errors, shader programs linked in a fight and frames that take long. usage: node test/sweep.mjs [query ...] (env: see page.mjs)
 import { STRIKES } from '../src/config/strikes.js';
-import { openGame, drop, launchButton } from './page.mjs';
+import { openGame, drop, launch } from './page.mjs';
 import { withWrap } from './lib/webgl.mjs';
 
 const SECONDS = +(process.env.FIGHT || 60); // of battle per place
@@ -51,7 +51,7 @@ let bad = 0;
 for (const query of PLACES) {
   const { browser, page, errors } = await openGame({ query, quality: QUALITY, width: 480, height: 270, init: withWrap(hook) });
   try {
-    if (query.startsWith('night')) await launchButton(page).click();
+    if (query.startsWith('night')) await launch(page);
     await drop(page);
     const { linked, ...seen } = await page.evaluate(fight, { seconds: SECONDS, strikes: Object.keys(STRIKES) });
     if (linked.length || errors.length) bad++;

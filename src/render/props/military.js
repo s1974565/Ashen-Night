@@ -1,5 +1,15 @@
 // Walls and cover: walls (concrete, stone, brick, jersey barriers), fences (wood, chain-link, picket, barbed wire),
 // sandbag lines, bunkers, watchtowers with a searchlight, supply crates, billboards (ad, warning, colony notice).
+import { RAMPART } from '../../config/index.js';
+import { locker, shelter } from './doors.js';
+import { barbette, bulwark, cradle, gateTower, gatehouse, rampartPiece } from './rampart.js';
+import { openGate } from './opengate.js';
+import { gunstand } from './gunstand.js';
+import { scrapstand } from './scrapstand.js';
+import { junk } from './newfield.js';
+import { shells } from './quarters.js';
+import { powerbox } from './positions.js';
+import { WORKS_WALL } from './works.js';
 import { HALF_PI, pick, range, chance } from './parts.js';
 
 /** Run fn in a frame whose local X runs along the obstacle's long axis; fn(L, T) gets the half length and half thickness. */
@@ -17,6 +27,22 @@ function barricade(b, L, T, H) {
   for (const side of [-1, 1]) b.beam('metalDark', side * L * 0.7, 1, 0, side * L * 0.7 + range(b, -4, 4), H + 5, side * (T + 5), 1.3);
 }
 
+/** Where that wall broke, and what was at hand to close it: stumps of it, scaffolding, and plates and doors of all sizes tied to that. */
+function patch(b, L, T, H) {
+  b.add('concrete', b.U.taper, range(b, -0.5, 0.5) * L, H * 0.16, 0, L * range(b, 0.5, 0.9), H * 0.34, T * 2.6, { ry: range(b, -0.3, 0.3), tint: 0x9c988e });
+  for (const x of [-L + 2, 0, L - 2]) {
+    b.beam('metalLight', x, -2, -T * 0.7, x + range(b, -3, 3), H + range(b, 2, 14), -T * 0.7, 1.4);
+    b.beam('metalDark', x, H * 0.7, -T * 0.7, x + range(b, -4, 4), 0, -T * 0.7 - 24, 1.2);
+  }
+  b.beam('metalLight', -L, H * 0.55, -T * 0.7, L, H * 0.55 + range(b, -4, 4), -T * 0.7, 1.2);
+  for (let x = -L + 8; x < L; x += range(b, 13, 19)) {
+    if (chance(b, 0.16)) continue; // nothing was left for this one
+    const wood = chance(b, 0.4), h = H * range(b, 0.5, 1);
+    b.box(wood ? 'wood' : 'metalLight', x, range(b, -1, 6), range(b, -0.3, 0.3) * T, range(b, 12, 20), h, 1.6,
+      { rz: range(b, -0.12, 0.12), ry: range(b, -0.06, 0.06), tint: pick(b, wood ? [0x9a7a58, 0x7a5c40] : [0x8a4a38, 0x5a7080, 0xa8a49c, 0xb08a3a]) });
+  }
+}
+
 /** Wall: cast concrete with pilasters, stone with a capping, brick with piers, or a run of jersey barriers. */
 export function wall(b, k) {
   alongLong(b, k, (L, T) => {
@@ -29,6 +55,19 @@ export function wall(b, k) {
       return;
     }
     if (st === 'barricade') return barricade(b, L, T, H);
+    if (st === 'rampart' || st === 'gatehouse' || st === 'bulwark') { // what holds everybody back stands out before the wall (RAMPART.crown)
+      return b.sub(0, 0, RAMPART.crown.rail, 0, () => { ({ rampart: rampartPiece, gatehouse, bulwark })[st](b, L, H, k.damage, k.thirds, k.o.posts); });
+    }
+    if (st === 'gatetower') return gateTower(b, L, T, H, k.damage);
+    if (st === 'opengate') return openGate(b, L, T, H);
+    if (st === 'barbette') return barbette(b, L, H, k.damage);
+    if (st === 'cradle') return cradle(b, L, T, H);
+    if (st === 'patch') return patch(b, L, T, H);
+    if (WORKS_WALL[st]) return WORKS_WALL[st](b, L, T, H);
+    if (st === 'junk') return junk(b, L, T, H);
+    if (st === 'gunstand') return gunstand(b, L, T, H);
+    if (st === 'scrapstand') return scrapstand(b, L, T, H);
+    if (st === 'powerbox') return powerbox(b, L, T, H);
     const surf = st === 'stone' ? 'stone' : st === 'brick' ? 'brick' : 'panel';
     b.box(surf, 0, -6, 0, L * 2, H + 6, T * 2, { tint: st === 'concrete' ? 0xd8d4cc : undefined });
     b.box(st === 'brick' ? 'stone' : 'concreteDark', 0, H, 0, L * 2 + 1.5, 2.4, T * 2 + 2, { tint: 0xb8b4ac });
@@ -84,6 +123,7 @@ export function sandbag(b, k) {
 
 /** Bunker: concrete pillbox with a firing slit and an earth berm, or a sandbag ring under a timber and tarp roof. */
 export function bunker(b, k) {
+  if (k.style === 'shelter') return shelter(b, k);
   const W = k.W - 2, D = k.D - 2, H = k.H;
   if (k.style === 'sandbag') {
     for (let r = 0; r < 4; r++) for (const [cx, cz, half, , nx] of [[W, 0, D, 0, 1], [-W, 0, D, 0, -1], [0, D, W, 0, 0], [0, -D, W, 0, 0]]) {
@@ -128,6 +168,8 @@ export function watchtower(b, k) {
 
 /** Supply crates: wooden or steel, with a smaller one on top, a tarp, stencil bands. */
 export function crate(b, k) {
+  if (k.style === 'locker') return locker(b, k);
+  if (k.style === 'shells') return shells(b, k);
   const { W, D, H } = k, steel = chance(b, 0.35), surf = steel ? 'metal' : 'wood';
   const tint = steel ? pick(b, [0x5a6a4a, 0x4a5a6a]) : 0xb08a60;
   b.box(surf, 0, 0, 0, W * 1.9, H * 0.6, D * 1.9, { tint });

@@ -1,15 +1,35 @@
 // Generation context: grids (height, surface, water class, placement mask), anchors and their keep-outs, output lists.
+import { chaikin } from '../../core/curve.js';
+import { gapAt } from '../../core/capital.js';
 import { WORLDGEN, BIOME_DEFS } from '../../config/worldgen.js';
+import { CONVOY } from '../../config/convoy.js';
 import { MAP_RULES } from '../../config/maps.js';
 import { BASES } from '../../config/swarm.js';
+import { NESTS } from '../../config/nests.js';
 import { SURFACE_ID } from '../../config/catalog.js';
-import { stampSegment } from './grid.js';
+import { alongPoly, polyLength, resample, stampSegment } from './grid.js';
 import { createOccupancy } from './occupancy.js';
+
+const ROAD_PIECE = 160; // the convoy's road is kept clear in pieces of this length
 
 /** Placement mask bits (ctx.mask, one byte per grid cell). */
 export const M = { WATER: 1, DEEP: 2, ROAD: 4, KEEP: 8, FIELD: 16, PAVED: 32, BANK: 64, SITE: 128 };
 /** Water class per cell (ctx.wclass). */
 export const W = { NONE: 0, BANK: 1, SHALLOW: 2, DEEP: 3 };
+
+/**
+ * The convoy's road {pts: from border to border, blocks: for every heap on it {x, y, dx, dy (the way the road runs there), block (which of CONVOY.blocks)}}
+ * from the way it is to take, [[x, y]..] in shares of the arena, always eastward.
+ */
+function convoyRoad(way, w) {
+  const pts = resample(chaikin(way, CONVOY.smooth), 40), cum = polyLength(pts);
+  const reach = (x) => cum[Math.max(1, pts.findIndex((p) => p[0] >= x * w))];
+  const blocks = CONVOY.blocks.flatMap(({ at, heaps }, block) => Array.from({ length: heaps }, (_, k) => {
+    const { x, y, tx, ty } = alongPoly(pts, cum, reach(at) + k * CONVOY.apart);
+    return { x, y, dx: tx, dy: ty, block };
+  }));
+  return { pts, blocks };
+}
 
 /** Absolute anchors from fractions of the arena. */
 function placeAnchors(def, w, h) {
@@ -22,9 +42,16 @@ function placeAnchors(def, w, h) {
     a.structures = Object.fromEntries(Object.entries(def.structures).map(([k, p]) => [k, at(p)]));
     a.structure = Object.values(a.structures)[0];
   }
-  if (def.nests) a.nests = def.nests.map(at);
-  if (def.road) a.road = { y: def.road.y * h, x0: def.road.x0 * w, x1: def.road.x1 * w };
+  if (def.rooms) a.rooms = def.rooms; // [[[x, y], radius], ...]
+  if (def.nests) a.nests = def.nests.map((p) => [...at(p), ...p.slice(2)]); // [x, y, grade (NESTS)?]
+  if (def.road) {
+    a.road = convoyRoad(def.road.map(at), w);
+    a.nests = a.road.blocks.map(({ x, y }) => [x, y]);
+  }
+  if (def.landing) a.landing = at(def.landing); // where the player comes down, when that is not where the place has been cleared for them
+  if (def.again) a.again = at(def.again); // where whoever lost the night starts it once more
   if (def.bossSpawn) a.bossSpawn = at(def.bossSpawn);
+  if (def.pickup) a.pickup = at(def.pickup); // where the carrier looks for a place in the end (sim/director/lift.js), not around the player
   return a;
 }
 
@@ -46,8 +73,12 @@ export const baseGround = ({ bases }) => bases.map(([x, y, size]) => ({ x, y, r:
 /** Keep-out capsules {ax, ay, bx, by, r} around the anchors and recipe clear circles. */
 function keepouts(recipe, a, w, h) {
   const clear = (recipe.clear || []).map((c) => [c.at[0] * w, c.at[1] * h, c.r]);
-  const k = [...anchorCircles(a, ANCHOR_CLEAR), ...clear].map(([x, y, r]) => ({ ax: x, ay: y, bx: x, by: y, r }));
-  if (a.road) k.push({ ax: a.road.x0 - WORLDGEN.margin, ay: a.road.y, bx: a.road.x1 + WORLDGEN.margin, by: a.road.y, r: MAP_RULES.roadClear });
+  const graded = (a.nests ?? []).flatMap(([x, y, grade]) => (grade ? [[x, y, NESTS[grade].clear]] : []));
+  const k = [...anchorCircles(a, ANCHOR_CLEAR), ...clear, ...graded].map(([x, y, r]) => ({ ax: x, ay: y, bx: x, by: y, r }));
+  if (a.road) {
+    const [[x0, y0]] = a.road.pts, [x1, y1] = a.road.pts.at(-1), way = [[x0 - WORLDGEN.margin, y0], ...resample(a.road.pts, ROAD_PIECE), [x1 + WORLDGEN.margin, y1]];
+    for (let i = 1; i < way.length; i++) k.push({ ax: way[i - 1][0], ay: way[i - 1][1], bx: way[i][0], by: way[i][1], r: MAP_RULES.roadClear });
+  }
   return k;
 }
 
@@ -63,23 +94,26 @@ export const perEdge = (ctx, n) => Math.round((n * (ctx.w + ctx.h)) / (2 * WORLD
 
 /** Fresh generation state for a recipe. */
 export function createContext(recipe, rng, arena, mission) {
-  const { w, h } = arena, { cell, margin } = WORLDGEN;
-  const cols = Math.ceil((w + 2 * margin) / cell) + 1, rows = Math.ceil((h + 2 * margin) / cell) + 1, n = cols * rows;
+  const { w, h } = arena, { cell, margin } = WORLDGEN, toCity = Math.sin(mission.capital?.az ?? 0) > 0.7 && !recipe.apart, onward = toCity || recipe.special?.valley?.lake ? WORLDGEN.onward : 0;
+  const cols = Math.ceil((w + 2 * margin) / cell) + 1, rows = Math.ceil((h + 2 * margin + onward) / cell) + 1, n = cols * rows;
   const grid = { x0: -margin, y0: -margin, cell, cols, rows };
   const biome = BIOME_DEFS[recipe.biome];
   const anchors = placeAnchors(recipe.anchors, w, h);
+  const { at, ...land } = recipe.special?.plateau ?? {};
   const ctx = {
-    rng, recipe, mission, w, h, grid, anchors,
+    plateau: at ? { x: at[0] * w, y: at[1] * h, ...land } : null,
+    rng, recipe, mission, w, h, grid, anchors, onward, // onward: how much farther the land goes on to the south, where the capital lies and something leads there, or where a lake does
     seed: rng.int(1, 1e9), biomeId: recipe.biome, biome,
     relief: { ...biome.relief, ...recipe.relief },
     height: new Float32Array(n), surface: new Uint8Array(n).fill(SURFACE_ID[biome.surface.base]), mask: new Uint8Array(n),
     wclass: new Uint8Array(n), lock: new Uint8Array(n), // lock: cells the slope clamp leaves alone (bridge decks)
-    hgrid: null, wcone: new Float32Array(n).fill(Infinity), // wcone: water carve ceiling (river and lake beds and banks)
+    hgrid: null, wcone: new Float32Array(n).fill(Infinity), top: new Float32Array(n).fill(-Infinity), // wcone: water carve ceiling (river and lake beds and banks); top: height of the water that stands there
     keepouts: keepouts(recipe, anchors, w, h),
-    sites: [], legs: [], rivers: [], lakes: [], passes: [], exits: [], roads: [], bridges: [], zones: [], fields: [],
+    sites: [], pads: [], legs: [], rivers: [], lakes: [], passes: [], exits: [], roads: [], bridges: [], zones: [], fields: [],
     why: recipe.debug ? {} : null, // placement failure tally for dev harnesses
-    obstacles: [], decor: [], caches: [], emplacements: [], strongpoint: [], fixed: new Set(), occ: createOccupancy(), groupSeq: 1, forests: [], hills: [],
+    obstacles: [], decor: [], rubble: [], caches: [], emplacements: [], strongpoint: [], fixed: new Set(), occ: createOccupancy(), groupSeq: 1, forests: [], hills: [],
     mounds: [], heaps: [], craters: [],
+    fort: null, // {x, y, r}: the ground of a fortress the convoy drives to (arrival.js)
   };
   ctx.hgrid = { ...grid, data: ctx.height };
   for (const k of ctx.keepouts) stampSegment(grid, k.ax, k.ay, k.bx, k.by, k.r + cell * 0.75, (i) => { ctx.mask[i] |= M.KEEP; });
@@ -103,6 +137,9 @@ export function outside(ctx, x, y) {
   const dx = x < 0 ? -x : x > ctx.w ? x - ctx.w : 0, dy = y < 0 ? -y : y > ctx.h ? y - ctx.h : 0;
   return dx === 0 ? dy : dy === 0 ? dx : Math.sqrt(dx * dx + dy * dy);
 }
+
+/** How much of what would hide the capital stays at (x, y) outside the arena: `least` in the middle of the view to it, 1 elsewhere. */
+export const viewShare = ({ mission, w, h }, x, y, least) => gapAt(mission.capital, Math.atan2(y - h / 2, x - w / 2), least);
 
 /** True when (x, y) is inside the arena shrunk by m. */
 export const inArena = (ctx, x, y, m = 0) => x > m && y > m && x < ctx.w - m && y < ctx.h - m;

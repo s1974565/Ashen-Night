@@ -1,12 +1,12 @@
 // The built game in headless Chromium, for the scripts that drive it (smoke, probes, shots).
 // env: PAGE = built page (default dist/index.html), Q = quality preset (the script's own choice without it), and those of lib/browser.mjs.
 import path from 'node:path';
-import { launch, openTab, WITH_SOUND } from './lib/browser.mjs';
+import { launch as openBrowser, openTab, WITH_SOUND } from './lib/browser.mjs';
 import { SETTINGS } from '../src/config/controls.js';
 
 /** Opens the game. quality: preset saved before it starts; init: function (or init script, lib/webgl.mjs) that runs in the page first. Collects page errors. */
 export async function openGame({ query = '', quality, init, ...viewport } = {}) {
-  const browser = await launch(WITH_SOUND), { page, errors } = await openTab(browser, viewport);
+  const browser = await openBrowser(WITH_SOUND), { page, errors } = await openTab(browser, viewport);
   const preset = process.env.Q || quality;
   if (preset) await presetQuality(page, preset);
   if (init) await page.addInitScript(init);
@@ -35,11 +35,11 @@ export async function drop(page) {
 /** The mission runs as if the pointer were locked; stray mouse movement of the headless browser does not turn the view. */
 export const takeSeat = (page) => page.evaluate(() => { const a = window.__ashen; a.input.state.locked = true; a.input.settings.sensitivity = 0; });
 
-/** From the title to the briefing of the first night. onStep(i) runs between the lines of the story. */
-export async function toFirstBriefing(page, onStep) {
+/** From the title to the first night, which loads without a preparation. onStep(i) runs between the lines of the story. */
+export async function toFirstNight(page, onStep) {
   await page.getByText('이야기 시작').click();
   await page.locator('.btn', { hasText: '처음이라면' }).click();
-  for (let i = 0; i < 200 && !(await launchButton(page).count()); i++) {
+  for (let i = 0; i < 200 && !(await page.locator('.overlay.loading').count()); i++) {
     const choice = page.locator('.choices .btn');
     if (await choice.count()) await choice.first().click();
     else await page.keyboard.press('Space');
@@ -48,7 +48,13 @@ export async function toFirstBriefing(page, onStep) {
   }
 }
 
-export const launchButton = (page) => page.getByRole('button', { name: '출격', exact: true });
+const launchButton = (page) => page.getByRole('button', { name: '출격', exact: true });
+
+/** From the address of a night into its loading: through the preparation, which the first night does not have. */
+export async function launch(page) {
+  await launchButton(page).or(page.locator('.overlay.loading')).waitFor();
+  if (await launchButton(page).count()) await launchButton(page).click();
+}
 
 /** init function for openGame: the draws are dropped, so loading and long battles pass quickly. */
 export function skipDrawing() {

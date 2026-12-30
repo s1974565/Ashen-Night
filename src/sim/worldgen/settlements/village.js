@@ -50,7 +50,7 @@ export function* build(site, ctx) {
       if (Math.hypot(x - site.x, y - site.y) > inner) houseLot(ctx, x, y, rot, side, size());
     }, { x: site.x, y: site.y, r: site.r });
   }
-  for (let k = 0, n = rng.int(...(site.def.small ? V.hamlet : V).infill), t = 0; k < n && t < n * 8; t++) {
+  for (let k = 0, n = rng.int(...(site.def.infill ?? (site.def.small ? V.hamlet : V).infill)), t = 0; k < n && t < n * 8; t++) {
     yield;
     const a = rng.next() * TAU, d = rng.range(inner + 60, site.r * 0.85), rot = rng.next() * TAU;
     const house = { ...size(), style: rng.pick(['farmhouse', 'cottage', 'timber']), carChance: 0.15 };

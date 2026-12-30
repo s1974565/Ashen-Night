@@ -21,7 +21,7 @@ export function createStoryScreens({ root, audio, show, click }) {
     const page = h('div', { class: 'story', onclick: turn }, log, choices, hint);
     let shown = page, skipping = false, keysFrom = 0;
     let turnPage = null, endWait = null, answer = null; // what goes on when the reader does, when a pause is over, with an answer
-    let sceneCard = null;
+    let sceneCard = null, roles = false; // whether what they do stands beside the names in this scene
 
     /** Goes on once the reader does. */
     const reader = () => new Promise((resolve) => { turnPage = resolve; });
@@ -89,6 +89,7 @@ export function createStoryScreens({ root, audio, show, click }) {
 
     async function line({ speaker, text, tags }) {
       if (tags.scene) {
+        roles = !!tags.roles;
         openScene(tags.scene);
         if (!skipping) await pause(SCREENS.sceneLead);
       }
@@ -96,7 +97,7 @@ export function createStoryScreens({ root, audio, show, click }) {
       for (const old of log.children) old.classList.add('old');
       const id = speakerId(speaker);
       log.append(h('div', { class: id === 'sol' ? 'ln you' : speaker ? 'ln' : 'ln narr' },
-        speaker ? h('span', { class: 'who', style: `color:${SPEAKERS[id] || SCREENS.speaker}` }, speaker) : null, text));
+        speaker ? h('span', { class: 'who', style: `color:${SPEAKERS[id] || SCREENS.speaker}` }, speaker, roles && T.roles[id] ? h('i', { class: 'role' }, ` · ${T.roles[id]}`) : null) : null, text));
       while (log.children.length > SCREENS.storyLines) log.firstChild.remove();
       if (skipping) return;
       hint.textContent = T.screens.story.next;

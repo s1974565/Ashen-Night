@@ -11,15 +11,10 @@ import { panel } from './kit.js';
 import { createMapPreview, placeTags } from './mappreview.js';
 import { difficultyRow, optionRow } from './options.js';
 
-/** The remembered setup, with whatever this version does not know replaced by defaults: a campaign (freeCampaign) with its `options`. */
+/** The remembered setup, or a new one: a campaign (freeCampaign) with its `options`. */
 function firstSetup() {
-  const last = loadLastSetup() || {};
-  const known = (key, v) => optionChoices(key).some(([c]) => c === v);
-  return {
-    ...freeCampaign(last, SKIRMISH_UI.difficulty),
-    options: Object.fromEntries(OPTION_KEYS.map((key) => [key, known(key, last.options?.[key]) ? last.options[key] : SKIRMISH_UI.defaults[key]])),
-    seed: last.seed || randomSeed(),
-  };
+  const last = loadLastSetup();
+  return { ...freeCampaign(last, SKIRMISH_UI.difficulty), options: { ...(last?.options ?? SKIRMISH_UI.defaults) }, seed: last?.seed ?? randomSeed() };
 }
 
 /** skirmish() resolves the campaign to play with and {skirmish: options, seed, code, map, biome, name}, or null (back). */
@@ -104,7 +99,7 @@ export const createFreePlay = (kit, prep) => () => new Promise((resolve) => {
   }
 
   async function prepStep() {
-    if (await prep(setup, 'skirmish', [], map, true) === 'back') return placeStep();
+    if (await prep(setup, 'skirmish', {}, map, true) === 'back') return placeStep();
     saveLastSetup(setup);
     const { biome, name } = map;
     return resolve({ ...setup, skirmish: { ...options }, code: shareCode(options, setup.seed), map, biome, name });

@@ -3,7 +3,7 @@ import { FX, RENDER } from '../../config/index.js';
 
 /**
  * Uniforms that light the smoke like the scene: the map's live key light, hemisphere and ambient (scaled like three's
- * Lambert, so smoke sits in the scene's exposure), brightened by lightning. Without a look the FX.sprite.smoke colours stay.
+ * Lambert, so smoke sits in the scene's exposure), brightened by a flash. Without a look the FX.sprite.smoke colours stay.
  */
 export function createSmokeLight(ctx) {
   const env = ctx.env, SM = FX.sprite.smoke;
@@ -22,9 +22,9 @@ export function createSmokeLight(ctx) {
       uniforms.uLight.value.copy(direction).transformDirection(camera.matrixWorldInverse);
       uniforms.uUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
       if (!env?.lights) return;
-      const { key, hemi, ambient, fill } = env.lights, lightning = 1 + (env.flash?.light || 0) * SM.flashGain;
+      const { key, hemi, ambient, fill } = env.lights, flashed = 1 + (env.flash?.light || 0) * SM.flashGain;
       amb.copy(ambient.color).multiplyScalar(ambient.intensity * gain);
-      uniforms.uSky.value.copy(hemi.color).multiplyScalar(fill.sky * gain).add(amb).multiplyScalar(lightning);
+      uniforms.uSky.value.copy(hemi.color).multiplyScalar(fill.sky * gain).add(amb).multiplyScalar(flashed);
       uniforms.uGround.value.copy(hemi.groundColor).multiplyScalar(fill.sky * gain).add(amb);
       uniforms.uLightCol.value.copy(key.color).multiplyScalar(key.intensity * gain);
     },
