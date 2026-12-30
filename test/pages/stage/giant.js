@@ -1,8 +1,8 @@
 // Scenarios for the gigantic enemy (산괴) and the swarm bases. The world stands still but for what the scenario moves.
-import { ENEMIES, GIANT as VISITS } from '../../../src/config/index.js';
-import { killEnemy } from '../../../src/sim/combat.js';
-import { wearShield } from '../../../src/sim/shields.js';
-import { heightAt } from '../../../src/sim/terrain.js';
+import { ENEMIES, GIANT as VISITS } from '../../../src/config/index.ts';
+import { killEnemy } from '../../../src/sim/combat.ts';
+import { wearShield } from '../../../src/sim/shields.ts';
+import { heightAt } from '../../../src/sim/terrain.ts';
 import { query, number } from '../../lib/scene.js';
 import { SOUTH, NORTH } from './director.js';
 import { faceShip } from './ship.js';
@@ -101,7 +101,7 @@ export const GIANT = {
       S.look([S.p.x, EYE, S.p.y], [S.p.x, EYE + 60, S.p.y - 600]);
     },
   },
-  /** ?t= s since the night was won (render/dawn.js), a giant in the distance. ?pass=1: those seconds go by, for a contact sheet; ?ship=1: the view turns to the ship. */
+  /** ?t= s since the night was won (render/dawn.ts), a giant in the distance. ?pass=1: those seconds go by, for a contact sheet; ?ship=1: the view turns to the ship. */
   dawn: {
     seconds: 1,
     run(S) {

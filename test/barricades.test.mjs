@@ -1,9 +1,9 @@
 // What stands before the guns of the settlements and of the old positions: low enough to fire over, far enough out that nobody gets their teeth into a gun over it. node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EMPLACEMENTS, ENEMIES, ENEMY_AI, GAME, POSITIONS, STRIKE_RULES } from '../src/config/index.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { EMPLACEMENTS, ENEMIES, ENEMY_AI, GAME, POSITIONS, STRIKE_RULES } from '../src/config/index.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const pieces = (map, { x, y, aim }, at) => map.obstacles.filter((o) => o.piled && Math.abs(Math.hypot(o.x - x, o.y - y) - at) < 14 && (o.x - x) * Math.cos(aim) + (o.y - y) * Math.sin(aim) > -at * 0.6);
 

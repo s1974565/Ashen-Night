@@ -1,12 +1,12 @@
-// The energy shield over a large base of the swarm (sim/shields.js): it stops what is shot at it, keeps what stands in it safe and the
+// The energy shield over a large base of the swarm (sim/shields.ts): it stops what is shot at it, keeps what stands in it safe and the
 // player out until it has been shot down.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
-import { explode } from '../src/sim/combat.js';
-import { raiseDome, wearDome } from '../src/sim/domes.js';
-import { takeShare, wearShield } from '../src/sim/shields.js';
-import { DOME_HULL } from '../src/config/index.js';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { explode } from '../src/sim/combat.ts';
+import { raiseDome, wearDome } from '../src/sim/domes.ts';
+import { takeShare, wearShield } from '../src/sim/shields.ts';
+import { DOME_HULL } from '../src/config/index.ts';
 
 const DT = 1 / 60, SKIRMISH = { biome: 'ashplain', size: 'large', settlement: 'outpost' };
 

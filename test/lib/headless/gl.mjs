@@ -39,7 +39,7 @@ const nothing = () => {};
  * Returns { gl, counts: {calls, instances, triangles, linked [names of the programs]} since the caller last set them to 0 }.
  */
 export function createGl(canvas, { script, attributes, checks = false, report }) {
-  const counts = { calls: 0, instances: 0, triangles: 0, linked: [] };
+  const counts = { calls: 0, instances: 0, triangles: 0, uploadBytes: 0, linked: [] };
   const enums = { ...KNOWN }, names = new Map();
   let next = 0x10000, program = null, lost = false;
   const reflected = new Map();
@@ -122,6 +122,11 @@ export function createGl(canvas, { script, attributes, checks = false, report })
     },
     getUniformBlockIndex: () => 0,
     useProgram(p) { program = p; },
+
+    bufferSubData(target, offset, data, from = 0, length = 0) {
+      const stride = data.BYTES_PER_ELEMENT ?? 1;
+      counts.uploadBytes += length ? length * stride : data.byteLength - from * stride;
+    },
 
     drawArrays: (mode, _, count) => draw(mode, count, 1),
     drawElements: (mode, count) => draw(mode, count, 1),

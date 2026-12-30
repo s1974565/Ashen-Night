@@ -1,19 +1,19 @@
-// The evacuation (sim/director/convoy.js): a road that is shut by heaps from the start; the column follows the player and stops well short of the next heap; the bases beside a stretch send what
+// The evacuation (sim/director/convoy.ts): a road that is shut by heaps from the start; the column follows the player and stops well short of the next heap; the bases beside a stretch send what
 // comes there; the escort goes with the column; a carrier that is lost leaves the way free, and the night is lost with the last.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONVOY, DAWN, ENEMIES, PROPS, STORY_EFFECTS, STRIKES } from '../src/config/index.js';
-import { NAV } from '../src/config/maps.js';
-import { killEnemy } from '../src/sim/combat.js';
-import { convoyLeft } from '../src/sim/director.js';
-import { convoyStage } from '../src/sim/director/convoy.js';
-import { onRoad } from '../src/sim/director/convoy/road.js';
-import { breakDawn } from '../src/sim/director/dawn.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { overlapsObstacle, reachable } from '../src/sim/terrain.js';
-import { createWorld } from '../src/sim/world.js';
-import { eventLine } from '../src/story/radio.js';
-import { goalEvents } from '../src/ui/hud/events/goals.js';
+import { CONVOY, DAWN, ENEMIES, PROPS, STORY_EFFECTS, STRIKES } from '../src/config/index.ts';
+import { NAV } from '../src/config/world/maps.ts';
+import { killEnemy } from '../src/sim/combat.ts';
+import { convoyLeft } from '../src/sim/director.ts';
+import { convoyStage } from '../src/sim/director/convoy.ts';
+import { onRoad } from '../src/sim/director/convoy/road.ts';
+import { breakDawn } from '../src/sim/director/dawn.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { overlapsObstacle, reachable } from '../src/sim/terrain.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { eventLine } from '../src/story/radio.ts';
+import { goalEvents } from '../src/ui/hud/events/goals.ts';
 import { watch } from './lib/battle.mjs';
 
 const { drive: D } = CONVOY;
@@ -96,12 +96,13 @@ test('blocks can be broken in any order, before the column is there: then it dri
 
 test('past the last block they drive out one by one, and the night is won', () => {
   const w = quiet(), safe = [];
+  const expected = w.trucks.map((_, index) => index + 1);
   ride(w, 420, (ev) => {
     if (w.convoy.phase === 'halt') kill(w, heaps(w));
     if (ev.type === 'truckSafe') safe.push(ev.n);
     return !!w.dawn;
   });
-  assert.deepEqual(safe, [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(safe, expected);
   assert.ok(w.dawn && w.convoy.index === CONVOY.blocks.length);
 });
 

@@ -1,11 +1,10 @@
-// On the last night nobody goes with the player: the machines come down in the village, walk to places along the line and stay there (sim/director/stands.js).
+// On the last night nobody goes with the player: the machines come down in the village, walk to places along the line and stay there (sim/director/stands.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALLIES, ALLY_AI, FINALE, RAMPART, RINGS, STRIKES } from '../src/config/index.js';
-import { isAllowed } from '../src/core/campaign.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { createWorld } from '../src/sim/world.js';
+import { ALLY_AI, FINALE, RAMPART, RINGS } from '../src/config/index.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { createWorld } from '../src/sim/world.ts';
 import { watch } from './lib/battle.mjs';
 
 const S = FINALE.stands, RETURNED = { tank: 4, walker: 14, launcher: 18, trooper: 64 };
@@ -60,8 +59,4 @@ test('they fight on the line until they fall: somebody whom the swarm is on top 
   for (let i = 0; i < 6; i++) spawnEnemy(w, 'mite', a.x + 60, a.y - 60 + i * 20);
   watch(w, 12, () => { far = Math.max(far, Math.hypot(a.x - a.ai.postX, a.y - a.ai.postY)); });
   assert.ok(a.ai.stand === stand && far < ALLY_AI.leash + 80, `${far}`);
-});
-
-test('no strike of that night brings machines', () => {
-  assert.deepEqual(Object.keys(STRIKES).filter((id) => STRIKES[id].kind === 'squad' && isAllowed(7, id)), []);
 });

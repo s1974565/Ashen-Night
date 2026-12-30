@@ -1,13 +1,13 @@
-// The power complex on night 2 and what both places of that night share: strikes that are refused or asked back for (sim/ward.js), the people one can lose (sim/people.js), the wall and the works (sim/director/works.js).
+// The power complex on night 2 and what both places of that night share: strikes that are refused or asked back for (sim/ward.ts), the people one can lose (sim/people.ts), the wall and the works (sim/director/works.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DESTRUCTION, ENEMIES, GAME, PEOPLE, WARD, WORKS } from '../src/config/index.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { explode } from '../src/sim/combat.js';
-import { addPerson, createPeople, scatter, setExits } from '../src/sim/people.js';
-import { updateWorks } from '../src/sim/director/works.js';
-import { judge, setupWard, spare } from '../src/sim/ward.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { DESTRUCTION, ENEMIES, GAME, PEOPLE, WARD, WORKS } from '../src/config/index.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { explode } from '../src/sim/combat.ts';
+import { addPerson, createPeople, scatter, setExits } from '../src/sim/people.ts';
+import { updateWorks } from '../src/sim/director/works.ts';
+import { judge, setupWard, spare } from '../src/sim/ward.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const DT = GAME.fixedDt;
 const complex = (difficulty = 'normal', seed = 5) => createWorld(2, { seed, difficulty, mods: { defendTarget: 'generator' }, loadout: ['strafe', 'barrage', 'napalm', 'sentry'] });

@@ -1,12 +1,12 @@
-// What drives has a body (sim/vehicles.js): nobody of the player's side gets through a carrier of the convoy or a bus, however they come at it, and nobody is stuck at one or hurt by it.
+// What drives has a body (sim/vehicles.ts): nobody of the player's side gets through a carrier of the convoy or a bus, however they come at it, and nobody is stuck at one or hurt by it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PLAYER } from '../src/config/index.js';
+import { PLAYER } from '../src/config/index.ts';
 import { dt as STEP } from './lib/battle.mjs';
-import { updatePlayer } from '../src/sim/player.js';
-import { resolveContacts } from '../src/sim/squad/steer.js';
-import { seenFrom, vehiclesOf } from '../src/sim/vehicles.js';
-import { createWorld, emptyInput } from '../src/sim/world.js';
+import { updatePlayer } from '../src/sim/player.ts';
+import { resolveContacts } from '../src/sim/squad/steer.ts';
+import { seenFrom, vehiclesOf } from '../src/sim/vehicles.ts';
+import { createWorld, emptyInput } from '../src/sim/world.ts';
 
 const R = PLAYER.mech.radius, convoy = createWorld(5, { seed: 3 }), wall = createWorld(1, { seed: 3 });
 const alone = { carrier: { ...convoy, trucks: [convoy.trucks[2]] }, bus: { ...wall, evacuation: { ...wall.evacuation, buses: [wall.evacuation.buses[3]] } } };

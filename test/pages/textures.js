@@ -1,8 +1,8 @@
 // Dev page: the texture library on a grid of lit tiles (test/dev-textures.mjs). Query: q (quality), mode=albedo|lit|normal|orm, names=a,b,…
 import * as THREE from 'three';
-import { runSliced } from '../../src/core/tasks.js';
-import { createGpu } from '../../src/render/gpu.js';
-import { createTextureLibrary } from '../../src/render/textures.js';
+import { runSliced } from '../../src/core/tasks.ts';
+import { createGpu } from '../../src/render/gpu.ts';
+import { createTextureLibrary } from '../../src/render/textures.ts';
 import { query, list } from '../lib/scene.js';
 
 const COLUMNS = 7, TILE = 1.7, STEP = 1.85;

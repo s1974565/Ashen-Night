@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld } from '../src/sim/world.js';
-import { spawnEnemy, updateEnemies, updateEnemyShots, updateHazards } from '../src/sim/enemies.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { eachFoot } from '../src/sim/combat/shapes.js';
-import { pickTarget } from '../src/sim/enemies/senses.js';
-import { ENEMIES, ENEMY_AI, FAIRNESS, GAME } from '../src/config/index.js';
+import { createWorld } from '../src/sim/world.ts';
+import { spawnEnemy, updateEnemies, updateEnemyShots, updateHazards } from '../src/sim/enemies.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { eachFoot } from '../src/sim/combat/shapes.ts';
+import { pickTarget } from '../src/sim/enemies/senses.ts';
+import { ENEMIES, ENEMY_AI, FAIRNESS, GAME } from '../src/config/index.ts';
 
 const finite = (e) => [e.x, e.y, e.z, e.vx, e.vy, e.facing, e.hp].every(Number.isFinite);
 

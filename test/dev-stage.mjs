@@ -10,8 +10,8 @@ const leaveOut = {
   name: 'leave-out',
   setup(build) {
     if (!stubs.length) return;
-    build.onResolve({ filter: new RegExp(`/(${stubs.join('|')})(/index)?\\.js$`) }, ({ path, importer }) => (
-      importer.endsWith('renderer3d.js') ? { path: stubs.find((name) => path.includes(name)), namespace: 'stub' } : undefined));
+    build.onResolve({ filter: new RegExp(`/(${stubs.join('|')})(/index)?\\.ts$`) }, ({ path, importer }) => (
+      importer.endsWith('renderer3d.ts') ? { path: stubs.find((name) => path.includes(name)), namespace: 'stub' } : undefined));
     build.onLoad({ filter: /.*/, namespace: 'stub' }, ({ path }) => ({
       resolveDir: '.',
       contents: `import { Group } from 'three';

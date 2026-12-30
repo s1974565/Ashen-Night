@@ -1,6 +1,6 @@
 // Browser check of the menus' and the HUD's layout at many window sizes: no text squeezed into a sliver of a column, nothing wider than
 // its card, its panel or the window. usage: node test/layout.mjs [scene ...] (scenes and HUD states as in dev-ui.mjs)
-// env: SIZES=1280x720,… instead of the usual ones, SHOTS=dir saves a picture of every scene at every size
+// env: GAME_LANGUAGE=ko or en, SIZES=1280x720,… instead of the usual ones, SHOTS=dir saves a picture of every scene at every size
 import fs from 'node:fs';
 import { launch, openTab, finish } from './lib/browser.mjs';
 import { buildUiPage } from './lib/ui-page.mjs';

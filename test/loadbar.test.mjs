@@ -1,11 +1,11 @@
-// The bar of a loading screen (ui/loadbar.js) and how long loading is expected to take (app/pace.js).
+// The bar of a loading screen (ui/loadbar.ts) and how long loading is expected to take (app/pace.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './fixtures/dom.js';
-import { LOADING } from '../src/config/index.js';
-import { LOAD_BAR } from '../src/config/ui.js';
-import { expectedTime, noteTime } from '../src/app/pace.js';
-import { createLoadBar, shareAt } from '../src/ui/loadbar.js';
+import { LOADING } from '../src/config/index.ts';
+import { LOAD_BAR } from '../src/config/presentation/ui.ts';
+import { expectedTime, noteTime } from '../src/app/pace.ts';
+import { createLoadBar, shareAt } from '../src/ui/loadbar.ts';
 
 installDom();
 const share = (bar) => parseInt(bar.percent.textContent, 10);

@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MISSIONS, NAV, OBSTACLE_TUNING, SURFACE_TUNING, OBSTACLE_SHAPES, SURFACE } from '../src/config/index.js';
-import { createRng } from '../src/core/rng.js';
+import { MISSIONS, NAV, OBSTACLE_TUNING, SURFACE_TUNING, OBSTACLE_SHAPES, SURFACE } from '../src/config/index.ts';
+import { createRng } from '../src/core/rng.ts';
 import { overlapsObstacle, resolveObstacles, lineOfSight, finalizeMap, damageObstacle,
-  damageObstacles, crushObstacles, shotBlocked, obstacleById, terrainSpeed, stepMaterial } from '../src/sim/terrain.js';
-import { createNav } from '../src/sim/nav.js';
-import { buildMap, skirmishArena, skirmishRecipe } from '../src/sim/worldgen/index.js';
+  damageObstacles, crushObstacles, shotBlocked, obstacleById, terrainSpeed, stepMaterial } from '../src/sim/terrain.ts';
+import { createNav } from '../src/sim/nav.ts';
+import { buildMap, skirmishArena, skirmishRecipe } from '../src/sim/worldgen/index.ts';
 import { makeSampleMap } from './fixtures/sample-map.js';
 
 const make = (id) => {

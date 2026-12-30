@@ -1,17 +1,17 @@
-// The beams of the giants (sim/enemies/beams.js): one straight ray whose foot moves, what it goes over and what stops it.
+// The beams of the giants (sim/enemies/beams.ts): one straight ray whose foot moves, what it goes over and what stops it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFENCE, ENEMIES, ENEMY_AI as AI, GAME, STRIKES } from '../src/config/index.js';
-import { besideGate } from '../src/core/gate.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { hullOf } from '../src/sim/combat.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { beamLine, restOf } from '../src/sim/enemies/beams.js';
-import { addHazard } from '../src/sim/hazards.js';
-import { addStation } from '../src/sim/supply.js';
-import { addSentry } from '../src/sim/sentries.js';
-import { heightAt } from '../src/sim/terrain.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { DEFENCE, ENEMIES, ENEMY_AI as AI, GAME, STRIKES } from '../src/config/index.ts';
+import { besideGate } from '../src/core/world/gate.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { hullOf } from '../src/sim/combat.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { beamLine, restOf } from '../src/sim/enemies/beams.ts';
+import { addHazard } from '../src/sim/hazards.ts';
+import { addStation } from '../src/sim/supply.ts';
+import { addSentry } from '../src/sim/sentries.ts';
+import { heightAt } from '../src/sim/terrain.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const dt = GAME.fixedDt, X = 2700, Y = 3000, NORTH = 900, GREAT = { ...DEFENCE.turrets.siege, hp: 90000 };
 

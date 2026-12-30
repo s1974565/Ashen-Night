@@ -1,12 +1,12 @@
-// No click on a trigger is lost: app/input.js, sim/player/triggers.js.
+// No click on a trigger is lost: app/input.ts, sim/player/guns.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Element, installDom } from './fixtures/dom.js';
-import { CONTROLS, PLAYER, STRIKES, STRIKE_RULES, WEAPONS } from '../src/config/index.js';
-import { createWorld, stepWorld } from '../src/sim/world.js';
+import { CONTROLS, PLAYER, STRIKES, STRIKE_RULES, WEAPONS } from '../src/config/index.ts';
+import { createWorld, stepWorld } from '../src/sim/world.ts';
 
 const { window } = installDom(), document = globalThis.document;
-const { createInput } = await import('../src/app/input.js');
+const { createInput } = await import('../src/app/input.ts');
 const DT = 1 / 60, LEFT = 0, RIGHT = 2;
 
 /** A mech on a night, played with the mouse: {p, world, count(event type), wait(seconds), down, up, click (button)}. */

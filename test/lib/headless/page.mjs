@@ -21,7 +21,7 @@ function readPage(html) {
 function createWhere(script) {
   const lines = script.split('\n');
   return (stack) => String(stack).replace(new RegExp(`${SCRIPT_NAME}:(\\d+)(?::\\d+)?`, 'g'), (place, n) => {
-    for (let i = +n - 1; i >= 0; i--) if (/^\s*\/\/ \S+\.js$/.test(lines[i])) return `${lines[i].trim().slice(3)} (+${n - 1 - i})`;
+    for (let i = +n - 1; i >= 0; i--) if (/^\s*\/\/ \S+\.ts$/.test(lines[i])) return `${lines[i].trim().slice(3)} (+${n - 1 - i})`;
     return place;
   });
 }

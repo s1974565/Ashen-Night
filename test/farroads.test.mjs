@@ -1,10 +1,10 @@
-// Roads beyond the battlefield (render/terrain/farroads.js): each goes on where its ribbon ends, and what leads to the capital arrives there.
+// Roads beyond the battlefield (render/terrain/farroads.ts): each goes on where its ribbon ends, and what leads to the capital arrives there.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CAPITAL, RENDER } from '../src/config/index.js';
-import { capitalAt } from '../src/core/capital.js';
-import { offRoads, ribbonLeft, roadsOut, swayAt } from '../src/render/terrain/farroads.js';
-import { createWorld } from '../src/sim/world.js';
+import { CAPITAL, RENDER } from '../src/config/index.ts';
+import { capitalAt } from '../src/core/world/capital.ts';
+import { offRoads, ribbonLeft, roadsOut, swayAt } from '../src/render/terrain/farroads.ts';
+import { createWorld } from '../src/sim/world.ts';
 
 const at = (r, u) => [r.x + r.ax * u - r.ay * swayAt(r, u), r.y + r.ay * u + r.ax * swayAt(r, u)];
 

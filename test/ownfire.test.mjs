@@ -1,17 +1,17 @@
-// The player's own strikes and rockets hurt their own side in full (sim/combat/ownfire.js), what nobody called does not, and no strike is flown onto the convoy (sim/ward.js).
+// The player's own strikes and rockets hurt their own side in full (sim/combat/ownfire.ts), what nobody called does not, and no strike is flown onto the convoy (sim/ward.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONVOY, DESTRUCTION, FAIRNESS, PLAYER, STRIKES } from '../src/config/index.js';
-import { besideGate } from '../src/core/gate.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { launchStrike } from '../src/sim/calls.js';
-import { explode, hullOf, spawnBullet } from '../src/sim/combat.js';
-import { convoyLeft, missionResult } from '../src/sim/director.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { oursAtRockets, oursUnder } from '../src/sim/underfire.js';
-import { heightAt, overlapsObstacle, unevenness } from '../src/sim/terrain.js';
-import { judge } from '../src/sim/ward.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { CONVOY, DESTRUCTION, FAIRNESS, PLAYER, STRIKES } from '../src/config/index.ts';
+import { besideGate } from '../src/core/world/gate.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { launchStrike } from '../src/sim/calls.ts';
+import { explode, hullOf, spawnBullet } from '../src/sim/combat.ts';
+import { convoyLeft, missionResult } from '../src/sim/director.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { oursAtRockets, oursUnder } from '../src/sim/underfire.ts';
+import { heightAt, overlapsObstacle, unevenness } from '../src/sim/terrain.ts';
+import { judge } from '../src/sim/ward.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const DT = 1 / 60, { blast: damage, splash } = STRIKES.barrage, own = { ap: 5, own: true };
 

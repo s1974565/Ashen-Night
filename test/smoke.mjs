@@ -56,10 +56,24 @@ if (!sound.includes('running')) errors.push('no running AudioContext');
 await page.evaluate(() => { const w = window.__ashen.loop.world; w.time = w.mission.duration - 0.5; });
 await page.waitForFunction(() => window.__ashen.loop.world.dawn);
 await shot('8-dawn');
-await page.evaluate(() => { for (const e of window.__ashen.loop.world.enemies) e.hp = 0.001; window.__ashen.loop.world.dawn.quiet = 1e3; }); // the last of them wither
-await page.getByText('계속').waitFor();
+// The first night now ends aboard the carrier. Wait for the real results button, not a HUD message.
+await page.waitForFunction(() => {
+  const game = window.__ashen, world = game.loop.world;
+  world.player.hp = world.player.maxHp;
+  if (world.lift?.state === 'waiting') {
+    Object.assign(world.player, { x: world.lift.x, y: world.lift.y, vx: 0, vy: 0 });
+    return true;
+  }
+  if (!world.after) {
+    for (const enemy of world.bigEnemies.slice()) if (!enemy.dead) game.explode(enemy.x, enemy.y, 60, 1e6);
+    world.dawn.quiet = 1e3;
+  }
+  return false;
+});
+const proceed = page.getByRole('button', { name: '계속', exact: true });
+await proceed.waitFor();
 await shot('9-results');
-await page.getByText('계속').click();
+await proceed.click();
 await page.waitForTimeout(800);
 await browser.close();
 finish(errors);

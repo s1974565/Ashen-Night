@@ -2,17 +2,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FAIRNESS, OBSTACLE_TUNING, PROPS } from '../src/config/index.js';
-import { createRng } from '../src/core/rng.js';
-import { runNow } from '../src/core/tasks.js';
-import { buildProps } from '../src/render/props/index.js';
-import { gasstation } from '../src/render/props/homes.js';
-import { tank, wagon, watertower } from '../src/render/props/industry.js';
-import { MODE, TEXELS } from '../src/render/props/patterns.js';
-import { truck } from '../src/render/props/vehicles.js';
-import { explode, hitObstacle, wreckObstacle } from '../src/sim/combat/explosions.js';
-import { finalizeMap, damageObstacle, heightAt } from '../src/sim/terrain.js';
-import { createWorld } from '../src/sim/world.js';
+import { FAIRNESS, OBSTACLE_TUNING, PROPS } from '../src/config/index.ts';
+import { createRng } from '../src/core/rng.ts';
+import { runNow } from '../src/core/tasks.ts';
+import { buildProps } from '../src/render/props/index.ts';
+import { gasstation } from '../src/render/props/homes.ts';
+import { tank, wagon, watertower } from '../src/render/props/industry.ts';
+import { MODE, TEXELS } from '../src/render/props/patterns.ts';
+import { truck } from '../src/render/props/vehicles.ts';
+import { explode, hitObstacle, wreckObstacle } from '../src/sim/combat/explosions.ts';
+import { finalizeMap, damageObstacle, heightAt } from '../src/sim/terrain.ts';
+import { createWorld } from '../src/sim/world.ts';
 import { makeSampleMap } from './fixtures/sample-map.js';
 
 const isRed = (c) => c !== undefined && ((c >> 16) & 255) > 150 && ((c >> 8) & 255) < 90 && (c & 255) < 90;

@@ -1,7 +1,7 @@
 // Every model against its size in the config (stretch near 1 keeps it undistorted), and its triangles per quality.
-import { buildEnemyModel, buildAllyModel } from '../../src/render/models.js';
-import { runNow } from '../../src/core/tasks.js';
-import { ENEMIES, ALLIES, VISUALS } from '../../src/config/index.js';
+import { buildEnemyModel, buildAllyModel } from '../../src/render/models.ts';
+import { runNow } from '../../src/core/tasks.ts';
+import { ENEMIES, ALLIES, VISUALS } from '../../src/config/index.ts';
 
 const levels = Object.values(VISUALS.quality).map((q) => q.tess);
 const triangles = (m) => (m.body.attributes.position.count + (m.glow?.attributes.position.count || 0)) / 3;

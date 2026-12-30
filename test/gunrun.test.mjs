@@ -1,12 +1,12 @@
-// The gun run of a strike is heard as its rounds are seen to land (audio/strikes/flyby.js), however far away that is.
+// The gun run of a strike is heard as its rounds are seen to land (audio/strikes/flyby.ts), however far away that is.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioStandIn } from './lib/headless/audio.mjs';
-import { createAudio } from '../src/audio/index.js';
-import { GUN_RUN } from '../src/audio/strikes/samples.js';
-import { STRIKES } from '../src/config/index.js';
-import { launchStrike } from '../src/sim/calls.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { createAudio } from '../src/audio/index.ts';
+import { GUN_RUN } from '../src/audio/strikes/samples.ts';
+import { STRIKES } from '../src/config/index.ts';
+import { launchStrike } from '../src/sim/calls.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const DT = 1 / 60, SOON = 0.05; // s apart that neither eye nor ear tells
 

@@ -1,13 +1,13 @@
 // A shot meets a large machine in the shape it is drawn with, in the pose it has in that moment, and nothing beside it: rays from all round against the triangles as the screen has them (lib/drawn.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMIES, GAME, GIANT, VISUALS } from '../src/config/index.js';
-import { bodiesOf } from '../src/models/swarm.js';
-import { isShaped } from '../src/models/figure.js';
-import { hitFactor, markOn, meetAt, spawnBullet } from '../src/sim/combat.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { heightAt } from '../src/sim/terrain.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ENEMIES, GAME, GIANT, VISUALS } from '../src/config/index.ts';
+import { bodiesOf } from '../src/models/swarm.ts';
+import { isShaped } from '../src/models/figure.ts';
+import { hitFactor, markOn, meetAt, spawnBullet } from '../src/sim/combat.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { heightAt } from '../src/sim/terrain.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 import { drawn, firstMet, middleOf, standing, toward } from './lib/drawn.mjs';
 
 const C = ENEMIES.colossus, M = ENEMIES.massif, SHAPED = Object.keys(ENEMIES).filter((type) => isShaped(ENEMIES[type])), DT = GAME.fixedDt;

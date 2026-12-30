@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioStandIn } from './lib/headless/audio.mjs';
-import { createAudio } from '../src/audio/index.js';
-import { SOUND } from '../src/config/index.js';
+import { createAudio } from '../src/audio/index.ts';
+import { SOUND } from '../src/config/index.ts';
 
 test('weapons, strikes and the other effects each have their own fader', async () => {
   const context = new AudioStandIn();

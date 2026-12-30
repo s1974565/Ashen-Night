@@ -1,12 +1,12 @@
 // How the shells of the great guns are drawn (effects/siegeshells.js): along the barrel that fired them, on one arc, to the very place where the simulation has them burst.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFENCE, ENEMIES, FX } from '../src/config/index.js';
-import { addSentry } from '../src/sim/sentries.js';
-import { heightAt } from '../src/sim/terrain.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { createWorld } from '../src/sim/world.js';
-import { createSiegeShells, lob, muzzleOf } from '../src/render/effects/siegeshells.js';
+import { DEFENCE, ENEMIES, FX } from '../src/config/index.ts';
+import { addSentry } from '../src/sim/sentries.ts';
+import { heightAt } from '../src/sim/terrain.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { createSiegeShells, lob, muzzleOf } from '../src/render/effects/siegeshells.ts';
 import { dt, watch } from './lib/battle.mjs';
 
 /** A great gun on the plain fires at a large machine `far` off that stays where it is: {ev: its first shot, burst: where that comes down, and how long after}. */

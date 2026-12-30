@@ -1,13 +1,13 @@
-// The last night (sim/director/bosses.js, giant.js): several bosses at once, which of them the game follows, and when the night is won.
+// The last night (sim/director/bosses.ts, giant.js): several bosses at once, which of them the game follows, and when the night is won.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld } from '../src/sim/world.js';
-import { blowShell, damageEnemy, spawnBullet } from '../src/sim/combat.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { BOSS_FOE, GIANT } from '../src/config/index.js';
-import { bosses, foeOf, foes } from '../src/sim/director.js';
-import { bringBosses } from '../src/sim/director/bosses.js';
-import { createTide } from '../src/sim/tide.js';
+import { createWorld } from '../src/sim/world.ts';
+import { blowShell, damageEnemy, spawnBullet } from '../src/sim/combat.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { BOSS_FOE, GIANT } from '../src/config/index.ts';
+import { bosses, foeOf, foes } from '../src/sim/director.ts';
+import { bringBosses } from '../src/sim/director/bosses.ts';
+import { createTide } from '../src/sim/tide.ts';
 import { watch } from './lib/battle.mjs';
 
 /** The last night with nothing but the bosses of the given events, and a player nothing can hurt. */

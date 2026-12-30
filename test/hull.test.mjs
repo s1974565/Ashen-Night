@@ -1,14 +1,14 @@
-// What flies in and goes off does so on the body of a large machine, not on the ground under it (sim/hull.js), and a salvo that comes packed.
+// What flies in and goes off does so on the body of a large machine, not on the ground under it (sim/hull.ts), and a salvo that comes packed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
-import { explode, spawnBullet } from '../src/sim/combat.js';
-import { launchStrike } from '../src/sim/calls.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { hullTop } from '../src/sim/hull.js';
-import { landsAt, opensAt, packedWith, passStarts, salvoCount } from '../src/sim/salvo.js';
-import { heightAt } from '../src/sim/terrain.js';
-import { ENEMIES, PLAYER, STRIKES } from '../src/config/index.js';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { explode, spawnBullet } from '../src/sim/combat.ts';
+import { launchStrike } from '../src/sim/calls.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { hullTop } from '../src/sim/hull.ts';
+import { landsAt, opensAt, packedWith, passStarts, salvoCount } from '../src/sim/salvo.ts';
+import { heightAt } from '../src/sim/terrain.ts';
+import { ENEMIES, PLAYER, STRIKES } from '../src/config/index.ts';
 
 const DT = 1 / 60;
 const LARGE = Object.keys(ENEMIES).filter((type) => ENEMIES[type].hull), SMALL = Object.keys(ENEMIES).filter((type) => !ENEMIES[type].hull);

@@ -1,13 +1,13 @@
 // The last base of a breakthrough: the furnaces outside its shield that feed it, and the guns of the camps that reach from wall to wall.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld } from '../src/sim/world.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { killEnemy } from '../src/sim/combat.js';
-import { fieldRoom, spawnEnemy } from '../src/sim/enemies.js';
-import { wearShield } from '../src/sim/shields.js';
-import { surge } from '../src/sim/director/press.js';
-import { BREACH, DEFENCE, DOME_HULL, ENEMIES, MISSIONS } from '../src/config/index.js';
+import { createWorld } from '../src/sim/world.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { killEnemy } from '../src/sim/combat.ts';
+import { fieldRoom, spawnEnemy } from '../src/sim/enemies.ts';
+import { wearShield } from '../src/sim/shields.ts';
+import { surge } from '../src/sim/director/press.ts';
+import { BREACH, DEFENCE, DOME_HULL, ENEMIES, MISSIONS } from '../src/config/index.ts';
 import { dt, watch } from './lib/battle.mjs';
 
 /** Nothing comes, and nobody of the player's side but the player is there. */

@@ -1,10 +1,10 @@
 // Scenarios for effects (render/effects): strikes and hits on flat ground, and a breaking, burning, wet world on the sample map.
-import { ENEMIES, STRIKES, OBSTACLE_SHAPES, SURFACE_ID, TURRETS } from '../../../src/config/index.js';
-import { killEnemy } from '../../../src/sim/combat.js';
-import { wearDome } from '../../../src/sim/domes.js';
-import { planSalvo } from '../../../src/sim/salvo.js';
-import { addSentry } from '../../../src/sim/sentries.js';
-import { addStation } from '../../../src/sim/supply.js';
+import { ENEMIES, STRIKES, OBSTACLE_SHAPES, SURFACE_ID, TURRETS } from '../../../src/config/index.ts';
+import { killEnemy } from '../../../src/sim/combat.ts';
+import { wearDome } from '../../../src/sim/domes.ts';
+import { planSalvo } from '../../../src/sim/salvo.ts';
+import { addSentry } from '../../../src/sim/sentries.ts';
+import { addStation } from '../../../src/sim/supply.ts';
 import { number } from '../../lib/scene.js';
 import { SOUTH, NORTH } from './director.js';
 

@@ -1,9 +1,9 @@
-// What the eye sees of bodies right at it (render/sight.js).
+// What the eye sees of bodies right at it (render/sight.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera } from 'three';
-import { ENEMIES } from '../src/config/index.js';
-import { createSight } from '../src/render/sight.js';
+import { ENEMIES } from '../src/config/index.ts';
+import { createSight } from '../src/render/sight.ts';
 
 test('a small machine at the eyes is in the face, one before the guns, one at the feet and a giant are not', () => {
   const sight = createSight(), camera = new PerspectiveCamera(), { radius, height } = ENEMIES.flyer;

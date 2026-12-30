@@ -1,10 +1,10 @@
-// Build: compile the ink story of every language, bundle src/app/main.js with esbuild, inline into one HTML file. usage: node build.mjs [--min] [--trial]
-// --trial: the page to try everything on (src/config/trial.js), dist/trial.html
+// Build: compile the ink story of every language, bundle src/app/main.ts with esbuild, inline into one HTML file. usage: node build.mjs [--min] [--trial]
+// --trial: the page to try everything on (src/config/trial.ts), dist/trial.html
 import fs from 'node:fs';
 import { Compiler } from 'inkjs/compiler/Compiler';
-import { bundle, inline } from './bundle.mjs';
-import { SOUND } from './src/config/audio.js';
-import { TABLES } from './src/text/index.js';
+import { bundle, bundleSoundWorker, inline } from './bundle.mjs';
+import { SOUND } from './src/config/presentation/audio.ts';
+import { TABLES } from './src/text/index.ts';
 import { sameInAll, storyShape, tableShape } from './languages.mjs';
 import { TRIAL } from './trial.mjs';
 
@@ -35,14 +35,14 @@ function compileStories() {
   return { contents: `export default ${JSON.stringify(stories)};`, loader: 'js' };
 }
 
-/** src/audio/worker.js bundled on its own, as text the page can open a Worker from. */
-const bundleWorker = async () => ({ contents: await bundle('src/audio/worker.js', { minify: true, define }), loader: 'text' });
+/** src/audio/worker.ts bundled on its own, as text the page can open a Worker from. */
+const bundleWorker = async () => ({ contents: await bundleSoundWorker(define), loader: 'text' });
 
 /** The recording of the song on the last night (SOUND.song.file) as base64. */
 const packSong = () => ({ contents: fs.readFileSync(SOUND.song.file), loader: 'base64' });
 
 sameInAll(TABLES, tableShape, 'words');
-const js = await bundle('src/app/main.js', {
+const js = await bundle('src/app/main.ts', {
   minify: process.argv.includes('--min'), define,
   plugins: [generated('story-json', compileStories), generated('sound-worker', bundleWorker), generated('song-file', packSong)],
 });

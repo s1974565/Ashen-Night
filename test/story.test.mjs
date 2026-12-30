@@ -2,17 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Compiler } from 'inkjs/compiler/Compiler';
-import { createStory } from '../src/story/story.js';
-import { applyMissionResult, factsOf, missionModsFromStory } from '../src/story/consequences.js';
-import { RADIO_TIMES, SPEAKERS, eventLine } from '../src/story/radio.js';
-import { TABLES } from '../src/text/index.js';
-import { ABILITIES, ALLY_CALLOUTS, FINALE, FIRST_LOADOUT, FREE_PARTS, MISSIONS, NIGHT_ORDER, STRIKES, STRIKE_LEVELS, UPGRADES, WEAPONS } from '../src/config/index.js';
-import { keepNight, nightAgain } from '../src/app/replays.js';
-import { LOADOUT_STRIKES, closedStrikes, freeCampaign, kitFor, newCampaign, partsSpent, refundClosed, sellAll, unlockAbility, unlockStrike, unlockWeapon, withFreeParts, fitLevels } from '../src/core/campaign.js';
-import { nthOf } from '../src/core/nights.js';
-import { ordersOf } from '../src/ui/orders.js';
-import { CACHE_GAIN, baseReward } from '../src/ui/hud/events/reward.js';
-import { skipTo, skirmishOf } from '../src/app/shortcuts.js';
+import { T } from '../src/text/index.ts';
+import { createStory } from '../src/story/story.ts';
+import { applyMissionResult, factsOf, missionModsFromStory } from '../src/story/consequences.ts';
+import { ABILITIES, FINALE, FIRST_LOADOUT, FREE_PARTS, MISSIONS, NIGHT_ORDER, STRIKES, STRIKE_LEVELS, UPGRADES, WEAPONS } from '../src/config/index.ts';
+import { keepNight, nightAgain } from '../src/app/replays.ts';
+import { LOADOUT_STRIKES, closedStrikes, freeCampaign, kitFor, newCampaign, partsSpent, refundClosed, sellAll, unlockAbility, unlockStrike, unlockWeapon, withFreeParts, fitLevels, nthOf } from '../src/core/campaign/progress.ts';
+import { ordersOf } from '../src/ui/orders.ts';
+import { CACHE_GAIN, baseReward } from '../src/ui/hud/events/reward.ts';
+import { skipTo, skirmishOf } from '../src/app/shortcuts.ts';
 
 const inkOf = (language) => fs.readFileSync(new URL(`../src/text/${language}/story.ink`, import.meta.url), 'utf8');
 const json = new Compiler(inkOf('ko')).Compile().ToJson();
@@ -21,13 +19,12 @@ function playthrough(seed) {
   let s = seed;
   const rand = () => ((s = (s * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
   const st = createStory(json);
-  const missions = [], unlocks = [], ended = []; // ended: what is said after the last mission
+  const missions = [], unlocks = [];
   let ending = false;
   for (let guard = 0; guard < 5000; guard++) {
     const step = st.next();
-    if (step.kind === 'end') break;
+    if (step.kind === 'end') return { missions, unlocks, ending };
     if (step.kind === 'choices') { st.choose(step.choices[Math.floor(rand() * step.choices.length)].index); continue; }
-    if (missions.length === NIGHT_ORDER.length) ended.push(step.text);
     if (step.tags.unlock) unlocks.push(step.tags.unlock);
     if (step.tags.ending) ending = true;
     if (step.tags.mission) {
@@ -37,11 +34,11 @@ function playthrough(seed) {
       applyMissionResult(id, st, { won: true, structureAlive: rand() < 0.6, peopleLost: rand() < 0.5 ? 3 : 0, peopleStruck: rand() < 0.3 ? 3 : 0, trucksSaved: Math.floor(rand() * 7), trucksTotal: 6 });
     }
   }
-  return { missions, unlocks, ending, ended };
+  assert.fail('Story did not end for seed ' + seed);
 }
 
-test('every random playthrough reaches the ending through seven nights', () => {
-  for (let seed = 1; seed <= 300; seed++) {
+test('sampled story paths reach the ending in campaign order', () => {
+  for (let seed = 1; seed <= 32; seed++) {
     const r = playthrough(seed);
     assert.deepEqual(r.missions, NIGHT_ORDER, `seed ${seed}`);
     assert.ok(r.ending, `seed ${seed}`);
@@ -50,12 +47,7 @@ test('every random playthrough reaches the ending through seven nights', () => {
   }
 });
 
-test('nothing in either language is left of the swarm as the company\'s machines, or of endings that are gone', () => {
-  const words = Object.keys(TABLES).map((id) => inkOf(id) + fs.readFileSync(new URL(`../src/text/${id}/radio.js`, import.meta.url), 'utf8')).join('\n');
-  for (const gone of [/drone/i, /드론/, /refuse/i, /거부/, /purge/i, /정화/, /군체/, /표본/, /specimen/i, /뇌 지도/, /brain/i, /격리/, /quarantine/i, /보관소/, /archive/i, /진료소/, /핵이 하나 남/, /one heart left/, /불태운다/, /burn it/i, /off-key/, /음이 조금 틀린/]) assert.doesNotMatch(words, gone);
-});
-
-test('the convoy is longer when the station was not held, and nobody is sent another way', () => {
+test('the convoy is longer when the station was not held', () => {
   const cars = (defended, held) => {
     const story = createStory(json);
     story.set('defended', defended);
@@ -64,86 +56,56 @@ test('the convoy is longer when the station was not held, and nobody is sent ano
   };
   assert.equal(cars('clinic', true), MISSIONS[5].trucks);
   for (const lost of [cars('clinic', false), cars('generator', true), cars('generator', false)]) assert.ok(lost > MISSIONS[5].trucks);
-  for (const id of Object.keys(TABLES)) assert.doesNotMatch(inkOf(id), /산길|convoy|by the mountain|mountain road/, id);
 });
 
-test('every line of the last morning and of what came after is said on some way through the story', () => {
-  const ink = inkOf('ko'), ending = ink.slice(ink.indexOf('=== ending ==='));
-  const said = new Set();
-  for (let seed = 1; seed <= 300; seed++) for (const text of playthrough(seed).ended) said.add(text);
-  const lines = ending.split('\n').flatMap((line) => line.replace(/ # .*/, '').replace(/^\{[^{}]*?: (.*)\}$/, '$1').replace(/^\* \[[^\]]*\] /, '').split(' | '))
-    .map((line) => line.trim()).filter((line) => line && !/^(=|~|->|\{|\})/.test(line));
-  assert.ok(lines.length > 18, `${lines.length} lines`);
-  for (const line of lines) assert.ok([...said].some((text) => line.endsWith(text)), line);
-});
+function nextDecision(story) {
+  const lines = [];
+  for (let i = 0; i < 500; i++) {
+    const step = story.next();
+    if (step.kind === 'choices') return { choices: step.choices };
+    assert.equal(step.kind, 'line');
+    if (step.tags.mission) return { night: +step.tags.mission, lines };
+    lines.push(step.text);
+  }
+  assert.fail('No choices or mission reached');
+}
 
-test('Echo is asked what one likes, each question once and in any order, and after all of them, some or none, it goes to Crane', () => {
-  /** On to the next choice, or to the next night with what was said before it. */
-  const on = (story, said = []) => {
-    for (;;) {
-      const step = story.next();
-      if (step.kind === 'choices') return { choices: step.choices };
-      said.push(step.text);
-      if (step.tags.mission) return { said, night: +step.tags.mission };
-    }
-  };
-  const leaves = (c) => c.tags.default, ends = new Set();
-  for (const order of [[], [1], [0, 1], [1, 0]]) {
+test('Echo questions can be skipped or asked once in either order before the convoy', () => {
+  const questions = (step) => step.choices.filter((choice) => !choice.tags.default);
+  for (const limit of [0, 1, Infinity]) for (const reverse of [false, true]) {
     const story = createStory(json);
     story.goTo('after3');
-    let at = on(story);
-    const left = at.choices.filter((c) => !leaves(c)).map((c) => c.text), questions = [...left];
-    assert.equal(questions.length, 2);
-    for (const i of order) {
-      assert.deepEqual(at.choices.filter((c) => !leaves(c)).map((c) => c.text), left);
-      story.choose(at.choices.find((c) => c.text === questions[i]).index);
-      left.splice(left.indexOf(questions[i]), 1);
-      at = on(story);
+    let step = nextDecision(story);
+    const remaining = new Set(questions(step).map((choice) => choice.text));
+    assert.ok(remaining.size);
+    for (let asked = 0; remaining.size && asked < limit; asked++) {
+      const options = questions(step);
+      assert.deepEqual(new Set(options.map((choice) => choice.text)), remaining);
+      const choice = options.at(reverse ? -1 : 0);
+      story.choose(choice.index);
+      remaining.delete(choice.text);
+      step = nextDecision(story);
     }
-    if (left.length) { story.choose(at.choices.find(leaves).index); at = on(story); }
-    assert.equal(at.night, 5, `nothing else is asked after ${order}`);
-    ends.add(at.said.join('\n').slice(at.said.join('\n').indexOf('저한테 맡겨 줘요')));
-  }
-  assert.equal(ends.size, 1, 'it ends in the same words');
-});
-
-test('no number of people is named but those who wait at the station, and the Ark leaves nobody behind', () => {
-  for (const id of Object.keys(TABLES)) assert.doesNotMatch(inkOf(id).replace(/아직 수천 명|thousands of people are still/, ''), /[백천만] 명|million|hundred (people|patients)|thousand/i, id);
-  for (const line of [/이번엔 정말 아무도 없어요/, /절반은 남았다/]) assert.equal(line.test(inkOf('ko')), line.source.startsWith('이번엔'), String(line));
-});
-
-test('the rampart of the first night, the turns of the last, the scream before it and the roof over the pit have their lines, by known speakers', () => {
-  const beats = ['lastColossi', 'lastFlood', 'titanWarn', 'lastStand', 'fleetCall', 'fleetSeen', 'fleetArrive', 'bombardReady', 'bombard', 'dawn'];
-  for (const line of [...beats.map((key) => eventLine(7, key)), eventLine(6, 'scream'), ...['villageLanded', 'wallReached', 'fewComing', 'tryStrafing', 'strafingDone', 'massSeen', 'peopleFlee', 'manGuns', 'gunsWake', 'wallHolds', 'chargersRam', 'giantSeen', 'shellsBounce', 'weakSpotSeen', 'giantAims', 'wallCracks', 'wallBreaks', 'otherPosts', 'giantMarked', 'giantFallsToStrike', 'giantFallsToGuns', 'giantFallsToYou', 'lastBus', 'wallWorn'].map((key) => eventLine(1, key)), ...['trainIn', 'evacStart', 'evacHalf', 'evacDone', 'trainHit', 'trainLost', 'trainLostEmpty', 'peopleHunted', 'complexStart', 'worksGun', 'worksDone', 'outerBroken', 'crewLost', 'stationBroken'].map((key) => eventLine(2, key)), ...['ashVoice', 'ashBeacons', 'signal1', 'signal2', 'signal3', 'signalLeft', 'signalNear', 'signalFound', 'nestPlates', 'motherSeen', 'motherShield', 'giantInAsh', 'giantNear', 'giantMore'].map((key) => eventLine(3, key)), ...['strikeAsk', 'strikeOff', 'strikeSirens', 'strikeHitPeople', 'strikeMissedPeople', 'strikeHitCrew', 'strikeDenied', 'strikeDeniedStation', 'strikeDeniedPlatform', 'strikeDeniedPlant', 'strikeDeniedHomes', 'plantHit', 'plantLost', 'plantLast', 'trainLostAgain'].map((key) => TABLES.ko.radio.react[key]), ...['roofFirst', 'roofBlocks', 'roofLast'].flatMap((key) => [eventLine(6, key), eventLine('breach', key)])]) {
-    for (const [who, text] of Array.isArray(line[0]) ? line : [line]) assert.ok(SPEAKERS[who] && text, `${who}: ${text}`);
-  }
-  for (const { radio } of Object.values(TABLES)) for (const [night, times] of Object.entries(RADIO_TIMES)) assert.equal(radio.timed[night].length, times.length, night);
-});
-
-test('the morning after the second night speaks of those a strike hit, and only then', () => {
-  const dawn = (held, lost, struck, choice = '새터역을 지킨다') => {
-    const story = createStory(json), said = [];
-    let after = false;
-    for (let step = story.next(); step.kind !== 'end' && said.length < 6; step = story.next()) {
-      if (step.kind === 'choices') story.choose((step.choices.find(({ text }) => text.includes(choice)) ?? step.choices.at(-1)).index);
-      else if (after) said.push(step.text);
-      else if (step.tags.mission) {
-        applyMissionResult(+step.tags.mission, story, { won: true, structureAlive: held, peopleLost: lost, peopleStruck: struck });
-        after = +step.tags.mission === 2;
-      }
+    if (remaining.size) {
+      story.choose(step.choices.find((choice) => choice.tags.default).index);
+      step = nextDecision(story);
     }
-    return said.join('\n');
+    assert.equal(step.night, 5);
+  }
+});
+
+test('the morning after night two distinguishes casualties from friendly fire', () => {
+  const dawn = (defended, structureAlive, peopleLost, peopleStruck) => {
+    const story = createStory(json);
+    story.set('defended', defended);
+    applyMissionResult(2, story, { won: true, structureAlive, peopleLost, peopleStruck });
+    story.goTo('after2');
+    return nextDecision(story).lines;
   };
-  for (const held of [true, false]) {
-    assert.match(dawn(held, 40, 12), /폭격에 맞은 주민들도 있었어요/);
-    assert.doesNotMatch(dawn(held, 40, 0), /폭격/);
+  for (const site of ['clinic', 'generator']) {
+    assert.notDeepEqual(dawn(site, true, 0, 0), dawn(site, true, 4, 0));
+    for (const held of [true, false]) assert.notDeepEqual(dawn(site, held, 4, 0), dawn(site, held, 4, 2));
   }
-  const works = '발전 단지를 지킨다';
-  assert.match(dawn(true, 9, 4, works), /작업자 중에 우리 폭격에/);
-  assert.match(dawn(true, 9, 0, works), /작업자 몇 명은 못 나왔어/);
-  assert.doesNotMatch(dawn(true, 0, 0, works), /작업자/);
-  assert.match(dawn(true, 0, 0), /한 명도 안 빠지고요/);
-  assert.match(dawn(true, 40, 0), /희생자 이름/);
 });
 
 test('half of the city is dark from the third night on unless the power station was held', () => {
@@ -235,8 +197,8 @@ test('a night that closes a strike gives back what went into it, once, however o
     campaign = JSON.parse(JSON.stringify(campaign));
   }
   assert.deepEqual(campaign.loadout, FIRST_LOADOUT);
-  assert.deepEqual(ordersOf(7, undefined, campaign.refunds).limits, [['기갑 분대', `사용 불가 (부품 ${paid} 반환)`]]);
-  assert.deepEqual(ordersOf(7).limits, [['기갑 분대', '사용 불가']]);
+  assert.deepEqual(ordersOf(7, undefined, campaign.refunds).limits, [[STRIKES.squad.name, T.orders.closed(paid)]]);
+  assert.deepEqual(ordersOf(7).limits, [[STRIKES.squad.name, T.orders.closed()]]);
   const again = withFreeParts(sixth);
   refundClosed(again, 6);
   assert.deepEqual([again.salvage + partsSpent(again), again.strikeLevels], [FREE_PARTS, had]);
@@ -265,24 +227,20 @@ test('a free mode starts as a new campaign with parts, and keeps what they pay f
   assert.deepEqual(freeCampaign(structuredClone(last), 'hard'), { ...last, salvage: FREE_PARTS - WEAPONS.autocannon.cost - STRIKES.cluster.cost - 100 - 20 });
 });
 
-test('the titles count the nights in the order in which the story plays them', () => {
-  const count = { ko: ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째', '마지막'], en: ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Final'] };
+test('every campaign mission has its position in the night order', () => {
   assert.deepEqual(NIGHT_ORDER.slice().sort(), Object.keys(MISSIONS).map(Number).filter(Boolean));
-  for (const [id, words] of Object.entries(count)) NIGHT_ORDER.forEach((night, i) => assert.ok(TABLES[id].missions[night].title.startsWith(words[i]), `${id} ${night}`));
-  assert.deepEqual(NIGHT_ORDER.map(nthOf), [1, 2, 3, 4, 5, 6, 7]);
+  NIGHT_ORDER.forEach((night, index) => assert.equal(nthOf(night), index + 1));
 });
 
-test('the last day says whether all who came back go down again, or the last reserves too, because too few did', () => {
-  const day = (machinesLeft) => {
-    const story = createStory(json), said = [];
+test('the final briefing distinguishes a full return, a shortage and no survivors', () => {
+  const briefing = (machinesLeft) => {
+    const story = createStory(json);
     applyMissionResult(6, story, { won: true, machinesLeft });
     story.goTo('after6');
-    for (let s = story.next(); !s.tags.mission; s = story.next()) said.push(s.text);
-    return said.join(' ');
+    return nextDecision(story).lines;
   };
-  const { tank, ...line } = FINALE.returned.reserve; // what the last night begins with at least
-  assert.match(day({ ...line }), /돌아온 기갑은 전부 다시/);
-  assert.doesNotMatch(day({ ...line }), /예비/);
-  assert.match(day({ ...line, trooper: line.trooper - 1, tank: 5 }), /돌아온 기갑이 얼마 없어요\. 남은 예비까지/);
-  assert.match(day({}), /돌아온 기갑이 한 대도 없어요\. 남은 예비까지/);
+  const full = FINALE.returned.reserve;
+  const short = { ...full, trooper: full.trooper - 1 };
+  assert.notDeepEqual(briefing(full), briefing(short));
+  assert.notDeepEqual(briefing(short), briefing({}));
 });

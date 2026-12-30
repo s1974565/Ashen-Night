@@ -1,9 +1,10 @@
 // A hand-built map in the shape the generator gives (docs/ARCHITECTURE.md) with every obstacle kind and style,
 // every decor kind, roads, a lake, a river with a bridge, zones, rubble and caches. It does not call
 // finalizeMap; pass it through terrain's finalizeMap if needed.
-import { OBSTACLE_SHAPES, STYLES, DECOR_LIST, SURFACE_ID, CACHE_KINDS } from '../../src/config/catalog.js';
-import { fbm } from '../../src/core/noise.js';
-import { createRng } from '../../src/core/rng.js';
+import { OBSTACLE_SHAPES, STYLES, DECOR_LIST, SURFACE_ID, CACHE_KINDS } from '../../src/config/world/catalog.ts';
+import { STATION } from '../../src/config/missions/outskirts.ts';
+import { fbm } from '../../src/core/noise.ts';
+import { createRng } from '../../src/core/rng.ts';
 
 const MARGIN = 1400, CELL = 20;
 
@@ -100,7 +101,7 @@ export function makeSampleMap({ w = 3000, h = 3000, biome = 'township', seed = 7
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) add(rng.pick(['house', 'shop', 'apartment']), w * 0.6 + i * 170, h * 0.55 + j * 150, 0, undefined);
 
   const decor = DECOR_LIST.map((kind, n) => ({ kind, x: w * 0.3 + (n % 8) * 60, y: h * 0.62 + Math.floor(n / 8) * 60, rot: n * 0.7, scale: 1,
-    ...(kind === 'cable' || kind === 'powerpole' ? { len: 120 } : {}), ...(STYLES[kind] ? { style: STYLES[kind][n % STYLES[kind].length] } : {}) }));
+    ...(kind === 'canopy' ? { len: STATION.canopies.len } : {}), ...(kind === 'cable' || kind === 'powerpole' ? { len: 120 } : {}), ...(STYLES[kind] ? { style: STYLES[kind][n % STYLES[kind].length] } : {}) }));
   for (let i = 0; i < 80; i++) decor.push({ kind: 'crop', style: 'wheat', x: rng.range(w * 0.63, w * 0.89), y: rng.range(h * 0.21, h * 0.41), rot: 0, scale: 1 });
 
   return {

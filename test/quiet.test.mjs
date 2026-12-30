@@ -2,11 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioStandIn } from './lib/headless/audio.mjs';
-import { createAudio } from '../src/audio/index.js';
-import { OPENING, RAMPART, SOUND } from '../src/config/index.js';
-import { fallOf, isClosed, timeAtHeight } from '../src/core/opening.js';
-import { startOpening } from '../src/sim/player.js';
-import { createWorld } from '../src/sim/world.js';
+import { createAudio } from '../src/audio/index.ts';
+import { OPENING, RAMPART, SOUND } from '../src/config/index.ts';
+import { fallOf, isClosed, timeAtHeight } from '../src/core/flight/opening.ts';
+import { startOpening } from '../src/sim/player.ts';
+import { createWorld } from '../src/sim/world.ts';
 
 /** The game's audio beside a world that does not move by itself; made: the voices so far. */
 async function listen(world) {

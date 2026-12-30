@@ -1,17 +1,16 @@
-// The gauges of the main gun and the rockets beside the crosshair (ui/hud/loads.js): when they show, and what they say.
-import fs from 'node:fs';
+// The gauges of the main gun and the rockets beside the crosshair (ui/hud/loads.ts): when they show, and what they say.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Element, installDom } from './fixtures/dom.js';
-import { LOAD_UI, WEAPONS } from '../src/config/index.js';
-import { runNow } from '../src/core/tasks.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
-import { isQuiet } from '../src/sim/director.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { createHud } from '../src/ui/hud.js';
-import { createTutorial } from '../src/ui/hud/tutorial.js';
-import { isTaught, setTaught, teachAgain } from '../src/ui/taught.js';
-import { T } from '../src/text/index.js';
+import { LOAD_UI, WEAPONS } from '../src/config/index.ts';
+import { runNow } from '../src/core/tasks.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { isQuiet } from '../src/sim/director.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { createHud } from '../src/ui/hud.ts';
+import { createTutorial } from '../src/ui/hud/tutorial.ts';
+import { isTaught, setTaught, teachAgain } from '../src/ui/taught.ts';
+import { T } from '../src/text/index.ts';
 
 installDom();
 const DT = 1 / 60;
@@ -127,6 +126,4 @@ test('both gauges stay while one waits for the carrier in the quiet, for the gun
   assert.ok(isQuiet(world));
   assert.notEqual(look('left')[0], 'off');
   assert.notEqual(look('right')[0], 'off');
-  const [, stepsBack] = /#hud\.rest :is\(([^)]*)\) \{ opacity: 0; \}/.exec(fs.readFileSync(new URL('../src/ui/page.html', import.meta.url), 'utf8'));
-  assert.doesNotMatch(stepsBack, /hud-loads|hud-xhair/);
 });

@@ -2,15 +2,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createLights } from '../src/render/effects/lightpool.js';
-import { createProjection } from '../src/render/projection.js';
-import { createGroundRings } from '../src/ui/hud/extraction.js';
-import { LOADOUT_SLOTS, STRIKES } from '../src/config/index.js';
-import { STARTING_STRIKES, fillSlots, kitFor, newCampaign, picksLeft, sellAll, slotsOn, takeAlong, takenTo, unlockStrike } from '../src/core/campaign.js';
-import { MinHeap } from '../src/core/heap.js';
-import { createRng } from '../src/core/rng.js';
-import { SpatialGrid } from '../src/core/spatial.js';
-import { load, store } from '../src/core/storage.js';
+import { createLights } from '../src/render/effects/lightpool.ts';
+import { createProjection } from '../src/render/projection.ts';
+import { createGroundRings } from '../src/ui/hud/extraction.ts';
+import { LOADOUT_SLOTS, STRIKES } from '../src/config/index.ts';
+import { STARTING_STRIKES, fillSlots, kitFor, newCampaign, picksLeft, sellAll, slotsOn, takeAlong, takenTo, unlockStrike } from '../src/core/campaign/progress.ts';
+import { MinHeap } from '../src/core/heap.ts';
+import { createRng } from '../src/core/rng.ts';
+import { SpatialGrid } from '../src/core/spatial.ts';
+import { load, store } from '../src/core/storage.ts';
 
 test('MinHeap hands out its values by rising key, also after clear', () => {
   const heap = new MinHeap(), rng = createRng(5);

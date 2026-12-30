@@ -1,13 +1,13 @@
-// The tide (sim/tide.js): bodies on their way in from the horizon that become machines at the door, and the great guns that thin them out (sim/siegeguns.js).
+// The tide (sim/tide.ts): bodies on their way in from the horizon that become machines at the door, and the great guns that thin them out (sim/siegeguns.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMY_AI, TIDE, WEAPONS } from '../src/config/index.js';
-import { offPlateau } from '../src/core/plateau.js';
-import { explode, placeOf, spawnBullet, tideAt, updateBullets } from '../src/sim/combat.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { createWorld } from '../src/sim/world.js';
-import { heightAt } from '../src/sim/terrain.js';
-import { sendTide } from '../src/sim/tide.js';
+import { ENEMY_AI, TIDE, WEAPONS } from '../src/config/index.ts';
+import { offPlateau } from '../src/core/world/plateau.ts';
+import { explode, placeOf, spawnBullet, take, tideAt, updateBullets } from '../src/sim/combat.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { heightAt } from '../src/sim/terrain.ts';
+import { createTide, sendTide } from '../src/sim/tide.ts';
 import { watch } from './lib/battle.mjs';
 
 /** The last night with nothing going on but what a test sends. */
@@ -42,6 +42,7 @@ test('whoever comes to the door goes on from there as a machine, at the same pla
     last = at;
   }
   assert.equal(tide.left, 0);
+  assert.equal(tide.limit, 0);
   assert.equal(tide.came, n);
 });
 
@@ -93,4 +94,46 @@ test('whoever is seen on the horizon can be shot: a round kills whom it meets th
   for (let t = 0; t < 5 && w.bullets.length; t += 1 / 60) { tide.clock += 1 / 60; updateBullets(w, 1 / 60); }
   assert.equal(before - tide.left, 1);
   assert.equal(w.stats.killsBy.player, 1);
+});
+
+test('indexed tide counts match a full scan through holes, movement, reuse and wrapped cells', () => {
+  const tide = createTide();
+  function launch(x, y) {
+    const slot = tide.free.pop();
+    tide.x0[slot] = x;
+    tide.y0[slot] = y;
+    tide.ux[slot] = 1;
+    tide.born[slot] = tide.clock;
+    tide.alive[slot] = 1;
+    tide.limit = Math.max(tide.limit, slot + 1);
+    tide.left++;
+    tide.setOff++;
+    return slot;
+  }
+  const check = () => {
+    for (const [x, y, radius] of [[0, 0, 512], [-100, -400, 750], [33000, 0, 2000], [0, 0, 24000]]) {
+      let inside = 0;
+      for (let slot = 0; slot < tide.alive.length; slot++) {
+        if (!tide.alive[slot]) continue;
+        const point = placeOf(tide, slot);
+        if ((point.x - x) ** 2 + (point.y - y) ** 2 < radius ** 2) inside++;
+      }
+      assert.equal(tideAt({ tide }, x, y, radius), inside);
+    }
+  };
+  launch(512, 0); // exactly at the radius
+  for (let index = 1; index < 768; index++) launch((index % 3) * 32768 - index, index % 11);
+  check();
+  take(tide, 766);
+  take(tide, 767);
+  assert.equal(tide.limit, 766);
+  take(tide, 3);
+  check();
+  assert.equal(launch(33000, 0), 3);
+  check();
+  tide.clock += 3;
+  check();
+  tide.born[3] -= 20;
+  tide.ran++;
+  check();
 });

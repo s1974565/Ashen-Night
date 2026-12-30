@@ -4,14 +4,11 @@
 // `human` bots aim and look like a person.
 // usage: node test/dev-balance.mjs [nights|defence|breach|endless|all] [perfect|human]
 //   SRC=<other src folder>, SEED=<first>, SEEDS=<n>, NIGHTS=<1,2,..>, ONLY=<difficulty>, LONG=<s of free play>, UP=<level of every upgrade>, LOAD=<strike,strike,..>, CARELESS=1 (throws strikes at what is nearest and looks out only half of the time), WARY=1 (its strikes and rockets keep clear of its own side), TUNE=<see lib/tune.mjs>
-import { pathToFileURL } from 'node:url';
-import { resolve } from 'node:path';
 import { CARELESS, createBot, HUMAN } from './bot.mjs';
-import { tune } from './lib/tune.mjs';
+import { loadSource, tune } from './lib/tune.mjs';
 
 const { env } = process;
-const SRC = pathToFileURL(resolve(env.SRC || new URL('../src', import.meta.url).pathname)).href;
-const [{ createWorld, stepWorld }, { missionResult }, config] = await Promise.all(['sim/world.js', 'sim/director.js', 'config/index.js'].map((f) => import(`${SRC}/${f}`)));
+const [{ createWorld, stepWorld }, { missionResult }, config] = await loadSource(['sim/world.ts', 'sim/director.ts', 'config/index.ts']);
 tune(config);
 const { GAME } = config;
 const [what = 'all', skill = 'perfect'] = process.argv.slice(2), FIRST = Number(env.SEED) || 3, SEEDS = Number(env.SEEDS) || 1;

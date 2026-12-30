@@ -1,10 +1,10 @@
 // The settlement within the walls of Reedwater: people leave it by bus on the first night, on the last nobody is left in it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld } from '../src/sim/world.js';
-import { updateEvacuation } from '../src/sim/director/evacuation.js';
-import { keepOut } from '../src/sim/player/keepout.js';
-import { EVACUATION as E, RAMPART } from '../src/config/index.js';
+import { createWorld } from '../src/sim/world.ts';
+import { updateEvacuation } from '../src/sim/director/evacuation.ts';
+import { keepOut } from '../src/sim/player/keepout.ts';
+import { EVACUATION as E, RAMPART } from '../src/config/index.ts';
 
 const first = createWorld(1, { seed: 3 }), last = createWorld(7, { seed: 3 });
 

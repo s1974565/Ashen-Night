@@ -1,8 +1,8 @@
 // Gunfire measured: every gun alone near and far, held triggers, and the crowded fights of a night.
-import { ALLIES, PLAYER, SOUND, STRIKES, WEAPONS, TURRETS } from '../../../src/config/index.js';
-import { noiseGen } from '../../../src/audio/dsp.js';
+import { ALLIES, PLAYER, SOUND, STRIKES, WEAPONS, TURRETS } from '../../../src/config/index.ts';
+import { noiseGen } from '../../../src/audio/dsp.ts';
 import { makeSampleMap } from '../../fixtures/sample-map.js';
-import { finalizeMap } from '../../../src/sim/terrain.js';
+import { finalizeMap } from '../../../src/sim/terrain.ts';
 import { SR, analyse, buzz, measureShot, pulse, sheet, wav } from './analysis.js';
 import { fakeWorld, scene, trigger } from './stage.js';
 
@@ -36,7 +36,7 @@ const cannon = (rate = WEAPONS.gatling.rate, overcharge = 0) => (from, to) => {
   };
 };
 
-/** One of the guns with a magazine, held: it pours it out and loads (sim/player/guns.js). */
+/** One of the guns with a magazine, held: it pours it out and loads (sim/player/guns.ts). */
 const magazine = ({ id, mag, rate, reload }) => (from, to) => {
   let side = 1, left = mag, next = from;
   return (t, w, play, dt) => {

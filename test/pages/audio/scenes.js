@@ -1,10 +1,10 @@
 // Whole scenes: a night in town, the ambience, the colossus, a squad and the extraction, the real simulation, the score.
 import { makeSampleMap } from '../../fixtures/sample-map.js';
-import { finalizeMap } from '../../../src/sim/terrain.js';
-import { createWorld, stepWorld, emptyInput } from '../../../src/sim/world.js';
+import { finalizeMap } from '../../../src/sim/terrain.ts';
+import { createWorld, stepWorld, emptyInput } from '../../../src/sim/world.ts';
 import { SR, analyse, sheet, wav } from './analysis.js';
-import { landsAt, salvoCount } from '../../../src/sim/salvo.js';
-import { STRIKES, WEAPONS } from '../../../src/config/index.js';
+import { landsAt, salvoCount } from '../../../src/sim/salvo.ts';
+import { STRIKES, WEAPONS } from '../../../src/config/index.ts';
 import { FRAME, at, fakeWorld, scene, trigger } from './stage.js';
 
 export const sceneReport = async (which, mute) => {

@@ -1,17 +1,17 @@
 // What sets the strikes that stay apart from each other: turrets are no weapon against giants, a station serves all of the player's side, an EMP slows and strips, the escort is for light armour and the squad for more.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALLIES, ARMOR, DEFENCE, ENEMIES, GAME, STRIKES, STRIKE_RULES, WEAPONS, WORKS, TURRETS } from '../src/config/index.js';
-import { strikeAt } from '../src/core/arsenal.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { armorOf } from '../src/sim/combat/armor.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { boostOf, paceOf } from '../src/sim/overcharge.js';
-import { penetration } from '../src/sim/combat.js';
-import { addSentry } from '../src/sim/sentries.js';
-import { addStation, giveStation } from '../src/sim/supply.js';
-import { callWing } from '../src/sim/wing.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ALLIES, ARMOR, DEFENCE, ENEMIES, GAME, STRIKES, STRIKE_RULES, WEAPONS, WORKS, TURRETS } from '../src/config/index.ts';
+import { strikeAt } from '../src/core/campaign/arsenal.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { armorOf } from '../src/sim/combat/armor.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { boostOf, paceOf } from '../src/sim/overcharge.ts';
+import { penetration } from '../src/sim/combat.ts';
+import { addSentry } from '../src/sim/sentries.ts';
+import { addStation, giveStation } from '../src/sim/supply.ts';
+import { callWing } from '../src/sim/wing.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 /** What a called turret takes off one machine in some seconds, on open ground beside the player. */
 function takes(id, type, seconds = 6) {
@@ -40,9 +40,8 @@ test('a turret shoots only at whose body it gets through: guns leave giants to t
   assert.ok(lost > 0 && lost <= shots * damage * ARMOR.equal + 1, `${lost} by ${shots}`);
 });
 
-test('whoever stands in a station is repaired, hits half as hard again and loads in half the time, whoever set it up; strikes come back no sooner', () => {
+test('stations apply repairs and weapon bonuses in range without accelerating strike cooldowns', () => {
   const { boost, load, pace } = STRIKE_RULES.station;
-  assert.deepEqual([boost, load], [1.5, 2]);
   for (const add of [(w, p) => addStation(w, STRIKES.resupply, p.x, p.y), (w, p) => giveStation(w, {}, p.x, p.y)]) {
     const w = createWorld('defence', { seed: 3, weapon: 'scatter' }), p = w.player, spent = { rocketCd: 5, rounds: 0, reload: 1 };
     w.enemies.length = w.allies.length = w.sentries.length = 0;

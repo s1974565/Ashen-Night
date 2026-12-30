@@ -1,12 +1,12 @@
-// How a blast thins out (core/falloff.js), and that everybody feels it alike: whole near the middle, a scratch at the rim.
+// How a blast thins out (core/battle/falloff.ts), and that everybody feels it alike: whole near the middle, a scratch at the rim.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMOR, ENEMIES, EXPLOSION, OBSTACLE_RULES, PLAYER, STRIKES } from '../src/config/index.js';
-import { fading, reachOf } from '../src/core/falloff.js';
-import { explode } from '../src/sim/combat.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { createWorld } from '../src/sim/world.js';
+import { ARMOR, ENEMIES, EXPLOSION, OBSTACLE_RULES, PLAYER, STRIKES } from '../src/config/index.ts';
+import { fading, reachOf } from '../src/core/battle/falloff.ts';
+import { explode } from '../src/sim/combat.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { createWorld } from '../src/sim/world.ts';
 
 const FALLS = [EXPLOSION.fall, OBSTACLE_RULES.fall, ...Object.values(STRIKES).map((s) => s.fall).filter(Boolean)];
 

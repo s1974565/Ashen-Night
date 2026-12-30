@@ -1,11 +1,11 @@
-// The mech's main guns: a magazine poured out and loaded again, and its rockets (sim/player/guns.js).
+// The mech's main guns: a magazine poured out and loaded again, and its rockets (sim/player/guns.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMOR, ENEMIES, EXPLOSION, MAG_REST, PLAYER, STRIKES, TIDE, WEAPONS } from '../src/config/index.js';
-import { explode, meetAt, spawnBullet, updateBullets } from '../src/sim/combat.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { heightAt } from '../src/sim/terrain.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ARMOR, ENEMIES, EXPLOSION, MAG_REST, PLAYER, TIDE, UPGRADES, WEAPONS } from '../src/config/index.ts';
+import { explode, meetAt, spawnBullet, updateBullets } from '../src/sim/combat.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { heightAt } from '../src/sim/terrain.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const DT = 1 / 60, BURSTS = Object.values(WEAPONS).filter((gun) => gun.mag);
 
@@ -70,12 +70,13 @@ test('rockets leave the way the crosshair looks, up and down too', () => {
 
 test('rockets reload in the time their upgrades leave', () => {
   const input = Object.assign(emptyInput(), { alt: true });
-  const waits = [0, 1, 2, 3].map((rockets) => {
+  const cooldowns = [PLAYER.mech.rockets.cooldown, ...UPGRADES.rockets.reload];
+  const waits = cooldowns.map((_, rockets) => {
     const world = createWorld(2, { seed: 3, upgrades: { rockets } });
     stepWorld(world, Object.assign(input, { ax: world.player.x, ay: world.player.y - 500 }), DT);
     return world.player.rocketCd;
   });
-  assert.deepEqual(waits, [7, 6, 5, 4]);
+  assert.deepEqual(waits, cooldowns);
 });
 
 /** What one shot, flying level at a share `at` of its height, or at its 'weak' spot or 'body', takes off the front of a machine that stands still. */
@@ -114,7 +115,6 @@ test('a rocket does the same to what it hits, once, at the part it touches', () 
 
 test('a shoulder rocket is for the machine it meets: what stands beside takes a blast of a lower penetration, and a giant none of it', () => {
   const { ap, apBlast, damage, splash } = PLAYER.mech.rockets;
-  assert.deepEqual([ap, apBlast], [5, 4]);
   const w = createWorld('defence', { seed: 3 }), lost = (type, share) => {
     const e = Object.assign(spawnEnemy(w, type, 1800, 5000), { hp: 1e5, maxHp: 1e5, emerge: 0 }), before = e.hp;
     w.enemies = [e];
@@ -189,8 +189,8 @@ test('a piercing round goes through everybody in its line, dead or not, and a sh
   assert.equal(felled('autocannon', 'mite'), 1);
 });
 
-test('whom a shell of the autocannon strikes takes the hit and the blast, whoever stands beside it the blast; a shell of the barrage does twice as much of both', () => {
-  const { world, p } = range('autocannon'), { damage, blast, splash, speed } = WEAPONS.autocannon, { barrage } = STRIKES;
+test('an autocannon round deals impact and blast damage to its target and only blast damage nearby', () => {
+  const { world, p } = range('autocannon'), { damage, blast, splash, speed } = WEAPONS.autocannon;
   world.enemies.length = 0;
   world.grid.clear();
   const [struck, beside] = [0, splash * EXPLOSION.fall.full].map((dx) => Object.assign(spawnEnemy(world, 'leaper', p.x + dx, p.y - 300), { hp: 1e6, maxHp: 1e6, emerge: 0 }));
@@ -198,7 +198,6 @@ test('whom a shell of the autocannon strikes takes the hit and the blast, whoeve
   spawnBullet(world, { ...WEAPONS.autocannon, x: p.x, y: p.y, vx: 0, vy: -speed, gun: 'autocannon', life: 1 });
   for (let k = 0; k < 60 && world.bullets.length; k++) updateBullets(world, DT);
   assert.deepEqual([struck, beside].map((e) => Math.round(1e6 - e.hp)), [damage + blast, blast]);
-  assert.deepEqual([barrage.damage, barrage.blast], [2 * (damage + blast), 2 * blast]);
 });
 
 test('what each main gun is for: the shells its rounds get through', () => {

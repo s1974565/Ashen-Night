@@ -3,10 +3,10 @@
 // usage: node test/dev-giant.mjs strikes [ids,ids] | night [4] [seeds: 2] [ids,ids; none: the night without it]
 import { createBot } from './bot.mjs';
 import { tune } from './lib/tune.mjs';
-import * as config from '../src/config/index.js';
-import { launchStrike } from '../src/sim/calls.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import * as config from '../src/config/index.ts';
+import { launchStrike } from '../src/sim/calls.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 tune(config);
 const { ENEMIES, GAME, GIANT, STRIKES } = config, DT = GAME.fixedDt, HP = ENEMIES[GIANT.enemy].hp;

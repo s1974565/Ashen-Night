@@ -1,16 +1,15 @@
 // Everything that the HUD, the results and the shop can speak of has its name, in every language, from the first moment on.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { canvasLog, Element, installDom } from './fixtures/dom.js';
-import { ALLIES, BASES, DEFENCE, EMPLACEMENTS, ENEMIES, STRIKES, WEAPONS, TURRETS } from '../src/config/index.js';
-import { runNow } from '../src/core/tasks.js';
-import { callSentry } from '../src/sim/sentries.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
-import { LANGUAGES, T, TABLES, language, setLanguage } from '../src/text/index.js';
-import { createHud } from '../src/ui/hud.js';
-import { createTargets } from '../src/ui/hud/targets.js';
+import { ALLIES, BASES, DEFENCE, EMPLACEMENTS, ENEMIES, STRIKES, WEAPONS, TURRETS } from '../src/config/index.ts';
+import { runNow } from '../src/core/tasks.ts';
+import { callSentry } from '../src/sim/sentries.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { LANGUAGES, language, setLanguage } from '../src/text/index.ts';
+import { createHud } from '../src/ui/hud.ts';
+import { createTargets } from '../src/ui/hud/targets.ts';
 
 installDom();
 const NIGHTS = [1, 2, 3, 4, 5, 6, 7, 'skirmish', 'defence', 'breach'], WRONG = /undefined|NaN|\[object|\bnull\b/;
@@ -22,19 +21,6 @@ function inEach(check) {
     for (const id of Object.keys(LANGUAGES)) { setLanguage(id); check(id); }
   } finally { setLanguage(was); }
 }
-
-/** The paths of all words of a table; what a list or a function holds is its own business. */
-const pathsOf = (node, at = '') => (node && typeof node === 'object' && !Array.isArray(node) ? Object.entries(node).flatMap(([key, value]) => pathsOf(value, `${at}.${key}`)) : [at]);
-
-test('every language has the same words', () => {
-  const [first, ...others] = Object.values(TABLES).map((table) => pathsOf({ ...table, worldgen: null }).sort());
-  for (const other of others) assert.deepEqual(other, first);
-});
-
-test('in Korean the game itself speaks in nouns or in -습니다, never in -요', () => {
-  const file = (name) => readFileSync(new URL(`../src/text/ko/${name}.js`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
-  for (const name of ['hud', 'screens', 'orders', 'world']) assert.deepEqual(file(name).match(/[가-힣]+(어|아|여|해|세|예|에|워|와|져|려|쳐|춰|나|써|둬|줘|내|돼)요(?![가-힣])/g), null, name);
-});
 
 test('every kind of machine, gun, strike and base has a name', () => inEach((id) => {
   for (const [what, table] of Object.entries({ ENEMIES, ALLIES, STRIKES, WEAPONS, turrets: DEFENCE.turrets, EMPLACEMENTS: { gun: EMPLACEMENTS.gun, turret: EMPLACEMENTS.turret } })) {

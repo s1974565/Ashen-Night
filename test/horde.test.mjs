@@ -1,9 +1,9 @@
-// The horde (sim/director/horde.js): a thousand at each place, and as many as fall come after them. node --test
+// The horde (sim/director/horde.ts): a thousand at each place, and as many as fall come after them. node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BREACH, ENEMY_AI, GAME, HORDE } from '../src/config/index.js';
-import { callHorde, isSpent } from '../src/sim/director/horde.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { BREACH, ENEMY_AI, GAME, HORDE } from '../src/config/index.ts';
+import { callHorde, isSpent } from '../src/sim/director/horde.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const DT = GAME.fixedDt;
 

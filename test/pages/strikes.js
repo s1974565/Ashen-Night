@@ -1,15 +1,15 @@
 // The game's side of the strike viewer (test/dev-strikes.mjs): its own simulation and renderer on a flat piece of ground with a crowd that
 // stands about, and any strike thrown from the cockpit. The page (strikes/page.html) runs this bundle once per picture, so that two sets
 // of colours can play side by side; every strike in the config shows up by itself.
-import { createRenderer } from '../../src/render/renderer3d.js';
-import { createAudio } from '../../src/audio/index.js';
-import { stepWorld, emptyInput } from '../../src/sim/world.js';
-import { spawnEnemy } from '../../src/sim/enemies.js';
-import { ENEMIES, FX, JOBS, STRIKES, SURFACE_ID } from '../../src/config/index.js';
-import { setLanguage } from '../../src/text/index.js';
-import { strikeIcon } from '../../src/ui/icons.js';
-import { clamp } from '../../src/core/math.js';
-import { bombard, callFleet } from '../../src/sim/fleet.js';
+import { createRenderer } from '../../src/render/renderer3d.ts';
+import { createAudio } from '../../src/audio/index.ts';
+import { stepWorld, emptyInput } from '../../src/sim/world.ts';
+import { spawnEnemy } from '../../src/sim/enemies.ts';
+import { ENEMIES, FX, JOBS, STRIKES, SURFACE_ID } from '../../src/config/index.ts';
+import { setLanguage } from '../../src/text/index.ts';
+import { strikeIcon } from '../../src/ui/icons.ts';
+import { clamp } from '../../src/core/math.ts';
+import { bombard, callFleet } from '../../src/sim/fleet.ts';
 import { prepare, showWorld } from '../lib/scene.js';
 import { stageWorld } from './stage/world.js';
 import { PALETTES } from './strikes/palettes.js';

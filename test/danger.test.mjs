@@ -1,11 +1,11 @@
-// What our machines get out of the way of (sim/squad/danger.js), and what some of them take no notice of.
+// What our machines get out of the way of (sim/squad/danger.ts), and what some of them take no notice of.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALLY_AI } from '../src/config/index.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { addHazard } from '../src/sim/hazards.js';
-import { collectDanger, pushOn } from '../src/sim/squad/danger.js';
-import { createWorld } from '../src/sim/world.js';
+import { ALLY_AI } from '../src/config/index.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { addHazard } from '../src/sim/hazards.ts';
+import { collectDanger, pushOn } from '../src/sim/squad/danger.ts';
+import { createWorld } from '../src/sim/world.ts';
 
 const OUT = [0, 0];
 /** Of 40 troopers in each of 25 circles that `what` tells: who heeds it, a list for every circle. */

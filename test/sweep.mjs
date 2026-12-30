@@ -1,6 +1,6 @@
 // Every place and every strike: loads each map and fights there without the drawing itself, so minutes of battle pass quickly. Looks
 // for page errors, shader programs linked in a fight and frames that take long. usage: node test/sweep.mjs [query ...] (env: see page.mjs)
-import { STRIKES } from '../src/config/strikes.js';
+import { STRIKES } from '../src/config/combat/strikes.ts';
 import { openGame, drop, launch } from './page.mjs';
 import { withWrap } from './lib/webgl.mjs';
 

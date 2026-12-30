@@ -3,13 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { inline } from '../bundle.mjs';
-import { LANGUAGES, T, setLanguage } from '../src/text/index.js';
+import { LANGUAGES, T, setLanguage } from '../src/text/index.ts';
+import { CANVAS_FONT, canvasFonts } from '../src/theme/typography.ts';
 
 const read = (file) => fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
 
 test('every character of the texts, the names in the credits and the page is in the font; where one is missing, src/ui/fonts/subset.py makes a new file', () => {
-  const held = new Set(read('ui/fonts/glyphs.txt')), files = fs.readdirSync(new URL('../src/text', import.meta.url), { recursive: true }).filter((file) => /\.(js|ink)$/.test(file));
-  const missing = [...new Set([...files.map((file) => read(`text/${file}`)), read('config/project.js'), read('ui/page.html')].join(''))].filter((c) => c > '~' && !held.has(c));
+  const held = new Set(read('ui/fonts/glyphs.txt')), files = fs.readdirSync(new URL('../src/text', import.meta.url), { recursive: true }).filter((file) => /\.(ts|ink)$/.test(file));
+  const missing = [...new Set([...files.map((file) => read(`text/${file}`)), read('config/project.ts'), read('ui/page.html')].join(''))].filter((c) => c > '~' && !held.has(c));
   assert.deepEqual(missing, []);
 });
 
@@ -25,12 +26,18 @@ test('the page brings its fonts along', () => {
   assert.doesNotMatch(page, /url\((?!data:|#)/, 'nothing is loaded from elsewhere');
 });
 
-test('all is written in the fonts of the page: a list that begins with another leaves Korean to whatever the system has', () => {
-  const css = read('ui/page.html').replace(/\/\*[^]*?\*\/|@font-face \{.*\}/g, ''), own = /(^|[\s/])("Ashen (Sans|Serif)"|var\(--sans\))[^/]*$|^inherit$/;
-  const lists = [...css.matchAll(/[\s;{](?:font|font-family|--sans): ([^;}]+)/g)].map(([, list]) => list);
-  assert.ok(lists.length > 20);
-  assert.deepEqual(lists.filter((list) => !own.test(list) || /monospace/.test(list)), []);
-  for (const file of fs.readdirSync(new URL('../src', import.meta.url), { recursive: true }).filter((name) => name.endsWith('.js'))) {
-    assert.doesNotMatch(read(file).replace(/^export const CANVAS_FONT = '"Ashen Sans".*/m, ''), /sans-serif|monospace/, `${file}: CANVAS_FONT`);
-  }
+test('the title uses the serif subset and all font size and weight tokens resolve', () => {
+  const page = inline(read('ui/page.html'), '');
+  const css = page.match(/<style>([^]*?)<\/style>/)[1].replace(/\/\*[^]*?\*\/|@font-face\s*\{[^}]*\}/g, '');
+  assert.match(css, /--sans:\s*"Ashen Sans",/);
+  assert.match(css, /--title-face:\s*"Ashen Serif",/);
+  assert.match(css, /\.main h1\.title\s*\{[^}]*font-family: var\(--title-face\)/);
+  assert.equal(css.match(/var\(--title-face\)/g).length, 1, 'only the game title uses the serif subset');
+  const defined = new Set([...css.matchAll(/(--f[ws]-[\w-]+):/g)].map(([, name]) => name));
+  for (const [, name] of css.matchAll(/var\((--f[ws]-[\w-]+)\)/g)) assert.ok(defined.has(name), name);
+});
+
+test('canvas labels use the embedded sans face', () => {
+  assert.match(CANVAS_FONT, /^"Ashen Sans",/);
+  for (const font of Object.values(canvasFonts)) assert.ok(font.endsWith(CANVAS_FONT), font);
 });

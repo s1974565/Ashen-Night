@@ -1,9 +1,9 @@
 // A large machine of the swarm as it is drawn, in Node: every triangle of its model, put in place by the same steps as on the screen (the unit shader, then the matrix of its instance), and what a ray meets of them first.
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import { newStance, stepStance } from '../../src/sim/enemies.js';
-import { bodiesOf, buildEnemyModel } from '../../src/models/swarm.js';
+import { newStance, stepStance } from '../../src/sim/enemies.ts';
+import { bodiesOf, buildEnemyModel } from '../../src/models/swarm.ts';
 
-const LEG = 1, HEAD = 3, THROAT = 10, GAPE = 11; // models/kit.js
+const LEG = 1, HEAD = 3, THROAT = 10, GAPE = 11; // models/kit.ts
 const { PI } = Math, clamp = (v) => Math.min(1, Math.max(0, v));
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

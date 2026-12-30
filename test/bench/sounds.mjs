@@ -1,6 +1,6 @@
 // Rendering the generated sounds: the slowest ones and the whole bank.
-import { createBank } from '../../src/audio/synth.js';
-import { SAMPLES } from '../../src/audio/samples.js';
+import { createBank } from '../../src/audio/synth.ts';
+import { SAMPLES } from '../../src/audio/samples.ts';
 
 const SHOWN = 15;
 const context = { sampleRate: 48000, createBuffer: (channels, length) => ({ length, copyToChannel() {} }) };

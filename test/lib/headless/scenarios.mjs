@@ -2,12 +2,12 @@
 // it with the hands of player.mjs and throws where the game does not go on; note(text) goes into the report.
 import fs from 'node:fs';
 import { Compiler } from 'inkjs/compiler/Compiler';
-import { skipTo } from '../../../src/app/shortcuts.js';
-import { BASES, CONVOY, FIRST_WEAPON, FREE_PARTS, GAME, HORDE, LOADOUT_SLOTS, MISSIONS, NIGHT_ORDER, PROJECT, SETTINGS as OPTIONS, STRIKES, STRIKE_LEVELS } from '../../../src/config/index.js';
-import { LOADOUT_STRIKES, newCampaign, partsSpent, slotsOn, takenTo, unlockStrike } from '../../../src/core/campaign.js';
-import { launchStrike } from '../../../src/sim/calls.js';
-import { createStory } from '../../../src/story/story.js';
-import { T, language, setLanguage } from '../../../src/text/index.js';
+import { skipTo } from '../../../src/app/shortcuts.ts';
+import { BASES, CONVOY, FIRST_WEAPON, FREE_PARTS, GAME, HORDE, LOADOUT_SLOTS, MISSIONS, NIGHT_ORDER, PROJECT, SETTINGS as OPTIONS, STRIKES, STRIKE_LEVELS } from '../../../src/config/index.ts';
+import { LOADOUT_STRIKES, newCampaign, partsSpent, slotsOn, takenTo, unlockStrike } from '../../../src/core/campaign/progress.ts';
+import { launchStrike } from '../../../src/sim/calls.ts';
+import { createStory } from '../../../src/story/story.ts';
+import { T, language, setLanguage } from '../../../src/text/index.ts';
 import { TRIAL } from '../../../trial.mjs';
 import { codeInputs } from './player.mjs';
 
@@ -19,13 +19,15 @@ const OLD_SAVE = 'ashen-night-save-v2';
 const ALL_MODES = { storage: { [FINISHED]: true } }; // the modes beside the story are open
 const COARSE = 1 / 12; // s a frame stands for where the time only has to pass
 const SHOT = { first: 20, every: 3, radius: 60, damage: 1e6 }; // the blasts that clear the field: s until the first, between two, how hard
-const LAPSE = 720; // s of battle after which a night that does not end counts as stuck
+const LAPSE = 720;
+// When the guns hold through every deadline, Echo and fleet relief can push dawn past 740 s.
+const FINALE_LAPSE = 810;
 const BEFORE_DAWN = HORDE.lead + 2; // s left on a night's clock after the jump: the whole last horde comes
 const BARRAGE = 'DURD';
 const LAST_NIGHT = 7;
 const NEWER = '999.0.0'; // a version later than any
 const UPGRADES = { armor: 2, cannon: 1, uplink: 1 };
-const CROWD = { settle: 4, seconds: 8, topUp: 60, count: +(process.env.CROWD || 600) };
+const CROWD = { settle: 4, seconds: 8, topUp: 60, count: +(process.env.CROWD || 600), finale: process.env.CROWD_NIGHT === '7' };
 
 const check = (ok, what) => { if (!ok) throw new Error(`expected ${what}`); };
 const heading = (g, words) => g.all('h2').some((el) => el.textContent.includes(words));
@@ -68,8 +70,9 @@ function signalFleet(world) {
 
 /** Lets the battle run in coarse steps with the player unhurt and the field cleared now and then, until ready(world) or the night is over. */
 async function lapse(g, ready = () => false) {
+  const limit = g.world().finale ? FINALE_LAPSE : LAPSE;
   let blast = SHOT.first;
-  const played = await g.play(LAPSE, { dt: COARSE, each: (world) => {
+  const played = await g.play(limit, { dt: COARSE, each: (world) => {
     if (ready(world)) return true;
     world.player.hp = world.player.maxHp;
     leadOn(world);
@@ -80,7 +83,7 @@ async function lapse(g, ready = () => false) {
     for (const e of [...world.enemies]) g.app().explode(e.x, e.y, SHOT.radius, SHOT.damage);
     return false;
   } });
-  check(played < LAPSE, `an end of the night within ${LAPSE} s`);
+  check(played < limit, `an end of the night within ${limit} s`);
 }
 
 /** From a running night to its results, with the figures standing; a night that ends by the clock is moved close to its dawn first. */
@@ -256,7 +259,7 @@ const campaign = (answer) => ({
   },
 });
 
-/** A campaign as the game stores it with `night` about to begin. Its `print` is not the page's: the story goes on by its knots (story/resume.js). */
+/** A campaign as the game stores it with `night` about to begin. Its `print` is not the page's: the story goes on by its knots (story/resume.ts). */
 function savedAt(night, more = {}) {
   const ink = fs.readFileSync(new URL('../../../src/text/ko/story.ink', import.meta.url), 'utf8');
   const campaign = { ...newCampaign('normal'), print: 0, pendingMission: night, ...more }, story = createStory(new Compiler(ink).Compile().ToJson());
@@ -590,23 +593,30 @@ export const SCENARIOS = {
 
   /** What a frame costs the processor with CROWD machines about; nothing is checked, so that only the game is measured. */
   crowd: {
-    page: { query: 'night=1', checks: false },
+    page: {
+      query: CROWD.finale ? 'night=7' : 'night=1', checks: false,
+      storage: { [SETTINGS]: process.env.CROWD_QUALITY ? { quality: process.env.CROWD_QUALITY } : {} },
+    },
     async run(g, note) {
+      if (CROWD.finale) await g.press(T.screens.drop);
       await g.drop();
       const world = g.world(), { page } = g;
+      const firstFrame = page.frames;
       const keep = () => {
         world.player.hp = world.player.maxHp;
-        if (page.frames % CROWD.topUp || world.enemies.length >= CROWD.count) return;
+        if (CROWD.finale || (page.frames - firstFrame) % CROWD.topUp || world.enemies.length >= CROWD.count) return;
         world.mission.events.push({ t: world.time, spawn: 'mite', count: CROWD.count - world.enemies.length, at: 'front' });
       };
+      if (CROWD.finale) await g.play(120, { dt: COARSE, each: keep });
       await g.play(CROWD.settle, { each: keep });
-      Object.assign(page.counts, { calls: 0, instances: 0, triangles: 0 });
+      Object.assign(page.counts, { calls: 0, instances: 0, triangles: 0, uploadBytes: 0 });
       const costs = [], alive = [];
       await g.play(CROWD.seconds, { inputs: [{ at: 0, press: 'left', for: CROWD.seconds }], each: () => { keep(); costs.push(page.cost); alive.push(world.enemies.length); } });
       const n = costs.length, mean = (list) => list.reduce((sum, v) => sum + v, 0) / n, ranked = [...costs].sort((a, b) => a - b);
       const { sections } = g.app().perf.snapshot(), { calls, instances, triangles } = page.counts;
       note(`${mean(alive).toFixed(0)} enemies: ${mean(costs).toFixed(2)} ms a frame (a tenth under ${ranked[Math.floor(n / 10)].toFixed(2)}, half under ${ranked[n >> 1].toFixed(2)}, 95% under ${ranked[Math.floor(n * 0.95)].toFixed(2)})`);
       note(Object.entries(sections).map(([name, { avg }]) => `${name} ${avg.toFixed(2)}`).join(', ') + ' ms');
+      note(`${world.tide?.left ?? 0} in the tide, ${Math.round(page.counts.uploadBytes / n)} bytes of buffer updates per frame`);
       note(`${(calls / n).toFixed(0)} draws, ${(instances / n).toFixed(0)} instances, ${(triangles / n / 1e6).toFixed(2)}M triangles a frame`);
     },
   },

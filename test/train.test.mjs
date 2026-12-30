@@ -1,14 +1,14 @@
-// Newfield Station: its trains (sim/director/train.js), those who leave with them (exodus.js, sim/residents.js) and the barricades around it (outerline.js).
+// Newfield Station: its trains (sim/director/train.ts), those who leave with them (exodus.js, sim/residents.ts) and the barricades around it (outerline.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, stepWorld, emptyInput } from '../src/sim/world.js';
-import { explode } from '../src/sim/combat.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { nearestOfOurs } from '../src/sim/quarry.js';
-import { judge } from '../src/sim/ward.js';
-import { residentsIn, warnResidents } from '../src/sim/residents.js';
-import { missionResult, stillWaiting } from '../src/sim/director.js';
-import { EXODUS, OUTER_LINE, RESIDENTS, TRAIN } from '../src/config/index.js';
+import { createWorld, stepWorld, emptyInput } from '../src/sim/world.ts';
+import { explode } from '../src/sim/combat.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { nearestOfOurs } from '../src/sim/quarry.ts';
+import { judge } from '../src/sim/ward.ts';
+import { residentsIn, warnResidents } from '../src/sim/residents.ts';
+import { missionResult, stillWaiting } from '../src/sim/director.ts';
+import { EXODUS, OUTER_LINE, RESIDENTS, TRAIN } from '../src/config/index.ts';
 
 const station = (o = {}) => createWorld(2, { seed: 7, mods: { defendTarget: 'clinic' }, ...o });
 /** So many s with nobody of the swarm there; what was emitted. */

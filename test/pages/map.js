@@ -1,12 +1,12 @@
 // Dev page: a generated map from above (test/dev-map.mjs): hill-shaded surfaces, roads, bridges, obstacles coloured by kind,
 // decor dots, zones, anchors and caches. Query: place (night 1..7, defence, breach or free-play options), seed, full=1 (with the land around the
 // arena), fails=1 (what the generator could not place, and why).
-import { buildMap, skirmishRecipe, skirmishArena } from '../../src/sim/worldgen/index.js';
-import { createRng } from '../../src/core/rng.js';
-import { BASES, MISSIONS, NIGHT_RECIPES, SURFACE } from '../../src/config/index.js';
+import { buildMap, skirmishRecipe, skirmishArena } from '../../src/sim/worldgen/index.ts';
+import { createRng } from '../../src/core/rng.ts';
+import { BASES, MISSIONS, NIGHT_RECIPES, SURFACE } from '../../src/config/index.ts';
 import { query, number, freePlay } from '../lib/scene.js';
 
-const NIGHT_SEED = 7919; // times the night: what sim/world.js uses without a campaign seed
+const NIGHT_SEED = 7919; // times the night: what sim/world.ts uses without a campaign seed
 const FREE_SEED = 11, MARGIN = 260, HEADER = 90, CONTOUR = 40;
 
 const GROUND = { ash: [92, 90, 88], grass: [70, 104, 56], dirt: [120, 98, 70], field: [150, 140, 70], asphalt: [44, 44, 48], concrete: [150, 150, 146],

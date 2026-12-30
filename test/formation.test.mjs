@@ -1,11 +1,11 @@
 // The bombers' formation (STRIKES.airstrike.formation): what each level of the upgrade adds falls on the same ground, one wave after the other.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STRIKE_LEVELS } from '../src/config/index.js';
-import { strikeAt } from '../src/core/arsenal.js';
-import { createRng } from '../src/core/rng.js';
-import { laneHalf, landsAt, offsetOf, passStarts, planSalvo, rowRuns, salvoCount } from '../src/sim/salvo.js';
-import { T } from '../src/text/index.js';
+import { STRIKE_LEVELS } from '../src/config/index.ts';
+import { strikeAt } from '../src/core/campaign/arsenal.ts';
+import { createRng } from '../src/core/rng.ts';
+import { laneHalf, landsAt, offsetOf, passStarts, planSalvo, rowRuns, salvoCount } from '../src/sim/salvo.ts';
+import { T } from '../src/text/index.ts';
 
 const LEVELS = [0, 1, 2, 3], at = (level) => strikeAt('airstrike', level), all = (def) => [...Array(salvoCount(def)).keys()];
 const BEACON = { x: 1000, y: 2000, dirX: 1, dirY: 0 };

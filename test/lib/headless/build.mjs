@@ -13,7 +13,7 @@ export function readBuild(file, trial = false) {
   const aside = fs.mkdtempSync(path.join(os.tmpdir(), 'ashen-headless-'));
   try {
     for (const part of PARTS) fs.cpSync(path.join(file, part), path.join(aside, part), { recursive: true });
-    fs.symlinkSync(TOOLS, path.join(aside, 'node_modules'));
+    fs.symlinkSync(TOOLS, path.join(aside, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
     execFileSync(process.execPath, ['build.mjs', ...(trial ? ['--trial'] : [])], { cwd: aside });
     return fs.readFileSync(path.join(aside, trial ? 'dist/trial.html' : 'dist/index.html'), 'utf8');
   } finally {

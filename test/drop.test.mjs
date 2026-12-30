@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ASHPALL, MISSIONS, OPENING, PLATFORM, PLAYER } from '../src/config/index.js';
-import { FALL_SPEED, OPENING_TIME, TOUCH_TIME, cloudsOver, dropAt, dropCues, gazeAt, heightAtTime, isClosed, rushAt, timeAtHeight } from '../src/core/opening.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
-import { startOpening } from '../src/sim/player.js';
-import { behindGate } from '../src/core/gate.js';
-import { isBusy, isPeopled, isRoofed } from '../src/sim/clearsky.js';
-import { stepBack } from '../src/sim/residents.js';
-import { overlapsObstacle } from '../src/sim/terrain.js';
+import { ASHPALL, MISSIONS, OPENING, PLATFORM, PLAYER } from '../src/config/index.ts';
+import { FALL_SPEED, OPENING_TIME, TOUCH_TIME, cloudsOver, dropAt, dropCues, gazeAt, heightAtTime, isClosed, rushAt, timeAtHeight } from '../src/core/flight/opening.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { startOpening } from '../src/sim/player.ts';
+import { behindGate } from '../src/core/world/gate.ts';
+import { isBusy, isPeopled, isRoofed } from '../src/sim/clearsky.ts';
+import { stepBack } from '../src/sim/residents.ts';
+import { overlapsObstacle } from '../src/sim/terrain.ts';
 
 const DT = 1 / 60;
 const dropped = (night, input = {}) => {

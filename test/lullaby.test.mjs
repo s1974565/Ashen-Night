@@ -1,15 +1,15 @@
-// The song on the last night (sim/director/lullaby.js) and how the swarm listens to it (sim/enemies/trance.js).
+// The song on the last night (sim/director/lullaby.ts) and how the swarm listens to it (sim/enemies/trance.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RADIO_RATE } from '../src/config/ui.js';
-import { ENEMIES, ENEMY_AI, FINALE, LULLABY, MISSIONS, RINGS, TRANCE } from '../src/config/index.js';
-import { hurtPlayer } from '../src/sim/combat.js';
-import { entrance, spawnEnemy, stillness } from '../src/sim/enemies.js';
-import { callFleet } from '../src/sim/fleet.js';
-import { createWorld } from '../src/sim/world.js';
-import { angleDiff } from '../src/core/math.js';
-import { TABLES } from '../src/text/index.js';
-import { missionModsFromStory } from '../src/story/consequences.js';
+import { RADIO_RATE } from '../src/config/presentation/ui.ts';
+import { ENEMIES, ENEMY_AI, FINALE, LULLABY, MISSIONS, RINGS, TRANCE } from '../src/config/index.ts';
+import { hurtPlayer } from '../src/sim/combat.ts';
+import { entrance, spawnEnemy, stillness } from '../src/sim/enemies.ts';
+import { callFleet } from '../src/sim/fleet.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { angleDiff } from '../src/core/math.ts';
+import { TABLES } from '../src/text/index.ts';
+import { missionModsFromStory } from '../src/story/consequences.ts';
 import { dt, watch } from './lib/battle.mjs';
 
 const [W, H] = MISSIONS[7].arena, QUIET = LULLABY.hush + LULLABY.song + LULLABY.dazed; // s from when the sound sets out until the first of them comes to

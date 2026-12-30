@@ -1,13 +1,13 @@
-// The land around the dam's valley and the river that runs out of it (render/terrain/downriver.js, render/water/distant.js).
+// The land around the dam's valley and the river that runs out of it (render/terrain/downriver.ts, render/water/distant.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RENDER } from '../src/config/index.js';
-import { crests } from '../src/core/noise.js';
-import { groundAt } from '../src/sim/terrain.js';
-import { createWorld } from '../src/sim/world.js';
-import { courseOf, downriverHeightFn, lowOf } from '../src/render/terrain/downriver.js';
-import { gridBounds } from '../src/core/valley.js';
-import { distant } from '../src/render/water/distant.js';
+import { RENDER } from '../src/config/index.ts';
+import { crests } from '../src/core/noise.ts';
+import { groundAt } from '../src/sim/terrain.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { courseOf, downriverHeightFn, lowOf } from '../src/render/terrain/downriver.ts';
+import { gridBounds } from '../src/core/world/valley.ts';
+import { distant } from '../src/render/water/distant.ts';
 
 const { map } = createWorld(4, { seed: 5 }), at = (x, y) => groundAt(map, x, y), land = downriverHeightFn(map.height, at, map);
 const { x0, y0, x1, y1 } = gridBounds(map.height), far = distant(map).find((b) => !b.still).pts.toReversed(), near = map.water[0];

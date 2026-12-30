@@ -2,7 +2,7 @@
 // what throws, what is logged as an error, numbers that are none in what is drawn, and screens that do not go on; it draws nothing.
 // usage: node test/dev-headless.mjs [scenario...] (all of lib/headless/scenarios.mjs but the long `campaign`s and `trial` when none is named; `list` names them)
 // env: PAGE= a built page (for `trial` a trial page) or the folder of a source tree (this one); JOBS= scenarios at once; CROWD= machines in `crowd`;
-//      GAME_LANGUAGE= ko (this one) or en;
+//      GAME_LANGUAGE=ko or en, REPLAY_SEED=integer, CROWD_NIGHT=7 for the finale, CROWD_QUALITY=low/medium/high;
 //      KEYS='0.5 Space, 1 KeyW 3, 2 left 1' more inputs (s, key code or mouse button, s held) wherever a scenario plays with its hands
 import { fork } from 'node:child_process';
 import fs from 'node:fs';
@@ -14,7 +14,7 @@ import { SCENARIOS } from './lib/headless/scenarios.mjs';
 const RUN = path.join(import.meta.dirname, 'lib/headless/run.mjs');
 const LIMIT = 600; // s a scenario may take, unless it has a `limit` of its own
 const MOST = 10, LINES = 12; // problems told of a scenario, and lines of each
-const JOBS = +(process.env.JOBS || Math.max(1, os.availableParallelism() - 1));
+const JOBS = +(process.env.JOBS || Math.min(4, Math.max(1, os.availableParallelism() - 1)));
 
 const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SCENARIOS).filter((name) => !SCENARIOS[name].limit && !SCENARIOS[name].trial);
 const unknown = names.filter((name) => !SCENARIOS[name]);

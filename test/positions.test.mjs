@@ -1,13 +1,13 @@
-// The old positions of the canyon (sim/director/positions.js, sim/lure.js): asleep until the player has held their switch, then guns and machines with what hull and rounds they have left, which draw a part of the swarm.
+// The old positions of the canyon (sim/director/positions.ts, sim/lure.ts): asleep until the player has held their switch, then guns and machines with what hull and rounds they have left, which draw a part of the swarm.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALLY_AI, POSITIONS as P, SIDES, SIDE_RULES, STRIKES } from '../src/config/index.js';
-import { startSide } from '../src/sim/director/sides.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { lureOf } from '../src/sim/lure.js';
-import { refill } from '../src/sim/sentries.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ALLY_AI, POSITIONS as P, SIDES, SIDE_RULES, STRIKES } from '../src/config/index.ts';
+import { startSide } from '../src/sim/director/sides.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { lureOf } from '../src/sim/lure.ts';
+import { refill } from '../src/sim/sentries.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 import { dt, watch } from './lib/battle.mjs';
 
 const KINDS = Object.keys(P.places), night = (seed = 5) => createWorld(3, { seed });

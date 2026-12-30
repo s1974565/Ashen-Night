@@ -1,11 +1,11 @@
 // Building the ground (splat bake, chunk meshes, roads, water, clutter) and the props of generated maps; WebGL is stubbed.
 import * as THREE from 'three';
-import { buildMissionMap } from '../../src/sim/world.js';
-import { heightAt } from '../../src/sim/terrain.js';
-import { buildTerrain } from '../../src/render/terrain3d.js';
-import { buildProps } from '../../src/render/props/index.js';
-import { resolveLook } from '../../src/render/look.js';
-import { RENDER } from '../../src/config/index.js';
+import { buildMissionMap } from '../../src/sim/world.ts';
+import { heightAt } from '../../src/sim/terrain.ts';
+import { buildTerrain } from '../../src/render/terrain3d.ts';
+import { buildProps } from '../../src/render/props/index.ts';
+import { resolveLook } from '../../src/render/look.ts';
+import { RENDER } from '../../src/config/index.ts';
 import { groundEnv, stubMaterials } from '../fixtures/ground-stubs.js';
 import { bestBuild, buildReport } from '../lib/timing.mjs';
 

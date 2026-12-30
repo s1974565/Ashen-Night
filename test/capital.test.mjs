@@ -1,14 +1,14 @@
-// The city behind the nights (config/capital.js): seen from the nights of the story but for the dam, over open land, and dark in the east without its power station.
+// The city behind the nights (config/world/capital.ts): seen from the nights of the story but for the dam, over open land, and dark in the east without its power station.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { CAPITAL, MISSIONS, OPENING, RENDER } from '../src/config/index.js';
-import { blackout } from '../src/core/capital.js';
-import { runNow } from '../src/core/tasks.js';
-import { capitalPlan } from '../src/render/sky/capital/plan.js';
-import { capitalMesh } from '../src/render/sky/capital/mesh.js';
-import { createWorld } from '../src/sim/world.js';
-import { heightAt } from '../src/sim/terrain.js';
+import { CAPITAL, MISSIONS, OPENING, RENDER } from '../src/config/index.ts';
+import { blackout } from '../src/core/world/capital.ts';
+import { runNow } from '../src/core/tasks.ts';
+import { capitalPlan } from '../src/render/sky/capital/plan.ts';
+import { capitalMesh } from '../src/render/sky/capital/mesh.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { heightAt } from '../src/sim/terrain.ts';
 
 test('the nights of the story and the breakthrough look south to it, but for the drive toward it; the dam and free play do not', () => {
   for (const id of [1, 2, 3, 5, 6, 7, 'breach']) {
@@ -70,7 +70,7 @@ test('its towers are of a size that can be built', () => {
   assert.ok(tops[0] > 1000 && tops[0] < 1150, `the Lantern: ${Math.round(tops[0])} m`);
   assert.ok(tops.filter((m) => m > 850).length <= 5, 'nothing but the Lantern comes near that');
   assert.ok(tops[Math.floor(tops.length / 10)] < 400, 'nine of ten are lower than 400 m');
-  // the ark of the last night comes in above it (core/ark.js), also when the player has given ground
+  // the ark of the last night comes in above it (core/flight/ark.ts), also when the player has given ground
   const { km } = CAPITAL.views[7], { arena } = createWorld(7, { seed: 5 }).map, near = km * 1000 + RENDER.sky.capital.middle * unit - (5800 - arena.h / 2) / 10;
   assert.ok(Math.atan(tops[0] / near) < (14 * Math.PI) / 180, `the Lantern stands ${((Math.atan(tops[0] / near) * 180) / Math.PI).toFixed(1)} degrees high`);
 });

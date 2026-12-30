@@ -1,11 +1,11 @@
-// The recording of the last night (audio/song.js) is there when it is sung, whatever was heard of the night before.
+// The recording of the last night (audio/song.ts) is there when it is sung, whatever was heard of the night before.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioStandIn } from './lib/headless/audio.mjs';
-import { createAudio } from '../src/audio/index.js';
-import { LULLABY, SOUND } from '../src/config/index.js';
-import { callFleet } from '../src/sim/fleet.js';
-import { createWorld } from '../src/sim/world.js';
+import { createAudio } from '../src/audio/index.ts';
+import { LULLABY, SOUND } from '../src/config/index.ts';
+import { callFleet } from '../src/sim/fleet.ts';
+import { createWorld } from '../src/sim/world.ts';
 
 const SUNG = { type: 'lullaby', x: -3700, y: -8700, place: 'ship', t: LULLABY.lead, hush: LULLABY.hush, song: LULLABY.song, seconds: LULLABY.hush + LULLABY.song + LULLABY.dazed };
 const HERE = { x: 0, y: 0, yaw: 0 }, FIRST = LULLABY.lead + LULLABY.hush;

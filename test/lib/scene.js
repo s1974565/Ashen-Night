@@ -1,5 +1,5 @@
 // For the pages in test/pages: the scene of a world as the game loads it, and the page's query.
-import { runSliced } from '../../src/core/tasks.js';
+import { runSliced } from '../../src/core/tasks.ts';
 
 const HOW = { budget: 200 }; // ms: nobody plays here, so long slices are fine
 

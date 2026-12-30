@@ -1,10 +1,10 @@
-// Side objectives (sim/director/sides.js): each is done after the same few seconds in its circle, whoever else is in there, and keeps what is done while the player is outside.
+// Side objectives (sim/director/sides.ts): each is done after the same few seconds in its circle, whoever else is in there, and keeps what is done while the player is outside.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SIDES, SIDE_RULES } from '../src/config/index.js';
-import { startSide, updateSides } from '../src/sim/director/sides.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { createWorld } from '../src/sim/world.js';
+import { SIDES, SIDE_RULES } from '../src/config/index.ts';
+import { startSide, updateSides } from '../src/sim/director/sides.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { createWorld } from '../src/sim/world.ts';
 import { dt } from './lib/battle.mjs';
 
 /** Steps the job until it ends or `seconds` are over; returns s taken. */

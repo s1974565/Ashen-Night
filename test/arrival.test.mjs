@@ -1,11 +1,11 @@
-// Where the evacuation drives to (config/arrival.js, sim/worldgen/arrival.js): toward the capital, and in by the open gate of Reedwater.
+// Where the evacuation drives to (config/missions/arrival.ts, sim/worldgen/arrival.ts): toward the capital, and in by the open gate of Reedwater.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARRIVAL, PROPS, RAMPART, RENDER } from '../src/config/index.js';
-import { objDist } from '../src/core/geom.js';
-import { angleDiff } from '../src/core/math.js';
-import { heightAt } from '../src/sim/terrain.js';
-import { missionMap } from '../src/sim/world.js';
+import { ARRIVAL, PROPS, RAMPART, RENDER } from '../src/config/index.ts';
+import { objDist } from '../src/core/geom.ts';
+import { angleDiff } from '../src/core/math.ts';
+import { heightAt } from '../src/sim/terrain.ts';
+import { missionMap } from '../src/sim/world.ts';
 
 const maps = [3, 8, 21].map((seed) => missionMap(5, { seed }));
 

@@ -2,18 +2,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { runNow } from '../src/core/tasks.js';
-import { createWorld } from '../src/sim/world.js';
-import { heightAt } from '../src/sim/terrain.js';
-import { crowdOf, plainFigure, showCrowd } from '../src/render/props/figure.js';
-import { createPropShading } from '../src/render/props/shader.js';
-import { createSlots } from '../src/render/props/slots.js';
-import { buildDynamic } from '../src/render/props/structures.js';
-import { buildTemplates } from '../src/render/props/templates.js';
+import { runNow } from '../src/core/tasks.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { heightAt } from '../src/sim/terrain.ts';
+import { crowdOf, plainFigure, showCrowd } from '../src/render/props/figure.ts';
+import { createPropShading } from '../src/render/props/shader.ts';
+import { createSlots } from '../src/render/props/slots.ts';
+import { buildDynamic } from '../src/render/props/structures.ts';
+import { buildTemplates } from '../src/render/props/templates.ts';
 
 const HEIGHT = 1080, FOV = 80;
 
-/** Materials kept by name, as render/materials.js does. */
+/** Materials kept by name, as render/materials.ts does. */
 function keeper() {
   const kept = new Map();
   return (name, make) => kept.get(name) ?? kept.set(name, make()).get(name);

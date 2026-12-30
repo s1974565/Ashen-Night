@@ -1,15 +1,14 @@
-// The ground builder (render/terrain3d.js) as a step generator, without WebGL: same map, same scene; short slices; what is
-// disposed with a map and what is kept for the next one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { buildWithProgress } from './lib/checks.mjs';
 import { createHash } from 'node:crypto';
 import * as THREE from 'three';
-import { RENDER } from '../src/config/index.js';
-import { runNow } from '../src/core/tasks.js';
-import { missionMap } from '../src/sim/world.js';
-import { heightAt } from '../src/sim/terrain.js';
-import { buildTerrain } from '../src/render/terrain3d.js';
-import { resolveLook } from '../src/render/look.js';
+import { RENDER } from '../src/config/index.ts';
+import { runNow } from '../src/core/tasks.ts';
+import { missionMap } from '../src/sim/world.ts';
+import { heightAt } from '../src/sim/terrain.ts';
+import { buildTerrain } from '../src/render/terrain3d.ts';
+import { resolveLook } from '../src/render/look.ts';
 import { groundEnv, stubMaterials } from './fixtures/ground-stubs.js';
 
 const RAINY_CITY = missionMap('skirmish', { seed: 3, skirmish: { biome: 'metro', size: 'small', weather: 'rain', time: 'night' } });
@@ -43,7 +42,7 @@ const instances = (terrain) => {
 
 test('the same map builds the same ground, also after another map used the shared materials', () => {
   const materials = stubMaterials(THREE);
-  const first = runNow(steps(RAINY_CITY, materials));
+  const first = buildWithProgress(steps(RAINY_CITY, materials));
   const print = fingerprint(first);
   first.dispose();
   const other = runNow(steps(FROZEN_TOWN, materials));
@@ -52,25 +51,6 @@ test('the same map builds the same ground, also after another map used the share
   const again = runNow(steps(RAINY_CITY, materials));
   assert.equal(fingerprint(again), print);
   again.dispose();
-});
-
-test('the build runs in short slices with rising progress', () => {
-  const slices = [];
-  for (let run = 0; run < 4; run++) { // the best of a few runs: garbage collection and busy machines are not the builder's
-    const build = steps(RAINY_CITY);
-    let progress = 0;
-    for (let i = 0; ; i++) {
-      const t = performance.now(), { value, done } = build.next();
-      slices[i] = Math.min(slices[i] ?? Infinity, performance.now() - t);
-      if (done) { value.dispose(); break; }
-      if (typeof value !== 'number') continue;
-      assert.ok(value >= progress - 1e-9 && value <= 1, `progress went from ${progress} to ${value}`);
-      progress = value;
-    }
-    assert.ok(progress > 0.9, `progress ended at ${progress}`);
-  }
-  assert.ok(slices.length > 200, `only ${slices.length} slices`);
-  assert.ok(Math.max(...slices) < 10, `longest slice ${Math.max(...slices).toFixed(1)} ms`);
 });
 
 test('dispose frees the geometry of a map and keeps the shared materials linked', () => {

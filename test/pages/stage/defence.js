@@ -1,6 +1,6 @@
 // The defence of the dam: its gates whole, worn, waiting and falling, its turrets and the tower behind the last line.
-import { ASSAULT, DEFENCE } from '../../../src/config/index.js';
-import { besideGate } from '../../../src/core/gate.js';
+import { ASSAULT, DEFENCE } from '../../../src/config/index.ts';
+import { besideGate } from '../../../src/core/world/gate.ts';
 import { query, number, list } from '../../lib/scene.js';
 import { SOUTH } from './director.js';
 

@@ -1,17 +1,17 @@
-// A panel of the swarm's roof comes down (sim/roof.js): how long there is to get out, and what it does to whoever stays.
+// A panel of the swarm's roof comes down (sim/roof.ts): how long there is to get out, and what it does to whoever stays.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BREACH, ENEMIES, PLAYER } from '../src/config/index.js';
-import { insets, panelAt, roofPanels, wayOut } from '../src/core/roof.js';
-import { killEnemy } from '../src/sim/combat.js';
-import { fallOver } from '../src/sim/roof.js';
-import { dropShield } from '../src/sim/shields.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
-import { swarmEvents } from '../src/ui/hud/events/swarm.js';
-import { mainGoal } from '../src/ui/hud/goals.js';
-import { T } from '../src/text/index.js';
+import { BREACH, ENEMIES, PLAYER } from '../src/config/index.ts';
+import { insets, panelAt, roofPanels, wayOut } from '../src/core/world/roof.ts';
+import { killEnemy } from '../src/sim/combat.ts';
+import { fallOver } from '../src/sim/roof.ts';
+import { dropShield } from '../src/sim/shields.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { swarmEvents } from '../src/ui/hud/events/swarm.ts';
+import { mainGoal } from '../src/ui/hud/goals.ts';
+import { T } from '../src/text/index.ts';
 
 const { fall: F, crush: C } = BREACH.roof, warned = F.cracks + F.lands, dt = 1 / 60;
 

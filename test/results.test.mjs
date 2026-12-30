@@ -1,14 +1,14 @@
-// The results of the story that can be picked for a night from the menu (src/story/results.js).
+// The results of the story that can be picked for a night from the menu (src/story/results.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Compiler } from 'inkjs/compiler/Compiler';
-import { FINALE, MISSIONS, STORY_EFFECTS } from '../src/config/index.js';
-import { applyMissionResult, describeMods, factsOf, missionModsFromStory } from '../src/story/consequences.js';
-import { noteChoices, wasChosen } from '../src/core/unlocks.js';
-import { createResults } from '../src/story/results.js';
-import { createStory } from '../src/story/story.js';
-import { T, TABLES, setLanguage } from '../src/text/index.js';
+import { FINALE, MISSIONS, STORY_EFFECTS } from '../src/config/index.ts';
+import { applyMissionResult, describeMods, factsOf, missionModsFromStory } from '../src/story/consequences.ts';
+import { noteChoices, wasChosen } from '../src/core/campaign/unlocks.ts';
+import { createResults } from '../src/story/results.ts';
+import { createStory } from '../src/story/story.ts';
+import { T, TABLES, setLanguage } from '../src/text/index.ts';
 
 const json = new Compiler(fs.readFileSync(new URL('../src/text/ko/story.ink', import.meta.url), 'utf8')).Compile().ToJson();
 const COURSES = [0, 1].flatMap((place) => [true, false].map((held) => ({ place, held })));
@@ -66,13 +66,17 @@ test('the rows bring what they say', () => {
   assert.equal(second.mods.defendTarget, 'clinic');
   fifth.pick('station', 'held');
   assert.equal(fifth.mods.trucks, MISSIONS[5].trucks);
-  assert.equal(gain(fifth, 'station'), `호위할 장갑차 ${MISSIONS[5].trucks}대`);
+  assert.equal(gain(fifth, 'station'), T.screens.mods.gains.trucks(MISSIONS[5].trucks));
   fifth.pick('gates', 'held');
   assert.equal(fifth.mods.spawnMult, STORY_EFFECTS.frontGate.spawnMult);
   last.pick('survivors', 'usual');
   assert.deepEqual(last.mods.returned, FINALE.returned.usual);
   last.pick('survivors', 'none');
-  assert.equal(gain(last, 'survivors'), '등대함 예비 기갑: 대장갑 전차 1대, 중기갑 4대, 포격 기갑 8대, 경기갑 32대', 'the ship makes up for them');
+  const reserve = gain(last, 'survivors');
+  assert.ok(reserve.includes(T.screens.mods.deeds.reserve));
+  for (const [type, count] of Object.entries(FINALE.returned.reserve)) {
+    if (count) assert.ok(reserve.includes(T.screens.mods.returned(T.allies[type].name, count)), type);
+  }
   last.pick('power', 'lost');
   assert.deepEqual([gain(last, 'power'), last.mods.cityDark], ['', true]);
   assert.ok(last.rows.every(({ options }) => options.every((o) => !o.own)), 'without a record none is marked');

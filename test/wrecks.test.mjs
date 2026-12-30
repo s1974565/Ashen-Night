@@ -1,13 +1,13 @@
-// How many giants' wrecks lie there on a night that says so (sim/wrecks.js), and how the drawn ones follow (render/units/corpses.js). node --test
+// How many giants' wrecks lie there on a night that says so (sim/wrecks.ts), and how the drawn ones follow (render/units/corpses.ts). node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMIES, MISSIONS, VISUALS } from '../src/config/index.js';
-import { createCorpses } from '../src/render/units/corpses.js';
-import { newPose } from '../src/render/units/pose.js';
-import { fellEnemy } from '../src/sim/combat.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { updateWrecks } from '../src/sim/wrecks.js';
-import { createWorld } from '../src/sim/world.js';
+import { ENEMIES, MISSIONS, VISUALS } from '../src/config/index.ts';
+import { createCorpses } from '../src/render/units/corpses.ts';
+import { newPose } from '../src/render/units/pose.ts';
+import { fellEnemy } from '../src/sim/combat.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { updateWrecks } from '../src/sim/wrecks.ts';
+import { createWorld } from '../src/sim/world.ts';
 
 const { wrecks } = MISSIONS[7];
 

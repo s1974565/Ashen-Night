@@ -1,12 +1,14 @@
 // Headless Chromium for every script here. env: PLAYWRIGHT = path of playwright's index.mjs, CHROME = browser binary,
-// VIEW = window size, e.g. 480x270 (small windows run faster on a software renderer).
-const ARGS = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+// VIEW sets the window size. ASHEN_GL=software selects SwiftShader for CPU rendering.
+const graphics = process.env.ASHEN_GL === 'software'
+  ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+  : ['--enable-gpu', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])];
 export const WITH_SOUND = '--autoplay-policy=no-user-gesture-required';
 const PATIENCE = 600000; // ms: software rendering is slow
 
 export async function launch(...args) {
   const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
-  return chromium.launch({ executablePath: process.env.CHROME || undefined, headless: true, args: [...ARGS, ...args] });
+  return chromium.launch({ executablePath: process.env.CHROME || undefined, headless: true, args: [...graphics, ...args] });
 }
 
 /** { width, height } from VIEW, or the given size. */

@@ -1,10 +1,10 @@
-// The look whether a newer version is out (app/release.js): what it says of the versions there are, and that nothing it meets disturbs the game.
+// The look whether a newer version is out (app/release.ts): what it says of the versions there are, and that nothing it meets disturbs the game.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { newerRelease } from '../src/app/release.js';
-import { GAME, RELEASE } from '../src/config/index.js';
-import { isLater } from '../src/core/version.js';
+import { newerRelease } from '../src/app/release.ts';
+import { GAME, RELEASE } from '../src/config/index.ts';
+import { isLater } from '../src/app/release.ts';
 
 const [major, minor, patch] = GAME.version.split('.').map(Number);
 

@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FX } from '../src/config/index.js';
-import { createTrails, newTrail } from '../src/render/effects/trails.js';
+import { FX } from '../src/config/index.ts';
+import { createTrails, newTrail } from '../src/render/effects/trails.ts';
 
 const LOOK = { width: [2, 10], life: 1 }, WHITE = [1, 1, 1];
 

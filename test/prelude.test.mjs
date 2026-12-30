@@ -1,11 +1,11 @@
-// How quietly the first night begins (sim/director/prelude.js).
+// How quietly the first night begins (sim/director/prelude.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
-import { dawnAt, nightTime, strikeWanted } from '../src/sim/director.js';
-import { launchStrike } from '../src/sim/calls.js';
-import { overlapsObstacle } from '../src/sim/terrain.js';
-import { GAME, OPENING, RAMPART } from '../src/config/index.js';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { dawnAt, nightTime, strikeWanted } from '../src/sim/director.ts';
+import { launchStrike } from '../src/sim/calls.ts';
+import { overlapsObstacle } from '../src/sim/terrain.ts';
+import { GAME, OPENING, RAMPART } from '../src/config/index.ts';
 
 const P = RAMPART.prelude, STRIKE = P.drill.strike;
 

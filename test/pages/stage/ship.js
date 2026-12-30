@@ -1,9 +1,9 @@
 // Scenarios that look at 등대 and at what comes down from it, from the player's own cockpit.
-import { ENEMIES, PLAYER } from '../../../src/config/index.js';
-import { launchStrike, updateCallInput } from '../../../src/sim/calls.js';
-import { spawnBullet } from '../../../src/sim/combat.js';
-import { heightAt } from '../../../src/sim/terrain.js';
-import { emptyInput } from '../../../src/sim/world.js';
+import { ENEMIES, PLAYER } from '../../../src/config/index.ts';
+import { launchStrike, updateCallInput } from '../../../src/sim/calls.ts';
+import { spawnBullet } from '../../../src/sim/combat.ts';
+import { heightAt } from '../../../src/sim/terrain.ts';
+import { emptyInput } from '../../../src/sim/world.ts';
 import { query, number } from '../../lib/scene.js';
 
 /** Turns the player to the ship: ?up= degrees above its keel, ?side= degrees beside it. */

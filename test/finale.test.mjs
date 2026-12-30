@@ -1,18 +1,18 @@
-// The last night (sim/director/finale.js) and the fleet that ends it (sim/fleet.js).
+// The last night (sim/director/finale.ts) and the fleet that ends it (sim/fleet.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMADA, ENEMIES, FINALE, GAME, MISSIONS, RAMPART, RINGS, STRIKES } from '../src/config/index.js';
-import { LOADOUT_STRIKES, isAllowed } from '../src/core/campaign.js';
-import { availableStrikes, heldStrikes } from '../src/sim/calls.js';
-import { damageAlly, hurtPlayer } from '../src/sim/combat.js';
-import { walking } from '../src/sim/director/bosses.js';
-import { gunsLeft } from '../src/sim/director/line.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { bombard, callFleet } from '../src/sim/fleet.js';
-import { squadNow, strengthOf } from '../src/sim/squad/room.js';
-import { strikeAt } from '../src/core/arsenal.js';
-import { sendTide } from '../src/sim/tide.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ARMADA, ENEMIES, FINALE, GAME, MISSIONS, RAMPART, RINGS, STRIKES } from '../src/config/index.ts';
+import { LOADOUT_STRIKES, isAllowed } from '../src/core/campaign/progress.ts';
+import { availableStrikes, heldStrikes } from '../src/sim/calls.ts';
+import { damageAlly, hurtPlayer } from '../src/sim/combat.ts';
+import { walking } from '../src/sim/director/bosses.ts';
+import { gunsLeft } from '../src/sim/director/line.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { bombard, callFleet } from '../src/sim/fleet.ts';
+import { squadNow, strengthOf } from '../src/sim/squad/room.ts';
+import { strikeAt } from '../src/core/campaign/arsenal.ts';
+import { sendTide } from '../src/sim/tide.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 import { watch } from './lib/battle.mjs';
 
 const MID = MISSIONS[7].arena[0] / 2;
@@ -43,7 +43,7 @@ function withFleet(loadout = [], placed = true) {
 }
 
 test('strikes that bring machines stay at home, and a loadout that has one still works', () => {
-  assert.deepEqual(LOADOUT_STRIKES.filter((id) => !isAllowed(7, id)), ['squad']);
+  for (const id of LOADOUT_STRIKES) assert.equal(isAllowed(7, id), STRIKES[id].kind !== 'squad', id);
   assert.ok(LOADOUT_STRIKES.every((id) => isAllowed(6, id)));
   assert.deepEqual(availableStrikes(night({ loadout: ['squad', 'barrage'] })), ['barrage']);
 });

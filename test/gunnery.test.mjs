@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAME, SHIP, STRIKES } from '../src/config/index.js';
-import { layGun, muzzleOf, offArc, onWay, swingToBear } from '../src/core/ship.js';
-import { launchStrike } from '../src/sim/calls.js';
-import { createGunShip } from '../src/sim/gunnery.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
-import { createGunDeck, restingGuns } from '../src/render/effects/gundeck.js';
+import { GAME, SHIP, STRIKES } from '../src/config/index.ts';
+import { layGun, muzzleOf, offArc, onWay, swingToBear } from '../src/core/flight/ship.ts';
+import { launchStrike } from '../src/sim/calls.ts';
+import { createGunShip } from '../src/sim/gunnery.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { createGunDeck, restingGuns } from '../src/render/effects/gundeck.ts';
 
 const { arc } = SHIP.guns, dt = GAME.fixedDt;
 const bears = (ship, x, y) => Math.abs(offArc(ship, ship.swing.q, x, y)) <= arc.half + 1e-6;

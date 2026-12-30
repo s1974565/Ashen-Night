@@ -1,6 +1,6 @@
 // What the audio pages play on: a stand-in world, events and scripted scenes rendered offline.
-import { createAudio } from '../../../src/audio/index.js';
-import { SURFACE_ID } from '../../../src/config/catalog.js';
+import { createAudio } from '../../../src/audio/index.ts';
+import { SURFACE_ID } from '../../../src/config/world/catalog.ts';
 import { SR, channels } from './analysis.js';
 
 const L = { x: 0, y: 0, yaw: 0 };

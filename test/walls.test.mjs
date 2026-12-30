@@ -1,13 +1,13 @@
-// The swarm's walls on the panel (ui/hud/walls.js): all of them from the first moment, how many gates and nests each has left, which one is fought over.
+// The swarm's walls on the panel (ui/hud/walls.ts): all of them from the first moment, how many gates and nests each has left, which one is fought over.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { killEnemy } from '../src/sim/combat.js';
-import { createWorld } from '../src/sim/world.js';
-import { mainGoal, sideGoals } from '../src/ui/hud/goals.js';
-import { wallLines } from '../src/ui/hud/walls.js';
-import { BREACH } from '../src/config/index.js';
-import { firstSeenLine } from '../src/story/radio.js';
-import { TABLES } from '../src/text/index.js';
+import { killEnemy } from '../src/sim/combat.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { mainGoal, sideGoals } from '../src/ui/hud/goals.ts';
+import { wallLines } from '../src/ui/hud/walls.ts';
+import { BREACH } from '../src/config/index.ts';
+import { firstSeenLine } from '../src/story/radio.ts';
+import { TABLES } from '../src/text/index.ts';
 import { watch } from './lib/battle.mjs';
 
 const numbers = (w) => wallLines(w).map(({ state, gates, nests }) => [state, ...(gates ? [gates.join('/'), nests.join('/')] : [])].join(' '));

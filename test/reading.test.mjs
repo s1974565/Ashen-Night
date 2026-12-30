@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Compiler } from 'inkjs/compiler/Compiler';
 import { Element, installDom } from './fixtures/dom.js';
-import { NIGHT_ORDER } from '../src/config/index.js';
-import { applyMissionResult, missionModsFromStory } from '../src/story/consequences.js';
-import { readStory } from '../src/story/reader.js';
-import { nightAhead, resumeStory } from '../src/story/resume.js';
-import { createStory } from '../src/story/story.js';
-import { createStoryScreens } from '../src/ui/screens/story.js';
+import { NIGHT_ORDER } from '../src/config/index.ts';
+import { applyMissionResult, missionModsFromStory } from '../src/story/consequences.ts';
+import { readStory } from '../src/story/reader.ts';
+import { nightAhead, resumeStory } from '../src/story/resume.ts';
+import { createStory } from '../src/story/story.ts';
+import { createStoryScreens } from '../src/ui/screens/story.ts';
 
 const { body, window } = installDom();
 const ink = fs.readFileSync(new URL('../src/text/ko/story.ink', import.meta.url), 'utf8'), json = new Compiler(ink).Compile().ToJson();

@@ -1,10 +1,10 @@
-// What the HUD shows of the machines that are left after dawn (ui/hud/remnants.js, targets.js).
+// What the HUD shows of the machines that are left after dawn (ui/hud/remnants.ts, targets.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld } from '../src/sim/world.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { createTargets } from '../src/ui/hud/targets.js';
-import { DAWN_UI } from '../src/config/ui.js';
+import { createWorld } from '../src/sim/world.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { createTargets } from '../src/ui/hud/targets.ts';
+import { DAWN_UI } from '../src/config/presentation/ui.ts';
 
 const marks = (targets) => { targets.update(); return targets.list.filter((t) => t.kind === 'straggler'); };
 

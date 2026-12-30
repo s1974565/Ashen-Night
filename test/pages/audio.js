@@ -1,9 +1,9 @@
 // Dev harness: renders the sound bank, single events, scenes and gunfights offline and measures them (test/pages/audio/).
 // Bundled by test/dev-audio.mjs and run in headless Chromium. Not shipped.
-import { createAudio } from '../../src/audio/index.js';
-import { SAMPLES } from '../../src/audio/samples.js';
+import { createAudio } from '../../src/audio/index.ts';
+import { SAMPLES } from '../../src/audio/samples.ts';
 import { makeSampleMap } from '../fixtures/sample-map.js';
-import { finalizeMap } from '../../src/sim/terrain.js';
+import { finalizeMap } from '../../src/sim/terrain.ts';
 import { SR } from './audio/analysis.js';
 import { bankReport, eventReport } from './audio/events.js';
 import { sceneReport } from './audio/scenes.js';

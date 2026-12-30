@@ -1,23 +1,23 @@
-// The breakthrough (sim/director/breach.js): open ways to all that has to be broken, how the field moves on with every wall, and gates that
+// The breakthrough (sim/director/breach.ts): open ways to all that has to be broken, how the field moves on with every wall, and gates that
 // outlast a bombardment.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { underRoof } from '../src/sim/roof.js';
-import { createWorld } from '../src/sim/world.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { launchStrike } from '../src/sim/calls.js';
-import { damageAlly, explode, killEnemy } from '../src/sim/combat.js';
-import { strengthOf } from '../src/sim/squad/room.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { giveStation } from '../src/sim/supply.js';
-import { fieldBases } from '../src/sim/director.js';
-import { landingPlace } from '../src/sim/director/camps.js';
-import { sendColossi } from '../src/sim/director/press.js';
-import { wearShield } from '../src/sim/shields.js';
-import { reachable } from '../src/sim/terrain.js';
-import { BREACH, DOME_HULL, ENEMIES, GIANT, MISSIONS, RESERVES } from '../src/config/index.js';
-import { NAV } from '../src/config/maps.js';
-import { CARRIER } from '../src/config/carrier.js';
+import { underRoof } from '../src/sim/roof.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { launchStrike } from '../src/sim/calls.ts';
+import { damageAlly, explode, killEnemy } from '../src/sim/combat.ts';
+import { strengthOf } from '../src/sim/squad/room.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { giveStation } from '../src/sim/supply.ts';
+import { fieldBases } from '../src/sim/director.ts';
+import { landingPlace } from '../src/sim/director/camps.ts';
+import { sendColossi } from '../src/sim/director/press.ts';
+import { wearShield } from '../src/sim/shields.ts';
+import { reachable } from '../src/sim/terrain.ts';
+import { BREACH, DOME_HULL, ENEMIES, GIANT, MISSIONS, RESERVES } from '../src/config/index.ts';
+import { NAV } from '../src/config/world/maps.ts';
+import { CARRIER } from '../src/config/fleet/carrier.ts';
 import { dt, watch } from './lib/battle.mjs';
 
 /** A siege nobody comes to, except for what stands guard. */

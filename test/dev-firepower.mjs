@@ -1,15 +1,11 @@
 // What each weapon, strike and ally is worth. Two scenes on open ground: a crowd of one real assault (kills, seconds bought before it
 // reaches the player, kills per minute of the strike's cooldown) and a colossus alone (damage). The player cannot die and, unless
 // the row is about its guns, does not shoot. usage: node test/dev-firepower.mjs [crowd] [row,row...] (SRC=<other src folder>, TUNE=<see lib/tune.mjs>)
-import { pathToFileURL } from 'node:url';
-import { resolve } from 'node:path';
 import { createBot } from './bot.mjs';
-import { tune } from './lib/tune.mjs';
+import { loadSource, tune } from './lib/tune.mjs';
 
-const SRC = pathToFileURL(resolve(process.env.SRC || new URL('../src', import.meta.url).pathname)).href;
-const load = (f) => import(`${SRC}/${f}`);
-const [{ createWorld, stepWorld, emptyInput }, { finalizeMap }, { startAssault }, { launchStrike }, { spawnAlly }, { spawnEnemy }, config] = await Promise.all([
-  'sim/world.js', 'sim/terrain.js', 'sim/director/assault.js', 'sim/calls.js', 'sim/allies.js', 'sim/enemies.js', 'config/index.js'].map(load));
+const [{ createWorld, stepWorld, emptyInput }, { finalizeMap }, { startAssault }, { launchStrike }, { spawnAlly }, { spawnEnemy }, config] = await loadSource([
+  'sim/world.ts', 'sim/terrain.ts', 'sim/director/assault.ts', 'sim/calls.ts', 'sim/allies.ts', 'sim/enemies.ts', 'config/index.ts']);
 tune(config);
 const { FIRST_WEAPON, GAME, MISSION_ALLIES, STRIKES, WEAPONS } = config;
 

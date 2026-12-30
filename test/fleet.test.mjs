@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARK, ARMADA, FLEET, SHIP } from '../src/config/index.js';
-import { aboardArk, arkAt, arkLook, BAYS, beamEnd, laidBy, layOn } from '../src/core/ark.js';
-import { fleetWays, shipOnWay, turnedWith } from '../src/core/fleet.js';
-import { flightTime, planeAt } from '../src/core/fleetplanes.js';
-import { aboard, offArc, shipOver, swingShip } from '../src/core/ship.js';
-import { createGunDeck, restingGuns } from '../src/render/effects/gundeck.js';
+import { ARK, ARMADA, FLEET, SHIP } from '../src/config/index.ts';
+import { aboardArk, arkAt, arkLook, BAYS, beamEnd, laidBy, layOn } from '../src/core/flight/ark.ts';
+import { fleetWays, shipOnWay, turnedWith } from '../src/core/flight/fleet.ts';
+import { flightTime, planeAt } from '../src/core/flight/fleetplanes.ts';
+import { aboard, offArc, shipOver, swingShip } from '../src/core/flight/ship.ts';
+import { createGunDeck, restingGuns } from '../src/render/effects/gundeck.ts';
 
 const ARENAS = [[3000, 3000], [5000, 5000], [5400, 7200]].map(([w, h]) => ({ w, h })), DEG = 180 / Math.PI, { jumps: JUMPS, time: SAIL } = FLEET.way;
 

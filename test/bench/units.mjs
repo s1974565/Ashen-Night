@@ -1,15 +1,15 @@
 // Keeping the picture of units and effects up to date: a full field of machines, a full squad and two gun turrets, two kills in every other frame.
-import { shipLeaves } from '../../src/core/opening.js';
-import { restingGuns } from '../../src/render/effects/gundeck.js';
+import { shipLeaves } from '../../src/core/flight/opening.ts';
+import { restingGuns } from '../../src/render/effects/gundeck.ts';
 import * as THREE from 'three';
-import { ALLY_AI, ENEMY_AI, TURRETS } from '../../src/config/index.js';
-import { buildUnits } from '../../src/render/units.js';
-import { buildEffects } from '../../src/render/effects/index.js';
-import { createWorld } from '../../src/sim/world.js';
-import { heightAt } from '../../src/sim/terrain.js';
-import { spawnEnemy } from '../../src/sim/enemies.js';
-import { spawnAlly } from '../../src/sim/allies.js';
-import { killEnemy } from '../../src/sim/combat.js';
+import { ALLY_AI, ENEMY_AI, TURRETS } from '../../src/config/index.ts';
+import { buildUnits } from '../../src/render/units.ts';
+import { buildEffects } from '../../src/render/effects/index.ts';
+import { createWorld } from '../../src/sim/world.ts';
+import { heightAt } from '../../src/sim/terrain.ts';
+import { spawnEnemy } from '../../src/sim/enemies.ts';
+import { spawnAlly } from '../../src/sim/allies.ts';
+import { killEnemy } from '../../src/sim/combat.ts';
 import { bestBuild, buildReport } from '../lib/timing.mjs';
 
 const TYPES = ['mite', 'mite', 'mite', 'mite', 'leaper', 'beetle', 'spitter', 'bomber', 'charger', 'flyer', 'reaver', 'brood'];
@@ -42,7 +42,7 @@ function move(world, frame) {
 export default function run() {
   const world = crowdedWorld(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
   const ctx = { THREE, scene, camera, renderer: { getDrawingBufferSize: (v) => v.set(1280, 720) }, env: { seat: { falling: false }, ship: { guns: restingGuns(), fire: 0, charge: 0, drawn: { value: { x: 1, y: 1 } }, berth: shipLeaves(0, Infinity, {}) } }, heightAt: (x, y) => heightAt(world.map, x, y), quality: { name: 'high', shadows: true } };
-  const units = bestBuild(() => buildUnits(ctx), 1), effects = bestBuild(() => buildEffects({ ...ctx, muzzleAt: units.muzzleAt }), 1);
+  const units = bestBuild(() => buildUnits(ctx), 1), effects = bestBuild(() => buildEffects({ ...ctx, muzzleAt: units.muzzleAt }, world), 1);
   const parts = { units, effects }, ms = { units: 0, effects: 0 };
   camera.position.set(world.player.x, 40, world.player.y);
   for (let frame = 1; frame <= FRAMES; frame++) {

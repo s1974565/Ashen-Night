@@ -1,7 +1,7 @@
 // The worlds a scenario can be staged on: a night, a free-play map, or a hand-made one (the sample map, or the same flat and empty).
-import { createWorld } from '../../../src/sim/world.js';
-import { finalizeMap } from '../../../src/sim/terrain.js';
-import { SURFACE_ID } from '../../../src/config/index.js';
+import { createWorld } from '../../../src/sim/world.ts';
+import { finalizeMap } from '../../../src/sim/terrain.ts';
+import { SURFACE_ID } from '../../../src/config/index.ts';
 import { makeSampleMap } from '../../fixtures/sample-map.js';
 import { query, number, freePlay } from '../../lib/scene.js';
 

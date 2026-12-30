@@ -5,7 +5,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import vm from 'node:vm';
 import * as THREE from 'three';
+import { bundleSoundWorker } from '../bundle.mjs';
+import { SAMPLES } from '../src/audio/samples.ts';
+import { renderSample } from '../src/audio/synth.ts';
 import { installDom } from './fixtures/dom.js';
 import { AudioStandIn } from './lib/headless/audio.mjs';
 import { createGl } from './lib/headless/gl.mjs';
@@ -32,7 +36,16 @@ function draw(spoil = () => {}) {
 test('draws are counted, and nothing is said about a sound one', () => {
   const { problems, counts } = draw();
   assert.deepEqual(problems, []);
-  assert.deepEqual(counts, { calls: 1, instances: 3, triangles: 36, linked: ['a program'] });
+  assert.deepEqual(counts, { calls: 1, instances: 3, triangles: 36, uploadBytes: 0, linked: ['a program'] });
+});
+
+test('partial WebGL uploads count the transferred bytes, including source offsets', () => {
+  installDom();
+  const { gl, counts } = createGl(document.createElement('canvas'), { script: THREE_CODE, attributes: {}, checks: false });
+  const values = new Float32Array(20);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, values, 3, 5);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 4, values, 18);
+  assert.equal(counts.uploadBytes, 7 * Float32Array.BYTES_PER_ELEMENT);
 });
 
 test('a matrix that is no number and a buffer that is too short are told', () => {
@@ -52,6 +65,19 @@ test('sound refuses what a browser refuses', () => {
   const context = new AudioStandIn(), { gain } = context.createGain();
   assert.throws(() => { gain.value = NaN; }, TypeError);
   assert.throws(() => gain.exponentialRampToValueAtTime(0, 1), RangeError);
+});
+
+test('the packed sound worker runs without a page and matches the fallback renderer', async () => {
+  let output;
+  const worker = { onmessage: null, postMessage(sound) { output = sound; } };
+  const source = await bundleSoundWorker({ TRIAL_PAGE: 'null' });
+  vm.runInNewContext(source, worker);
+  const sampleRate = 24000;
+  const expected = renderSample(SAMPLES, 'pinkNoise', 0, sampleRate);
+  worker.onmessage({ data: { name: 'pinkNoise', i: 0, sr: sampleRate } });
+  assert.equal(output.rate, expected.rate);
+  assert.equal(output.chs.length, expected.chs.length);
+  assert.deepEqual(new Float32Array(output.chs[0]), expected.chs[0]);
 });
 
 /** Builds the page that the scenario needs, plays it on that and returns the page. */

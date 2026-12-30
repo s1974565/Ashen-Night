@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OPENING, PLAYER, SHIP, STRIKES } from '../src/config/index.js';
-import { planFlight } from '../src/core/flight.js';
-import { SHIP_THERE, TOUCH_TIME, shipLeaves } from '../src/core/opening.js';
-import { aboard, flightTime, onWay, progress, shipAt, shipOver, swingShip } from '../src/core/ship.js';
-import { startOpening } from '../src/sim/player.js';
-import { jetRun } from '../src/sim/salvo.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { OPENING, PLAYER, SHIP, STRIKES } from '../src/config/index.ts';
+import { planFlight } from '../src/core/flight/sortie.ts';
+import { SHIP_THERE, TOUCH_TIME, shipLeaves } from '../src/core/flight/opening.ts';
+import { aboard, flightTime, onWay, progress, shipAt, shipOver, swingShip } from '../src/core/flight/ship.ts';
+import { startOpening } from '../src/sim/player.ts';
+import { jetRun } from '../src/sim/salvo.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const ARENAS = [[3000, 3000], [4000, 6000], [6000, 6000]].map(([w, h]) => ({ w, h }));
 

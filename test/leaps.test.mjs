@@ -1,11 +1,11 @@
 // By thrusters: the second jump of a mech (ABILITIES.airJump) and the leaps of a pilot on foot (PLAYER.pilot.jump), what they get over and what stops them at any height.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITIES, GAME, PLAYER, RAMPART as R } from '../src/config/index.js';
-import { behindGate, besideGate } from '../src/core/gate.js';
-import { NORTH } from '../src/core/math.js';
-import { inFlight } from '../src/sim/player.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ABILITIES, GAME, PLAYER, RAMPART as R } from '../src/config/index.ts';
+import { behindGate, besideGate } from '../src/core/world/gate.ts';
+import { NORTH } from '../src/core/math.ts';
+import { inFlight } from '../src/sim/player.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const DT = GAME.fixedDt, { leaps: LEAPS } = PLAYER.pilot.jump;
 

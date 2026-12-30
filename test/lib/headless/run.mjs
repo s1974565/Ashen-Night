@@ -3,13 +3,15 @@ import fs from 'node:fs';
 import { openPage } from './page.mjs';
 import { createPlayer, parseInputs } from './player.mjs';
 import { SCENARIOS, SETTINGS } from './scenarios.mjs';
-import { language } from '../../../src/text/index.js';
+import { language } from '../../../src/text/index.ts';
+import { createRng } from '../../../src/core/rng.ts';
 
 const [, , name, file] = process.argv, { page: options, run } = SCENARIOS[name];
 const problems = new Map(), notes = []; // {what went wrong: how often}
 const report = (text) => problems.set(text, (problems.get(text) ?? 0) + 1);
 
 const settings = { language, ...options?.storage?.[SETTINGS] };
+if (process.env.REPLAY_SEED) Math.random = createRng(Number(process.env.REPLAY_SEED)).next;
 const page = openPage(fs.readFileSync(file, 'utf8'), { ...options, storage: { ...options?.storage, [SETTINGS]: settings }, report });
 page.start();
 try {

@@ -2,17 +2,17 @@
 // node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ASHPALL, CANYON, ENEMIES, GAME, MISSIONS, OPENING, PICKUP, PROWLER, STRIKES } from '../src/config/index.js';
-import { ashAt, ashBetween, ashOver, ashUnder, throughAsh } from '../src/core/ashpall.js';
-import { shipOver } from '../src/core/ship.js';
-import { riderAt } from '../src/core/carrier.js';
-import { creepDepth } from '../src/core/creep.js';
-import { heightAtTime } from '../src/core/opening.js';
-import { blowShell, hurtPlayer, killEnemy, scuteAngle, scutesLeft, spawnBullet } from '../src/sim/combat.js';
-import { inFlight, startOpening } from '../src/sim/player.js';
-import { wearShield } from '../src/sim/shields.js';
-import { heightAt, overlapsObstacle } from '../src/sim/terrain.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ASHPALL, CANYON, ENEMIES, GAME, MISSIONS, OPENING, PICKUP, PROWLER, STRIKES } from '../src/config/index.ts';
+import { ashAt, ashBetween, ashOver, ashUnder, throughAsh } from '../src/core/world/ashpall.ts';
+import { shipOver } from '../src/core/flight/ship.ts';
+import { riderAt } from '../src/core/flight/carrier.ts';
+import { creepDepth } from '../src/core/world/growth.ts';
+import { heightAtTime } from '../src/core/flight/opening.ts';
+import { blowShell, hurtPlayer, killEnemy, scuteAngle, scutesLeft, spawnBullet } from '../src/sim/combat.ts';
+import { inFlight, startOpening } from '../src/sim/player.ts';
+import { wearShield } from '../src/sim/shields.ts';
+import { heightAt, overlapsObstacle } from '../src/sim/terrain.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 import { watch } from './lib/battle.mjs';
 
 const NIGHT = 3, DT = GAME.fixedDt;
@@ -183,7 +183,7 @@ test('the ash is one haze: the longer one falls the thicker it is, without an ed
 });
 
 test('the platform brakes where the land comes into sight, between the walls and not high over the whole canyon', async () => {
-  const { resolveLook } = await import('../src/render/look.js');
+  const { resolveLook } = await import('../src/render/look.ts');
   const world = night(), { fogDensity } = resolveLook(world.map), land = (y) => throughAsh(ashUnder(y), fogDensity);
   startOpening(world, 0);
   const { t, extra, open } = world.opening, brake = OPENING.hold + OPENING.fall, height = (at) => heightAtTime(at, extra);
@@ -194,7 +194,7 @@ test('the platform brakes where the land comes into sight, between the walls and
 });
 
 test('from the ground neither the ship nor the sky comes through the ash, and from the drop both do', async () => {
-  const { resolveLook } = await import('../src/render/look.js');
+  const { resolveLook } = await import('../src/render/look.ts');
   const { map } = night(), { fogDensity } = resolveLook(map), ship = shipOver(map.arena), [x, y] = map.anchors.player;
   const shows = (h) => throughAsh(ashBetween(h, ship.y) * Math.hypot(ship.x - x, ship.y - h, ship.z - y), fogDensity);
   assert.ok(shows(30) < 0.01 && throughAsh(ashOver(30), fogDensity) < 0.02);

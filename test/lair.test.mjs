@@ -1,11 +1,11 @@
-// Of what is far off nobody speaks before the player can see it (sim/sight.js), and the giant of the dam's night lies where every line sees it (sim/worldgen/lair.js).
+// Of what is far off nobody speaks before the player can see it (sim/sight.ts), and the giant of the dam's night lies where every line sees it (sim/worldgen/lair.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMIES, GIANT, PLAYER, SIGHT } from '../src/config/index.js';
-import { besideGate } from '../src/core/gate.js';
-import { inView, shownFrom } from '../src/sim/sight.js';
-import { heightAt, overlapsObstacle } from '../src/sim/terrain.js';
-import { createWorld } from '../src/sim/world.js';
+import { ENEMIES, GIANT, PLAYER, SIGHT } from '../src/config/index.ts';
+import { besideGate } from '../src/core/world/gate.ts';
+import { inView, shownFrom } from '../src/sim/sight.ts';
+import { heightAt, overlapsObstacle } from '../src/sim/terrain.ts';
+import { createWorld } from '../src/sim/world.ts';
 import { watch } from './lib/battle.mjs';
 
 const { height: TALL, radius: WIDE } = ENEMIES[GIANT.enemy], NOBODY = [{ t: 0, rate: 0, mix: { mite: 1 } }];

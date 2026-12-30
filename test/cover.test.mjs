@@ -1,14 +1,14 @@
-// What a giant's beam, stamp and shells do not get through (sim/terrain/cover.js), and whom they are for (sim/enemies/marks.js).
+// What a giant's beam, stamp and shells do not get through (sim/terrain/cover.ts), and whom they are for (sim/enemies/marks.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMIES, ENEMY_AI, GAME, PLAYER } from '../src/config/index.js';
-import { besideGate } from '../src/core/gate.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { beamLine } from '../src/sim/enemies/beams.js';
-import { drawMark } from '../src/sim/enemies/marks.js';
-import { addHazard } from '../src/sim/hazards.js';
-import { coverOn, heightAt, landsAt } from '../src/sim/terrain.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ENEMIES, ENEMY_AI, GAME, PLAYER } from '../src/config/index.ts';
+import { besideGate } from '../src/core/world/gate.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { beamLine } from '../src/sim/enemies/beams.ts';
+import { drawMark } from '../src/sim/enemies/marks.ts';
+import { addHazard } from '../src/sim/hazards.ts';
+import { coverOn, heightAt, landsAt } from '../src/sim/terrain.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 /** The dam with nobody there but the player and a giant that does nothing by itself, before the first gate. */
 function dam(type = 'colossus', ahead = 500) {

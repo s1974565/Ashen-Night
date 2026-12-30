@@ -1,21 +1,21 @@
-// The planes of a strike (sim/planes.js, core/flight.js): how high they fly, over what, how their bombs come down, and what they do when the ship is gone meanwhile.
+// The planes of a strike (sim/planes.ts, core/flight/sortie.ts): how high they fly, over what, how their bombs come down, and what they do when the ship is gone meanwhile.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMADA, BREACH, ENEMIES, FLIGHT, FX, GAME, SHIP, STRIKES } from '../src/config/index.js';
-import { planFlight } from '../src/core/flight.js';
-import { runNow } from '../src/core/tasks.js';
-import { buildBomberModel, buildFighterModel } from '../src/render/models.js';
-import { roofOver } from '../src/core/roof.js';
-import { moveShip } from '../src/core/ship.js';
-import { launchStrike } from '../src/sim/calls.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { createGunShip } from '../src/sim/gunnery.js';
-import { bombAt, planeTop } from '../src/sim/planes.js';
-import { bombEnd } from '../src/sim/reach.js';
-import { jetRun, passSpeed } from '../src/sim/salvo.js';
-import { heightAt } from '../src/sim/terrain.js';
-import { callWing } from '../src/sim/wing.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ARMADA, BREACH, ENEMIES, FLIGHT, FX, GAME, SHIP, STRIKES } from '../src/config/index.ts';
+import { planFlight } from '../src/core/flight/sortie.ts';
+import { runNow } from '../src/core/tasks.ts';
+import { buildBomberModel, buildFighterModel } from '../src/render/models.ts';
+import { roofOver } from '../src/core/world/roof.ts';
+import { moveShip } from '../src/core/flight/ship.ts';
+import { launchStrike } from '../src/sim/calls.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { createGunShip } from '../src/sim/gunnery.ts';
+import { bombAt, planeTop } from '../src/sim/planes.ts';
+import { bombEnd } from '../src/sim/reach.ts';
+import { jetRun, passSpeed } from '../src/sim/salvo.ts';
+import { heightAt } from '../src/sim/terrain.ts';
+import { callWing } from '../src/sim/wing.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const { airstrike, strafe } = STRIKES, dt = GAME.fixedDt;
 

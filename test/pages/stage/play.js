@@ -1,8 +1,8 @@
 // Scenarios that show a world as it is, or play it.
-import { sendCarrier } from '../../../src/sim/carriers.js';
-import { killEnemy } from '../../../src/sim/combat.js';
-import { BREACH, ENEMIES, STRIKES, STRUCTURES, WEAPONS, TURRETS } from '../../../src/config/index.js';
-import { fillMagazine } from '../../../src/sim/player/guns.js';
+import { sendCarrier } from '../../../src/sim/carriers.ts';
+import { killEnemy } from '../../../src/sim/combat.ts';
+import { BREACH, ENEMIES, STRIKES, STRUCTURES, WEAPONS, TURRETS } from '../../../src/config/index.ts';
+import { fillMagazine } from '../../../src/sim/player/guns.ts';
 import { query, number } from '../../lib/scene.js';
 import { NORTH, SOUTH } from './director.js';
 

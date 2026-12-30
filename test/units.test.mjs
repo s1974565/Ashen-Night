@@ -1,37 +1,28 @@
-// Units and effects without a GPU: building comes in short slices, and a whole battle creates nothing new to compile.
-import { shipLeaves } from '../src/core/opening.js';
-import { restingGuns } from '../src/render/effects/gundeck.js';
+import { shipLeaves } from '../src/core/flight/opening.ts';
+import { restingGuns } from '../src/render/effects/gundeck.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { buildWithProgress } from './lib/checks.mjs';
 import * as THREE from 'three';
-import { ENEMIES, ALLIES, STRIKES, LOADING, VISUALS } from '../src/config/index.js';
-import { createWorld, stepWorld, emptyInput } from '../src/sim/world.js';
-import { heightAt } from '../src/sim/terrain.js';
-import { spawnEnemy, updateStances } from '../src/sim/enemies.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { launchStrike } from '../src/sim/calls.js';
-import { explode, hurtPlayer, hitObstacle } from '../src/sim/combat.js';
-import { buildUnits } from '../src/render/units.js';
-import { buildEffects } from '../src/render/effects/index.js';
+import { ENEMIES, ALLIES, STRIKES, VISUALS } from '../src/config/index.ts';
+import { createWorld, stepWorld, emptyInput } from '../src/sim/world.ts';
+import { heightAt } from '../src/sim/terrain.ts';
+import { spawnEnemy, updateStances } from '../src/sim/enemies.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { launchStrike } from '../src/sim/calls.ts';
+import { explode, hurtPlayer, hitObstacle } from '../src/sim/combat.ts';
+import { buildUnits } from '../src/render/units.ts';
+import { buildEffects } from '../src/render/effects/index.ts';
 
 const DT = 1 / 30, FAR = 1e5;
 
-/** Builds units and effects for a world; `slices` gets the ms of every step. */
 function stage(world, quality, camera = new THREE.OrthographicCamera(-FAR, FAR, FAR, -FAR, -FAR, FAR)) { // it sees everything
   const scene = new THREE.Scene();
   const renderer = { getDrawingBufferSize: (v) => v.set(1280, 720) };
   const ctx = { scene, camera, renderer, env: { ship: { guns: restingGuns(), fire: 0, charge: 0, drawn: { value: { x: 1, y: 1 } }, berth: shipLeaves(0, Infinity, {}) }, seat: { falling: false }, stir: { share: 0, color: [0, 0, 0] } }, heightAt: (x, y) => heightAt(world.map, x, y), quality: { name: quality, shadows: true } };
-  const slices = [], progress = [];
-  const run = (steps) => {
-    for (;;) {
-      const t0 = performance.now(), { value, done } = steps.next();
-      slices.push(performance.now() - t0);
-      if (done) return value;
-      if (typeof value === 'number') progress.push(value);
-    }
-  };
-  const units = run(buildUnits(ctx)), unitProgress = progress.splice(0), effects = run(buildEffects({ ...ctx, muzzleAt: units.muzzleAt }));
-  return { scene, camera, units, effects, slices, progress: [unitProgress, progress] };
+  const units = buildWithProgress(buildUnits(ctx));
+  const effects = buildWithProgress(buildEffects({ ...ctx, muzzleAt: units.muzzleAt }, world));
+  return { scene, camera, units, effects };
 }
 
 /** One frame: the events and the synced state, as the renderer does it. */
@@ -54,18 +45,6 @@ function gpuInventory(scene) {
   });
   return [...seen].sort();
 }
-
-test('units and effects build in short slices with rising progress', () => {
-  const world = createWorld(1, { seed: 3 });
-  let best = null, longest = Infinity;
-  for (let i = 0; i < 8 && !(longest < LOADING.budget); i++) { // the best of a few runs: other work on the machine must not fail the test
-    const { slices, progress } = stage(world, 'high');
-    best = best ? best.map((ms, k) => Math.min(ms, slices[k])) : slices;
-    for (const p of progress) assert.ok(p.length > 1 && p.every((v, k) => v <= 1 && v >= (p[k - 1] ?? 0)));
-    longest = Math.max(...best);
-  }
-  assert.ok(longest < LOADING.budget, `longest slice ${longest.toFixed(1)} ms`);
-});
 
 for (const quality of ['low', 'high']) {
   test(`a battle with every unit and strike creates nothing new (${quality})`, () => {

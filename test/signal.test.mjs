@@ -2,12 +2,12 @@
 // node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ECHO, ENEMIES, GAME, HORDE, MISSIONS, SIGNAL } from '../src/config/index.js';
-import { climbOf, runOf } from '../src/core/echo.js';
-import { hurtPlayer, killEnemy } from '../src/sim/combat.js';
-import { nestsLeft } from '../src/sim/director.js';
-import { heightAt, overlapsObstacle } from '../src/sim/terrain.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ECHO, ENEMIES, GAME, HORDE, MISSIONS, SIGNAL } from '../src/config/index.ts';
+import { climbOf, runOf } from '../src/core/battle/echo.ts';
+import { hurtPlayer, killEnemy } from '../src/sim/combat.ts';
+import { nestsLeft } from '../src/sim/director.ts';
+import { heightAt, overlapsObstacle } from '../src/sim/terrain.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const NIGHT = 3, DT = GAME.fixedDt;
 const night = (opts = {}) => createWorld(NIGHT, { seed: 5, difficulty: 'normal', loadout: ['barrage'], ...opts });
@@ -111,7 +111,7 @@ test('it stays with the player who loses the machine, before or after it has com
 });
 
 test('its way: it sits, runs over to the player on the ground, and climbs; seen in the house or on the way until it climbs', async () => {
-  const { echoAt } = await import('../src/render/props/echo.js'), s = { foundAt: 100, house: { x: 0, y: 0 }, echo: { x: 10, y: 0, up: 14 } }, world = { signal: s, player: { x: 300, y: 40 } };
+  const { echoAt } = await import('../src/render/props/echo.ts'), s = { foundAt: 100, house: { x: 0, y: 0 }, echo: { x: 10, y: 0, up: 14 } }, world = { signal: s, player: { x: 300, y: 40 } };
   const ground = (x) => x * 0.1, at = (t) => echoAt(world, ground, s.foundAt + t, {});
   assert.deepEqual([runOf({ foundAt: null }, 5), climbOf({ foundAt: null }, 5)], [0, 0]);
   assert.deepEqual([0, AFTER, AFTER + RUN, ABOARD].map((t) => [runOf(s, 100 + t), climbOf(s, 100 + t)].map((k) => +k.toFixed(6))), [[0, 0], [0, 0], [1, 0], [1, 1]]);
@@ -126,7 +126,7 @@ test('no other night has it', () => {
 });
 
 test('the view goes to who has been found and comes back by itself, before Echo is aboard', async () => {
-  const { regardOf } = await import('../src/render/camera.js'), { to, stay: rest, back } = ECHO.look, s = { state: 'found', foundAt: 100 };
+  const { regardOf } = await import('../src/render/camera.ts'), { to, stay: rest, back } = ECHO.look, s = { state: 'found', foundAt: 100 };
   assert.ok(to + rest < AFTER + RUN && to + rest + back <= ABOARD);
   assert.deepEqual([regardOf(null, 5), regardOf({ state: 'open', foundAt: null }, 5), regardOf(s, 100), regardOf(s, 100 + to), regardOf(s, 100 + to + rest), regardOf(s, 100 + to + rest + back)], [0, 0, 0, 1, 1, 0]);
 });

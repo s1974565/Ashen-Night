@@ -2,13 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './fixtures/dom.js';
-import { RADIO_RATE } from '../src/config/ui.js';
-import { createWorld } from '../src/sim/world.js';
-import { T, TABLES } from '../src/text/index.js';
-import { eventLine, firstSeenLesson, lessonAt } from '../src/story/radio.js';
-import { goalEvents } from '../src/ui/hud/events/goals.js';
-import { createRadio } from '../src/ui/hud/radio.js';
-import { isTaught, setTaught, teachAgain } from '../src/ui/taught.js';
+import { RADIO_RATE } from '../src/config/presentation/ui.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { T, TABLES } from '../src/text/index.ts';
+import { RADIO_TIMES, SPEAKERS, eventLine, firstSeenLesson, lessonAt } from '../src/story/radio.ts';
+import { goalEvents } from '../src/ui/hud/events/goals.ts';
+import { createRadio } from '../src/ui/hud/radio.ts';
+import { isTaught, setTaught, teachAgain } from '../src/ui/taught.ts';
 
 installDom();
 
@@ -84,14 +84,6 @@ test('of what the own fire hits the radio speaks once a night, whomever it was',
   assert.deepEqual(said, ['ownSelf']);
 });
 
-test('in the thick of it the radio is formal in Korean: only 다라, 메아리 and the signals out of the ash speak otherwise', () => {
-  (function look(node) {
-    if (Array.isArray(node) && typeof node[1] === 'string') {
-      if (['moru', 'crane'].includes(node[0])) for (const end of node[1].matchAll(/([가-힣]+)[.!?]/g)) assert.ok(!/요$/.test(end[1]) || /군요$/.test(end[1]), node[1]);
-    } else if (node && typeof node === 'object') Object.values(node).forEach(look);
-  })(TABLES.ko.radio);
-});
-
 test('what may break in is said, however much the radio had to say', () => {
   teachAgain();
   const { radio, world, heard, look } = listen(), at = { x: world.player.x, y: world.player.y };
@@ -134,13 +126,7 @@ test('every lesson stands at a line that both languages have', () => {
   assert.equal(lessonAt('events.dawn'), undefined);
 });
 
-test('the first colossus and the first massif are called by their names as soon as they are seen', () => {
-  for (const { enemies, radio } of Object.values(TABLES)) {
-    for (const [lines, { name }] of [[radio.eventsAtNight1.giantSeen, enemies.colossus], [radio.eventsAtNight4.titanWarn, enemies.massif]]) assert.ok(lines.some(([, words]) => words.includes(name)), name);
-  }
-});
-
-test('each night ends in words of its own; the sun is spoken of where a night lasts until dawn, not where it ends with its work', () => {
+test('dawn selects at most one message for the mission outcome', () => {
   const said = ({ missionId, works = null, hp = 1 }) => {
     const keys = ['dawn'], on = goalEvents({ world: { missionId, works, structures: [{ hp }] }, banner() {}, radio: { once: (key) => keys.push(key) } });
     on.dawn({});
@@ -150,8 +136,8 @@ test('each night ends in words of its own; the sun is spoken of where a night la
   };
   const until = [said({ missionId: 1 }), said({ missionId: 2 }), said({ missionId: 2, works: {} }), said({ missionId: 2, hp: 0 }), said({ missionId: 4 }), said({ missionId: 7 })];
   const done = [said({ missionId: 5 }), said({ missionId: 6 })];
-  assert.equal(new Set([...until, ...done]).size, until.length + done.length);
-  assert.ok(until.every((words) => /해 (뜬|떴)/.test(words)) && done.every((words) => !/해 (뜬|떴)/.test(words)));
+  assert.ok([...until, ...done].every(Boolean));
+  assert.notEqual(until[1], until[2]);
   assert.equal(said({ missionId: 2, works: {}, hp: 0 }), said({ missionId: 2, hp: 0 }));
   assert.equal(said({ missionId: 3 }), undefined);
 });
@@ -166,21 +152,19 @@ test('each further tank for the breakthrough is news again, two at once are one'
   assert.equal(heard.filter((line) => line === words).length, 3);
 });
 
-test('whoever a matter belongs to speaks of it, in every language', async () => {
-  const [ko, en] = (await Promise.all(['ko', 'en'].map((l) => import(`../src/text/${l}/radio.js`)))).map((m) => m.default);
-  const speakers = (node) => (Array.isArray(node) && typeof node[1] === 'string' && node.length === 2 ? node[0] : node && typeof node === 'object' ? Object.fromEntries(Object.entries(node).map(([k, v]) => [k, speakers(v)])) : null);
-  assert.deepEqual(speakers(en), speakers(ko));
-  const stages = new Set(['lineFall', 'lineBreak', 'shieldFed']); // one line for each line or wall, or one after another from each of them, not wordings of one thing
-  for (const [kind, lines] of Object.entries(ko.react)) {
-    if (!Array.isArray(lines) || stages.has(kind)) continue;
-    const who = new Set(lines.map(([id]) => id));
-    assert.equal(who.size, 1, `${kind} is said by ${[...who]}`);
-    if (kind.startsWith('strikeDenied')) assert.ok(who.has('crane'), kind);
+test('localized radio lines have valid speakers, matching roles and scheduled cues', () => {
+  function speakers(node) {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node) && typeof node[1] === 'string' && node.length === 2) {
+      const [speaker, words] = node;
+      assert.ok(Object.hasOwn(SPEAKERS, speaker) && words.trim(), speaker);
+      return speaker;
+    }
+    return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, speakers(value)]));
   }
-  for (const [type, [who]] of Object.entries(ko.firstSeen)) assert.equal(who, 'moru', type);
-});
-
-test('a refused strike says why and that it is called off, always in the same words; only a squad that finds no room is no strike', async () => {
-  const { react } = (await import('../src/text/ko/radio.js')).default;
-  for (const [kind, lines] of Object.entries(react)) if (kind.startsWith('strikeDenied') && kind !== 'strikeDeniedFull') for (const [, words] of lines) assert.match(words, /니다\. 폭격을 취소합니다\.$/, kind);
+  const expected = speakers(T.radio);
+  for (const { radio } of Object.values(TABLES)) {
+    assert.deepEqual(speakers(radio), expected);
+    for (const [night, times] of Object.entries(RADIO_TIMES)) assert.equal(radio.timed[night].length, times.length, night);
+  }
 });

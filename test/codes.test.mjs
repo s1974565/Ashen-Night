@@ -1,15 +1,15 @@
-// Strike codes from the key to the beacon: app/input.js and sim/calls.js.
+// Strike codes from the key to the beacon: app/input.ts and sim/calls.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Element, installDom } from './fixtures/dom.js';
-import { CONTROLS, STRIKES, STRIKE_RULES } from '../src/config/index.js';
-import { runNow } from '../src/core/tasks.js';
-import { createWorld, stepWorld } from '../src/sim/world.js';
-import { createHud } from '../src/ui/hud.js';
+import { CONTROLS, STRIKES, STRIKE_RULES } from '../src/config/index.ts';
+import { runNow } from '../src/core/tasks.ts';
+import { createWorld, stepWorld } from '../src/sim/world.ts';
+import { createHud } from '../src/ui/hud.ts';
 
 const { body, window } = installDom();
 globalThis.requestAnimationFrame = () => 0;
-const { createInput } = await import('../src/app/input.js');
+const { createInput } = await import('../src/app/input.ts');
 
 const DT = 1 / 60, ARROWS = Object.fromEntries(Object.entries(CONTROLS.codes).map(([code, dir]) => [dir, code]));
 const ENTRY = STRIKE_RULES.entry;
@@ -37,7 +37,7 @@ function cockpit(mission = 2) {
   const ui = {
     world, root, events, input,
     hold(code, more = {}) { fire('keydown', { code, preventDefault() { prevented++; }, ...more }); },
-    release(code) { fire('keyup', { code }); },
+    release(code, more = {}) { fire('keyup', { code, ...more }); },
     press(code) { ui.hold(code); ui.release(code); step(); },
     mouse(type, button = 0) { fire(type, { button }); },
     wait(seconds) { for (let t = 0; t < seconds - 1e-9; t += DT) step(); },
@@ -55,6 +55,47 @@ test('no control needs or takes a key that browsers combine into shortcuts', () 
   assert.doesNotMatch(codes, /Control|Alt|Meta/);
 });
 
+test('movement follows physical keys through IME composition and an input language change', () => {
+  const ui = cockpit(1);
+  const movement = () => {
+    const { mx, my } = ui.input.sample(ui.world.player, null);
+    return [mx, my];
+  };
+  ui.hold('KeyW', { key: 'Process', keyCode: 229, isComposing: true });
+  assert.deepEqual(movement(), [1, 0]);
+  ui.hold('KeyD', { key: 'ㅇ', keyCode: 229, isComposing: true });
+  const [forward, right] = movement();
+  assert.ok(forward === right && forward > 0.7);
+  ui.release('KeyW', { key: 'w' });
+  assert.deepEqual(movement(), [0, 1]);
+  ui.release('KeyD', { key: 'в' });
+  assert.deepEqual(movement(), [0, 0]);
+  ui.hold('KeyZ', { key: 'w' });
+  assert.deepEqual(movement(), [0, 0], 'the printed letter must not override the physical key');
+});
+
+test('missing physical codes can still move and stop on Korean and legacy keyboard events', () => {
+  const ui = cockpit(1);
+  for (const [key, axis, direction, code] of [
+    ['ㅈ', 'mx', 1, 'KeyW'], ['ㅁ', 'my', -1, 'KeyA'], ['ㄴ', 'mx', -1, 'KeyS'], ['ㅇ', 'my', 1, 'KeyD'],
+  ]) {
+    ui.hold('Unidentified', { key, keyCode: 229, isComposing: true });
+    assert.equal(ui.input.sample(ui.world.player, null)[axis], direction);
+    ui.release(code);
+    assert.equal(ui.input.sample(ui.world.player, null)[axis], 0);
+  }
+  ui.hold('', { key: 'Process', keyCode: 87 });
+  assert.equal(ui.input.sample(ui.world.player, null).mx, 1);
+  ui.release('', { key: 'W' });
+  assert.equal(ui.input.sample(ui.world.player, null).mx, 0);
+  ui.hold('KeyW', { key: 'Process', keyCode: 229, repeat: true });
+  assert.equal(ui.input.sample(ui.world.player, null).mx, 1);
+  ui.release('Unidentified', { keyCode: 87 });
+  assert.equal(ui.input.sample(ui.world.player, null).mx, 0);
+  ui.hold('', { key: 'Process', keyCode: 229 });
+  assert.equal(ui.input.sample(ui.world.player, null).mx, 0, 'a composition marker alone identifies no physical key');
+});
+
 test('arrow keys alone call a strike from the first second, while walking and shooting', () => {
   const ui = cockpit(1), { world } = ui, x = world.player.x, y = world.player.y;
   ui.hold('KeyW');
@@ -69,6 +110,26 @@ test('arrow keys alone call a strike from the first second, while walking and sh
   ui.mouse('mousedown');
   ui.wait(DT);
   assert.equal(ui.count('throw'), 1);
+});
+
+test('right click leaves the beacon armed and X cancels it while an IME is active', () => {
+  const ui = cockpit(1);
+  for (const keyEvent of [
+    { code: 'KeyX', key: 'Process', keyCode: 229, isComposing: true },
+    { code: 'Unidentified', key: 'ㅌ', keyCode: 229, isComposing: true },
+  ]) {
+    ui.enter(STRIKES.barrage.code);
+    ui.mouse('mousedown', 2);
+    ui.mouse('mouseup', 2);
+    ui.wait(DT);
+    assert.equal(ui.world.call.ready, 'barrage');
+    ui.hold(keyEvent.code, keyEvent);
+    ui.release('KeyX');
+    ui.wait(DT);
+    assert.equal(ui.world.call.ready, null);
+  }
+  assert.equal(ui.count('codeCancel'), 2);
+  assert.equal(ui.count('throw'), 0);
 });
 
 test('a slow code is finished; one left alone lapses', () => {

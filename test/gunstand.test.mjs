@@ -1,11 +1,11 @@
-// Guns behind a barricade higher than their muzzle stand on a stand, of steel or, on the last night, of scrap (sim/worldgen/gunstand.js) and fire over it; the swarm still walks up to them, and nobody walks through the stand.
+// Guns behind a barricade higher than their muzzle stand on a stand, of steel or, on the last night, of scrap (sim/worldgen/gunstand.ts) and fire over it; the swarm still walks up to them, and nobody walks through the stand.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ENEMIES, STRIKE_RULES } from '../src/config/index.js';
-import { oursOnFoot } from '../src/sim/quarry.js';
-import { reachable } from '../src/sim/sentries.js';
-import { heightAt, overlapsObstacle, wallBetween } from '../src/sim/terrain.js';
-import { createWorld } from '../src/sim/world.js';
+import { ENEMIES, STRIKE_RULES } from '../src/config/index.ts';
+import { oursOnFoot } from '../src/sim/quarry.ts';
+import { reachable } from '../src/sim/sentries.ts';
+import { heightAt, overlapsObstacle, wallBetween } from '../src/sim/terrain.ts';
+import { createWorld } from '../src/sim/world.ts';
 
 const PLACES = [['the power complex', 2, { defendTarget: 'generator' }, 'gunstand'], ['the station', 2, { defendTarget: 'clinic' }, 'gunstand'], ['the last night', 7, {}, 'scrapstand']];
 const standing = (w) => w.sentries.filter((s) => s.town && s.stand);

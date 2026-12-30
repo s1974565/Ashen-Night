@@ -1,12 +1,12 @@
-// Who sets off and finds no room on the field waits for it and is not lost (sim/crowd.js). node --test
+// Who sets off and finds no room on the field waits for it and is not lost (sim/crowd.ts). node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMY_AI, GAME } from '../src/config/index.js';
-import { callOff, crowding, muster, spawnCrowd, updateMusters } from '../src/sim/crowd.js';
-import { fieldRoom, spawnEnemy } from '../src/sim/enemies.js';
-import { sendTide, updateTide } from '../src/sim/tide.js';
-import { breakDawn } from '../src/sim/director/dawn.js';
-import { createWorld } from '../src/sim/world.js';
+import { ENEMY_AI, GAME } from '../src/config/index.ts';
+import { callOff, crowding, muster, spawnCrowd, updateMusters } from '../src/sim/crowd.ts';
+import { fieldRoom, spawnEnemy } from '../src/sim/enemies.ts';
+import { sendTide, updateTide } from '../src/sim/tide.ts';
+import { breakDawn } from '../src/sim/director/dawn.ts';
+import { createWorld } from '../src/sim/world.ts';
 
 const AT = [600, 600], ROOM = ENEMY_AI.maxAlive;
 

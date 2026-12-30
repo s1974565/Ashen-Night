@@ -2,7 +2,7 @@
 // env: PAGE = built page (default dist/index.html), Q = quality preset (the script's own choice without it), and those of lib/browser.mjs.
 import path from 'node:path';
 import { launch as openBrowser, openTab, WITH_SOUND } from './lib/browser.mjs';
-import { SETTINGS } from '../src/config/controls.js';
+import { SETTINGS } from '../src/config/presentation/controls.ts';
 
 /** Opens the game. quality: preset saved before it starts; init: function (or init script, lib/webgl.mjs) that runs in the page first. Collects page errors. */
 export async function openGame({ query = '', quality, init, ...viewport } = {}) {

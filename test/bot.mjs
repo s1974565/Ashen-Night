@@ -2,24 +2,24 @@
 // grabs caches, works side objectives in quiet moments, takes perk offers and, with opts.extractAt,
 // calls the dropship from that wave and boards it; once a night is won it goes home as soon as it is quiet, or after opts.stays s. It aims perfectly; opts.human makes it look again only every `look` s, aim `err` rad
 // off (its own error each time) and hold fire for part of the time, as a person does. opts.wary (and always at a line of doors): it calls no strike where that
-// would hit itself, a turret or what it holds (sim/underfire.js), and as few allies as it can, and walks out of what it has called; without that it aims at the nearest machine, whoever stands there.
+// would hit itself, a turret or what it holds (sim/underfire.ts), and as few allies as it can, and walks out of what it has called; without that it aims at the nearest machine, whoever stands there.
 // Three ways to play a night, as opts: GOOD, CARELESS (throws strikes at what is nearest, whoever of ours stands by, and looks out for blows, beams and rings only half of the time) and IDLE (does nothing at all).
-import { markOn, spotFrom } from '../src/sim/combat.js';
-import { emptyInput } from '../src/sim/world.js';
-import { CANYON, DEFENCE, GAME, STRIKES, ENEMIES, PLAYER, RAMPART } from '../src/config/index.js';
-import { NAV } from '../src/config/maps.js';
-import { alongGate, behindGate, besideGate } from '../src/core/gate.js';
-import { DEFENCE_RECIPE } from '../src/config/defence.js';
-import { footing, heightAt, reachable } from '../src/sim/terrain.js';
-import { wallOf } from '../src/sim/director.js';
-import { availableStrikes, mechWanted, strikeCooldown } from '../src/sim/calls.js';
-import { wayOut } from '../src/core/roof.js';
-import { fallOver, underRoof } from '../src/sim/roof.js';
-import { collectDanger, dangerPush } from '../src/sim/squad/danger.js';
-import { oursUnder } from '../src/sim/underfire.js';
-import { judge } from '../src/sim/ward.js';
-import { inFlight } from '../src/sim/player.js';
-import { SIDES } from '../src/config/index.js';
+import { markOn, spotFrom } from '../src/sim/combat.ts';
+import { emptyInput } from '../src/sim/world.ts';
+import { CANYON, DEFENCE, GAME, STRIKES, ENEMIES, PLAYER, RAMPART } from '../src/config/index.ts';
+import { NAV } from '../src/config/world/maps.ts';
+import { alongGate, behindGate, besideGate } from '../src/core/world/gate.ts';
+import { DEFENCE_RECIPE } from '../src/config/missions/defence.ts';
+import { footing, heightAt, reachable } from '../src/sim/terrain.ts';
+import { wallOf } from '../src/sim/director.ts';
+import { availableStrikes, mechWanted, strikeCooldown } from '../src/sim/calls.ts';
+import { wayOut } from '../src/core/world/roof.ts';
+import { fallOver, underRoof } from '../src/sim/roof.ts';
+import { collectDanger, dangerPush } from '../src/sim/squad/danger.ts';
+import { oursUnder } from '../src/sim/underfire.ts';
+import { judge } from '../src/sim/ward.ts';
+import { inFlight } from '../src/sim/player.ts';
+import { SIDES } from '../src/config/index.ts';
 
 /** A person of middling skill. */
 export const HUMAN = { look: 0.4, err: 0.07, fire: 0.8 };

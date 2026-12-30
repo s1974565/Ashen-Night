@@ -1,7 +1,7 @@
 // The sound bank and single events, rendered one by one.
-import { ALLIES } from '../../../src/config/index.js';
-import { SAMPLES } from '../../../src/audio/samples.js';
-import { createBank } from '../../../src/audio/synth.js';
+import { ALLIES } from '../../../src/config/index.ts';
+import { SAMPLES } from '../../../src/audio/samples.ts';
+import { createBank } from '../../../src/audio/synth.ts';
 import { SR, analyse, channels, sheet, wav } from './analysis.js';
 import { renderEvents, surfaceWorld } from './stage.js';
 

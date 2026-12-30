@@ -1,6 +1,6 @@
 // Battles without a player to worry about: a mech that cannot die, stepped for a while or until something happens.
-import { stepWorld, emptyInput } from '../../src/sim/world.js';
-import { GAME } from '../../src/config/index.js';
+import { stepWorld, emptyInput } from '../../src/sim/world.ts';
+import { GAME } from '../../src/config/index.ts';
 
 export const dt = GAME.fixedDt;
 

@@ -1,12 +1,12 @@
-// The plain around a plateau beyond the field (render/terrain/plain.js, farwoods.js).
+// The plain around a plateau beyond the field (render/terrain/plain.ts, farwoods.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RENDER } from '../src/config/index.js';
-import { plainOf } from '../src/core/plateau.js';
-import { groundAt } from '../src/sim/terrain.js';
-import { createWorld } from '../src/sim/world.js';
-import { farHeightFn } from '../src/render/terrain/farland.js';
-import { woodsOf } from '../src/render/terrain/farwoods.js';
+import { RENDER } from '../src/config/index.ts';
+import { plainOf } from '../src/core/world/plateau.ts';
+import { groundAt } from '../src/sim/terrain.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { farHeightFn } from '../src/render/terrain/farland.ts';
+import { woodsOf } from '../src/render/terrain/farwoods.ts';
 
 const { map } = createWorld(1, { seed: 5 }), look = { B: RENDER.biomes[map.biome] }, land = farHeightFn(map.height, (x, y) => groundAt(map, x, y), look, map), floor = plainOf(map.plateau);
 

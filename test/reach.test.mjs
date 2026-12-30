@@ -1,18 +1,18 @@
-// What stands in the way of a strike (sim/reach.js): the swarm's roof over the pit stops whatever comes from the ship, the ship jumps to a place from
-// which the way is free (sim/gunnery.js), and what would hardly get there at all is not called (sim/ward.js).
+// What stands in the way of a strike (sim/reach.ts): the swarm's roof over the pit stops whatever comes from the ship, the ship jumps to a place from
+// which the way is free (sim/gunnery.ts), and what would hardly get there at all is not called (sim/ward.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BREACH, GAME, SHIP, STRIKES, WARD } from '../src/config/index.js';
-import { roofPanels, roofSections } from '../src/core/roof.js';
-import { JUMP_TIME } from '../src/core/ship.js';
-import { launchStrike } from '../src/sim/calls.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { bestPlace, lostShare, outOfReach } from '../src/sim/places.js';
-import { barredTo, endOf, stoppedShare } from '../src/sim/reach.js';
-import { openRoof, updateRoof } from '../src/sim/rooffall.js';
-import { judge, mayThrow } from '../src/sim/ward.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
-import { underRoof } from '../src/sim/roof.js';
+import { BREACH, GAME, SHIP, STRIKES, WARD } from '../src/config/index.ts';
+import { roofPanels, roofSections } from '../src/core/world/roof.ts';
+import { JUMP_TIME } from '../src/core/flight/ship.ts';
+import { launchStrike } from '../src/sim/calls.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { bestPlace, lostShare, outOfReach } from '../src/sim/places.ts';
+import { barredTo, endOf, stoppedShare } from '../src/sim/reach.ts';
+import { openRoof, updateRoof } from '../src/sim/rooffall.ts';
+import { judge, mayThrow } from '../src/sim/ward.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { underRoof } from '../src/sim/roof.ts';
 
 const dt = GAME.fixedDt, W = BREACH.arena[0], mid = W / 2;
 

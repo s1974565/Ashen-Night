@@ -1,13 +1,13 @@
-// Whoever has begun to attack something stays with it (sim/grip.js), and nobody runs to and fro between two that are about as far. node --test
+// Whoever has begun to attack something stays with it (sim/grip.ts), and nobody runs to and fro between two that are about as far. node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMIES, ENEMY_AI as AI, GAME } from '../src/config/index.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { latch } from '../src/sim/grip.js';
-import { pickTarget } from '../src/sim/enemies/senses.js';
-import { provoke } from '../src/sim/grudge.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ENEMIES, ENEMY_AI as AI, GAME } from '../src/config/index.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { latch } from '../src/sim/grip.ts';
+import { pickTarget } from '../src/sim/enemies/senses.ts';
+import { provoke } from '../src/sim/grudge.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const DT = GAME.fixedDt;
 

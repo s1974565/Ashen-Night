@@ -1,9 +1,9 @@
-// The wave of a giant's stamp (render/effects/combat/groundwave.js): it stands where the ring strikes, and shows nothing where that does not get.
+// The wave of a giant's stamp (render/effects/combat/groundwave.ts): it stands where the ring strikes, and shows nothing where that does not get.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { ENEMIES } from '../src/config/index.js';
-import { createGroundWaves } from '../src/render/effects/combat/groundwave.js';
+import { ENEMIES } from '../src/config/index.ts';
+import { createGroundWaves } from '../src/render/effects/combat/groundwave.ts';
 
 const { width, reach } = ENEMIES.massif.quake.ring, slope = (x, z) => x * 0.05 + z * 0.02;
 

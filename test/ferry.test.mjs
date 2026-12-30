@@ -1,19 +1,19 @@
-// The carriers that fetch the machines that are left once a night is won (src/sim/director/ferry.js).
+// The carriers that fetch the machines that are left once a night is won (src/sim/director/ferry.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALLIES, CARRIER, FERRY, MISSIONS, SURFACE_ID, VISUALS } from '../src/config/index.js';
-import { alongHull, carrierAt, footOf, fromHull, grippedAt, rampAt, wayUp } from '../src/core/carrier.js';
-import { missionResult } from '../src/sim/director.js';
-import { breakDawn } from '../src/sim/director/dawn.js';
-import { fitsIn } from '../src/sim/director/ferryhold.js';
-import { fellEnemy } from '../src/sim/combat.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { spawnEnemy } from '../src/sim/enemies/body.js';
-import { heightAt, overlapsObstacle, surfaceAt } from '../src/sim/terrain.js';
-import { vehiclesOf } from '../src/sim/vehicles.js';
-import { buildAllyModel } from '../src/render/models.js';
-import { runNow } from '../src/core/tasks.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ALLIES, CARRIER, FERRY, MISSIONS, SURFACE_ID, VISUALS } from '../src/config/index.ts';
+import { alongHull, carrierAt, footOf, fromHull, grippedAt, rampAt, wayUp } from '../src/core/flight/carrier.ts';
+import { missionResult } from '../src/sim/director.ts';
+import { breakDawn } from '../src/sim/director/dawn.ts';
+import { fitsIn } from '../src/sim/director/ferryhold.ts';
+import { fellEnemy } from '../src/sim/combat.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { spawnEnemy } from '../src/sim/enemies/body.ts';
+import { heightAt, overlapsObstacle, surfaceAt } from '../src/sim/terrain.ts';
+import { vehiclesOf } from '../src/sim/vehicles.ts';
+import { buildAllyModel } from '../src/render/models.ts';
+import { runNow } from '../src/core/tasks.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const DT = 1 / 30;
 const step = (world, input = {}) => { stepWorld(world, { ...emptyInput(), ...input }, DT); return world.events.drain(); };

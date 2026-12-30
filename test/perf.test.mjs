@@ -1,9 +1,9 @@
-// Performance log (core/perf.js) and its text report (ui/perf.js).
+// Performance log (core/perf.ts) and its text report (ui/perf.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPerf } from '../src/core/perf.js';
-import { perfReport } from '../src/ui/perf.js';
-import { PERF } from '../src/config/ui.js';
+import { createPerf } from '../src/core/perf.ts';
+import { perfReport } from '../src/ui/perf.ts';
+import { PERF } from '../src/config/presentation/ui.ts';
 
 const near = (a, b, eps = 0.01) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);
 /** Run n frames of `ms` from time t; returns the end time. */
@@ -43,7 +43,7 @@ test('only the last seconds are averaged, however fast the frames', () => {
   const perf = createPerf();
   perf.frame(0);
   const t = run(perf, 0, 300, 50);
-  run(perf, t, PERF.frames, 4);
+  run(perf, t, Math.ceil(PERF.window * 1000 / 4), 4);
   near(perf.snapshot().avg, 4);
 });
 
@@ -89,5 +89,5 @@ test('the report holds every number a developer asks for', () => {
   perf.note('explosion');
   run(perf, t, 1, 90);
   const text = perfReport(perf, { calls: 1200, triangles: 2e6, programs: 80, scale: 1, width: 1280, height: 720, gpu: '시험 장치', gpuMs: null, failed: [] }, { 품질: '높음' });
-  for (const part of ['품질: 높음', '시험 장치', '1280×720', '2,000,000', '90ms 폭발', '지형을 만드는 중: 0ms (가장 긴 멈춤 9ms)', '알 수 없음']) assert.ok(text.includes(part), `${part} missing in\n${text}`);
+  for (const part of ['높음', '시험 장치', '1280×720', '2,000,000', '90ms 폭발', '9ms']) assert.ok(text.includes(part), `${part} missing in\n${text}`);
 });

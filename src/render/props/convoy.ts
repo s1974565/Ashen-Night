@@ -1,0 +1,211 @@
+import * as swatch from '../../theme/materials.ts';
+import type { World } from '../../sim/types.ts';
+import type { Truck } from '../../sim/director.ts';
+import type { Builder } from './builder.ts';
+import type { LightCandidate, Emitter } from './lights.ts';
+import type { ModelEnv } from './model.ts';
+// The convoy's carriers (sim/director/convoy.ts): the buses and lorries people had, with whatever plate they found welded on: no two sheets
+// alike, mesh over the windows, sandbags round the gun on the roof, a stove-in blade for a bumper and a number painted on by hand. The outer
+// sheets sit in object slots of their own, so they come off one lot after another as the hull goes down, and the bus shows underneath.
+// Everything is modelled while loading and waits hidden. Frame: +X ahead, the middle of the wheelbase on the ground at the origin.
+import { CONVOY, PROPS } from '../../config/index.ts';
+import { angleDiff, approach, clamp } from '../../core/math.ts';
+import { MODE } from './patterns.ts';
+import { HALF_PI, chance, pick, range } from './parts.ts';
+import { buildModel } from './model.ts';
+import { wheels } from './vehicles.ts';
+
+const props = PROPS, carrier = props.carrier, { L: length, W: halfWidth, H: height, floor } = carrier;
+
+/** Two bodies by turns: a town bus, and a lorry with a box. */
+const BODIES = [bus, lorry];
+
+function bus(builder: Builder, tint: number) {
+  const track = halfWidth * 2;
+  builder.box('paint', 0, floor, 0, length, height - floor, track, { tint });
+  for (const side of [-1, 1]) {
+    builder.add('glass', builder.U.plane, -2, 23, side * (halfWidth + 0.3), length - 14, 11, 1, { ry: side > 0 ? 0 : Math.PI });
+    for (let posX = -length / 2 + 10; posX < length / 2 - 6; posX += 13) builder.box('paint', posX, 17, side * (halfWidth + 0.2), 1.8, 12, 0.8, { tint, cast: false });
+    builder.box('chain', -2, 17, side * (halfWidth + 1.6), length - 14, 12.5, 0.3, { cast: false });
+  }
+  builder.box('metalDark', -length / 2 + 12, height, 0, 18, 4, 16);
+}
+
+function lorry(builder: Builder, tint: number) {
+  const track = halfWidth * 2, cab = 24, box = length - cab - 3;
+  builder.box('metalDark', 0, floor, 0, length - 4, 4, track - 4);
+  builder.box('paint', length / 2 - cab / 2, floor, 0, cab, 27 - floor + 4, track - 1, { tint });
+  for (const side of [-1, 1]) {
+    builder.add('glass', builder.U.plane, length / 2 - 9, 24, side * (halfWidth - 0.1), 12, 8, 1, { ry: side > 0 ? 0 : Math.PI });
+    builder.box('chain', length / 2 - 9, 19, side * (halfWidth + 0.8), 14, 10, 0.3, { cast: false });
+  }
+  builder.box('corrugated', -length / 2 + box / 2, floor + 4, 0, box, height - floor - 4, track, { tint: swatch.sand732 });
+  for (const side of [-1, 1]) for (const posX of [-length / 2 + 2, -length / 2 + box / 2, -length / 2 + box - 2]) builder.box(
+    'rust', posX, floor + 2, side * (halfWidth + 0.4), 2.4, height - floor - 1, 1.4, { cast: false }
+  );
+}
+
+/** A sheet of whatever there was, welded on a little askew; along the side s = ±1. */
+function sheet(builder: Builder, posX: number, posY: number, scale: number, width: number, inputHeight: number, out: number) {
+  const [surf, tint] = pick(builder, carrier.sheets), rz = range(builder, -0.05, 0.05);
+  builder.box(surf, posX, posY, scale * (halfWidth + out), width, inputHeight, 1.5, { tint, rz });
+  for (const entry of [-1, 1]) builder.box(
+    'rust', posX + entry * (width / 2 - 1), posY + 1, scale * (halfWidth + out + 0.9), 1, inputHeight - 2, 0.5,
+    { cast: false, rz, tint: swatch.umber692 }
+  ); // the seams
+}
+
+/** The sheets of one lot (0..lots): every so many-th place along both sides, low ones over the wheels, higher ones with a slit left open under the roof. */
+function sheets(builder: Builder, lot: number) {
+  const { lots, along } = carrier, step = (length - 6) / along;
+  for (const side of [-1, 1]) {
+    for (let index = 0; index < along; index++) {
+      const posX = -length / 2 + 3 + step * (index + 0.5);
+      if ((index + (side > 0 ? 1 : 0)) % lots === lot) sheet(builder, posX, range(builder, 4, 6), side, step * range(builder, 1.02, 1.22), range(builder, 14, 17), 2.6 + (index % 2) * 0.9);
+      if ((index * 2 + (side > 0 ? 0 : 1)) % lots === lot) sheet(
+        builder, posX + range(builder, -2, 2), range(builder, 19, 21), side, step * range(builder, 0.7, 1.05),
+        range(builder, 9, 14), 3.4 + (index % 2) * 0.8
+      );
+    }
+  }
+}
+
+const SEGMENTS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
+const STROKE: Record<string, number[]> = { a: [0, 2, 1, 0], b: [0.5, 1.5, 0, 1], c: [0.5, 0.5, 0, 1], d: [0, 0, 1, 0], e: [-0.5, 0.5, 0, 1], f: [-0.5, 1.5, 0, 1], g: [0, 1, 1, 0] };
+
+/** A digit in house paint, `size` high, at the origin of a frame that looks along +Z. */
+function digit(builder: Builder, digitIndex: number, size: number) {
+  const along = size / 2, thickness = size * 0.17;
+  for (const offset of SEGMENTS[digitIndex]) {
+    const [posX, posY, wide, tall] = STROKE[offset];
+    builder.box(
+      'paint', posX * along * 1.1, posY * along - (tall ? along / 2 : thickness / 2), 0,
+      wide ? along * 1.1 + thickness : thickness, tall ? along : thickness, 0.4,
+      { tint: carrier.number, cast: false, rz: range(builder, -0.05, 0.05) }
+    );
+  }
+}
+
+/** A number with its middle at the origin of such a frame. */
+function number(builder: Builder, digitIndex: number, size: number) {
+  const digits = [...String(digitIndex)].map(Number), step = size * 0.86;
+  digits.forEach((depth, index) => builder.sub((index - (digits.length - 1) / 2) * step, 0, 0, 0, () => digit(builder, depth, size)));
+}
+
+/** What stays on to the end: the blade, the nose with its slit, the roof with its sandbags, the pipes, the lamps and the number. */
+function dress(builder: Builder, digitIndex: number) {
+  const track = halfWidth * 2, nose = length / 2;
+  for (const side of [-1, 1]) { // the blade: two halves of a dozer or a hopper, stove in by what they met, on struts
+    builder.box('rust', nose + 8.5, 2, side * 8, 2, 15, 19, { ry: side * -0.5, rz: 0.2, tint: side > 0 ? swatch.white : swatch.stone741 });
+    builder.box('hazard', nose + 9.4, 13.5, side * 8, 1, 3.4, 18, { ry: side * -0.5, rz: 0.2, cast: false });
+    builder.box('metalDark', nose + 11, 3 + (side > 0 ? 3 : 0), side * 11, 1.2, 7, 7, { ry: side * -0.8, rz: 0.34 });
+    builder.beam('metalDark', nose - 3, 9, side * 9, nose + 9, 7, side * 9, 2.4);
+    builder.box('metal', nose + 1.2, 17, side * 6.7, 1.6, 6, 13, { tint: side > 0 ? swatch.stone634 : swatch.umber534, rx: side * 0.03 });
+    builder.box('metalLight', nose + 1.4, 26.4, side * 6.6, 1.8, 8, 12.6, { tint: side > 0 ? swatch.stone582 : swatch.stone655, rx: side * -0.03 });
+    builder.add('headlight', builder.U.box, nose + 2.6, 15.4, side * (halfWidth - 3.4), 1.2, 3.4, 4.6, { cast: false });
+    builder.box('metalDark', nose + 2.4, 13.4, side * (halfWidth - 3.4), 2.6, 1, 6.4);
+    builder.add('tail', builder.U.box, -nose - 0.6, 10, side * (halfWidth - 3), 1, 3, 3.4, { cast: false });
+    builder.cyl('rust', -nose + 5, 8, side * (halfWidth + 1.5), 1.7, height - 1, { tint: swatch.clay606 });
+  }
+  builder.box('glass', nose + 0.3, 22, 0, 0.8, 5, track - 3, { cast: false });
+  builder.box('rust', -nose - 0.8, 6, 0, 1.4, 25, track - 5, { tint: swatch.stone792 });
+  // the roof: a parapet of bags round the gun, what people would not leave behind on the rest
+  const top = height + 1.6;
+  builder.box('metal', 0, height, 0, length - 5, 1.6, track - 2, { tint: swatch.stone511 });
+  for (let index = 0; index < 9; index++) {
+    const angle = (index / 9) * Math.PI * 2;
+    for (const posY of [0, 4]) builder.add(
+      'sandbag', builder.U.ball6, Math.cos(angle + posY * 0.09) * 10.5, top + 2.2 + posY,
+      Math.sin(angle + posY * 0.09) * 9.5, 5, 5, 8.4, { ry: -angle - posY * 0.09 }
+    );
+  }
+  builder.cyl('metalDark', 0, height, 0, 1.6, CONVOY.gun.height - height - 3);
+  for (const posX of [-nose + 26, nose - 22]) {
+    builder.box('canvas', posX, top, range(builder, -3, 3), range(builder, 12, 17), range(builder, 4, 7), track - 9, { tint: pick(builder, carrier.bundles), ry: range(builder, -0.1, 0.1) });
+    builder.box('wood', posX + range(builder, -3, 3), top + 5, range(builder, -6, 6), 8, 3.6, 7, { ry: range(builder, 0, 1) });
+  }
+  if (chance(builder, 0.6)) builder.add('rubber', builder.U.torus, nose - 36, top + 2, halfWidth - 8, 11, 11, 7, { rx: HALF_PI });
+  builder.sub(nose * 0.36, 7, halfWidth + 5.4, 0, () => number(builder, digitIndex, 13));
+  builder.sub(-nose * 0.36, 7, -halfWidth - 5.4, Math.PI, () => number(builder, digitIndex, 13));
+  builder.sub(-nose - 2.1, 14.5, 0, -HALF_PI, () => number(builder, digitIndex, digitIndex > 9 ? 11 : 14));
+}
+
+/** How far a sheet's lot holds on: the share of the hull below which it comes off. */
+const comesOff = (lot: number) => (lot + 1) / (carrier.lots + 1);
+
+/** The n-th carrier, hidden; its per-frame update shows it from the first call on. Object slots: 1 + PROPS.carrier.lots. */
+export function* buildCarrier(env: ModelEnv, digitIndex: number) {
+  const { ctx, slots, parent } = env;
+  const slot = slots.alloc(0, 0, 0, height), lots = Array.from({ length: carrier.lots }, () => slots.alloc(0, 0, 0, height));
+  const { group: root } = yield* buildModel(env, 0, slot, (builder) => {
+    BODIES[digitIndex % BODIES.length](builder, carrier.paints[digitIndex % carrier.paints.length]);
+    wheels(builder, [length * 0.33, -length * 0.2, -length * 0.34], halfWidth - 2, 5.6, 3.6, halfWidth * 2);
+    dress(builder, digitIndex + 1);
+    lots.forEach((pid, offset) => { builder.begin(0, 0, 0, 0, { pid, chunk: 'dyn', cast: true, seed: slot + 7 }); sheets(builder, offset); });
+  });
+  const beams = new ctx.THREE.Group();
+  for (const side of [-1, 1]) {
+    const cone = new ctx.THREE.Mesh(new ctx.THREE.ConeGeometry(carrier.beam[1], carrier.beam[0], 12, 1, true), ctx.materials.beam);
+    cone.rotation.z = HALF_PI;
+    cone.position.set(length / 2 + carrier.beam[0] / 2, 15, side * (halfWidth - 3.4));
+    beams.add(cone);
+  }
+  root.add(beams);
+  root.rotation.order = 'YXZ';
+  root.visible = false;
+  parent.add(root);
+  const fire = { x: 0, y: 0, z: 0, h: height, spread: 18, smoke: 0, fire: 0 }, pipe = { x: 0, y: 0, z: 0, h: height, spread: 3, smoke: 0, fire: 0 };
+  const light = { x: 0, y: 0, z: 0, color: carrier.headlight, intensity: 1.4, distance: 1.1 }, blaze = { x: 0, y: 0, z: 0, color: props.wreck.fireLight, intensity: 1.3, distance: 1.1, flicker: true };
+  const at = { x: 0, y: 0, heading: 0 };
+  let lastHp: number | null = null, fallen = 0, out = 0, sag = 0, pace = 0; // out: how far it is past the border, pace: how fast it goes there
+
+  /** Sheets come off lot by lot as the hull goes down, all of them with the carrier; they do not come back with repairs. */
+  function shed(frac: number, time: number) {
+    while (fallen < carrier.lots && frac <= 1 - comesOff(fallen)) {
+      slots.pivot(lots[fallen], root.position.x, root.position.y, root.position.z);
+      slots.collapse(lots[fallen++], MODE.crumble, time, at.heading, carrier.shed.dur, carrier.shed.tilt);
+    }
+  }
+
+  return (truck: Truck, dt: number, time: number, emitters: Emitter[], lights: LightCandidate[]) => {
+    if (lastHp === null) { root.visible = true; Object.assign(at, { x: truck.x, y: truck.y, heading: truck.heading }); lastHp = truck.hp; }
+    const arrived = truck.state === 'arrived', lost = truck.state === 'lost', frac = clamp(truck.hp / (truck.maxHp || 1), 0, 1);
+    if (arrived) { // over the border: nothing holds it any more, and it drives in by the gate and on out of sight
+      pace = Math.max(pace, truck.v) + (CONVOY.drive.speed - Math.max(pace, truck.v)) * approach(0.6, dt);
+      out += pace * dt;
+      root.visible = out < carrier.driveOut;
+      if (!root.visible) return;
+      at.x += Math.cos(at.heading) * pace * dt; at.y += Math.sin(at.heading) * pace * dt;
+    } else {
+      at.heading += angleDiff(at.heading, truck.heading) * approach(6, dt);
+      at.x = truck.x; at.y = truck.y;
+    }
+    const cosine = Math.cos(at.heading), sine = Math.sin(at.heading), ground = (offset: number) => ctx.heightAt(
+      at.x + cosine * length * offset, at.y + sine * length * offset
+    ), hf = ground(0.4), hb = ground(-0.4);
+    sag += ((lost ? 1 : 0) - sag) * approach(2, dt);
+    const shake = lost ? 0 : carrier.shudder * (0.35 + Math.min(1, truck.v / CONVOY.drive.speed)); // the engine makes everything rattle
+    root.position.set(at.x, (hf + hb) / 2 - sag * 3 + Math.sin(time * 31 + digitIndex * 2) * shake * 0.4, at.y);
+    root.rotation.set(sag * carrier.sag * (digitIndex % 2 ? 1 : -1) + Math.sin(time * 23 + digitIndex) * shake * 0.012, -at.heading, Math.atan2(hf - hb, length * 0.8));
+    beams.visible = !lost;
+    if (truck.hp < lastHp - 1e-3) for (const point of [slot, ...lots]) slots.hit(point, time, props.flash.structure);
+    lastHp = truck.hp;
+    slots.setDamage(slot, lost ? 1 : 1 - frac);
+    for (const point of lots) slots.setDamage(point, 1 - frac);
+    shed(lost ? 0 : frac, time);
+    fire.x = at.x; fire.y = root.position.y; fire.z = at.y;
+    fire.smoke = lost ? 0.8 : frac < props.damage.smokeBelow ? 0.4 : 0;
+    fire.fire = lost ? 0.8 : frac < props.damage.fireBelow ? 0.4 : 0;
+    if (fire.smoke) emitters.push(fire);
+    if (lost) { blaze.x = at.x; blaze.y = root.position.y + height; blaze.z = at.y; lights.push(blaze); return; }
+    pipe.x = at.x - cosine * length * 0.44; pipe.y = root.position.y; pipe.z = at.y - sine * length * 0.44;
+    pipe.smoke = truck.v > 1 ? carrier.exhaust : carrier.exhaust * 0.3;
+    emitters.push(pipe);
+    light.x = at.x + cosine * (length * 0.5 + 60); light.y = root.position.y + 20; light.z = at.y + sine * (length * 0.5 + 60);
+    lights.push(light);
+  };
+}
+
+/** How many of them a world can show, and the object slots they need. */
+export const carriersOf = (world: World) => Math.max(world.convoy?.total ?? 0, world.trucks?.length ?? 0);
+export const carrierSlots = (world: World) => carriersOf(world) * (1 + carrier.lots);

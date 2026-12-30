@@ -1,10 +1,10 @@
-// Over the walls of Reedwater (sim/player/overwall.js).
+// Over the walls of Reedwater (sim/player/overwall.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
-import { wreckObstacle } from '../src/sim/combat.js';
-import { damageObstacle, heightAt } from '../src/sim/terrain.js';
-import { GAME, QUARTERS, RAMPART as R } from '../src/config/index.js';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { wreckObstacle } from '../src/sim/combat.ts';
+import { damageObstacle, heightAt } from '../src/sim/terrain.ts';
+import { GAME, QUARTERS, RAMPART as R } from '../src/config/index.ts';
 
 const quiet = () => { const w = createWorld(1, { seed: 7 }); w.rampart.flood.length = 0; w.prelude.stage = 'over'; w.abilities.clear(); return w; };
 const middle = ({ arena: { w, h } }) => [R.middle[0] * w, R.middle[1] * h];

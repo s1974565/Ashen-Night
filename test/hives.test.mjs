@@ -1,12 +1,12 @@
-// A nest that is attacked defends itself (sim/director/hives.js): it swells, then a pack pours out of it and goes for the player; its guns aim at where they walk to. node --test
+// A nest that is attacked defends itself (sim/director/hives.ts): it swells, then a pack pours out of it and goes for the player; its guns aim at where they walk to. node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMIES, GAME, HIVES, PLAYER } from '../src/config/index.js';
-import { engage } from '../src/sim/combat/damage.js';
-import { spawnEnemy, updateEnemies, updateEnemyShots } from '../src/sim/enemies.js';
-import { sharedOut } from '../src/sim/kinds.js';
-import { dropShield } from '../src/sim/shields.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ENEMIES, GAME, HIVES, PLAYER } from '../src/config/index.ts';
+import { engage } from '../src/sim/combat/damage.ts';
+import { spawnEnemy, updateEnemies, updateEnemyShots } from '../src/sim/enemies.ts';
+import { sharedOut } from '../src/sim/kinds.ts';
+import { dropShield } from '../src/sim/shields.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const DT = GAME.fixedDt;
 

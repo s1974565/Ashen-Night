@@ -1,9 +1,9 @@
-// What engines whirl up off the ground (render/effects/stir.js): how thick by the ground, and how long it dims the view.
+// What engines whirl up off the ground (render/effects/stir.ts): how thick by the ground, and how long it dims the view.
 // node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FX, RENDER } from '../src/config/index.js';
-import { createStir } from '../src/render/effects/stir.js';
+import { FX, RENDER } from '../src/config/index.ts';
+import { createStir } from '../src/render/effects/stir.ts';
 
 const DT = 1 / 60, SNOW = [0.6, 0.65, 0.7];
 /** A stir over ground of one surface, with the eye at the place itself. */

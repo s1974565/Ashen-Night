@@ -1,11 +1,11 @@
-// Nobody gets out through a line of flood doors on foot (sim/sites.js heldAtDoor, sim/worldgen/doors.js, sim/player/slope.js): from rock to rock, however they rub and dash along it; over the rail one jumps.
+// Nobody gets out through a line of flood doors on foot (sim/sites.ts heldAtDoor, sim/worldgen/doors.ts, sim/player/slope.ts): from rock to rock, however they rub and dash along it; over the rail one jumps.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GAME } from '../src/config/index.js';
-import { alongGate, behindGate, besideGate } from '../src/core/gate.js';
-import { createRng } from '../src/core/rng.js';
-import { deckOf, heightAt } from '../src/sim/terrain.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { GAME } from '../src/config/index.ts';
+import { alongGate, behindGate, besideGate } from '../src/core/world/gate.ts';
+import { createRng } from '../src/core/rng.ts';
+import { deckOf, heightAt } from '../src/sim/terrain.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 /** The dam with nobody about, its doors down for good; walk(door, from [u, v, z], way(i): [rad off straight ahead, dash, jump], s): does the player get out there? */
 function dam() {

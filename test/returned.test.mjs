@@ -1,21 +1,21 @@
-// Who lives through the breakthrough of the sixth night fights again on the last one (sim/director/returned.js).
+// Who lives through the breakthrough of the sixth night fights again on the last one (sim/director/returned.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Compiler } from 'inkjs/compiler/Compiler';
-import { ALLY_AI, CARRIER, FINALE, PICKUP } from '../src/config/index.js';
-import { nightAgain } from '../src/app/replays.js';
-import { carrierAt } from '../src/core/carrier.js';
-import { reserveFor } from '../src/core/reserve.js';
-import { applyMissionResult, describeMods, missionModsFromStory } from '../src/story/consequences.js';
-import { createStory } from '../src/story/story.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { sendCarrier } from '../src/sim/carriers.js';
-import { damageAlly } from '../src/sim/combat.js';
-import { missionResult } from '../src/sim/director.js';
-import { strengthOf } from '../src/sim/squad/room.js';
-import { createWorld } from '../src/sim/world.js';
-import { T } from '../src/text/index.js';
+import { ALLY_AI, CARRIER, FINALE, PICKUP } from '../src/config/index.ts';
+import { nightAgain } from '../src/app/replays.ts';
+import { carrierAt } from '../src/core/flight/carrier.ts';
+import { reserveFor } from '../src/core/campaign/reserve.ts';
+import { applyMissionResult, describeMods, missionModsFromStory } from '../src/story/consequences.ts';
+import { createStory } from '../src/story/story.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { sendCarrier } from '../src/sim/carriers.ts';
+import { damageAlly } from '../src/sim/combat.ts';
+import { missionResult } from '../src/sim/director.ts';
+import { strengthOf } from '../src/sim/squad/room.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { T } from '../src/text/index.ts';
 import { watch } from './lib/battle.mjs';
 
 const R = FINALE.returned, json = new Compiler(fs.readFileSync(new URL('../src/text/ko/story.ink', import.meta.url), 'utf8')).Compile().ToJson();

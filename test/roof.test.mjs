@@ -1,17 +1,17 @@
-// The swarm's roof over the pit: the pieces it breaks into (render/roof/pieces.js), the pillars that hold it up (sim/worldgen/pillars.js) and its panels, each on the furnaces of a gate (sim/roof.js).
+// The swarm's roof over the pit: the pieces it breaks into (render/roof/pieces.ts), the pillars that hold it up (sim/worldgen/pillars.ts) and its panels, each on the furnaces of a gate (sim/roof.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BREACH, OBSTACLE_RULES, OBSTACLE_TUNING, RENDER } from '../src/config/index.js';
-import { createRng } from '../src/core/rng.js';
-import { panelAt, roofPanels, roofSections } from '../src/core/roof.js';
-import { cutUp, outlines } from '../src/render/roof/pieces.js';
-import { launchStrike } from '../src/sim/calls.js';
-import { killEnemy } from '../src/sim/combat.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { endOf } from '../src/sim/reach.js';
-import { standing, underRoof } from '../src/sim/roof.js';
-import { judge } from '../src/sim/ward.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { BREACH, OBSTACLE_RULES, OBSTACLE_TUNING, RENDER } from '../src/config/index.ts';
+import { createRng } from '../src/core/rng.ts';
+import { panelAt, roofPanels, roofSections } from '../src/core/world/roof.ts';
+import { cutUp, outlines } from '../src/render/roof/pieces.ts';
+import { launchStrike } from '../src/sim/calls.ts';
+import { killEnemy } from '../src/sim/combat.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { endOf } from '../src/sim/reach.ts';
+import { standing, underRoof } from '../src/sim/roof.ts';
+import { judge } from '../src/sim/ward.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 test('the roof breaks into pieces of many sizes that leave no gap between them', () => {
   const nx = 60, ny = 30, pieces = [], steps = cutUp(createRng(5), nx, ny, (j, i) => [i * 46, -j * 46], RENDER.roof.slab);

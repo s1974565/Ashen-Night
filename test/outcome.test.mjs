@@ -1,13 +1,13 @@
-// A night lost with what was to be held (sim/outcome.js): the battle goes on for as long as the radio speaks, and nothing in that time changes what the night came to.
+// A night lost with what was to be held (sim/outcome.ts): the battle goes on for as long as the radio speaks, and nothing in that time changes what the night came to.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAME } from '../src/config/index.js';
-import { RADIO_RATE } from '../src/config/ui.js';
-import { hurtPlayer } from '../src/sim/combat.js';
-import { missionResult } from '../src/sim/director.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
-import { eventLine } from '../src/story/radio.js';
-import { TABLES, setLanguage } from '../src/text/index.js';
+import { GAME } from '../src/config/index.ts';
+import { RADIO_RATE } from '../src/config/presentation/ui.ts';
+import { hurtPlayer } from '../src/sim/combat.ts';
+import { missionResult } from '../src/sim/director.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { eventLine } from '../src/story/radio.ts';
+import { TABLES, setLanguage } from '../src/text/index.ts';
 
 /** By what falls: the nights on which it can, how it falls, and the event with its lines. */
 const FALLS = {
@@ -31,7 +31,7 @@ function battle(night) {
 }
 
 test('with the place the night is lost once and for all; the battle goes on, and the pilot can no longer fall', () => {
-  assert.deepEqual(Object.keys(FALLS), Object.keys(GAME.aftermath));
+  assert.deepEqual(new Set(Object.keys(FALLS)), new Set(Object.keys(GAME.aftermath)));
   for (const [what, { nights, fall }] of Object.entries(FALLS)) for (const night of nights) {
     const { w, run, seen } = battle(night);
     fall(w);

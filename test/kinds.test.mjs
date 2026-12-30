@@ -1,10 +1,10 @@
-// What crowds are made of: points that a difficulty shares out between the mites and all others (sim/kinds.js).
+// What crowds are made of: points that a difficulty shares out between the mites and all others (sim/kinds.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CROWDS, DIFFICULTY, ENDLESS, MISSIONS } from '../src/config/index.js';
-import { crowding } from '../src/sim/crowd.js';
-import { drawKind, sharedOut } from '../src/sim/kinds.js';
-import { createWorld } from '../src/sim/world.js';
+import { CROWDS, DIFFICULTY, ENDLESS, MISSIONS } from '../src/config/index.ts';
+import { crowding } from '../src/sim/crowd.ts';
+import { drawKind, sharedOut } from '../src/sim/kinds.ts';
+import { createWorld } from '../src/sim/world.ts';
 
 const { points: POINTS } = CROWDS, MIX = { mite: 0.945, beetle: 0.014, spitter: 0.005, flyer: 0.03, charger: 0.003 }, ASSAULT = { mite: 40, leaper: 1, bomber: 1 };
 const worth = (heads) => Object.entries(heads).reduce((sum, [type, n]) => sum + n * POINTS[type], 0), total = (heads) => Object.values(heads).reduce((a, b) => a + b, 0);

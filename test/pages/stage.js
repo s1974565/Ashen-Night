@@ -5,10 +5,10 @@
 //   strip    columns of a contact sheet of the drawn frames, in place of the last one; from: seconds that pass before the first of them
 //   x, y     the player's place; yaw, pitch, fov (degrees): the player's view; cam=X,Y,Z,X,Y,Z (three.js space): from, to
 //   then     afterwards, in order: a quality to switch to, a night to load, dispose
-import { createRenderer } from '../../src/render/renderer3d.js';
-import { updateStances } from '../../src/sim/enemies.js';
-import { createWorld, stepWorld, emptyInput } from '../../src/sim/world.js';
-import { RENDER } from '../../src/config/index.js';
+import { createRenderer } from '../../src/render/renderer3d.ts';
+import { updateStances } from '../../src/sim/enemies.ts';
+import { createWorld, stepWorld, emptyInput } from '../../src/sim/world.ts';
+import { RENDER } from '../../src/config/index.ts';
 import { query, number, list, prepare, showWorld } from '../lib/scene.js';
 import { stageWorld } from './stage/world.js';
 import { createDirector } from './stage/director.js';

@@ -1,12 +1,12 @@
-// What the tank's cannon takes first (sim/squad/perceive.js), and how firmly the tank stands.
+// What the tank's cannon takes first (sim/squad/perceive.ts), and how firmly the tank stands.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALLIES, BREACH, ENEMIES } from '../src/config/index.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { damageAlly } from '../src/sim/combat/damage.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { shotBlocked } from '../src/sim/terrain.js';
-import { createWorld } from '../src/sim/world.js';
+import { ALLIES, BREACH, ENEMIES } from '../src/config/index.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { damageAlly } from '../src/sim/combat/damage.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { shotBlocked } from '../src/sim/terrain.ts';
+import { createWorld } from '../src/sim/world.ts';
 import { dt, watch } from './lib/battle.mjs';
 
 const { start: { x, y } } = BREACH;

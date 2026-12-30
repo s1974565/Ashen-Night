@@ -1,7 +1,7 @@
-// A frame or an event that fails does not end the game (app/steady.js).
+// A frame or an event that fails does not end the game (app/steady.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { steady } from '../src/app/steady.js';
+import { steady } from '../src/app/steady.ts';
 
 test('what fails is told once and the next call goes on', () => {
   const told = [], ran = [], fail = new Error('no number');

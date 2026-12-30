@@ -1,9 +1,9 @@
 // What a scenario directs with: actors, timed events, labels and the camera. Positions are map coordinates; the view looks north.
-import { spawnEnemy } from '../../../src/sim/enemies.js';
-import { spawnAlly } from '../../../src/sim/allies.js';
-import { wreckObstacle } from '../../../src/sim/combat.js';
-import { damageObstacle, heightAt } from '../../../src/sim/terrain.js';
-import { ENEMIES } from '../../../src/config/index.js';
+import { spawnEnemy } from '../../../src/sim/enemies.ts';
+import { spawnAlly } from '../../../src/sim/allies.ts';
+import { wreckObstacle } from '../../../src/sim/combat.ts';
+import { damageObstacle, heightAt } from '../../../src/sim/terrain.ts';
+import { ENEMIES } from '../../../src/config/index.ts';
 
 export const NORTH = -Math.PI / 2, SOUTH = Math.PI / 2;
 const EYE = 58; // about the height of the mech's cockpit

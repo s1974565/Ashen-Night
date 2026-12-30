@@ -1,6 +1,6 @@
-// Scenarios for machines, allies and their wrecks (render/units.js).
-import { ALLIES, ENEMIES, STRIKES, TURRETS } from '../../../src/config/index.js';
-import { killEnemy, damageAlly } from '../../../src/sim/combat.js';
+// Scenarios for machines, allies and their wrecks (render/units.ts).
+import { ALLIES, ENEMIES, STRIKES, TURRETS } from '../../../src/config/index.ts';
+import { killEnemy, damageAlly } from '../../../src/sim/combat.ts';
 import { query, number, list } from '../../lib/scene.js';
 import { SOUTH } from './director.js';
 

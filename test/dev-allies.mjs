@@ -3,13 +3,11 @@
 // (share with something to shoot at), `idle` (neither, and standing still); then the shape of the machines on a push: how wide and how deep
 // (10th to 90th of 100, along the way they face), the gap to the next one, and how many live, fall and kill.
 // usage: node test/dev-allies.mjs [breach|6|3|skirmish|...] [seconds]   SRC=, SEED=, SEEDS=, ONLY=<difficulty>, SQUADS=<n called at the start>, TUNE=<see lib/tune.mjs>
-import { pathToFileURL } from 'node:url';
-import { resolve } from 'node:path';
 import { createBot, HUMAN } from './bot.mjs';
-import { tune } from './lib/tune.mjs';
+import { loadSource, tune } from './lib/tune.mjs';
 
-const { env } = process, SRC = pathToFileURL(resolve(env.SRC || new URL('../src', import.meta.url).pathname)).href;
-const [{ createWorld, stepWorld }, { spawnAlly }, config] = await Promise.all(['sim/world.js', 'sim/allies.js', 'config/index.js'].map((f) => import(`${SRC}/${f}`)));
+const { env } = process;
+const [{ createWorld, stepWorld }, { spawnAlly }, config] = await loadSource(['sim/world.ts', 'sim/allies.ts', 'config/index.ts']);
 tune(config);
 const { ALLIES, GAME } = config, [what = 'breach', secs = '300'] = process.argv.slice(2), id = Number(what) || what;
 const FIRST = Number(env.SEED) || 3, SEEDS = Number(env.SEEDS) || 1, EVERY = 0.5, SQUAD = { trooper: 8, launcher: 2 };

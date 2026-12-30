@@ -1,25 +1,27 @@
 // Dev page: the menus, and the HUD over a fake first-person view or a live scene (test/dev-ui.mjs, which lists the scenes).
-import { STRIKES, PLAYER, WEAPONS, UPGRADES, PERKS as PERK_DEFS, MISSIONS, LOADING, GAME, TURRETS } from '../../src/config/index.js';
-import { RECORDS } from '../../src/config/ui.js';
-import { createWorld, stepWorld, emptyInput, missionMap } from '../../src/sim/world.js';
-import { spawnEnemy } from '../../src/sim/enemies.js';
-import { startAssault } from '../../src/sim/director/assault.js';
-import { standOf, updateDefence } from '../../src/sim/director/defence.js';
-import { createHud } from '../../src/ui/hud.js';
-import { ordersOf } from '../../src/ui/orders.js';
-import { createResults } from '../../src/story/results.js';
-import { describeMods } from '../../src/story/consequences.js';
-import { createScreens } from '../../src/ui/screens.js';
-import { buildMapSteps, skirmishRecipe } from '../../src/sim/worldgen/index.js';
-import { freeCampaign } from '../../src/core/campaign.js';
-import { createRng } from '../../src/core/rng.js';
-import { createPerfOverlay, perfReport } from '../../src/ui/perf.js';
-import { createBackdrop } from '../../src/render/backdrop.js';
-import { createRenderer } from '../../src/render/renderer3d.js';
-import { runNow } from '../../src/core/tasks.js';
-import { createPerf } from '../../src/core/perf.js';
+import { SETTINGS, SOUND, STRIKES, PLAYER, WEAPONS, UPGRADES, PERKS as PERK_DEFS, MISSIONS, LOADING, GAME, TURRETS } from '../../src/config/index.ts';
+import { setLanguage } from '../../src/text/index.ts';
+import { RECORDS } from '../../src/config/presentation/ui.ts';
+import { createWorld, stepWorld, emptyInput, missionMap } from '../../src/sim/world.ts';
+import { spawnEnemy } from '../../src/sim/enemies.ts';
+import { startAssault } from '../../src/sim/director/assault.ts';
+import { standOf, updateDefence } from '../../src/sim/director/defence.ts';
+import { createHud } from '../../src/ui/hud.ts';
+import { ordersOf } from '../../src/ui/orders.ts';
+import { createResults } from '../../src/story/results.ts';
+import { describeMods } from '../../src/story/consequences.ts';
+import { createScreens } from '../../src/ui/screens.ts';
+import { buildMapSteps, skirmishRecipe } from '../../src/sim/worldgen/index.ts';
+import { freeCampaign } from '../../src/core/campaign/progress.ts';
+import { createRng } from '../../src/core/rng.ts';
+import { createPerfOverlay, perfReport } from '../../src/ui/perf.ts';
+import { createBackdrop } from '../../src/render/backdrop.ts';
+import { createRenderer } from '../../src/render/renderer3d.ts';
+import { runNow } from '../../src/core/tasks.ts';
+import { createPerf } from '../../src/core/perf.ts';
 import { prepare, showWorld } from '../lib/scene.js';
 
+setLanguage(new URLSearchParams(location.search).get('lang'));
 const [scene, arg, state] = (location.hash.slice(1).split('+')[0] || 'mech').split(':');
 /** Maps of the menus get made-up bases until the generator places them. */
 const withBases = (map) => { const { w, h } = map.arena; map.anchors.bases ??= [[w * 0.2, h * 0.24], [w * 0.8, h * 0.7]]; return map; };
@@ -84,7 +86,7 @@ const MENU = {
   credits: () => screens.credits(),
   replay: () => screens.replay({}),
   prep: () => screens.prep(campaign(arg), 2, told(2)),
-  settings: () => screens.settings({ master: 0.7, music: 0.5, weapons: 0.8, strikes: 0.8, sfx: 0.8, ambience: 0.7, sensitivity: 1.2, invertY: false, fov: 80, quality: 'medium', reduceShake: false, fullscreen: true, difficulty: 'normal' }),
+  settings: () => screens.settings({ ...SETTINGS.defaults, ...SOUND.volume, quality: 'medium', fullscreen: true }),
   controls: () => screens.controls(),
   results: () => screens.results({ kills: 412, time: 205, strikes: 9, salvage: 145, parts: PARTS, structureAlive: true, structureHp: 0.62, ejects: 1, allyLosses: 12, killsBy: { player: 251, strike: 38, sentry: 74, ally: 49, env: 0 } }, 2),
   pause: () => screens.pause(),
@@ -184,9 +186,9 @@ const LIVE_STATES = {
   support(w, hud) {
     const p = w.player, [tx, ty] = ahead(w, 260, -0.32), [rx, ry] = ahead(w, 420, 0.4), [sx, sy] = ahead(w, 210, 0.2);
     w.sentries = [
-      { id: 71, x: tx, y: ty, life: 31.4, maxLife: 45, aim: 0, kind: 'gun', def: TURRETS.gun, spin: 1, kills: 41, firing: true },
-      { id: 72, x: rx, y: ry, life: 6.2, maxLife: 35, aim: 0, kind: 'rocket', def: TURRETS.rocket, spin: 0, kills: 9, firing: false },
-      { id: 73, x: p.x, y: p.y - 700, life: 1e9, maxLife: 1e9, aim: 0, kind: 'gun', def: TURRETS.gun, spin: 0, kills: 3, firing: false, town: true },
+      { id: 71, x: tx, y: ty, hp: 100, maxHp: 100, plates: [], plateHp: 0, ammo: 314, maxAmmo: 450, aim: 0, kind: 'gun', def: TURRETS.gun, spin: 1, kills: 41, firing: true },
+      { id: 72, x: rx, y: ry, hp: 100, maxHp: 100, plates: [], plateHp: 0, ammo: 62, maxAmmo: 350, aim: 0, kind: 'rocket', def: TURRETS.rocket, spin: 0, kills: 9, firing: false },
+      { id: 73, x: p.x, y: p.y - 700, ammo: Infinity, maxAmmo: Infinity, hp: 100, maxHp: 100, plates: [], plateHp: 0, aim: 0, kind: 'gun', def: TURRETS.gun, spin: 0, kills: 3, firing: false, town: true },
     ];
     w.pickups = [{ kind: 'resupply', x: sx, y: sy, life: 27.5, maxLife: 40, def: STRIKES.resupply }];
     w.allies = Array.from({ length: 14 }, (_, i) => {

@@ -1,12 +1,12 @@
-// Squads that the player calls (sim/squad/room.js): once as many machines of them stand as three of the player's squads hold no further one is flown, on every night; below that a call always brings a whole one.
+// Squads that the player calls (sim/squad/room.ts): once as many machines of them stand as three of the player's squads hold no further one is flown, on every night; below that a call always brings a whole one.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALLY_AI, STRIKES } from '../src/config/index.js';
-import { damageAlly } from '../src/sim/combat.js';
-import { strikeCooldown, updateCallInput } from '../src/sim/calls.js';
-import { squadsFull, strengthOf } from '../src/sim/squad/room.js';
-import { judge } from '../src/sim/ward.js';
-import { createWorld, emptyInput } from '../src/sim/world.js';
+import { ALLY_AI, STRIKES } from '../src/config/index.ts';
+import { damageAlly } from '../src/sim/combat.ts';
+import { strikeCooldown, updateCallInput } from '../src/sim/calls.ts';
+import { squadsFull, strengthOf } from '../src/sim/squad/room.ts';
+import { judge } from '../src/sim/ward.ts';
+import { createWorld, emptyInput } from '../src/sim/world.ts';
 import { watch } from './lib/battle.mjs';
 
 const NIGHTS = [1, 2, 3, 4, 5, 6, 'breach', 'defence', 'skirmish'];

@@ -1,7 +1,7 @@
-// The far flashes of a storm (src/core/farflash.js): seldom, the same for whoever asks, and nowhere else.
+// The far flashes of a storm (src/core/world/farflash.ts): seldom, the same for whoever asks, and nowhere else.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { farFlash } from '../src/core/farflash.js';
+import { farFlash } from '../src/core/world/farflash.ts';
 
 const storm = (seed) => ({ weather: { kind: 'storm' }, seed });
 

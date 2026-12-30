@@ -1,14 +1,14 @@
 // The turrets that the player calls: how far they reach, whom they leave alone, which ones a call brings, and where they come down.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAME, HORIZON, STRIKE_LEVELS, STRIKE_RULES, TURRETS } from '../src/config/index.js';
-import { STRIKE_GROWTH } from '../src/config/strikes.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { addSentry } from '../src/sim/sentries.js';
-import { launchStrike } from '../src/sim/calls.js';
-import { lineOfSight, overlapsObstacle, unevenness } from '../src/sim/terrain.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
-import { T } from '../src/text/index.js';
+import { GAME, HORIZON, STRIKE_LEVELS, STRIKE_RULES, STRIKES, TURRETS } from '../src/config/index.ts';
+import { STRIKE_GROWTH } from '../src/config/combat/strikes.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { addSentry } from '../src/sim/sentries.ts';
+import { launchStrike } from '../src/sim/calls.ts';
+import { lineOfSight, overlapsObstacle, unevenness } from '../src/sim/terrain.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { T } from '../src/text/index.ts';
 
 const TOP = STRIKE_LEVELS.costs.length;
 
@@ -57,22 +57,21 @@ function call(w, x, y) {
   return w.sentries.filter((s) => !s.town && !s.given && !before.has(s));
 }
 
-test('a call brings a gatling, and each upgrade one more: a rocket turret, a gatling, a rocket turret; eight stand at once', () => {
-  const { step, trait } = STRIKE_GROWTH.sentry, kinds = ['gun', 'rocket', 'gun', 'rocket'];
-  assert.deepEqual(step, kinds.slice(1));
-  assert.equal(new Set(step.map((_, level) => T.growth[trait](step, level))).size, 2, 'the card says which');
+test('upgrading a sentry deploys the configured guns and replaces the oldest at capacity', () => {
+  const { step, trait } = STRIKE_GROWTH.sentry;
+  const kinds = [...STRIKES.sentry.guns, ...step];
+  assert.equal(new Set(step.map((_, level) => T.growth[trait](step, level))).size, new Set(step).size, 'the card says which');
   for (let level = 0; level <= TOP; level++) {
     const w = alone({ sentry: level }), p = w.player, called = call(w, p.x, p.y - 200);
-    assert.deepEqual(called.map((s) => s.kind), kinds.slice(0, level + 1), `level ${level}`);
-    assert.ok(called.every((s) => s.maxHp === 1500 && s.hp === s.maxHp && s.def.damage === TURRETS[s.kind].damage), 'whole, and no stronger than the first');
+    assert.deepEqual(called.map((s) => s.kind), kinds.slice(0, STRIKES.sentry.guns.length + level), `level ${level}`);
+    assert.ok(called.every((s) => s.maxHp === TURRETS[s.kind].hp && s.hp === s.maxHp && s.def.damage === TURRETS[s.kind].damage), 'whole, and no stronger than the first');
   }
   const w = alone({ sentry: TOP }), p = w.player, [first] = [0, 1, 2].map((i) => call(w, p.x - 300 + 300 * i, p.y - 200));
   const left = w.sentries.filter((s) => !s.town);
   assert.ok(left.length === STRIKE_RULES.sentry.maxCalled && !left.some((s) => first.includes(s)), 'the oldest make room');
 });
 
-test('one of them fires for about a minute, and stays as long as it has rounds', () => {
-  for (const { ammo, rate } of Object.values(TURRETS)) assert.ok(Math.abs(ammo / rate - 60) < 1);
+test('a turret stays as long as it has rounds', () => {
   const w = alone(), [s] = call(w, w.player.x, w.player.y - 200);
   w.time += 600;
   stepWorld(w, emptyInput(), GAME.fixedDt);

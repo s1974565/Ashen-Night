@@ -1,10 +1,10 @@
-// The air-raid sirens (src/audio/raid.js): when they sound, and what silences them.
+// The air-raid sirens (src/audio/raid.ts): when they sound, and what silences them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioStandIn } from './lib/headless/audio.mjs';
-import { createAudio } from '../src/audio/index.js';
-import { SOUND } from '../src/config/index.js';
-import { createWorld } from '../src/sim/world.js';
+import { createAudio } from '../src/audio/index.ts';
+import { SOUND } from '../src/config/index.ts';
+import { createWorld } from '../src/sim/world.ts';
 
 async function listen(night) {
   const context = new AudioStandIn();

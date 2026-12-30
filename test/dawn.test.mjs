@@ -1,8 +1,8 @@
-// The light of a night's end (render/dawn.js): the look's values go over to the dawn's and back, the key light changes sides in the dark.
+// The light of a night's end (render/dawn.ts): the look's values go over to the dawn's and back, the key light changes sides in the dark.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RENDER, TIME_OF_DAY, WEATHER } from '../src/config/index.js';
-import { colorDial, createDawn, dial } from '../src/render/dawn.js';
+import { RENDER, TIME_OF_DAY, WEATHER } from '../src/config/index.ts';
+import { colorDial, createDawn, dial } from '../src/render/dawn.ts';
 
 /** A small stand-in for the scene: one value of each kind. */
 function scene() {
@@ -18,7 +18,7 @@ function scene() {
 }
 
 test('every night turns to dawn: smoothly, the key light out while it changes sides, and back for the next map', async () => {
-  const { resolveLook } = await import('../src/render/look.js');
+  const { resolveLook } = await import('../src/render/look.ts');
   for (const time of TIME_OF_DAY) for (const kind of WEATHER) {
     const map = { biome: 'township', time, weather: { kind, intensity: 0.7 } }, look = resolveLook(map);
     const s = scene();

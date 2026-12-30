@@ -1,11 +1,11 @@
-// Step generators (core/tasks.js) and the builders of the simulation that are written as such.
+// Step generators (core/tasks.ts) and the builders of the simulation that are written as such.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MISSIONS } from '../src/config/index.js';
-import { createRng } from '../src/core/rng.js';
-import { inBackground, runNow, runSliced, part } from '../src/core/tasks.js';
-import { buildMap, skirmishRecipe } from '../src/sim/worldgen/index.js';
-import { createWorld, buildWorld, buildMissionMap, missionMap, stepWorld, emptyInput } from '../src/sim/world.js';
+import { MISSIONS } from '../src/config/index.ts';
+import { createRng } from '../src/core/rng.ts';
+import { inBackground, runNow, runSliced, part } from '../src/core/tasks.ts';
+import { buildMap, skirmishRecipe } from '../src/sim/worldgen/index.ts';
+import { createWorld, buildWorld, buildMissionMap, missionMap, stepWorld, emptyInput } from '../src/sim/world.ts';
 
 const spin = (ms) => { const until = performance.now() + ms; while (performance.now() < until); };
 

@@ -1,18 +1,18 @@
 // The giant's strikes with its body (ENEMIES.massif): the ring of its stamp, which runs out over the ground, once over everybody, and its beam that sweeps along a line.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMOR, ENEMIES, FINALE, GAME, GIANT, TIDE, VISUALS } from '../src/config/index.js';
-import { besideGate } from '../src/core/gate.js';
-import { TAU } from '../src/core/math.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { spawnBullet, updateBullets } from '../src/sim/combat/bullets.js';
-import { explode, hitFactor } from '../src/sim/combat.js';
-import { spawnEnemy, sunkOf } from '../src/sim/enemies.js';
-import { createVolleys, updateVolleys } from '../src/sim/enemies/volleys.js';
-import { addHazard } from '../src/sim/hazards.js';
-import { overlapsObstacle, unevenness } from '../src/sim/terrain.js';
-import { callFleet } from '../src/sim/fleet.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ARMOR, ENEMIES, FINALE, GAME, GIANT, TIDE, VISUALS } from '../src/config/index.ts';
+import { besideGate } from '../src/core/world/gate.ts';
+import { TAU } from '../src/core/math.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { spawnBullet, updateBullets } from '../src/sim/combat/bullets.ts';
+import { explode, hitFactor } from '../src/sim/combat.ts';
+import { spawnEnemy, sunkOf } from '../src/sim/enemies.ts';
+import { createVolleys, updateVolleys } from '../src/sim/enemies/volleys.ts';
+import { addHazard } from '../src/sim/hazards.ts';
+import { overlapsObstacle, unevenness } from '../src/sim/terrain.ts';
+import { callFleet } from '../src/sim/fleet.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 import { watch } from './lib/battle.mjs';
 
 const Q = ENEMIES.massif.quake;

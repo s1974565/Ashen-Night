@@ -1,24 +1,24 @@
-// The guns that people have mounted (sim/combat/plates.js, sim/siegeguns.js, sim/director/mounts.js): their plates, what the great ones fire at, and what becomes of them from the first night to the last.
+// The guns that people have mounted (sim/combat/plates.ts, sim/siegeguns.ts, sim/director/mounts.ts): their plates, what the great ones fire at, and what becomes of them from the first night to the last.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Compiler } from 'inkjs/compiler/Compiler';
-import { ALLY_AI, DEFENCE, EMPLACEMENTS, ENEMIES, ENEMY_AI, RAMPART, STRIKES, STRIKE_RULES, VISUALS, TURRETS } from '../src/config/index.js';
-import { angleDiff } from '../src/core/math.js';
-import { damageSentry, hullOf } from '../src/sim/combat.js';
-import { missionResult } from '../src/sim/director.js';
-import { giveUpGuns } from '../src/sim/director/mounts.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { drawMark } from '../src/sim/enemies/marks.js';
-import { covers, footOf } from '../src/sim/front.js';
-import { addSentry, callSentry } from '../src/sim/sentries.js';
-import { addStation } from '../src/sim/supply.js';
-import { wearWall } from '../src/sim/director/wallwear.js';
-import { heightAt } from '../src/sim/terrain.js';
-import { createWorld } from '../src/sim/world.js';
-import { applyMissionResult, missionModsFromStory } from '../src/story/consequences.js';
-import { createStory } from '../src/story/story.js';
-import { LANGUAGES, language, setLanguage } from '../src/text/index.js';
+import { ALLY_AI, DEFENCE, EMPLACEMENTS, ENEMIES, ENEMY_AI, RAMPART, STRIKES, STRIKE_RULES, VISUALS, TURRETS } from '../src/config/index.ts';
+import { angleDiff } from '../src/core/math.ts';
+import { damageSentry, hullOf } from '../src/sim/combat.ts';
+import { missionResult } from '../src/sim/director.ts';
+import { giveUpGuns } from '../src/sim/director/mounts.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { drawMark } from '../src/sim/enemies/marks.ts';
+import { covers, footOf } from '../src/sim/front.ts';
+import { addSentry, callSentry } from '../src/sim/sentries.ts';
+import { addStation } from '../src/sim/supply.ts';
+import { wearWall } from '../src/sim/director/wallwear.ts';
+import { heightAt } from '../src/sim/terrain.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { applyMissionResult, missionModsFromStory } from '../src/story/consequences.ts';
+import { createStory } from '../src/story/story.ts';
+import { LANGUAGES, language, setLanguage } from '../src/text/index.ts';
 import { dt, watch } from './lib/battle.mjs';
 
 const { siege } = DEFENCE.turrets, UP = -Math.PI / 2, GREAT = { ...siege, hp: 8000 };

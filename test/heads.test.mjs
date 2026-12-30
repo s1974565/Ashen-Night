@@ -1,13 +1,13 @@
 // The player's setting of the numbers (SETTINGS.swarm) on both sides: squads, crews, tanks and colossi.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALLY_AI, BREACH, FINALE, MISSIONS, MISSION_ALLIES, SETTINGS } from '../src/config/index.js';
-import { nextShare, scaled, scaledForce, taken } from '../src/core/heads.js';
-import { describeMods } from '../src/story/consequences.js';
-import { calledForce, squadsFull, strengthOf } from '../src/sim/squad/room.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { missionResult } from '../src/sim/director.js';
-import { createWorld } from '../src/sim/world.js';
+import { ALLY_AI, BREACH, FINALE, MISSIONS, MISSION_ALLIES, SETTINGS } from '../src/config/index.ts';
+import { nextShare, scaled, scaledForce, taken } from '../src/core/battle/heads.ts';
+import { describeMods } from '../src/story/consequences.ts';
+import { calledForce, squadsFull, strengthOf } from '../src/sim/squad/room.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { missionResult } from '../src/sim/director.ts';
+import { createWorld } from '../src/sim/world.ts';
 import { watch } from './lib/battle.mjs';
 
 const LOW = SETTINGS.swarm.min, HIGH = SETTINGS.swarm.max;

@@ -1,8 +1,8 @@
 // The tray of strikes: what the battle offers beside the loadout stands out, and what is closed is grey.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createWorld } from '../src/sim/world.js';
-import { createCallTray } from '../src/ui/hud/calltray.js';
+import { createWorld } from '../src/sim/world.ts';
+import { createCallTray } from '../src/ui/hud/calltray.ts';
 import { installDom } from './fixtures/dom.js';
 
 installDom();

@@ -1,9 +1,9 @@
-// Where the clouds of a night stand (render/sky/cloudfield.js) and the pictures of their puffs (render/sky/cloudbake.js).
+// Where the clouds of a night stand (render/sky/cloudfield.ts) and the pictures of their puffs (render/sky/cloudbake.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RENDER } from '../src/config/index.js';
-import { puffPictures } from '../src/render/sky/cloudbake.js';
-import { PUFF, carried, cloudField } from '../src/render/sky/cloudfield.js';
+import { RENDER } from '../src/config/index.ts';
+import { puffPictures } from '../src/render/sky/cloudbake.ts';
+import { PUFF, carried, cloudField } from '../src/render/sky/cloudfield.ts';
 
 const { field: F, puffs: P } = RENDER.sky.deck, SUN = { x: 0.6, y: 0.5, z: 0.62 };
 const rows = ({ puffs }) => Array.from({ length: puffs.length / PUFF }, (_, i) => [...puffs.subarray(i * PUFF, (i + 1) * PUFF)]);

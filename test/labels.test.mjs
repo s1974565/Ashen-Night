@@ -1,17 +1,17 @@
 // Which labels in the world are read: what the night is about always, the player's side from near by or under the crosshair, and none over another.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { TURRETS } from '../src/config/index.js';
-import { LABEL_UI } from '../src/config/ui.js';
-import { callSentry } from '../src/sim/sentries.js';
-import { createWorld } from '../src/sim/world.js';
-import { eventLine } from '../src/story/radio.js';
-import { T } from '../src/text/index.js';
-import { pickLabels } from '../src/ui/hud/labels.js';
-import { createMarkers } from '../src/ui/hud/markers.js';
-import { createTargets } from '../src/ui/hud/targets.js';
+import { TURRETS } from '../src/config/index.ts';
+import { LABEL_UI } from '../src/config/presentation/ui.ts';
+import { callSentry } from '../src/sim/sentries.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { eventLine } from '../src/story/radio.ts';
+import { T } from '../src/text/index.ts';
+import { pickLabels } from '../src/ui/hud/labels.ts';
+import { createMarkers } from '../src/ui/hud/markers.ts';
+import { createTargets } from '../src/ui/hud/targets.ts';
 import { installDom } from './fixtures/dom.js';
-import { swarmEvents } from '../src/ui/hud/events/swarm.js';
+import { swarmEvents } from '../src/ui/hud/events/swarm.ts';
 
 const W = 1600, H = 900;
 const spot = (t, d, x, y = 300, more = {}) => ({ t: { label: 'gun', bar: null, icon: null, quiet: false, aimed: false, dot: false, urgent: false, strong: false, ...t }, d, x, y, foot: y + 60, off: false, seen: false, box: {}, ...more });

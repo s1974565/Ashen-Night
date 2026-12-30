@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, stepWorld, emptyInput } from '../src/sim/world.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { openGround, overlapsObstacle } from '../src/sim/terrain.js';
-import { availableStrikes, launchStrike } from '../src/sim/calls.js';
-import { hurtPlayer } from '../src/sim/combat.js';
-import { jetRun } from '../src/sim/salvo.js';
-import { DIFFICULTY, STRIKES, STRIKE_RULES, PLAYER, GAME, SHIP } from '../src/config/index.js';
+import { createWorld, stepWorld, emptyInput } from '../src/sim/world.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { openGround, overlapsObstacle } from '../src/sim/terrain.ts';
+import { availableStrikes, launchStrike } from '../src/sim/calls.ts';
+import { hurtPlayer } from '../src/sim/combat.ts';
+import { jetRun } from '../src/sim/salvo.ts';
+import { DIFFICULTY, STRIKES, STRIKE_RULES, PLAYER, GAME, SHIP } from '../src/config/index.ts';
 
 const finite = (o) => Number.isFinite(o.x) && Number.isFinite(o.y);
 
@@ -175,6 +175,58 @@ test('who falls on foot gets the mech they had called, or one more out of the re
     if (!called) assert.deepEqual(spent.map((ev) => ev.left), [had - 1]);
   }
   for (const difficulty of Object.keys(DIFFICULTY)) for (const id of [1, 4, 6, 7, 'defence', 'skirmish']) assert.equal(createWorld(id, { seed: 1, difficulty }).reinforce, DIFFICULTY[difficulty].reinforce);
+});
+
+test('a pilot dying with a mech call armed spends one reserve and can call again after landing', () => {
+  const world = createWorld(2, { seed: 7 });
+  const { player, reinforce } = world;
+  const loseVehicleOrPilot = () => {
+    player.iframes = 0;
+    hurtPlayer(world, 1e6, { own: true });
+  };
+  const armMech = () => stepWorld(world, { ...emptyInput(), codes: STRIKES.mechdrop.code }, GAME.fixedDt);
+  const tryThrow = () => stepWorld(world, { ...emptyInput(), ax: player.x + 100, ay: player.y, throwPressed: true }, GAME.fixedDt);
+
+  loseVehicleOrPilot();
+  armMech();
+  assert.equal(world.call.ready, 'mechdrop');
+  loseVehicleOrPilot();
+  assert.equal(player.mode, 'dropping');
+  assert.equal(world.call.ready, null);
+  for (let elapsed = 0; player.mode === 'dropping' && elapsed < PLAYER.reinforce.delay + 1; elapsed += GAME.fixedDt) tryThrow();
+  assert.equal(player.mode, 'mech');
+  assert.equal(world.reinforce, reinforce - 1);
+  assert.equal(world.stats.strikesCalled, 0);
+  assert.equal(world.mechPending, false);
+  assert.ok(!world.beacons.some(beacon => beacon.id === 'mechdrop'));
+
+  loseVehicleOrPilot();
+  armMech();
+  tryThrow();
+  assert.equal(world.reinforce, reinforce - 2);
+  assert.ok(world.mechPending);
+  assert.ok(world.beacons.some(beacon => beacon.id === 'mechdrop' && Number.isFinite(beacon.z)));
+});
+
+test('a reinforcement cannot throw a supply beacon until the player has landed', () => {
+  const world = createWorld(2, { seed: 7, loadout: ['resupply'] });
+  for (const mode of ['pilot', 'dropping']) {
+    world.player.iframes = 0;
+    hurtPlayer(world, 1e6, { own: true });
+    assert.equal(world.player.mode, mode);
+  }
+  const input = { ...emptyInput(), ax: world.player.x + 100, ay: world.player.y, throwPressed: true };
+  world.call.ready = 'resupply';
+  world.respawn.t = GAME.fixedDt;
+  stepWorld(world, input, GAME.fixedDt);
+  assert.equal(world.player.mode, 'mech');
+  assert.equal(world.call.ready, 'resupply');
+  assert.equal(world.stats.strikesCalled, 0);
+  assert.ok(!world.call.cooldowns.resupply);
+  assert.ok(!world.beacons.some(beacon => beacon.id === 'resupply'));
+  stepWorld(world, input, GAME.fixedDt);
+  assert.equal(world.stats.strikesCalled, 1);
+  assert.ok(world.beacons.some(beacon => beacon.id === 'resupply' && Number.isFinite(beacon.z)));
 });
 
 test('a pilot on foot finds something of use in a cache of rockets too', () => {

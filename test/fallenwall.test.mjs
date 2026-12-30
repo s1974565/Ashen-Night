@@ -1,13 +1,13 @@
-// Where a piece of the outer wall of Reedwater fell (sim/terrain/breach.js, slabs.js, render/props/fallenwall.js): one walks up over what lies there, and nothing stands in the eyes of who does.
+// Where a piece of the outer wall of Reedwater fell (sim/terrain/breach.ts, slabs.js, render/props/fallenwall.ts): one walks up over what lies there, and nothing stands in the eyes of who does.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
-import { wreckObstacle } from '../src/sim/combat.js';
-import { breachAt, damageObstacle, groundAt, heightAt, isBroken } from '../src/sim/terrain.js';
-import { slabTop } from '../src/sim/terrain/slabs.js';
-import { fallenWall } from '../src/render/props/fallenwall.js';
-import { GAME, PLAYER, RAMPART as R } from '../src/config/index.js';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { wreckObstacle } from '../src/sim/combat.ts';
+import { breachAt, damageObstacle, groundAt, heightAt, isBroken } from '../src/sim/terrain.ts';
+import { slabTop } from '../src/sim/terrain/slabs.ts';
+import { fallenWall } from '../src/render/props/fallenwall.ts';
+import { GAME, PLAYER, RAMPART as R } from '../src/config/index.ts';
 
 const middle = ({ arena: { w, h } }) => [R.middle[0] * w, R.middle[1] * h];
 /** The first night, quiet, with these pieces of the outer wall down. */

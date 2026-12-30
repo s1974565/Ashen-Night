@@ -2,20 +2,17 @@
 // the player would read is counted by the key it stands under in T.radio (text/*/radio.js).
 // usage: node test/dev-radio.mjs [night...]   (2 is the station, 2c the power complex; all in the order of the story when none is named)
 //   SRC=<other src folder>, SEED=<n>, GAME_LANGUAGE=<ko|en>, LEVEL=<difficulty>, LINES=1 prints each line with its time, FRESH=1 forgets between nights what was taught
-import { pathToFileURL } from 'node:url';
-import { resolve } from 'node:path';
+import { loadSource } from './lib/tune.mjs';
 import { createBot, HUMAN } from './bot.mjs';
 import { Element, installDom } from './fixtures/dom.js';
 
 const { env } = process, kept = new Map();
 installDom();
 globalThis.localStorage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => { kept.set(key, value); }, removeItem: (key) => { kept.delete(key); } };
-const SRC = pathToFileURL(resolve(env.SRC || new URL('../src', import.meta.url).pathname)).href;
-const load = (files) => Promise.all(files.map((file) => import(`${SRC}/${file}`)));
-const [{ createWorld, stepWorld }, { createHud }, { T, ...text }, { runNow }, { GAME }] = await load(['sim/world.js', 'ui/hud.js', 'text/index.js', 'core/tasks.js', 'config/index.js']);
+const [{ createWorld, stepWorld }, { createHud }, { T, ...text }, { runNow }, { GAME }] = await loadSource(['sim/world.ts', 'ui/hud.ts', 'text/index.ts', 'core/tasks.ts', 'config/index.ts']);
 if (env.GAME_LANGUAGE) (text.setLanguage ?? text.use)(env.GAME_LANGUAGE);
 
-const forgetTaught = await load(['ui/taught.js']).then(([{ teachAgain }]) => teachAgain, () => null); // a source from before it has none
+const forgetTaught = await loadSource(['ui/taught.ts']).then(([{ teachAgain }]) => teachAgain, () => null); // a source from before it has none
 
 const nights = process.argv.length > 2 ? process.argv.slice(2) : ['1', '2', '2c', '4', '3', '5', '6', '7'];
 const LOADOUTS = { 1: ['strafe', 'barrage', 'sentry', 'squad'], rest: ['barrage', 'sentry', 'resupply', 'squad'] };

@@ -1,20 +1,20 @@
-// The defence of the dam (sim/director/defence.js, sim/worldgen/{valley,doors}.js): a valley with no way round its gates, what a gate stops
+// The defence of the dam (sim/director/defence.ts, sim/worldgen/{valley,doors}.js): a valley with no way round its gates, what a gate stops
 // and what it lets through, and how a line is lost, the next one manned and the night won or lost.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { damageAlly, damageEnemy, damageStructure, hurtPlayer } from '../src/sim/combat.js';
-import { missionResult } from '../src/sim/director.js';
-import { escortOf } from '../src/sim/director/giant.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { beamLine } from '../src/sim/enemies/beams.js';
-import { addHazard } from '../src/sim/hazards.js';
-import { createNav } from '../src/sim/nav.js';
-import { heightAt, overlapsObstacle, resolveObstacles } from '../src/sim/terrain.js';
-import { besideGate, alongGate, behindGate, nearestOn } from '../src/core/gate.js';
-import { dist } from '../src/core/math.js';
-import { BREACH, DEFENCE as D, ENEMIES, ENEMY_AI, GIANT, PLAYER, STRIKES } from '../src/config/index.js';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { damageAlly, damageEnemy, damageStructure, hurtPlayer } from '../src/sim/combat.ts';
+import { missionResult } from '../src/sim/director.ts';
+import { escortOf } from '../src/sim/director/giant.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { beamLine } from '../src/sim/enemies/beams.ts';
+import { addHazard } from '../src/sim/hazards.ts';
+import { createNav } from '../src/sim/nav.ts';
+import { heightAt, overlapsObstacle, resolveObstacles } from '../src/sim/terrain.ts';
+import { besideGate, alongGate, behindGate, nearestOn } from '../src/core/world/gate.ts';
+import { dist } from '../src/core/math.ts';
+import { BREACH, DEFENCE as D, ENEMIES, ENEMY_AI, GIANT, PLAYER, STRIKES } from '../src/config/index.ts';
 import { dt, watch } from './lib/battle.mjs';
 
 const NOBODY = [{ t: 0, rate: 0, mix: { mite: 1 } }];

@@ -1,17 +1,17 @@
-// Whom the player has met (src/ui/met.js) and what the preparation says of their armour: nobody is shown before, and marks mean what the rules of armour do.
+// Whom the player has met (src/ui/met.ts) and what the preparation says of their armour: nobody is shown before, and marks mean what the rules of armour do.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ENEMIES, GIANT, MISSIONS, STRIKES, WEAPONS } from '../src/config/index.js';
-import { FOES } from '../src/config/ui.js';
-import { nthOf } from '../src/core/nights.js';
-import { markFinished } from '../src/core/unlocks.js';
-import { penetration } from '../src/sim/combat.js';
-import { createWorld, missionMap } from '../src/sim/world.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { createEncounters } from '../src/ui/hud/encounters.js';
-import { forgetMet, meet, metFoes } from '../src/ui/met.js';
-import { asTold, fromAbove } from '../src/ui/mapview.js';
-import { MOST, levelPips } from '../src/ui/screens/cards.js';
+import { ENEMIES, GIANT, MISSIONS, STRIKES, WEAPONS } from '../src/config/index.ts';
+import { FOES } from '../src/config/presentation/ui.ts';
+import { nthOf } from '../src/core/campaign/progress.ts';
+import { markFinished } from '../src/core/campaign/unlocks.ts';
+import { penetration } from '../src/sim/combat.ts';
+import { createWorld, missionMap } from '../src/sim/world.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { createEncounters } from '../src/ui/hud/encounters.ts';
+import { forgetMet, meet, metFoes } from '../src/ui/met.ts';
+import { asTold, fromAbove } from '../src/ui/mapview.ts';
+import { MOST, levelPips } from '../src/ui/screens/cards.ts';
 
 
 test('nobody has been met before the first night; a night that is behind has shown its own', () => {
@@ -27,7 +27,7 @@ test('who has been met is kept from visit to visit; a store that is broken, hold
   const before = globalThis.localStorage, visit = async (stored, name) => { // a page that is opened with this in its store
     const kept = { ':met': stored, ':taught': stored }, own = (key) => Object.keys(kept).find((end) => key.endsWith(end));
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key) => kept[own(key)] ?? null, setItem(key, value) { if (stored === 'full') throw new Error('full'); kept[own(key)] = value; } } });
-    const [met, taught] = await Promise.all([import(`../src/ui/met.js?${name}`), import(`../src/ui/taught.js?${name}`)]);
+    const [met, taught] = await Promise.all([import(`../src/ui/met.ts?${name}`), import(`../src/ui/taught.ts?${name}`)]);
     return { ...met, ...taught, kept };
   };
   try {

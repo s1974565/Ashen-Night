@@ -1,6 +1,6 @@
 // Scenarios for buildings, vegetation and vehicles (render/props).
 import { makeSampleMap } from '../../fixtures/sample-map.js';
-import { STYLES, OBSTACLE_SHAPES } from '../../../src/config/index.js';
+import { STYLES, OBSTACLE_SHAPES } from '../../../src/config/index.ts';
 import { query, number, list } from '../../lib/scene.js';
 
 const SPARE = 50, DECOR_CELL = 34;

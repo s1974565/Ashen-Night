@@ -1,18 +1,18 @@
-// The dome over a supply station from orbit (sim/domes.js): it stops the swarm and all it sends from outside, is worn down by it, and lets the player's side through both ways.
+// The dome over a supply station from orbit (sim/domes.ts): it stops the swarm and all it sends from outside, is worn down by it, and lets the player's side through both ways.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMIES, GAME, GIANT, STRIKES } from '../src/config/index.js';
-import { strikeAt } from '../src/core/arsenal.js';
-import { besideGate } from '../src/core/gate.js';
-import { spawnAlly } from '../src/sim/allies.js';
-import { launchStrike } from '../src/sim/calls.js';
-import { domeAgainst, domeOver } from '../src/sim/domes.js';
-import { spawnEnemy } from '../src/sim/enemies.js';
-import { blast, circleAt, strike } from '../src/sim/enemies/attacks.js';
-import { addHazard } from '../src/sim/hazards.js';
-import { addResident } from '../src/sim/residents.js';
-import { addStation, giveStation } from '../src/sim/supply.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { ENEMIES, GAME, GIANT, STRIKES } from '../src/config/index.ts';
+import { strikeAt } from '../src/core/campaign/arsenal.ts';
+import { besideGate } from '../src/core/world/gate.ts';
+import { spawnAlly } from '../src/sim/allies.ts';
+import { launchStrike } from '../src/sim/calls.ts';
+import { domeAgainst, domeOver } from '../src/sim/domes.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { blast, circleAt, strike } from '../src/sim/enemies/attacks.ts';
+import { addHazard } from '../src/sim/hazards.ts';
+import { addResident } from '../src/sim/residents.ts';
+import { addStation, giveStation } from '../src/sim/supply.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const SPEC = STRIKES.resupply, [X, Y] = [4300, 4350]; // the most open place of that map
 

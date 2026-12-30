@@ -1,9 +1,9 @@
 // Obstacle and terrain queries, blasts and nav patches on a large sample map with about 1500 obstacles.
 import { makeSampleMap } from '../fixtures/sample-map.js';
-import { finalizeMap, damageObstacles, resolveObstacles, lineOfSight, shotBlocked, terrainSpeed } from '../../src/sim/terrain.js';
-import { createNav } from '../../src/sim/nav.js';
-import { NAV } from '../../src/config/index.js';
-import { createRng } from '../../src/core/rng.js';
+import { finalizeMap, damageObstacles, resolveObstacles, lineOfSight, shotBlocked, terrainSpeed } from '../../src/sim/terrain.ts';
+import { createNav } from '../../src/sim/nav.ts';
+import { NAV } from '../../src/config/index.ts';
+import { createRng } from '../../src/core/rng.ts';
 import { perCall } from '../lib/timing.mjs';
 
 const KINDS = [['house', 'box', 50, 38, 70], ['car', 'box', 22, 11, 16], ['tree', 'circle', 14, 0, 180], ['tank', 'circle', 40, 0, 80], ['wall', 'box', 40, 8, 30]];

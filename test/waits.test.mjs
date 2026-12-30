@@ -1,10 +1,10 @@
 // What stays on the field for a while runs out before the player can call it again, by its numbers alone, with every upgrade.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { strikeAt } from '../src/core/arsenal.js';
-import { GAME, STRIKES, UPGRADES } from '../src/config/index.js';
-import { strikeCooldown } from '../src/sim/calls.js';
-import { createWorld, emptyInput, stepWorld } from '../src/sim/world.js';
+import { strikeAt } from '../src/core/campaign/arsenal.ts';
+import { GAME, STRIKES, UPGRADES } from '../src/config/index.ts';
+import { strikeCooldown } from '../src/sim/calls.ts';
+import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 
 const TOP = { upgrades: { uplink: UPGRADES.uplink.costs.length } };
 

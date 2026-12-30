@@ -1,18 +1,18 @@
-// What comes from the ship and the land (sim/landway.js): whatever is set down passes over slopes and dams, and shells and beams that would end there come from another place of the ship.
+// What comes from the ship and the land (sim/landway.ts): whatever is set down passes over slopes and dams, and shells and beams that would end there come from another place of the ship.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CARRIER, SHIP, WARD } from '../src/config/index.js';
-import { carrierAt } from '../src/core/carrier.js';
-import { alongGate, behindGate } from '../src/core/gate.js';
-import { escortAt, onWay } from '../src/core/ship.js';
-import { launchStrike } from '../src/sim/calls.js';
-import { launch } from '../src/sim/carriers.js';
-import { bendOver } from '../src/sim/landway.js';
-import { barredTo, endOf, stoppedShare } from '../src/sim/reach.js';
-import { bestPlace } from '../src/sim/places.js';
-import { heightAt, overlapsObstacle } from '../src/sim/terrain.js';
-import { judge } from '../src/sim/ward.js';
-import { createWorld } from '../src/sim/world.js';
+import { CARRIER, SHIP, WARD } from '../src/config/index.ts';
+import { carrierAt } from '../src/core/flight/carrier.ts';
+import { alongGate, behindGate } from '../src/core/world/gate.ts';
+import { escortAt, onWay } from '../src/core/flight/ship.ts';
+import { launchStrike } from '../src/sim/calls.ts';
+import { launch } from '../src/sim/carriers.ts';
+import { bendOver } from '../src/sim/landway.ts';
+import { barredTo, endOf, stoppedShare } from '../src/sim/reach.ts';
+import { bestPlace } from '../src/sim/places.ts';
+import { heightAt, overlapsObstacle } from '../src/sim/terrain.ts';
+import { judge } from '../src/sim/ward.ts';
+import { createWorld } from '../src/sim/world.ts';
 import { watch } from './lib/battle.mjs';
 
 const FIELDS = [[4, 'the dam'], [3, 'the canyon'], [6, 'the pit']].map(([id, name]) => ({ w: createWorld(id, { seed: 1 }), name }));
