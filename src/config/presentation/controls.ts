@@ -32,6 +32,7 @@ export const CONTROLS = {
 /** Player settings: defaults, ranges and the localStorage key. Volumes default to SOUND.volume in config/presentation/audio.ts. */
 export const SETTINGS = {
   storageKey: `${STORED}-settings-v2`,
+  benchmarkKey: `${STORED}-benchmark-offered`,
   defaults: { sensitivity: 1, invertY: false, fov: 78, quality: 'medium' as const, reduceShake: false, fullscreen: true, perf: false, swarm: 1, allModes: false },
   sensitivity: { min: 0.2, max: 3, step: 0.05 },
   fov: { min: 60, max: 100, step: 1 },

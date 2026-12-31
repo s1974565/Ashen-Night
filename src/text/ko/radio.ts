@@ -4,7 +4,7 @@
 // Short and formal: what to do, what threatens, what has changed. Alarm may sound like it, and a word between friends has its place in the calm before a fight and after it, not in the thick of it.
 
 /** Said on both of the breakthrough's battles: the night of the story and free play. */
-const WALL_RULE = ['moru', '관문마다 보호막이 있습니다. 먼저 깨고, 안쪽 화로 두 개를 부수십시오. 공격을 멈추면 다시 회복됩니다.'] as const;
+const WALL_RULE = ['moru', '관문마다 보호막이 있습니다. 먼저 깨고, 안쪽 동력로 두 개를 부수십시오. 공격을 멈추면 다시 회복됩니다.'] as const;
 const WALL_BASES = ['moru', '방어벽마다 앞에 둥지가 있습니다. 적은 거기서 나옵니다.'] as const;
 
 export default {
@@ -19,7 +19,7 @@ export default {
       ['moru', '수문이 뚫리면 그 방어선은 버립니다. 뒤쪽 방어선으로 물러나십시오.'],
     ],
     5: [
-      ['dara', '장갑차 출발했어. 앞길 좀 뚫어 줘, 솔.'],
+      ['dara', '솔, 서쪽에서 장갑차가 오고 있어. 동쪽으로 길을 뚫어 줘.'],
     ],
     6: [WALL_BASES, WALL_RULE],
     7: [
@@ -56,8 +56,9 @@ export default {
     domeUp: ['crane', '방어막 안에는 적이 들어오지 못합니다. 안에서 싸우십시오.'],
     emp: ['crane', '적이 느려지고 껍데기도 약해졌습니다. 지금 공격하십시오.'],
     sideHow: ['moru', '초록 원 안에 서 있으면 됩니다.'],
-    outpostOn: ['crane', '옛 방어 기지에 전원이 들어왔습니다. 적 일부가 그쪽으로 향합니다.'], // the first position that wakes in the canyon
-    quarryOn: ['crane', '옛 채굴장 기갑이 다시 움직입니다. 적 일부가 그쪽으로 향합니다.'],
+    outpostOn: ['crane', '검문소가 가동됐습니다. 적이 그쪽에 몰리는 동안 둥지를 치고 빠지십시오.'],
+    quarryOn: ['crane', '채굴장 기갑이 움직입니다. 적이 그쪽을 보는 사이에 둥지를 치고 빠지십시오.'],
+    postOn: ['crane', '초소가 가동됐습니다. 적이 그쪽으로 몰릴 때 둥지를 치고 빠지십시오.'],
     picksOffer: ['crane', '강화 장비입니다. 숫자 키로 하나를 고르십시오.'],
     extractCall: ['crane', '철수선이 출발했습니다. 도착할 때까지 버티십시오.'],
     extractArrive: ['crane', '철수선 착륙. 탈 때까지 원 안에 있으십시오.'],
@@ -93,11 +94,11 @@ export default {
     giantSeen: [
       ['moru', '대형 열원 접근. 거상입니다. 기록에만 있던 놈입니다.'],
       ['dara', '저렇게 크다고?'],
-      ['crane', '요새포가 맡습니다. 솔은 벽 앞을 지키십시오.'],
+      ['crane', '요새포, 거상에 화력 집중!'],
     ],
     // the player's rounds glance off it, and some seconds later the weak spot, whose mark comes with the words
-    shellsBounce: ['moru', '총알이 안 먹힙니다. 전부 튕겨 나옵니다.'],
-    weakSpotSeen: ['dara', '잠깐, 머리 위에 빛나는 구슬 보여? 거긴 껍데기가 없는 것 같아. 쏴 봐!'],
+    shellsBounce: ['moru', '몸통에 맞은 탄이 전부 튕겨 나옵니다!'],
+    weakSpotSeen: ['dara', '솔, 머리 위에 빛나는 구슬 보여? 거긴 껍데기가 없어. 저길 쏴 봐!'],
     colossusBounce: null, // those two speak
     giantAims: ['moru', '거상 입에 빛이 모입니다. 피하십시오, 솔!'],
     wallCracks: ['dara', '저 거리에서 벽을 잘라 내고 있어!'],
@@ -110,11 +111,11 @@ export default {
     // the rampart of 갈대목, which has never been broken
     wallBreaks: [
       ['dara', '벽이 무너졌어! 안으로 들어온다!'],
-      ['dara', '수비대는 안으로 물러나! 솔, 틈을 막아!'],
+      ['dara', '수비대, 위치 사수! 솔, 그 틈을 막아!'],
     ],
     lastBus: ['dara', '마지막 버스 나간다.'], // once the wall is broken: these flee
-    yardFalls: ['dara', '바깥 성벽은 버린다! 마당에서 나와!'],
-    innerFalls: ['dara', '안쪽 성벽도 뚫린다! 대피소 앞을 막아. 안에 아직 주민들이 있어!'],
+    yardFalls: ['dara', '여기저기 뚫렸어! 안으로 파고드는 놈부터 잡아!'],
+    innerFalls: ['dara', '대피소에 아직 사람들이 있어! 저놈들이 거기까진 못 가게 막아!'],
     structureDown: ['dara', '대피소가 뚫렸어! 솔, 거기서 나와!'],
     otherPosts: [
       ['crane', '다른 초소들도 뚫렸습니다. 전부 같은 시간에 당했습니다.'],
@@ -156,13 +157,16 @@ export default {
    * deserted village; where, nobody can tell until the last nest has fallen.
    */
   eventsAtNight3: {
+    postStopped: ['moru', '솔, 초소 한 곳이 멈췄습니다. 다른 초소들도 오래 버티진 못할 겁니다.'],
+    postDry: ['crane', '탄약이 떨어진 포탑 옆에 보급 기지를 부르십시오. 다시 사격할 수 있습니다.'],
+    postsFalling: ['crane', '초소 두 곳이 더 멈췄습니다. 솔, 서둘러 둥지를 치십시오. 이대로는 밀립니다.'],
     // <지직>: noise on a signal out of the ash, read but never to be spoken by a voice
     dawn: null, // the night ends with what is found
     // on the way down to the closed ash
     ashVoice: ['signal', '...여기 사람 있어요... <지직> ...들려요?'],
     ashBeacons: [
       ['crane', '재 때문에 위에서는 안 보입니다. 둥지에 신호기를 던져 주십시오.'],
-      ['crane', '옛 방어 시설이 남아 있을지 모릅니다. 다시 켤 수 있다면 도움이 될 겁니다.'],
+      ['crane', '착륙 지점 뒤에 초소가 있습니다. 초록 원 안에 서면 기갑과 포탑이 가동됩니다.'],
     ],
     // on the ground: each voice as it is heard for the first time, faint; all of them from the same place
     signal1: [
@@ -179,15 +183,21 @@ export default {
       ['moru', '저녁에 들은 것과 끊기는 데까지 똑같습니다.'],
       ['crane', '...다라?'], // no answer
     ],
-    // the last nest has fallen; at the house; and who sits in it
+    signalMasked: ['moru', '둥지는 모두 무너졌습니다. 아직 놈들 소리에 신호가 묻힙니다. 남은 적을 정리해 주십시오.'],
     signalLeft: [
-      ['moru', '둥지는 모두 무너졌습니다. 이제 신호가 나는 곳을 찾을 수 있습니다.'],
-      ['crane', '북쪽 마을의 집입니다. 확인해 주십시오.'],
+      ['moru', '...조용해졌습니다. 이제 신호가 또렷하게 잡힙니다.'],
+      ['crane', '북쪽 마을입니다. 솔, 지도에 표시한 집을 확인해 주십시오.'],
     ],
     signalNear: ['signal', '엄마... 나 여기 있어. 어두워...'],
     signalFound: [
       ['moru', '사람이 아닙니다. 손바닥만 한 벌레 한 마리입니다.'],
       ['echo', '...엄마는 어디 있어?'],
+      ['crane', '저게... 말을 해? 솔, 당장 사살하세요!'],
+      ['dara', '잠깐만. ...미나 목소리를 어디서 들었는지 물어봐야겠어.'],
+      ['sol', '제가 데려가겠습니다.'],
+      ['sol', '...이리 와. 일단 타.'],
+      ['echo', '...어디 가는 거야?'],
+      ['sol', '등대함으로. 꽉 잡아.'],
     ],
     nestPlates: ['moru', '큰 둥지입니다. 겉의 장갑판부터 떼어 내십시오. 로켓을 쓰면 빠릅니다.'],
     motherSeen: ['moru', '언덕만 한 둥지입니다. 다른 둥지는 전부 저기서 나온 것 같습니다.'],
@@ -198,7 +208,7 @@ export default {
       ['moru', '거상이 이쪽으로 옵니다.'],
       ['crane', '위에서는 안 보입니다. 신호기를 던지면 그 자리에 쏘겠습니다.'],
     ],
-    giantMore: ['moru', '재 속에서 거상이 더 나옵니다.'],
+    giantMore: ['moru', '재 속에서 거상이 한 기 더 나옵니다.'],
   },
   // night 4: the first 산괴, of which the records have a single sighting
   eventsAtNight4: {
@@ -220,11 +230,15 @@ export default {
   },
   // night 5: the carriers, what lies over their road, and the bases beside it
   eventsAtConvoy: {
-    dawn: ['dara', '마지막 차 들어왔어. 문 닫을게. ...고생했어, 솔.'],
+    dawn: ['dara', '마지막 차 들어왔어. ...고생했어, 솔.'],
+    convoyGateClosing: ['dara', '다 들어왔어. 이제 문 닫을게.'],
     roadBase: ['moru', '길가 기지에서 적이 나옵니다. 기지를 부수십시오.'],
     convoyHalt: ['dara', '길이 막혔어! 저거 치우기 전엔 한 대도 못 가!'],
-    legQuiet: ['moru', '이쪽 기지는 모두 처리했습니다. 잠시 숨 돌리십시오.'],
+    legQuiet: ['moru', '이 구간의 기지는 모두 파괴됐습니다. 도로 양옆을 경계하십시오.'],
     convoyLast: ['dara', '이제 막힌 데는 없어. 관문까지 그대로 밟아!'],
+    escortReinforced: ['crane', '{name}에서 살아남은 기갑이 호송대에 합류합니다.'],
+    escortThin: ['crane', '솔, 호위 기갑이 많이 줄었습니다. 호송대를 지켜 주십시오.'],
+    escortCritical: ['dara', '솔, 호위대가 거의 무너졌어! 이대로는 못 버텨!'],
     carrierIn: ['dara', '도착했어! 조금만 더!'], // the first through the gate, with others still on the road
     // the first three that are lost, while others are still on the road; of more nobody speaks
     carrierLost1: [
@@ -268,7 +282,7 @@ export default {
     // the shell over the pit: a piece of it comes down with each wall, and stops every strike until then
     roofFirst: ['crane', '입구 위 지붕이 무너졌습니다. 이제 그 안으로 폭격이 닿습니다.'],
     roofCracks: ['moru', '지붕에 금이 갑니다. 표시된 곳에서 벗어나십시오!'],
-    roofBlocks: ['crane', '지붕에 막혔습니다. 앞쪽 관문의 화로부터 꺼 주십시오.'],
+    roofBlocks: ['crane', '지붕에 막혔습니다. 앞쪽 관문의 동력로부터 꺼 주십시오.'],
     roofLast: ['crane', '기지 위가 뚫렸습니다! 전부 부르십시오, 솔!'],
   },
   // the last night, in the order of its beats
@@ -336,14 +350,14 @@ export default {
   firstSeen: {
     beetle: ['moru', '갑충은 앞이 단단합니다. 등을 쏘거나 로켓을 쓰십시오.'],
     charger: ['moru', '돌격충은 바닥의 붉은 띠를 따라 달려듭니다. 옆으로 피하십시오.'],
-    furnace: ['moru', '화로는 배 둘레의 불구멍이 약점입니다.'],
+    furnace: ['moru', '동력로는 배 둘레의 불구멍이 약점입니다.'],
     mine: ['moru', '바닥에 불씨 지뢰가 있습니다. 멀리서 쏴서 터뜨리십시오.'],
   },
   // {strike} and {code}: the name and the arrows of the strike to call
   tutorial: [
     '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · <b>마우스</b> 시점 · <b>좌클릭</b> 발사',
     '빛나는 <b>약점</b> 사격',
-    '<kbd>Space</kbd> 점프',
+    '<kbd>Space</kbd> 점프 · 공중에서 한 번 더 누르면 이단 점프',
     '<b>방향키</b>로 {strike} 호출 · {code}',
     '<b>좌클릭</b>으로 땅에 던지기 · <kbd>X</kbd> 취소',
     '떨어질 자리에서 벗어나기',
@@ -447,7 +461,7 @@ export default {
     ],
     plantLost: [['dara', '설비 하나가 나갔어! 더 잃으면 발전소가 멈춰!']],
     plantLast: [['dara', '하나만 더 잃으면 끝이야! 설비부터 지켜!']], // one more, and the night is lost
-    // the player's own strike or rockets have hit the player, or a gate, a building or a carrier ({name}); and the crew of the power complex
+    // the player's own strike has hit the player, or a gate, a building or a carrier ({name}); and the crew of the power complex
     ownSelf: [['crane', '방금 그건 우리 폭격입니다. 너무 가깝습니다!']],
     ownSite: [['crane', '{name} 위에 떨어졌습니다! 더 멀리 부르십시오!']],
     strikeHitCrew: [['dara', '작업자들이 맞았어! 우리 폭격에 맞았다고!']],
@@ -471,12 +485,12 @@ export default {
       ['moru', '두 겹을 뚫었습니다. 그런데 땅이 울립니다. 큰 것이 오는 듯합니다.'],
       ['moru', '마지막 방어벽이 열렸습니다. 남은 것은 기지입니다.'],
     ],
-    shieldDown: [['moru', '보호막이 깨졌습니다. 화로부터 부수십시오.']],
+    shieldDown: [['moru', '보호막이 깨졌습니다. 동력로부터 부수십시오.']],
     // the player keeps at the shield of the last base while furnaces feed it
     shieldFed: [
-      ['moru', '보호막은 {feeds} 살리고 있습니다. 화로부터 노리십시오.'],
-      ['crane', '보호막 말고 화로입니다, 솔! 하나 꺼질 때마다 보호막이 크게 깎입니다.'],
-      ['dara', '보호막만 때려선 끝이 없어. 화로부터 깨!'],
+      ['moru', '보호막은 {feeds} 살리고 있습니다. 동력로부터 노리십시오.'],
+      ['crane', '보호막 말고 동력로입니다, 솔! 하나 꺼질 때마다 보호막이 크게 깎입니다.'],
+      ['dara', '보호막만 때려선 끝이 없어. 동력로부터 깨!'],
     ],
     coreBared: [['moru', '핵이 드러났습니다. 전부 쏟아부으십시오!']],
     burrow: [['moru', '땅속에서 적이 올라옵니다. 흙먼지에서 물러나십시오.']],

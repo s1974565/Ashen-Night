@@ -9,6 +9,23 @@ import type { EventParts, Handlers } from '../events.ts';
 
 export function goalEvents({ world, banner, notice, radio }: EventParts): Handlers {
   let lost = 0; // carriers of the convoy
+  const initialEscort = world.convoy ? escortCount() : 0;
+  let escortWarning = 0;
+
+  function escortCount() {
+    let count = 0;
+    for (const ally of world.allies) if (!ally.dead && ally.mode === 'escort') count++;
+    return count;
+  }
+
+  function reportEscortLosses() {
+    if (!initialEscort || world.convoy?.over || world.dawn || world.ending || world.status !== 'running' || escortWarning === 2) return;
+    const left = escortCount();
+    const level = left <= initialEscort / 3 ? 2 : left <= 2 * initialEscort / 3 ? 1 : 0;
+    if (level <= escortWarning) return;
+    escortWarning = level;
+    radio.once(level === 1 ? 'escortThin' : 'escortCritical');
+  }
 
   /** A side objective is done: the panel shows it (goalpanel.ts), here what it gave. */
   function sideDone(ev: GameEvent<'sideDone'>) {
@@ -18,9 +35,6 @@ export function goalEvents({ world, banner, notice, radio }: EventParts): Handle
 
   return {
     sideDone, sideStart: () => radio.once('sideHow'),
-    positionOn: (ev) => { if (ev.first) radio.once(ev.kind === 'outpost' ? 'outpostOn' : 'quarryOn'); },
-    positionLost: (ev) => notice(T.hud.events.positionLost(ev.name), 'danger'),
-
     structureDown: (ev) => {
       if (world.works && ev.kind !== 'generator') return; // coreLost says it (ward.ts)
       const text = T.hud.events.collapsed(ev.name || T.hud.events.building);
@@ -52,6 +66,7 @@ export function goalEvents({ world, banner, notice, radio }: EventParts): Handle
       radio.react('convoyFlees', ev);
     },
     convoyHalt: (ev) => banner(T.hud.events.convoyHalt(ev.name), 'danger'),
+    postJoined: ({ name }) => radio.say(T.radio.eventsAtConvoy.escortReinforced, { name }),
     heapDown: (ev) => { if (ev.left) notice(T.hud.events.heapsLeft(ev.left), 'base'); }, // after the last one convoyGo speaks
     legQuiet: () => notice(T.hud.events.legQuiet, 'base'),
     scuteOff: (ev) => { if (ev.left) notice(T.hud.events.scuteOff(ENEMIES[ev.enemy].name, ev.left), 'base'); },
@@ -74,6 +89,7 @@ export function goalEvents({ world, banner, notice, radio }: EventParts): Handle
     },
     stationBroken: (ev) => banner(`${T.hud.events.outerBroken} · ${dirTo(world.player, ev.x, ev.y)}`, 'danger'),
     residentsHit: (ev) => { if (ev.by === 'swarm') radio.once('peopleHunted'); },
+    allyDown: reportEscortLosses,
     truckSafe: () => {
       notice(T.hud.events.truckSafe, 'ally');
       if (convoyLeft(world).length) radio.once('carrierIn'); // of the last one the end of the night speaks

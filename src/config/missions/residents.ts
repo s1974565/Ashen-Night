@@ -9,7 +9,7 @@ export const RESIDENTS = {
     hand: [-1, 7.5, 0], arms: [3.6, 0.6, 8.4], up: [-0.4, 0, 13.4], small: 0.6, pram: 15, reach: 260
   }, // a child with its grown-up: [before, beside, above] them; up to `small` it is taken up when they run; pram: how far before them
   look: 0.45, // s between two looks around, each of them at its own moment
-  fear: { enemy: 460, beyond: 230, strike: 70, calm: 2.5 }, // so near a machine of the swarm (`beyond`: one still outside the line), or so far inside the edge of a strike, one runs; for so long after the last look that showed something
+  fear: { enemy: 460, beyond: 230, enRoute: 130, strike: 70, calm: 2.5 }, // People already running for shelter or a train only veer away from close enemies. Blasts always take priority.
   lie: 1, // s in which one falls
   shy: 14, bags: 240, // so far they keep from the player's machine; of what they drop as they run, so much stays on the ground
   most: 1500, // of them on the field at once: what the mesh holds

@@ -1,7 +1,7 @@
 import type { Owner, Sentry, Tide, Bullet, Wing, Inside, World, Falloff } from '../types.ts';
 // What reaches the tide (sim/tide.ts) while it is still far off: blasts, and those who look for its thickest place.
 import { ENEMIES, ENEMY_AI, PLAYER, TIDE } from '../../config/index.ts';
-import { reachOf } from '../../core/battle/falloff.ts';
+import { reachOf, verticalGap } from '../../core/battle/falloff.ts';
 import { dist2 } from '../../core/math.ts';
 import { offPlateau } from '../../core/world/plateau.ts';
 import { heightAt } from '../terrain.ts';
@@ -37,7 +37,7 @@ function fell(world: World, tide: Tide, slot: number, owner: Owner, from?: Sentr
 }
 
 /** A blast among them: whoever it is enough for is gone, the others walk on. */
-export function blastTide(world: World, worldX: number, worldY: number, radius: number, damage: number, ap: number, fall: Falloff, owner: Owner, from?: Sentry | Wing | undefined) {
+export function blastTide(world: World, worldX: number, worldY: number, radius: number, damage: number, ap: number, fall: Falloff, owner: Owner, from?: Sentry | Wing, airburstZ?: number) {
   const { tide } = world;
   if (!tide?.left || !world.map.plateau || offPlateau(world.map.plateau, worldX, worldY) + radius < INNER) return;
   const { alive, kind, x0, y0, ux, uy, born, clock } = tide;
@@ -48,7 +48,12 @@ export function blastTide(world: World, worldX: number, worldY: number, radius: 
   for (let slot = 0; slot < tide.limit; slot++) { // the way of placeOf written out: there are many blasts, and everybody is looked at
     if (alive[slot] === 0) continue;
     const way = (clock - born[slot]) * SPEED, dx = x0[slot] + ux[slot] * way - worldX, dy = y0[slot] + uy[slot] * way - worldY;
-    if (dx * dx + dy * dy >= reach[kind[slot]]) continue;
+    const distance2 = dx * dx + dy * dy;
+    if (distance2 >= reach[kind[slot]]) continue;
+    if (airburstZ !== undefined) {
+      const base = heightAt(world.map, worldX + dx, worldY + dy);
+      if (distance2 + verticalGap(airburstZ, base, ENEMIES[TYPES[kind[slot]]].height) ** 2 >= reach[kind[slot]]) continue;
+    }
     fell(world, tide, slot, owner, from);
   }
 }
@@ -88,6 +93,7 @@ export function shootTide(world: World, bullet: Bullet) {
     const { i: slot, born } = far[far.length - 1];
     far.pop();
     if (!tide.alive[slot] || Math.abs(tide.born[slot] - born) > OTHER) continue;
+    if (typeof RECORD_PAGE !== 'undefined' && RECORD_PAGE && bullet.shot) world.onGunContact?.(bullet.shot, null);
     const type = TYPES[tide.kind[slot]], { hp, armor } = ENEMIES[type], share = penetration(bullet.ap, armor), gone = rng.chance((bullet.damage * share) / (hp * world.diff.enemyHp));
     world.events.emit('hit', { x: bullet.x, y: bullet.y, z: bullet.z, owner: bullet.owner, enemy: type, crit: false, part: false, bounce: !share });
     if (gone) fell(world, tide, slot, bullet.owner);

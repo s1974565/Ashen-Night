@@ -12,6 +12,7 @@ import { scrapstand } from './scrapstand.ts';
 import { junk } from './newfield.ts';
 import { shells } from './quarters.ts';
 import { powerbox } from './positions.ts';
+import { gallery } from './mine.ts';
 import { WORKS_WALL } from './works.ts';
 import { HALF_PI, pick, range, chance } from './parts.ts';
 
@@ -19,6 +20,23 @@ import { HALF_PI, pick, range, chance } from './parts.ts';
 function alongLong(builder: Builder, shape: ObstacleShape, fn: (length: number, thickness: number) => void) {
   const long = shape.W >= shape.D;
   builder.sub(0, 0, 0, long ? 0 : HALF_PI, () => fn(long ? shape.W : shape.D, long ? shape.D : shape.W));
+}
+
+function roadMarkers(builder: Builder, length: number, thickness: number, height: number) {
+  for (const side of [-1, 1]) {
+    const end = side * (length - 5);
+    builder.box('metalDark', end, -2, 0, 5, height + 3, thickness * 2 + 1.6);
+    builder.box('paint', end, height - 5, 0, 5.4, 3.6, thickness * 2 + 2, { tint: swatch.sand960, cast: false });
+  }
+}
+
+function roadblock(builder: Builder, length: number, thickness: number, height: number) {
+  builder.box('concreteDark', 0, -5, 0, length * 2, 11, thickness * 2);
+  for (const side of [-1, 1]) {
+    builder.box('concrete', side * length / 2, 6, 0, length - 0.8, height - 6, thickness * 1.6);
+  }
+  builder.box('hazard', 0, height - 12, 0, length * 2 - 6, 8, thickness * 1.7, { cast: false });
+  roadMarkers(builder, length, thickness, height);
 }
 
 /** Thrown up in a hurry: concrete blocks set close, a course of sandbags along their top, planks and stakes leaning out. */
@@ -52,8 +70,10 @@ function patch(builder: Builder, length: number, thickness: number, height: numb
 
 /** Wall: cast concrete with pilasters, stone with a capping, brick with piers, or a run of jersey barriers. */
 export function wall(builder: Builder, shape: ObstacleShape) {
+  if (shape.style === 'roadTunnel' || shape.style === 'mineTunnel') return gallery(builder, shape);
   alongLong(builder, shape, (length, thickness) => {
     const height = shape.H, st = shape.style ?? 'concrete';
+    if (st === 'roadblock') return roadblock(builder, length, thickness, height);
     if (st === 'barrier') {
       for (let posX = -length + 9; posX < length; posX += 19) {
         builder.add('concrete', builder.U.taper, posX, height * 0.45, 0, 18, height * 0.9, thickness * 2.2, { ry: 0, tint: pick(builder, [swatch.stone871, swatch.stone822]), rx: 0 });
@@ -125,6 +145,7 @@ export function sandbag(builder: Builder, shape: ObstacleShape) {
       builder.box('sandbag', 0, row * 6.5, 0, length * 2 - inset * 2, 6.6, thickness * 2 - inset, { rz: 0, tint: pick(builder, [swatch.white, swatch.stone909, swatch.sand858]) });
     }
     builder.box('canvas', -length * 0.5, height, -thickness * 0.2, 10, 1, 8, { tint: swatch.sage502, cast: false });
+    if (shape.style === 'roadblock') roadMarkers(builder, length, thickness, height);
   });
 }
 

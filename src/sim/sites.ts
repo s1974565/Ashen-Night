@@ -22,9 +22,9 @@ export function addSite(world: World, { kind, name, x: worldX, y: worldY, radius
 export const standing = (structure: Structure) => structure.hp > 0 && !structure.sealed;
 
 /** Is a carrier of the convoy (world.trucks) under way, and whole? */
-export const underWay = (truck: Truck) => truck.state === 'driving' && truck.hp > 0;
+export const underWay = (truck: Truck) => truck.state === 'driving' && truck.s >= 0 && truck.hp > 0;
 
-/** While no gate of a wall of the swarm's has lost its shield (world.frontier), nobody on the player's side gets past it, through the air neither: push body `b` (radius r) back in front of it. */
+/** Squads and air cover wait for a gate shield to fall before advancing. */
 export function heldAtFrontier(world: World, end: Point, radius: number) {
   if (world.frontier !== null) end.y = Math.max(end.y, world.frontier + radius);
 }

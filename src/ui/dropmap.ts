@@ -20,10 +20,11 @@ const middleOf = (points: readonly (readonly number[])[]) => [0, 1].map((coordin
 /**
  * What of a world that has just been built belongs on the drawing: land [x, y]; hold: what has to stand, prey: what has to fall [{x, y, name?, look?}]; foes [[x, y]]: where the
  * swarm sets out; road: the convoy's way [[x, y], ...], which ends at a gate. Only what the story has told by then: bases that are no duty are for the player to find,
- * and under closed ash (map.pall) nobody knows where the nests are.
+ * and the ash hides the nests on every drop.
  */
 export function fieldOf(world: World) {
-  const { map: { anchors: anchors, pall }, mission, player, structures, enemies, trucks, convoy, breach, heads } = world, nests = enemies.filter((enemy) => enemy.objective);
+  const { map: { anchors, pall }, mission, player, structures, enemies, trucks, convoy, breach, heads } = world;
+  const nests = pall ? [] : enemies.filter(enemy => enemy.objective && !enemy.dead);
   const isGate = (structure: Point) => anchors.lines?.some(({ gates }) => gates.some(([pointX, pointY]) => pointX === structure.x && pointY === structure.y));
   const hold: Mark[] = structures.filter((structure) => !isGate(structure)).map(({ x: pointX, y: pointY, name }, scale) => ({ x: pointX, y: pointY, name: scale ? undefined : name })); // the first stands for them all
   if (trucks.length) hold.push({ x: trucks[0].x, y: trucks[0].y, name: T.hud.marks.trucks });
@@ -32,11 +33,11 @@ export function fieldOf(world: World) {
     hold.push({ x: pointX * world.arena.w, y: pointY * world.arena.h, name: T.structures.refuge.name });
   }
   const shut = (anchors.road?.blocks ?? []).filter(({ block }, scale, all) => all.findIndex((blockEntry) => blockEntry.block === block) === scale); // one mark for each place at which the road is shut
-  const prey: Mark[] = pall ? [] : [...nests, ...(convoy ? shut : [])].map(({ x: pointX, y: pointY }) => ({ x: pointX, y: pointY }));
+  const prey: Mark[] = [...nests, ...(convoy ? shut : [])].map(({ x, y }) => ({ x, y }));
   if (breach) prey.push({ ...breach.base, name: BASES.sizes.large.label, look: MAPVIEW.bases.large });
   return {
     land: dropSite(world, player.x, player.y), hold, prey, road: convoy ? anchors.road!.pts : null,
-    foes: breach || trucks.length ? [] : heads ?? anchors.afield ?? [],
+    foes: pall || breach || trucks.length ? [] : heads ?? anchors.afield ?? [],
   };
 }
 
@@ -97,7 +98,7 @@ export function createDropMap(arena: readonly number[] | null = null) {
     * prepare(world: World) {
       const { map } = world, margin = look.margin, size = sizeOf([world.arena.w, world.arena.h]), { k: scale, W: viewWidth, H: viewHeight } = size;
       const cv = h('canvas', { class: 'drop-cv' }), { ctx, dpr, begin } = dprCanvas(cv, viewWidth, viewHeight);
-      const layers = yield* buildMapLayers(fromAbove(map), { pxPerUnit: scale * dpr, margin: margin, shadows: true }), field = fieldOf(world);
+      const layers = yield* buildMapLayers(fromAbove(map), { pxPerUnit: scale * dpr, margin, shadows: true }), field = fieldOf(world);
       begin();
       ctx.drawImage(layers.base, 0, 0, viewWidth, viewHeight);
       ctx.drawImage(layers.things, 0, 0, viewWidth, viewHeight);

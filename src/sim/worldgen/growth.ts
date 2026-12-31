@@ -20,10 +20,9 @@ function growthOf(context: Context): { depth: number[][]; spots: number[][]; cre
   const { pit, overrun } = context.recipe.special ?? {};
   if (!overrun) return pit?.growth ?? null;
   if (context.overrun) return context.overrun;
-  const [baseR, baseMore] = overrun.bases, nests = context.anchors.nests!.map(([positionX, positionY, grade]) => [positionX, positionY, ...NESTS[grade as keyof typeof NESTS].growth]);
   return (context.overrun = {
     depth: [[0, overrun.least]],
-    spots: [...nests, ...context.anchors.bases.map(([positionX, positionY]) => [positionX, positionY, baseR, baseMore])],
+    spots: context.anchors.nests!.map(([x, y, grade]) => [x, y, ...NESTS[grade as keyof typeof NESTS].growth]),
     creep: creepOf(context)
   });
 }

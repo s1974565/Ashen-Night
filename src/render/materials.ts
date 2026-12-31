@@ -50,9 +50,9 @@ export function createMaterials(THREE: typeof Three) {
 
 /** Dusty light cone: bright at the apex and where the cone faces the viewer, gone at grazing edges and in the fog. */
 function lampConeMaterial(THREE: typeof Three, additive: Three.MaterialParameters) {
-  const lampLook = PROPS.lamp;
   return new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tint: { value: new THREE.Color(lampLook.color).multiplyScalar(lampLook.coneGain) } }]),
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { gain: { value: PROPS.lamp.coneGain } }]),
+    vertexColors: true,
     vertexShader: `varying vec3 vN; varying vec3 vV; varying float vH; varying vec3 vCol;
       #include <fog_pars_vertex>
       void main() {
@@ -60,15 +60,11 @@ function lampConeMaterial(THREE: typeof Three, additive: Three.MaterialParameter
         vN = normalMatrix * normal;
         vV = -mvPosition.xyz;
         vH = uv.y;
-        #ifdef USE_COLOR
-          vCol = color;
-        #else
-          vCol = vec3(1.0);
-        #endif
+        vCol = color.rgb;
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader: `uniform vec3 tint; varying vec3 vN; varying vec3 vV; varying float vH; varying vec3 vCol;
+    fragmentShader: `uniform float gain; varying vec3 vN; varying vec3 vV; varying float vH; varying vec3 vCol;
       #include <fog_pars_fragment>
       void main() {
         vec3 n = vN * inversesqrt(max(dot(vN, vN), 1e-8));
@@ -76,7 +72,7 @@ function lampConeMaterial(THREE: typeof Three, additive: Three.MaterialParameter
         float face = abs(dot(n, v));
         float a = face * face * vH * vH;
         ${fogKeep('        ')}
-        gl_FragColor = vec4(tint * vCol * a * fogKeep, 1.0);
+        gl_FragColor = vec4(vCol * (gain * a * fogKeep), 1.0);
       }`,
     side: THREE.DoubleSide, fog: true, ...additive,
   });

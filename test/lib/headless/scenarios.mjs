@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { Compiler } from 'inkjs/compiler/Compiler';
 import { skipTo } from '../../../src/app/shortcuts.ts';
-import { BASES, CONVOY, FIRST_WEAPON, FREE_PARTS, GAME, HORDE, LOADOUT_SLOTS, MISSIONS, NIGHT_ORDER, PROJECT, SETTINGS as OPTIONS, STRIKES, STRIKE_LEVELS } from '../../../src/config/index.ts';
+import { BASES, CONVOY, FIRST_WEAPON, FREE_PARTS, GAME, HORDE, MISSIONS, NIGHT_ORDER, PROJECT, SETTINGS as OPTIONS, STRIKES, STRIKE_LEVELS } from '../../../src/config/index.ts';
 import { LOADOUT_STRIKES, newCampaign, partsSpent, slotsOn, takenTo, unlockStrike } from '../../../src/core/campaign/progress.ts';
 import { launchStrike } from '../../../src/sim/calls.ts';
 import { createStory } from '../../../src/story/story.ts';
@@ -275,8 +275,10 @@ const goOn = (night, more) => ({
 export const SCENARIOS = {
   /** For somebody who has only played before the key of the saves was raised: a new game, with everything locked. */
   menus: {
-    page: { released: NEWER, storage: { [OLD_SAVE]: { pendingMission: 5, storyState: '{}' }, [`${OLD_SAVE}:finished`]: true } },
+    page: { released: NEWER, storage: { [OPTIONS.benchmarkKey]: false, [OLD_SAVE]: { pendingMission: 5, storyState: '{}' }, [`${OLD_SAVE}:finished`]: true } },
     async run(g, note) {
+      await g.press(T.screens.story.skip);
+      check(localStorage.getItem(OPTIONS.benchmarkKey) === 'true', 'the performance offer to be dismissed for future visits');
       await g.until('the story on the title', () => g.button(T.screens.title.start));
       check(!g.button(T.screens.title.resume), 'nothing to go on with');
       check(g.all('.modes .btn').length === 2 && g.all('.modes .btn').every((b) => b.disabled), 'the other modes to be locked');
@@ -290,6 +292,9 @@ export const SCENARIOS = {
       await g.press(T.screens.controls);
       await g.press(T.screens.close);
       await turnEverything(g);
+      await g.press(T.screens.benchmark.auto);
+      await g.press(T.screens.back);
+      await showing(g, T.screens.settings);
       const all = g.all('.set-row').find((row) => row.textContent.includes(T.screens.options.allModes)).querySelectorAll('input')[0];
       all.checked = true;
       g.page.dispatch(all, 'change');
@@ -341,7 +346,9 @@ export const SCENARIOS = {
         check(n !== NIGHT_ORDER.at(-1) || takenTo(n, mech).length === 5, 'five for the last night');
         check(!partsSpent(mech) && !mech.abilities.length && mech.weapons.join() === FIRST_WEAPON, `nothing bought before night ${n}`);
         if (n === NIGHT_ORDER[0]) {
-          const { salvage } = mech, bought = buyEverything(g), upgrades = (LOADOUT_STRIKES.length - LOADOUT_SLOTS) * STRIKE_LEVELS.costs.reduce((a, b) => a + b);
+          const { salvage } = mech, bought = buyEverything(g);
+          const unequipped = LOADOUT_STRIKES.length - takenTo(n, mech).length;
+          const upgrades = unequipped * STRIKE_LEVELS.costs.reduce((sum, price) => sum + price, 0);
           note(`${salvage} parts, bought ${bought}, ${mech.salvage} left`);
           check(mech.salvage === upgrades, `as many left as the upgrades of the strikes that stay behind cost, ${upgrades}`);
         }

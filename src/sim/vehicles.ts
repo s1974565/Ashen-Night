@@ -3,10 +3,10 @@ import type { Point } from '../core/math.ts';
 // What drives over the field and has a body: the carriers of the convoy, on the move, halted or burnt out (world.trucks), the buses of the first night (world.evacuation), and the carriers with a hold that stand on the ground (world.carriers). Nobody of the
 // player's side gets through one: whoever walks into its side is stopped there, whoever stands before one that drives is pushed on by its nose and off to a side, and nobody is hurt by it. The trains are
 // on rails and have rules of their own (director/train.ts). The player's machine, which jumps, is held off by player/keepout.ts.
-import { CONVOY, EVACUATION, FERRY } from '../config/index.ts';
+import { EVACUATION, FERRY } from '../config/index.ts';
 import { alongHull, outbound } from '../core/flight/carrier.ts';
 
-const { hull: TRUCK } = CONVOY, BUS = { half: EVACUATION.long / 2, wide: EVACUATION.half, top: EVACUATION.height };
+const BUS = { half: EVACUATION.long / 2, wide: EVACUATION.half, top: EVACUATION.height };
 const { ahead: BOW, half: WIDE, top: TOP } = FERRY.hull, { hinge: STERN } = FERRY.ramp, HOLD = { half: (BOW - STERN) / 2, wide: WIDE, top: TOP };
 
 const box = ({ x: worldX, y: worldY }: Point, aim: number, speed: number, { half, wide, top }: Hull) => ({ x: worldX, y: worldY, c: Math.cos(aim), s: Math.sin(aim), speed, half, wide, top });
@@ -14,7 +14,7 @@ const box = ({ x: worldX, y: worldY }: Point, aim: number, speed: number, { half
 /** All of them: {x, y, c, s (cos and sin of its heading), speed, half (its length), wide (half its breadth), top}. */
 export function vehiclesOf(world: World) {
   const list = [];
-  for (const truck of world.trucks) if (truck.state !== 'arrived') list.push(box(truck, truck.heading, truck.v, TRUCK));
+  for (const truck of world.trucks) if (truck.s >= 0 && truck.state !== 'arrived') list.push(box(truck, truck.heading, truck.v, truck.hull));
   for (const bus of world.evacuation?.buses ?? []) if (bus.state !== 'gone') list.push(box(bus, bus.aim, bus.speed, BUS));
   for (const carrier of world.carriers) {
     if (carrier.job !== 'hold' || !carrier.down || !outbound(carrier)) continue;

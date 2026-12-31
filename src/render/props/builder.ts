@@ -178,8 +178,10 @@ export function createBuilder(ctx: RenderContext, room = 512, wideOf = (chunk: s
   }
 
   /** Additive light-volume copy of a template (position, normal, raw uv only). */
-  function emitCone(template: Template, matrix: Three.Matrix4, rot: Three.Matrix4, sx: number, sy: number, sz: number) {
+  const coneColor = new THREE.Color();
+  function emitCone(template: Template, matrix: Three.Matrix4, rot: Three.Matrix4, sx: number, sy: number, sz: number, color: number) {
     const bk = bucket('cone'), count = template.count, b0 = bk.verts, me = matrix.elements, re = rot.elements;
+    const { r, g, b } = coneColor.setHex(color);
     reserve(bk, template);
     for (let index = 0; index < count; index++) {
       const px = template.pos[index * 3] * sx, py = template.pos[index * 3 + 1] * sy, pz = template.pos[index * 3 + 2] * sz, offset = (b0 + index) * 3, step = (b0 + index) * 4;
@@ -192,7 +194,10 @@ export function createBuilder(ctx: RenderContext, room = 512, wideOf = (chunk: s
       bk.nrm.a[step + 2] = Math.round((re[2] * rx + re[6] * ry + re[10] * rz) * 127);
       bk.uv.a[(b0 + index) * 2] = template.uv[index * 2];
       bk.uv.a[(b0 + index) * 2 + 1] = template.uv[index * 2 + 1];
-      bk.col.a.fill(255, step, step + 4);
+      bk.col.a[step] = Math.round(r * 255);
+      bk.col.a[step + 1] = Math.round(g * 255);
+      bk.col.a[step + 2] = Math.round(b * 255);
+      bk.col.a[step + 3] = 255;
     }
     api.out.cones.push({ pid: cur.pid, chunk: cur.wide, from: b0, count });
     commit(bk, template);
@@ -313,10 +318,10 @@ export function createBuilder(ctx: RenderContext, room = 512, wideOf = (chunk: s
     /** Light cones are skipped on qualities that turn them off (additive overdraw). */
     get cones() { return PROPS.quality[ctx.quality?.name]?.cones !== false; },
     /** Additive light cone from apex (ax, ay, az) to the centre of its base (bx, by, bz), base radius rad. */
-    coneTo(ax: number, ay: number, az: number, bx: number, by: number, bz: number, rad: number) {
+    coneTo(ax: number, ay: number, az: number, bx: number, by: number, bz: number, rad: number, color = PROPS.lamp.color) {
       if (!api.cones || dark) return;
       const len = poseBetween(bx, by, bz, ax, ay, az);
-      if (len) emitCone(templates.lightCone, transform, rotation, rad * 2, len, rad * 2);
+      if (len) emitCone(templates.lightCone, transform, rotation, rad * 2, len, rad * 2, color);
     },
     /** Steady smoke plume source (stacks, flares); rate 0..1. */
     smoke(posX: number, posY: number, posZ: number, spread: number, rate = 1, fire = 0) {

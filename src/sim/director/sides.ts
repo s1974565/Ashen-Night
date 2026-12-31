@@ -1,32 +1,58 @@
 import type { Point } from '../../core/math.ts';
+import type { Circle } from '../terrain.ts';
 import type { Enemy, Pair, World } from '../types.ts';
-import type { Side } from './types.ts';
+import type { RestingMachine, Side } from './types.ts';
 // Side objectives (world.sides, SIDES): optional jobs that open on the map while the player fights. Stand in the circle to get
 // one done; it pays in kind.
-import { SIDES, SIDE_RULES } from '../../config/index.ts';
-import { dist2, norm } from '../../core/math.ts';
-import { extents } from '../../core/geom.ts';
+import { ENEMIES, PLAYER, POSITIONS, SIDES, SIDE_RULES } from '../../config/index.ts';
+import { dist2, norm, TAU } from '../../core/math.ts';
+import { extents, polylineDist } from '../../core/geom.ts';
 import { T } from '../../text/index.ts';
 import { scaledForce } from '../../core/battle/heads.ts';
-import { joinSquad } from '../allies.ts';
+import { spawnAlly } from '../allies.ts';
 import { launchStrike } from '../calls.ts';
+import { isRoofed } from '../clearsky.ts';
 import { handful, spawnEnemy } from '../enemies.ts';
 import { gainReinforcement } from '../perks.ts';
 import { earn } from '../salvage.ts';
 import { shieldOver } from '../shields.ts';
 import { findSpot } from '../spawn.ts';
-import { wakePosition } from './positions.ts';
+import { strengthOf } from '../squad/room.ts';
+import { overlapsObstacle, waterAt } from '../terrain.ts';
+import { restingMachine, standFirm, wakePosition } from './positions.ts';
+
+/** Leave room for the mech between parked units and keep the player's approach to the circle open. */
+function parkSquad(world: World, side: Circle, types: string[], ring: number) {
+  const { map, player } = world, { room, step, most } = POSITIONS.parked;
+  const crew: RestingMachine[] = [];
+  const [dx, dy] = norm(player.x - side.x, player.y - side.y);
+  const clearance = PLAYER.mech.radius + room;
+  for (let r = side.r + ring; r <= side.r + most; r += step) {
+    const slots = Math.ceil(TAU * r / step);
+    for (let i = 0; i < slots; i++) {
+      const face = TAU * i / slots, x = side.x + r * Math.cos(face), y = side.y + r * Math.sin(face);
+      if (Math.abs((x - side.x) * dy - (y - side.y) * dx) < POSITIONS.screen.lane) continue;
+      if (!world.inArena(x, y, -clearance) || crew.some(a => dist2(x, y, a.x, a.y) < (2 * clearance) ** 2)) continue;
+      if (overlapsObstacle(map, x, y, room) || waterAt(map, x, y) !== null || shieldOver(world, x, y)) continue;
+      if (map.roads.some(road => polylineDist(road.pts, x, y) < road.half + room) || isRoofed(map, x, y, room)) continue;
+      if (world.enemies.some(e => !e.dead && dist2(x, y, e.x, e.y) < (room + ENEMIES[e.type].radius) ** 2)) continue;
+      if (world.allies.some(a => !a.dead && dist2(x, y, a.x, a.y) < (room + a.radius) ** 2)) continue;
+      crew.push(restingMachine(world, types[crew.length], x, y, face));
+      if (crew.length === types.length) return crew;
+    }
+  }
+  return crew;
+}
 
 /** What finishing a job gives, by reward.kind. Returns the reward as it turned out when that is not what was promised. */
 const PAY = {
   squad(world: World, side: Side, reward: Side['reward']) {
-    let wanted = 0, joined = 0, ring = reward.ring!;
-    for (const [type, count] of Object.entries(scaledForce(reward.force!, world.swarm))) { // each kind within the one before
-      joined += joinSquad(world, type, count, side.x, side.y, ring, { woken: true });
-      wanted += count;
-      ring /= 2;
+    const crew = side.crew!;
+    let joined = 0;
+    for (const { type, x, y, face, id } of crew) {
+      if (spawnAlly(world, type, x, y, { mode: 'follow', woken: true, face, restingId: id })) joined++;
     }
-    if (joined === wanted) return reward;
+    if (joined === reward.amount) return reward;
     gainReinforcement(world);
     return { ...reward, amount: joined, name: joined ? reward.some!.replace('{n}', String(joined)) : reward.none! };
   },
@@ -82,25 +108,35 @@ function sidePlace(world: World, def: typeof SIDES[string], kind: string) {
 export function startSide(world: World, kind: string) {
   const def = SIDES[kind], place = sidePlace(world, def, kind);
   if (!place) return null;
-  const [positionX, positionY, radius] = place;
-  const otherSpot = { id: world.nextId++, kind, name: def.name, x: positionX, y: positionY, r: radius, state: 'active', progress: 0, t: def.limit, total: def.limit,
-    reward: def.reward, holding: false, linger: SIDE_RULES.linger };
+  const [x, y, r] = place, id = world.nextId++;
   for (const type in def.guard) {
     for (let index = handful(world, def.guard[type as keyof typeof def.guard]); index > 0; index--) {
-      const spot = findSpot(world, positionX, positionY, SIDE_RULES.guardRing, 14, 20, 6);
+      const spot = findSpot(world, x, y, SIDE_RULES.guardRing, 14, 20, 6);
       if (spot) spawnEnemy(world, type, ...spot);
     }
   }
-  world.sides.push(otherSpot);
-  world.events.emit('sideStart', { id: otherSpot.id, kind, name: otherSpot.name, x: positionX, y: positionY, r: radius, t: otherSpot.total, reward: otherSpot.reward });
-  return otherSpot;
+  let crew: RestingMachine[] | undefined, reward = def.reward;
+  if ('force' in reward) {
+    // Size the squad once, when the player first sees it. Keep the promised count even if the site is cramped.
+    const { force, ring, name, some } = reward;
+    const types = Object.entries(scaledForce(force, world.swarm)).flatMap(([type, count]) => Array<string>(count).fill(type));
+    crew = parkSquad(world, { x, y, r }, types, ring);
+    const label = types.length === strengthOf(force) ? name : some.replace('{n}', String(types.length));
+    reward = { ...reward, amount: types.length, name: label };
+  }
+  const side = { id, kind, name: def.name, x, y, r, state: 'active', progress: 0, t: def.limit, total: def.limit,
+    reward, crew, holding: false, linger: SIDE_RULES.linger };
+  world.sides.push(side);
+  world.events.emit('sideStart', { id, kind, name: def.name, x, y, r, t: side.total, reward });
+  return side;
 }
 
 /** Progress fills while the player stands in the circle, and keeps what it has when they leave. */
-function hold(world: World, side: Side, deltaTime: number) {
-  const player = world.player;
-  side.holding = player.mode !== 'dropping' && dist2(player.x, player.y, side.x, side.y) < side.r * side.r;
-  if (side.holding) side.progress = Math.min(1, side.progress + deltaTime / SIDE_RULES.hold);
+export function holdCircle(player: World['player'], circle: Pick<Side, 'x' | 'y' | 'r' | 'holding' | 'progress'>, deltaTime: number, duration: number) {
+  circle.holding = player.mode !== 'dropping' && dist2(player.x, player.y, circle.x, circle.y) < circle.r * circle.r;
+  if (!circle.holding) return;
+  const progress = circle.progress + deltaTime / duration;
+  circle.progress = progress >= 1 - 1e-9 ? 1 : progress;
 }
 
 function endSide(world: World, side: Side, state: string) {
@@ -129,10 +165,14 @@ export function openSides(world: World) {
 export function updateSides(world: World, deltaTime: number) {
   for (const side of world.sides) {
     if (side.state !== 'active') { side.linger -= deltaTime; continue; }
-    hold(world, side, deltaTime);
+    holdCircle(world.player, side, deltaTime, SIDE_RULES.hold);
     side.t -= deltaTime;
     if (side.progress >= 1) endSide(world, side, 'done');
     else if (side.total > 0 && side.t <= 0) endSide(world, side, 'failed');
+    if (side.crew) {
+      if (side.state === 'active') standFirm(world, side.crew);
+      else side.crew = undefined;
+    }
   }
   world.sides = world.sides.filter((side) => side.state === 'active' || side.linger > 0);
 }

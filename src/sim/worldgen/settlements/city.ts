@@ -23,19 +23,24 @@ function lines(rng: Rng, ext: number, gap: number) {
   return out;
 }
 
-/** Is a world point within the city bounds? */
-function inBounds(site: Settlement<CityBlock>, context: Context, positionX: number, positionY: number) {
+function outsideDistrict({ inner }: Settlement, x: number, y: number, margin: number) {
+  return !inner || Math.hypot(x - inner.x, y - inner.y) > inner.r + margin;
+}
+
+function inBounds(site: Settlement<CityBlock>, context: Context, positionX: number, positionY: number, margin: number) {
+  if (!outsideDistrict(site, positionX, positionY, margin)) return false;
   if (site.metro) return positionX > -site.band && positionY > -site.band && positionX < context.w + site.band && positionY < context.h + site.band;
   return Math.hypot(positionX - site.x, positionY - site.y) < site.r;
 }
 
-/** Longest run of resampled points inside bounds (and off water for plain streets). */
+/** Keep each continuous stretch, including both sides of an embedded settlement. */
 function clipLine(site: Settlement<CityBlock>, context: Context, values: readonly number[], otherValues: readonly number[], avenue: boolean) {
   const count = Math.ceil(Math.hypot(otherValues[0] - values[0], otherValues[1] - values[1]) / 40), runs = [];
   let run: [number,number][] = [];
   for (let slot = 0; slot <= count; slot++) {
     const positionX = values[0] + ((otherValues[0] - values[0]) * slot) / count, positionY = values[1] + ((otherValues[1] - values[1]) * slot) / count;
-    const ok = inBounds(site, context, positionX, positionY) && (avenue || !context.rivers.some((rv) => polyDist(rv.pts, positionX, positionY) < rv.half + 70));
+    const ok = inBounds(site, context, positionX, positionY, (avenue ? CITY.avenueHalf : CITY.streetHalf) + SW)
+      && (avenue || !context.rivers.some((rv) => polyDist(rv.pts, positionX, positionY) < rv.half + 70));
     if (ok) run.push([positionX, positionY]);
     else if (run.length) { runs.push(run); run = []; }
   }
@@ -47,6 +52,7 @@ function clipLine(site: Settlement<CityBlock>, context: Context, values: readonl
 export function* plan(site: Settlement<CityBlock>, context: Context) {
   const rng = context.rng;
   site.metro = context.biomeId === 'metro' && !!site.main;
+  if (site.def.surrounds !== undefined) site.inner = context.sites[site.def.surrounds];
   site.band = CITY.outsideBand;
   const base = site.metro ? Math.round(site.axis! / (Math.PI / 2)) * (Math.PI / 2) : site.axis!;
   const rot = base + rng.range(...CITY.rot), at = frame(site.x, site.y, rot), ext = site.metro ? Math.hypot(context.w, context.h) / 2 + CITY.outsideBand : site.r;
@@ -76,7 +82,7 @@ export function* plan(site: Settlement<CityBlock>, context: Context) {
       const gv = (avenue(vs, offset - 1) ? CITY.avenueHalf : CITY.streetHalf) + SW, gv2 = (avenue(vs, offset) ? CITY.avenueHalf : CITY.streetHalf) + SW;
       const u0 = us[index - 1] + gu, u1 = us[index] - gu2, v0 = vs[offset - 1] + gv, v1 = vs[offset] - gv2;
       const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, [positionX, positionY] = at(cu, cv);
-      if (u1 - u0 < 120 || v1 - v0 < 120 || !inBounds(site, context, positionX, positionY)) continue;
+      if (u1 - u0 < 120 || v1 - v0 < 120 || !inBounds(site, context, positionX, positionY, Math.hypot(hu, hv))) continue;
       const wet = context.rivers.some((rv) => polyDist(rv.pts, positionX, positionY) < rv.half + Math.min(hu, hv));
       site.blocks.push({ cu, cv, bw: u1 - u0, bh: v1 - v0, x: positionX, y: positionY, riverside: wet });
     }
@@ -95,10 +101,12 @@ function exitAvenue(context: Context, rd: Street) {
   }
 }
 
-/** District 0 (core) .. 2 (edge) by normalised distance from the centre. */
+/** A starting settlement displaces the city core to the first blocks around its perimeter. */
 function district(site: Settlement<CityBlock>, context: Context, cityBlock: CityBlock) {
   const radius = site.metro ? Math.min(context.w, context.h) / 2 : site.r;
-  const distance = Math.hypot(cityBlock.x - site.x, cityBlock.y - site.y) / radius;
+  const centre = site.inner ?? site;
+  const innerRadius = site.inner ? site.inner.r + Math.hypot(cityBlock.bw, cityBlock.bh) / 2 : 0;
+  const distance = (Math.hypot(cityBlock.x - centre.x, cityBlock.y - centre.y) - innerRadius) / (radius - innerRadius);
   return distance < CITY.core ? 0 : distance < CITY.mid ? 1 : 2;
 }
 
@@ -234,7 +242,7 @@ function* furniture(site: Settlement<CityBlock>, context: Context) {
     yield;
     for (const offsetY of site.vs) {
       const [positionX, positionY] = site.at(offsetX, offsetY);
-      if (!inArena(context, positionX, positionY, 40)) continue;
+      if (!inArena(context, positionX, positionY, 40) || !outsideDistrict(site, positionX, positionY, CITY.avenueHalf + SW + 60)) continue;
       const off = CITY.streetHalf + SW * 0.5;
       addDecor(context, 'trafficlight', ...site.at(offsetX + off, offsetY + off), rot);
       addDecor(context, 'trafficlight', ...site.at(offsetX - off, offsetY - off), rot + Math.PI);

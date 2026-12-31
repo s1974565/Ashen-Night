@@ -18,9 +18,9 @@ export function createBursts(fx: Toolkit, colors: Palette) {
    * Data-driven burst FX.bursts[name] at sim (x, z): dust ring, shockwave, sparks, flash and smoke, each optional; scale sizes
    * the rings.
    */
-  function burst(name: string, posX: number, posZ: number, scale = 1) {
+  function burst(name: string, posX: number, posZ: number, scale = 1, tint?: ReturnType<typeof namedColor>) {
     const blast: Variant<typeof FX.bursts[keyof typeof FX.bursts]> = FX.bursts[name as keyof typeof FX.bursts];
-    const color = namedColor(blast.color);
+    const color = tint ?? namedColor(blast.color);
     const groundY = ground(posX, posZ), height = groundY + (blast.height || 0);
     if (blast.dust) dustRing(posX, posZ, groundY, blast.dust[0] * scale, blast.dust[1]);
     if (blast.shock) transient('shock', posX, posZ, groundY, blast.shock[0] * scale, blast.shock[1], color);

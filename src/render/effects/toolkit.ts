@@ -158,12 +158,16 @@ export function* buildToolkit(ctx: EffectContext, battle: World) {
   const blastDust = memo((name: string) => ({ ...explosionLook.dust, c: surfaceDust(name) }));
 
   const camPos = new THREE.Vector3();
+  function fogTransmission(posX: number, posY: number, posZ: number) {
+    const depth = Math.hypot(posX - camPos.x, posY - camPos.y, posZ - camPos.z) * (scene.fog?.density ?? 0);
+    return Math.exp(-depth * depth);
+  }
   /**
    * How much brighter a big far light has to be drawn at three (x, y, z) so that the fog takes no more than all but `floor` of it: what
    * marks a place from afar shines through the haze like the lamps and eyes of the units do.
    */
   function through(posX: number, posY: number, posZ: number, floor: number) {
-    const distance = Math.hypot(posX - camPos.x, posY - camPos.y, posZ - camPos.z) * (scene.fog?.density ?? 0), left = Math.exp(-distance * distance);
+    const left = fogTransmission(posX, posY, posZ);
     return left > 1e-4 ? Math.max(1, floor / left) : 0;
   }
   let now = 0, dtLast = 1 / 60;
@@ -172,7 +176,7 @@ export function* buildToolkit(ctx: EffectContext, battle: World) {
     fire, smoke, sparks, ripples, streaks, tracers, trails, marks, decals, splats, domes, debris, lights, ash,
     ...emitters, outline: createOutline(streaks, heightAt), dustRing, transient: transients.start, flameField, surface,
     waterY, surfaceDust, blastDust, varied, wind,
-    camPos, through, world: battle, calm: false,
+    camPos, fogTransmission, through, world: battle, calm: false,
     get map(): World['map'] { return this.world.map; },
     stir: createStir({ env: ctx.env, camPos, surface, blastDust }),
     get now() { return now; },

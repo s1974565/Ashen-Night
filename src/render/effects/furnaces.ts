@@ -8,14 +8,13 @@ import type { Ev, Base, Gate } from '../types.ts';
 import { BASES, ENEMIES, FX } from '../../config/index.ts';
 import { sideAt } from '../../core/battle/dome.ts';
 import { TAU, lerp } from '../../core/math.ts';
+import { layoutOf } from '../bases.ts';
 import { drawBeads, drawDuct, straight } from './duct.ts';
 import { count, emits, memo, pick, rand, rgb } from './util.ts';
 import { DECAL } from './decals.ts';
 import { MARK } from './marks.ts';
 
 const furnaceLook = FX.furnace, NONE: never[] = [], topOf = ({ type }: Furnace) => ENEMIES[type].height;
-// where a feed meets the dome over a core
-const DOME = { out: ENEMIES.nest.radius * FX.base.screen.r * 0.75, up: ENEMIES.nest.height * FX.base.screen.h * 0.66 };
 
 /** The furnaces' effects on the shared toolkit; combat: the combat effects (for blasts). Returns {handlers, draw(world, dt)}. */
 export function createFurnaceEffects(fx: Toolkit, combat: Combat) {
@@ -74,15 +73,19 @@ export function createFurnaceEffects(fx: Toolkit, combat: Combat) {
 
   const near = (posX: number, posY: number) => (posX - camPos.x) ** 2 + (posY - camPos.z) ** 2 < furnaceLook.range * furnaceLook.range;
 
-  function ofBase({ x: posX, y: posY, state, shield, def, furnaces = NONE }: Base, dt: number) {
+  function ofBase(base: Base, dt: number) {
+    const { x: posX, y: posY, state, shield, def, furnaces = NONE } = base;
     if (state === 'done' || !furnaces.length || !near(posX, posY)) return;
+    const { screen } = layoutOf(base);
     const y0 = ground(posX, posY), fed = shield && def && 'takes' in def && def.takes;
     for (const furnace of furnaces) {
       if (fed) stream(furnace, shield, dt);
       if (furnace.dead) continue;
-      const dx = furnace.x - posX, dy = furnace.y - posY, gain = DOME.out / Math.max(1, Math.hypot(dx, dy));
       burn(furnace, 1, dt);
-      if (!fed) feed(furnace, posX + dx * gain, y0 + DOME.up, posY + dy * gain, 1);
+      if (!fed) {
+        const dx = furnace.x - posX, dy = furnace.y - posY, gain = screen.radius * 0.75 / Math.max(1, Math.hypot(dx, dy));
+        feed(furnace, posX + dx * gain, y0 + screen.height * 0.66, posY + dy * gain, 1);
+      }
     }
   }
 

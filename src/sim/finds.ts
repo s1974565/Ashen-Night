@@ -1,46 +1,48 @@
-import type { Player, World } from './types.ts';
-import type { Cache } from './terrain.ts';
+import type { World } from './types.ts';
 // What the player finds by walking around: hidden supply caches and named places.
-import { CACHE_REWARDS, ZONE_RULES } from '../config/index.ts';
+import { CACHE_CRATE, CACHE_REWARDS, PLAYER, ZONE_RULES } from '../config/index.ts';
 import { dist2 } from '../core/math.ts';
-import { quicken } from './calls.ts';
 import { earn } from './salvage.ts';
+import { heightAt } from './terrain.ts';
 
-/** What each cache kind gives; returns the amount for the cache event (salvage, armour, or seconds of cooldown). */
-type Reward = Exclude<keyof typeof CACHE_REWARDS, 'reach'>;
+const CRATE_HEIGHT = (CACHE_CRATE.bodyHeight + CACHE_CRATE.lidHeight) * CACHE_CRATE.scale;
+
+/** The cache event reports parts or seconds of the refreshed effect. */
+type Reward = keyof typeof CACHE_REWARDS;
 const GRANT: { [Kind in Reward]: (world: World, reward: typeof CACHE_REWARDS[Kind]) => number } = {
-  salvage(world: World, reward: typeof CACHE_REWARDS.salvage) {
+  salvage(world, reward) {
     earn(world, 'caches', reward.salvage);
     return reward.salvage;
   },
-  ammo(world: World) {
-    world.player.rocketCd = 0;
-    return world.rocketCount;
+  ammo(world, reward) {
+    world.player.rocketBoost = reward.seconds;
+    return reward.seconds;
   },
-  medkit(world: World, reward: typeof CACHE_REWARDS.medkit) {
+  medkit(world, reward) {
     const player = world.player;
-    const before = player.hp;
-    player.hp = Math.min(player.maxHp, player.hp + player.maxHp * reward.heal);
-    return Math.round(player.hp - before);
+    player.hp = player.maxHp;
+    player.iframes = Math.max(player.iframes, reward.seconds);
+    player.medkitTime = reward.seconds;
+    return reward.seconds;
   },
-  intel: (world: World, reward: typeof CACHE_REWARDS.intel) => quicken(world, reward.cooldownCut),
 };
 
-/** Rockets are of no use on foot: a pilot finds bandages among them. */
 const grant = <Kind extends Reward>(world: World, kind: Kind) => GRANT[kind](world, CACHE_REWARDS[kind]);
-const kindFor = (player: Player, { kind }: Cache) => (kind === 'ammo' && player.mode === 'pilot' ? 'medkit' : kind);
 
 /** The player (mech or pilot) touching a hidden cache takes it, once. */
 export function updateCaches(world: World) {
   const player = world.player;
   const caches = world.map.caches;
   if (!caches || player.mode === 'dropping') return;
-  const reach = player.radius + CACHE_REWARDS.reach;
+  const reach = player.radius + CACHE_CRATE.reach;
   for (const cache of caches) {
     if (cache.taken || dist2(player.x, player.y, cache.x, cache.y) > reach * reach) continue;
+    const feet = heightAt(world.map, player.x, player.y) + player.z;
+    const base = heightAt(world.map, cache.x, cache.y);
+    if (feet > base + CRATE_HEIGHT || feet + PLAYER.eye[player.mode] < base) continue;
     cache.taken = true;
     world.stats.caches++;
-    const kind = kindFor(player, cache) as Reward, amount = grant(world, kind);
+    const kind = cache.kind, amount = grant(world, kind);
     world.events.emit('cache', { id: cache.id, kind, x: cache.x, y: cache.y, amount });
   }
 }

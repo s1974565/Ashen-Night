@@ -73,7 +73,7 @@ function everybody(map: GameMap, { buses, doors }: NonNullable<World['evacuation
   return all;
 }
 
-/** Their per-frame update (evacuation, player, time, dt, lights); `haloed` adds the halos of a model to it. */
+/** `haloed` adds the halos of a model to it. */
 export function* buildEvacuation(env: ModelEnv, haloed: Haloed, world: World) {
   const { ctx, parent, map, slots } = env, { THREE } = ctx, { buses } = world.evacuation!, slot = slots.alloc(0, 0, 0, 30), models: Three.Group[] = [];
   for (const tint of BODY.slice(0, Math.min(BODY.length, buses.length))) {
@@ -133,7 +133,8 @@ export function* buildEvacuation(env: ModelEnv, haloed: Haloed, world: World) {
     return true;
   }
 
-  return (evacuation: NonNullable<World['evacuation']>, player: Player, time: number, lights: LightCandidate[]) => {
+  return (evacuation: NonNullable<World['evacuation']>, player: Player, lights: LightCandidate[]) => {
+    const time = evacuation.boardingTime;
     evacuation.buses.forEach((bus, index) => {
       const root = roots[index];
       root.visible = bus.state !== 'gone';

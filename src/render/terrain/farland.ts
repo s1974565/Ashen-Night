@@ -86,8 +86,14 @@ export function* buildFarTerrain(ctx: RenderContext, map: GameMap, hAt: HeightAt
   const relief = look.B.relief, { x0, y0, x1, y1 } = gridBounds(grid);
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hw = (x1 - x0) / 2, hh = (y1 - y0) / 2;
   const count = quality.farRings || far.rings.length, some = plain ? far.plain.rings.filter((_, inputIndex, all) => quality.farRings > 5 || inputIndex % 2 === 0 || inputIndex === all.length - 1) : river ? downriverRings(count) : Array.from({ length: count }, (_, inputIndex) => far.rings[Math.round((inputIndex * (far.rings.length - 1)) / (count - 1))]);
-  const rings = some.map((depth, inputIndex) => (inputIndex === 0 ? -far.tuck.in : depth));
-  rings[rings.length - 1] = far.reach;
+  const rings = some.map((depth, index) => {
+    if (!index) return -far.tuck.in;
+    const distance = index === some.length - 1 ? far.reach : depth;
+    if (!map.reservoir) return distance;
+    const { stretchFrom, reach } = far.highland;
+    const t = Math.max(0, (distance - stretchFrom) / (far.reach - stretchFrom));
+    return distance + t * t * (reach - far.reach);
+  });
   const perim = 4 * (hw + hh);
   const seg = Math.max(far.segments, Math.ceil(perim / (quality.terrainCell * 2)));
   // border point and outward ray for perimeter parameter t in [0, 1)

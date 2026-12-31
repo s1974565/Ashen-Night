@@ -42,9 +42,9 @@ export function sendColossi(world: World, clocks: Giants, { every, most, turns }
 /** clocks: {assaultT, bigT (s to the next of each), bigs (how many groups came)}. left: as in surge. */
 export function press(world: World, clocks: Pressure, { assault, big }: Wave, deltaTime: number, left = 1) {
   clocks.assaultT -= deltaTime;
-  if (assault && clocks.assaultT <= 0) {
+  if (assault && clocks.assaultT <= 1e-9) {
     clocks.assaultT = assault.every;
-    startAssault(world, Math.round(assault.count * left), assault.mix);
+    startAssault(world, Math.round(assault.budget * left), assault.formation);
   }
   clocks.bigT -= deltaTime;
   if (!big || clocks.bigT > 0) return;

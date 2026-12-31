@@ -5,7 +5,7 @@ import { isShaped } from '../../models/figure.ts';
 import { aimAt } from './aims.ts';
 import { SOFTEST, hitFactor } from './armor.ts';
 import { scuteToward } from './scutes.ts';
-import { meetShape, placeOf, tornUnder } from './shapes.ts';
+import { meetShape, placeOf } from './shapes.ts';
 
 const COS_WEAK = Math.cos(ENEMY_AI.weakArc);
 const inBand = (band: readonly number[], fraction: number) => fraction >= band[0] && fraction <= band[1];
@@ -51,11 +51,48 @@ export const spotFrom = (enemy: GunTarget, worldX: number, worldY: number, weak:
 
 const MET = { at: Infinity, part: 'shell', scute: -1 }; // meetAt's answer (reused)
 const TOP = 0.8; // a weak band that reaches this far up holds what comes in from above as well
+const SIN_WEAK = Math.sin(ENEMY_AI.weakArc);
 
-/** Which part of a simple body a shot meets: 'weak', 'soft' (what its plate leaves open) or 'shell'. front: cosine of the way from its middle to there against its front, frac: how high, a share of its height (undefined for unaimed fire), top: from above. */
-function partAt({ weak, plate }: EnemyDef, front: number, frac: number | undefined, top = false) {
+/** Nearest visible point on a simple body's weak band or top, relative to its foot. */
+export function bandDistance(enemy: Enemy, x: number, y: number, z: number, visible?: (x: number, y: number, z: number) => boolean) {
+  const { weak, radius, height } = ENEMIES[enemy.type];
+  if (!weak?.band) return Infinity;
+  const distance = Math.hypot(x, y);
+  let ux = distance ? x / distance : 1, uy = distance ? y / distance : 0;
+  if (weak.side !== 'any') {
+    const sign = weak.side === 'back' ? -1 : 1;
+    const fx = sign * Math.cos(enemy.facing), fy = sign * Math.sin(enemy.facing);
+    if (fx * ux + fy * uy < COS_WEAK) {
+      const edge = fx * uy < fy * ux ? -SIN_WEAK : SIN_WEAK;
+      ux = COS_WEAK * fx - edge * fy;
+      uy = COS_WEAK * fy + edge * fx;
+    }
+  }
+  const projection = x * ux + y * uy, top = z >= height && weak.band[1] >= TOP;
+  if (!top && projection < radius - 1e-6) return Infinity; // the body itself hides the band
+  const rim = top ? Math.min(radius, Math.max(0, projection)) : radius;
+  let up = top ? height : Math.max(height * weak.band[0], Math.min(height * weak.band[1], z));
+  if (visible && !visible(ux * rim, uy * rim, up)) {
+    // A dome can cover only the lower end of the band.
+    let high = height * weak.band[1];
+    if (top || !visible(ux * rim, uy * rim, high)) return Infinity;
+    for (let i = 0; i < 8; i++) {
+      const mid = (up + high) / 2;
+      if (visible(ux * rim, uy * rim, mid)) high = mid;
+      else up = mid;
+    }
+    up = high;
+  }
+  return Math.hypot(x - ux * rim, y - uy * rim, z - up);
+}
+
+/** front is the cosine of the hit angle relative to the body's facing. Unaimed shots have no height fraction. */
+function partAt({ weak, plate, flank }: EnemyDef, front: number, frac: number | undefined, top = false) {
   if (weak?.band && frac !== undefined && (top ? weak.band[1] >= TOP : inBand(weak.band, frac)) && (weak.side === 'any' || (weak.side === 'back' ? -front : front) > COS_WEAK)) return 'weak';
-  return !plate || (front > Math.cos(plate.arc) && (frac === undefined || (top ? plate.band[1] >= 1 : inBand(plate.band, frac)))) ? 'shell' : 'soft';
+  if (!plate) return 'shell';
+  if (frac !== undefined && (top ? plate.band[1] < 1 : !inBand(plate.band, frac))) return 'soft';
+  if (front > Math.cos(plate.arc)) return 'shell';
+  return flank && front > Math.cos(flank.arc) ? 'flank' : 'soft';
 }
 
 /** A shot meets the cylinder around e, `rim` wide and a little higher and deeper than it is (PLAYER.aim): how far along its way, or Infinity, and which part of a simple body. */
@@ -79,7 +116,7 @@ function meetBody(enemy: Enemy, def: EnemyDef, ox: number, oy: number, dx: numbe
 }
 
 /**
- * How far along its way a shot meets e (`at`, Infinity: nowhere before `max`), and what of it: `part` ('weak', 'soft', 'torn', 'shell'), `scute`: which plate of a nest stands before that, or -1. A large machine is met by the shape it is drawn with
+ * How far along its way a shot meets e (`at`, Infinity: nowhere before `max`), and what of it: `part` ('weak', 'soft', 'flank', 'torn', 'shell'), `scute`: which plate of a nest stands before that, or -1. A large machine is met by the shape it is drawn with
  * (shapes.ts), in a line; a simple body, and a plate that still stands around a nest, by the cylinder around it. (ox, oy): from the shot to the middle of e, (dx, dy): its way, a unit vector; z: its height over the foot of e now
  * (undefined for unaimed fire), slope: what it gains per unit, pad: its own radius.
  */
@@ -94,9 +131,6 @@ export function meetAt(enemy: Enemy, ox: number, oy: number, dx: number, dy: num
   if (met) MET.part = met.part;
   return MET;
 }
-
-/** Which part of its shell something meets that falls on e at (x, y) and goes off there. */
-export const partUnder = (enemy: Enemy, worldX: number, worldY: number) => (enemy.slabs && tornUnder(enemy, worldX - enemy.x, worldY - enemy.y) ? 'torn' : 'shell');
 
 /** Which part of e a shot meets that is aimed at this `spot` (markOn) from (x, y), where there is no shot yet to ask. */
 export function partAimedAt(enemy: GunTarget, worldX: number, worldY: number, spot: string) {

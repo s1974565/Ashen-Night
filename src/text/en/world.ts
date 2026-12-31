@@ -1,6 +1,8 @@
 // The names and descriptions of the things in config/, English, at the places where each thing stands in its constant (see worded()),
 // and the names worldgen makes up.
 
+const supportPost = (place: string) => ({ name: `Power up the ${place}`, reward: { name: `Fire support from the ${place}` } });
+
 export default {
   title: 'Ashen Night',
 
@@ -8,7 +10,8 @@ export default {
     mite: { name: 'Mite' }, leaper: { name: 'Leaper' }, beetle: { name: 'Beetle' }, spitter: { name: 'Spitter' }, bomber: { name: 'Burster' },
     charger: { name: 'Charger' }, flyer: { name: 'Flyer' }, reaver: { name: 'Reaver' }, mortar: { name: 'Lobber' }, brood: { name: 'Brood' },
     heap: { name: 'Roadblock' },
-    nest: { name: 'Nest' }, greatnest: { name: 'Great nest' }, mothernest: { name: 'Mother nest' }, gland: { name: 'Gland' }, thorn: { name: 'Thorn tower' }, furnace: { name: 'Furnace' }, greatfurnace: { name: 'Great furnace' }, mine: { name: 'Ember mine' }, colossus: { name: 'Colossus' }, massif: { name: 'Massif' },
+    nest: { name: 'Nest I' }, greatnest: { name: 'Great nest II' }, mothernest: { name: 'Mother nest III' }, fortnest: { name: 'Fortress nest IV' },
+    gland: { name: 'Gland' }, thorn: { name: 'Thorn tower' }, furnace: { name: 'Generator' }, greatfurnace: { name: 'Large Generator' }, mine: { name: 'Ember mine' }, colossus: { name: 'Colossus' }, massif: { name: 'Massif' },
   },
   allies: {
     trooper: { name: 'Light mech' }, launcher: { name: 'Gun mech' }, walker: { name: 'Heavy mech' }, tank: { name: 'Anti-armor tank' },
@@ -23,8 +26,8 @@ export default {
   weapons: {
     gatling: { name: 'Gatling', desc: 'The standard gun, with a high rate of fire and a long range. It does not pierce heavy armor.' },
     scatter: { name: 'Scattergun', desc: 'Fires blasts of shot in quick succession. Strong up close, and much weaker at a distance.' },
-    piercing: { name: 'Piercer', desc: 'Pierces every enemy in a line. It works on large enemies too.' },
-    autocannon: { name: 'Autocannon', desc: 'Fires bursts of shells that each go off in a large blast. Strong against groups of medium enemies.' },
+    piercing: { name: 'Piercer', desc: 'Punches through heavy armor and lines of enemies at long range.' },
+    autocannon: { name: 'Autocannon', desc: 'Shells explode on impact or at maximum range. Effective against groups at close to medium range.' },
   },
   upgrades: {
     armor: { name: 'Armor plating', desc: 'Max armor +15%' },
@@ -58,7 +61,7 @@ export default {
     railgun: { name: 'Railgun', desc: 'Aims at the largest enemy by itself and fires several shots.' },
     sunlance: { name: 'Sunlance', desc: 'A powerful beam follows large enemies. It has a long cooldown.' },
     emp: { name: 'EMP', desc: 'Slows the enemies in range and lowers their armor by one level. It does almost no damage.' },
-    resupply: { name: 'Supply station', desc: 'Raises a shield and repairs allies. In range, your main gun reloads faster and does more damage.' },
+    resupply: { name: 'Supply station', desc: 'Raises a shield, repairs allies and rearms turrets. You and your allies deal more damage and reload faster within range.' },
     squad: { name: 'Mech squad', desc: 'Light and heavy mechs join and fight beside you. They stay until destroyed. Up to 3 called squads stay with you at once.' },
     wing: { name: 'Flying escort', desc: 'A flight of drones follows you for a while and shoots nearby enemies in their weak spots, from behind if need be.' },
     armada: { name: 'Fleet barrage', desc: 'The Ark, its planes and the two Lighthouses that came with it strike until nothing moves. Thrown once.' },
@@ -66,7 +69,9 @@ export default {
   },
   /** What a level of a strike's upgrade adds, by the trait it changes (STRIKE_GROWTH): (its `step`, the level it goes up from). */
   growth: {
-    wait: (step: string) => `Cooldown ${step}`, area: (step: string) => `Area ${step}`, bombers: (_: undefined, level: number) => ['3 abreast', '1 more behind', '2 more behind'][level], life: (step: string) => `Duration ${step}`, pour: (step: string) => `Duration ${step} s`, power: (step: string) => `Power ${step}`, turrets: (guns: readonly ('gun' | 'rocket')[], level: number) => ({ gun: 'One more gatling turret', rocket: 'One more rocket turret' })[guns[level]],
+    pass: 'One more strafing pass',
+    wait: (step: string) => `Cooldown ${step}`, bombers: (_: undefined, level: number) => ['3 abreast', '1 more behind', '2 more behind'][level], life: (step: string) => `Duration ${step}`, pour: (step: string) => `Duration ${step} s`, power: (step: string) => `Power ${step}`, turrets: (guns: readonly ('gun' | 'rocket')[], level: number) => ({ gun: 'One more gatling turret', rocket: 'One more rocket turret' })[guns[level]],
+    cluster: ([bomblets, area]: readonly string[]) => `Bomblets ${bomblets}, area ${area}`,
     radius: (step: string) => `Radius ${step}`, stay: ([radius, hull, life]: readonly string[]) => `Radius ${radius}, shield ${hull}, stays ${life} s`, squad: ([light, gun, heavy]: readonly string[]) => `Light mechs ${light}, gun mechs ${gun}, heavy mechs ${heavy}`, craft: ([craft, life]: readonly string[]) => `Drones ${craft}, stay ${life} s`,
   },
 
@@ -81,7 +86,7 @@ export default {
       { name: 'Last line', gates: [{ name: 'Last floodgate' }] },
     ],
     core: { name: 'Guide tower' },
-    turrets: { gun: { name: 'Line turret' }, rocket: { name: 'Line rocket turret' }, heavy: { name: 'Heavy rocket turret' }, siege: { name: 'Fortress cannon' } },
+    turrets: { siege: { name: 'Fortress cannon' } },
   },
   breach: {
     lines: [
@@ -112,14 +117,27 @@ export default {
     7: { title: 'Final night · Ashen dawn' },
     skirmish: { title: 'Free play · Endless night', brief: 'Hold out until you run out of spare mechs.' },
     defence: { title: 'Hold the lines', brief: 'Protect the guide tower until dawn. If a floodgate falls, fall back to the next line.' },
-    breach: { title: 'Break the walls', brief: 'Break the shield over a gate, then destroy the two furnaces inside to open it. One gate per wall is enough. Fewer enemies come once the nests in front of it are gone. The large base lies behind the third wall.' },
+    breach: { title: 'Break the walls', brief: 'Break the shield over a gate, then destroy the two generators inside to open it. One gate per wall is enough. Fewer enemies come once the nests in front of it are gone. The large base lies behind the third wall.' },
   },
   difficulty: { story: { label: 'Easy' }, normal: { label: 'Normal' }, hard: { label: 'Hard' } },
-  positions: { outpost: { name: 'Outpost' }, quarryWest: { name: 'West quarry' }, quarryEast: { name: 'East quarry' } },
+  positions: {
+    outpost: { name: 'Old checkpoint' }, quarryWest: { name: 'West quarry' }, quarryEast: { name: 'East quarry' },
+    rearPost: { name: 'Rear post' }, ridgeWest: { name: 'West ridge post' }, ridgeEast: { name: 'East ridge post' },
+    northWest: { name: 'Northwest hill post' }, northCrest: { name: 'Northern summit post' }, northEast: { name: 'Northeast hill post' },
+    westSpur: { name: 'West cliff post' }, eastSpur: { name: 'East cliff post' },
+    bridgePost: { name: 'Road post 1' },
+    roadPost: { name: 'Road post 2' },
+  },
   sides: {
-    outpost: { name: 'Power up the outpost', reward: { name: 'Outpost guns online' } },
+    outpost: { name: 'Power up the old checkpoint', reward: { name: 'Checkpoint mechs and guns online' } },
     quarryWest: { name: 'Start up the west quarry', reward: { name: 'West quarry mechs and guns online' } },
     quarryEast: { name: 'Start up the east quarry', reward: { name: 'East quarry mechs and guns online' } },
+    rearPost: { name: 'Power up the rear post', reward: { name: 'Rear post mechs and guns online' } },
+    ridgeWest: supportPost('west ridge'), ridgeEast: supportPost('east ridge'),
+    northWest: supportPost('northwest hill'), northCrest: supportPost('northern summit'), northEast: supportPost('northeast hill'),
+    westSpur: supportPost('west cliff'), eastSpur: supportPost('east cliff'),
+    bridgePost: supportPost('first road post'),
+    roadPost: supportPost('second road post'),
     survivors: { name: 'Restart the mechs', reward: { name: '14 mechs join', some: 'Mechs joining: {n}', none: 'Spare mech secured' } },
     beacon: { name: 'Fix the air beacon', reward: { name: 'Free barrage', none: 'Strikes ready sooner' } },
     cache: { name: 'Recover the data', reward: { name: 'Parts +40' } },

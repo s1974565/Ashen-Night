@@ -7,7 +7,7 @@ import { runSliced } from '../../core/tasks.ts';
 import { T } from '../../text/index.ts';
 import { dprCanvas, h } from '../dom.ts';
 import { createBaseGuide } from '../baseguide.ts';
-import { buildMapLayers, drawAnchors, fromAbove, wallsOf } from '../mapview.ts';
+import { buildMapLayers, drawAnchors, wallsOf } from '../mapview.ts';
 import { optionLabel } from '../skirmish.ts';
 import type { MapLayers } from '../mapview.ts';
 import type { GameMap } from '../../sim/terrain.ts';
@@ -26,7 +26,7 @@ const legendOf = ({ anchors }: GameMap, walls: ReturnType<typeof wallsOf>, words
     legendItem(MAPVIEW.explosive, words.explosive, true), legendItem(MAPVIEW.water.lake, words.water)]), // the pass has none of these
   legendItem(colors.tree, words.trees), legendItem(looks.player.color, words.start),
   anchors.structures || anchors.structure ? legendItem(looks.structure.color, words.protect) : '',
-  anchors.nests ? legendItem(looks.nest.color, ENEMIES.nest.name) : '',
+  anchors.nests ? legendItem(looks.nest.color, words.nest) : '',
   ...(walls ? passLegend(walls, words) : []),
   anchors.bossSpawn && !walls ? legendItem(looks.boss.color, ENEMIES.colossus.name) : ''];
 
@@ -44,13 +44,12 @@ export function createMapPreview(size: number) {
     busy.classList.toggle('hidden', !on);
   }
 
-  /** Draws in slices behind the menu; shown: the map with the marks it is to have. Resolves true once the picture is up, false when a newer draw or leaving the screen stopped it. */
-  async function draw(map: GameMap, shown = map) {
+  async function draw(map: GameMap) {
     const job = ++drawing, side = Math.max(map.arena.w, map.arena.h), margin = SKIRMISH_UI.previewMargin * side;
     setBusy(true);
-    const layers = await runSliced(buildMapLayers(fromAbove(map), { pxPerUnit: (size * dpr) / (side + 2 * margin), margin, shadows: true }),
+    const layers = await runSliced(buildMapLayers(map, { pxPerUnit: (size * dpr) / (side + 2 * margin), margin, shadows: true }),
       { budget: LOADING.idleBudget, cancelled: () => job !== drawing || !el.isConnected });
-    if (layers) paint(shown, layers);
+    if (layers) paint(map, layers);
     return !!layers;
   }
 
@@ -79,11 +78,12 @@ export function createMapPreview(size: number) {
   return { el, draw, setBusy, setError: (text: string) => setBusy(true, text) };
 }
 
-/** Chips naming a map's biome, weather and time of day. */
-export function placeTags(map: GameMap) {
+export function placeTags(map: GameMap, showSettlement = false) {
   const chip = (text: string) => h('span', { class: 'pill' }, text);
+  const start = showSettlement && map.zones.find(zone => zone.place === 'site0');
   return h('div', { class: 'place-tags' },
     chip(optionLabel('biome', map.biome)),
+    start ? chip(optionLabel('settlement', start.kind)) : null,
     map.weather ? chip(optionLabel('weather', map.weather.kind)) : null,
     map.time ? chip(optionLabel('time', map.time)) : null);
 }

@@ -6,6 +6,7 @@ import type { ObstacleShape } from './place.ts';
 import { stationWing } from './newfield.ts';
 import { quartersBuilding } from './quarters.ts';
 import { commandTower } from './rampart.ts';
+import { guardhouse, motorpool } from './positions.ts';
 import { PROPS } from '../../config/index.ts';
 import { clamp } from '../../core/math.ts';
 import { HALF_PI, walls, pick, range, chance, flatRoof, antenna, door, gableRoof, neonBoard, ladder } from './parts.ts';
@@ -118,6 +119,8 @@ export function building(builder: Builder, shape: ObstacleShape) {
   const halfWidth = shape.W - 2, halfDepth = shape.D - 2, height = shape.H;
   if (shape.style === 'hall') return hall(builder, shape);
   if (shape.style === 'wing') return stationWing(builder, shape);
+  if (shape.style === 'guardhouse') return guardhouse(builder, shape);
+  if (shape.style === 'motorpool') return motorpool(builder, shape);
   const quarters = quartersBuilding(shape.style);
   if (quarters) return quarters(builder, shape);
   const surf = shape.style === 'office' ? 'officeWin' : 'plasterWin';

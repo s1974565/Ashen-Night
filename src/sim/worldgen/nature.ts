@@ -4,9 +4,10 @@ import type { Context } from './types.ts';
 // the slopes outside), rock outcrops and boulders, bushes at forest edges, grass and flowers, reeds along the water,
 // stumps, logs and puddles.
 import { CAPITAL } from '../../config/world/capital.ts';
-import { NATURE, WATER } from '../../config/world/worldgen.ts';
+import { DECOR_SCALE, NATURE, WATER } from '../../config/world/worldgen.ts';
 import { SURFACE_ID } from '../../config/world/catalog.ts';
 import { TAU } from '../../core/math.ts';
+import { createRng } from '../../core/rng.ts';
 import { offPlateau } from '../../core/world/plateau.ts';
 import { warped, fbm } from '../../core/noise.ts';
 import { MASK, WATER_CLASS, cellIndex, outside, inArena, perArea, perEdge, viewShare } from './context.ts';
@@ -129,12 +130,15 @@ const GRASSY = new Set([SURFACE_ID.grass, SURFACE_ID.field, SURFACE_ID.dirt, SUR
 /** Grass tufts, flowers, stumps and logs, puddles in wet weather. */
 function* groundCover(context: Context) {
   const rng = context.rng, nature = context.biome.nature, wet = ['rain', 'storm'].includes(context.weather!.kind);
+  const puddles = wet && context.recipe.skirmish ? createRng(context.seed) : rng;
   for (let positionY = -200; positionY < context.h + 200; positionY += NATURE.grassStep) {
     for (let positionX = -200; positionX < context.w + 200; positionX += NATURE.grassStep) {
       const px = positionX + rng.range(-0.5, 0.5) * NATURE.grassStep, py = positionY + rng.range(-0.5, 0.5) * NATURE.grassStep, slot = cellIndex(context, px, py);
       if (slot < 0 || context.mask[slot] & (MASK.ROAD | MASK.PAVED) || context.wclass[slot] >= WATER_CLASS.SHALLOW) continue;
       const surfaceId = context.surface[slot], count = fbm(px / 260, py / 260, context.seed + 41, 2), distance = forestDensity(context, px, py);
-      if (wet && (surfaceId === SURFACE_ID.mud || surfaceId === SURFACE_ID.dirt) && rng.chance(NATURE.puddleChance)) addDecor(context, 'puddle', px, py, rng.next() * TAU);
+      if (wet && (surfaceId === SURFACE_ID.mud || surfaceId === SURFACE_ID.dirt) && puddles.chance(NATURE.puddleChance)) {
+        addDecor(context, 'puddle', px, py, puddles.next() * TAU, { scale: puddles.range(...DECOR_SCALE.puddle) });
+      }
       if (distance > nature.forestAt && rng.chance(NATURE.stumpChance * 0.4)) addDecor(context, rng.chance(0.5) ? 'stump' : 'log', px, py, rng.next() * TAU);
       if (!GRASSY.has(surfaceId) || count < NATURE.grassAt || !rng.chance(Math.min(1, nature.grass * 0.7))) continue;
       const flower = surfaceId === SURFACE_ID.grass && count > NATURE.flowersAt && rng.chance(0.5);

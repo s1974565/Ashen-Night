@@ -8,7 +8,7 @@ import type { ModelEnv, Haloed } from './model.ts';
 // The evacuation trains (world.trains, sim/director/train.ts): a power car at either end and carriages between them whose windows light up one after another as they fill, its lamps look the way
 // it goes. Commuter trains with every sheet of steel the yard had welded over them. One that is lost lies burnt out across its bed. Every part is modelled once and shown as often as it is needed.
 import { buildModel } from './model.ts';
-import { PROPS as P, TRAIN } from '../../config/index.ts';
+import { EXODUS, PROPS as P, TRAIN } from '../../config/index.ts';
 import { HALF_PI, chance, pick, range } from './parts.ts';
 
 type TrainParts = Record<'car' | 'lit' | 'power' | 'lamps' | 'burnt', Three.Group>;
@@ -33,7 +33,7 @@ function carriage(builder: Builder, length: number) {
   for (const posZ of SIDES) {
     builder.box('paint', 0, 13, posZ * 16.3, length - 6, 5, 0.6, { tint: BAND, cast: false });
     builder.box('metalDark', 0, 23, posZ * 16.3, length - 14, 10, 0.6, { tint: DARK, cast: false });
-    for (const posX of [-0.32, 0.32]) {
+    for (const posX of TRAIN.doors) {
       builder.box('metal', posX * length, 11, posZ * 16.6, 17, 24, 0.8, { tint: swatch.gray849, cast: false });
       builder.box('allyGlow', posX * length, 36.5, posZ * 16.4, 14, 1, 1, { glow: 0.7, cast: false });
     }
@@ -41,6 +41,20 @@ function carriage(builder: Builder, length: number) {
     builder.add('medical', builder.U.box, 0, 20, posZ * 16.9, 9, 3, 0.6, { cast: false });
   }
   for (const posX of [-0.24, 0.02, 0.28]) builder.box('metalDark', posX * length, 44, 0, 20, 4, 16, { tint: swatch.steel494 });
+}
+
+/** The doors only open at the platform, so all the entrances on a track share one static model. */
+function platformDoors(builder: Builder, ctx: RenderContext, train: Train) {
+  for (let car = 1; car <= TRAIN.cars; car++) for (const door of TRAIN.doors) {
+    const along = train.nose + (car + 0.5 + door) * TRAIN.car;
+    const floor = ctx.heightAt(train.x, along) + 3;
+    for (const side of SIDES) {
+      const across = train.x + side * 17.2;
+      builder.box('metalDark', across, floor + 1, along, 0.5, 28, 14, { cast: false });
+      builder.box('warmGlow', across + side * 0.4, floor + 3, along, 0.5, 21, 12, { glow: 0.85, cast: false });
+      builder.box('hazard', across + side * 1.5, floor + 1, along, 4, 1, 14, { cast: false });
+    }
+  }
 }
 
 /** What shines once people are in it. */
@@ -142,14 +156,17 @@ export function* buildTrains(env: ModelEnv, haloed: Haloed, trains: Train[]) {
     burnt: yield* make(burnt)
   };
   const views: ReturnType<typeof view>[] = [];
-  for (const progress of trains) {
-    views.push(view(ctx, parent, parts, progress, car, count));
+  for (const train of trains) {
+    const doors = yield* make((builder) => platformDoors(builder, ctx, train));
+    doors.visible = false;
+    parent.add(doors);
+    views.push(view(ctx, parent, parts, train, car, count, doors));
     yield;
   }
   return (list: Train[], lightList: LightCandidate[], emitters: Emitter[]) => views.forEach((show, index) => show(list[index], lightList, emitters));
 }
 
-function view(ctx: RenderContext, parent: Three.Group, parts: TrainParts, train: Train, length: number, count: number) {
+function view(ctx: RenderContext, parent: Three.Group, parts: TrainParts, train: Train, length: number, count: number, doors: Three.Group) {
   const cars = Array.from({ length: count }, (_, index) => {
     const root = new ctx.THREE.Group(), end = index === 0 || index === count - 1, whole = parts[end ? 'power' : 'car'].clone(), shine = parts[end ? 'lamps' : 'lit'].clone(), wreck = parts.burnt.clone();
     root.add(whole, shine, wreck);
@@ -162,6 +179,7 @@ function view(ctx: RenderContext, parent: Three.Group, parts: TrainParts, train:
   const lamp = { x: train.x, y: 0, z: 0, color: swatch.slate973, intensity: 1.6, distance: 1.8 }, blaze = { x: train.x, y: 0, z: 0, color: P.wreck.fireLight, intensity: 1.8, distance: 1.9, flicker: true };
   const hurt = { x: train.x, y: 0, z: 0, h: 46, spread: 26, smoke: 0, fire: 0 };
   return (inputTrain: Train, lightList: LightCandidate[], emitters: Emitter[]) => {
+    doors.visible = inputTrain.state === 'stand' && inputTrain.stood >= EXODUS.boarding.doorsOpen && inputTrain.stood < TRAIN.stand - EXODUS.boarding.close;
     const there = inputTrain.state !== 'away', lost = inputTrain.state === 'wreck', nose = inputTrain.y - inputTrain.half, full = (inputTrain.aboard / TRAIN.seats) * TRAIN.cars, leaving = inputTrain.state === 'out' || inputTrain.stood > TRAIN.stand * 0.6;
     for (const { root, whole, shine, wreck, fire, i: index, turn } of cars) {
       root.visible = there;

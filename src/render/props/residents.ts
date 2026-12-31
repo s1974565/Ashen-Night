@@ -66,6 +66,7 @@ export function buildResidents({ ctx, parent }: ModelEnv, world: World) {
     residents!.prams.forEach(([posX, posY, aim], index) => wheel(posX, posY, aim, index));
     const { most } = near;
     for (const resident of residents!.list) {
+      if (resident.kin?.pram && !resident.dead) continue;
       const by = dist2(resident.x, resident.y, player.x, player.y) < reach * reach;
       if (by) close++;
       put(by && near.n < most ? near : far, resident, time, dt);

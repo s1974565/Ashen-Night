@@ -14,14 +14,26 @@ export const topAt = ({ r: radius, h: height, ground }: Cap, distance: number) =
 /** Is (x, y) in it, at the height z or anywhere below its top? */
 export const covers = (dome: Dome, x: number, y: number, z = -Infinity) => (x - dome.x) ** 2 + (y - dome.y) ** 2 < reachAt(dome, z) ** 2;
 
-/** Which share of the way from [x, y, z] to [x2, y2, z2] lies before it enters the dome: 1 where it does not, or starts inside. */
-export function wayInto(dome: Dome, [x, y, z]: readonly number[], [x2, y2, z2]: readonly number[]) {
-  if (covers(dome, x, y, z)) return 1;
-  const { r: radius, h: height } = dome, ax = (x - dome.x) / radius, ay = (y - dome.y) / radius, az = (z - dome.ground) / height, dx = (x2 - x) / radius, dy = (y2 - y) / radius, dz = (z2 - z) / height;
-  const directionSquared = dx * dx + dy * dy + dz * dz, projection = ax * dx + ay * dy + az * dz, offset = ax * ax + ay * ay + az * az - 1, deep = projection * projection - directionSquared * offset;
+function entry(directionSquared: number, projection: number, offset: number) {
+  const deep = projection * projection - directionSquared * offset;
   if (!(directionSquared > 0) || deep <= 0) return 1;
   const at = (-projection - Math.sqrt(deep)) / directionSquared;
-  return at > 0 && at < 1 ? at : 1;
+  return at >= 0 && at < 1 ? at : 1;
+}
+
+/** Fraction travelled before entering the dome, or 1 for a miss or a start inside. */
+export function wayInto(dome: Dome, [x, y, z]: readonly number[], [x2, y2, z2]: readonly number[]) {
+  if (covers(dome, x, y, z)) return 1;
+  const { r: radius, h: height, ground } = dome;
+  const ax = (x - dome.x) / radius, ay = (y - dome.y) / radius, az = (z - ground) / height;
+  const dx = (x2 - x) / radius, dy = (y2 - y) / radius, dz = (z2 - z) / height;
+  const length2 = dx * dx + dy * dy, projection = ax * dx + ay * dy, offset = ax * ax + ay * ay - 1;
+  // On downhill terrain the shield continues straight down below its rim, as in reachAt.
+  if (z < ground || z2 < ground) {
+    const side = entry(length2, projection, offset);
+    if (side < 1 && az + dz * side <= 0) return side;
+  }
+  return entry(length2 + dz * dz, projection + az * dz, offset + az * az);
 }
 
 /** The point of the dome that lies nearest to (x, y): [x, y, z], over it, or at its foot. */

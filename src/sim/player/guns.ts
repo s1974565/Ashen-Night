@@ -62,7 +62,7 @@ function fireGun(world: World, player: Player, gun: PlayerGun, input: Input, sid
     spawnBullet(world, {
       x: muzzle.x, y: muzzle.y, z: muzzle.z, vx: sx * speedScale, vy: sy * speedScale, vz: sz * speedScale, gun: gun.id, life: gun.range / gun.speed, fades: gun.fades,
       damage: gun.damage * boost, ap: gun.ap, radius: gun.radius, knock: gun.knock, pierce: gun.pierce, through: gun.through,
-      splash: gun.splash, blast: gun.blast && gun.blast * boost, source: gun.source, shot,
+      splash: gun.splash, blast: gun.blast && gun.blast * boost, apBlast: gun.apBlast, source: gun.source, shot,
     });
   }
 }

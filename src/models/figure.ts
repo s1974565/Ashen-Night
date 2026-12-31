@@ -5,10 +5,11 @@ import type { Model } from './kit.ts';
 type FigureDef = typeof ENEMIES[string];
 interface Joint { mode: number; phase: number; jointScale: number; pivot: number[] }
 interface UnbuiltPart extends Joint { corners: number[]; weights: number[]; tags: number[] }
-interface Part extends Joint { tree: TriangleTree; weights?: Float32Array; room?: Float32Array }
-interface FigurePose { phase: number; amp: number; rear: number; stamp: number; open: number; atk: number }
+export interface Part extends Joint { tree: TriangleTree; weak: Uint8Array; weights?: Float32Array; room?: Float32Array }
+export interface FigurePose { phase: number; amp: number; rear: number; stamp: number; open: number; atk: number }
 export interface Figure {
   height: number; parts: Part[]; far: number; feet: ReturnType<typeof footOf>[]; under: number;
+  samples: number[];
 }
 export type Legs = Map<Part, { time: number; tree: TriangleTree }>;
 
@@ -89,7 +90,13 @@ function legRoom({ boxes }: TriangleTree, jointScale: number, stride: number) {
 }
 
 function plantPart({ mode, phase, jointScale, pivot, corners, weights, tags }: UnbuiltPart, stride: number) {
-  const tree = plantTree(Float32Array.from(corners), Uint8Array.from(tags)), part = { mode, phase, jointScale, pivot, tree };
+  const tree = plantTree(Float32Array.from(corners), Uint8Array.from(tags)), weak = new Uint8Array(tree.next.length);
+  // A blast can skip whole branches that hold only shell, even after a leg moves.
+  for (let node = tree.next.length - 1; node >= 0; node--) {
+    if (tree.next[node]) weak[node] = weak[node + 1] | weak[tree.next[node]];
+    else for (let i = tree.from[node], end = i + tree.count[node]; i < end; i++) weak[node] |= tree.tags[i];
+  }
+  const part = { mode, phase, jointScale, pivot, tree, weak };
   if (mode !== MODE.leg) return part;
   const sortedWeights = new Float32Array(weights.length);
   tree.order.forEach((was, index) => { for (let corner = 0; corner < 3; corner++) sortedWeights[index * 3 + corner] = weights[was * 3 + corner]; });
@@ -115,20 +122,31 @@ export const isShaped = ({ hull, plate }: Pick<FigureDef, "hull" | "plate">) => 
 
 const figures = new Map<string, Figure[]>();
 
+/** A small spread across weak faces in spatial tree order for bursts with many layers of cover. */
+function weakSamples(parts: Part[]) {
+  const faces: number[] = [];
+  for (let j = 0; j < parts.length; j++) {
+    const { tags } = parts[j].tree;
+    for (let i = 0; i < tags.length; i++) if (tags[i]) faces.push(i * parts.length + j);
+  }
+  const n = Math.min(faces.length, 12);
+  return Array.from({ length: n }, (_, i) => faces[Math.floor((i + 0.5) * faces.length / n)]);
+}
+
 /** Step generator: the figure of a type, in model units: {height, parts, far (how far from its middle it reaches), feet (footOf), under (how high what walks under it can be)}; body: one of bodiesOf(type). Made once. */
 function* buildFigure(type: string, body: number) {
   let bodies = figures.get(type);
   if (!bodies) figures.set(type, (bodies = []));
   const cached = bodies[body];
   if (cached) return cached;
-  const model = yield* buildEnemyModel(type, TESS, body), parts = [];
+  const model = yield* buildEnemyModel(type, TESS, body), parts: Part[] = [];
   for (const part of sortParts(model, ENEMIES[type], VISUALS.giants[type]?.belt)) {
     yield;
     parts.push(plantPart(part, VISUALS.enemies[type].legAmp));
   }
   let far = 0;
   for (const { tree: { corners } } of parts) for (let index = 0; index < corners.length; index += 3) far = Math.max(far, Math.hypot(corners[index], corners[index + 2]));
-  const figure = { height: model.height, parts, far, feet: ENEMIES[type].strides ? parts.filter((positions) => positions.mode === MODE.leg).map(footOf) : [], under: bellyOf(parts) };
+  const figure = { height: model.height, parts, far, samples: weakSamples(parts), feet: ENEMIES[type].strides ? parts.filter((positions) => positions.mode === MODE.leg).map(footOf) : [], under: bellyOf(parts) };
   bodies[body] = figure;
   return figure;
 }
@@ -165,7 +183,21 @@ function moveLeg({ phase, jointScale, tree, weights }: Part, pose: FigurePose, m
   return moved;
 }
 
-const LOCAL_ORIGIN = [0, 0, 0], LOCAL_DIRECTION = [0, 0, 0], HIT = { at: Infinity, tag: SHELL, up: 0 }; // reused
+const LOCAL_ORIGIN = [0, 0, 0], LOCAL_DIRECTION = [0, 0, 0], HIT = { at: Infinity, tag: SHELL, up: 0, joint: 0, triangle: 0 }; // reused
+
+export const jointAngle = (part: Part, pose: FigurePose) => (part.mode === MODE.gape ? pose.open : pose.atk) * part.jointScale;
+export const jointSize = (part: Part, pose: FigurePose) => part.mode === MODE.throat ? 0.2 + 0.8 * Math.min(1, Math.max(0, pose.atk)) : 1;
+
+/** Bending a leg changes its triangles. All other joints turn the ray instead. */
+export function posedTree(part: Part, pose: FigurePose, legs: Legs, time: number) {
+  const { tree } = part;
+  if (part.mode !== MODE.leg || !(pose.amp || pose.rear || pose.stamp)) return tree;
+  let kept = legs.get(part);
+  if (!kept) legs.set(part, (kept = { time: NaN, tree: { ...tree, corners: new Float32Array(tree.corners.length), boxes: new Float32Array(tree.boxes.length) } }));
+  if (kept.time !== time) moveLeg(part, pose, kept.tree);
+  kept.time = time;
+  return kept.tree;
+}
 
 /** The ray as a part turned by `angle` about its pivot sees it, `scale` of its size. */
 function turnedTo([px, py, pz]: number[], angle: number, scale: number, origin: number[], direction: number[]) {
@@ -185,29 +217,22 @@ function turnedTo([px, py, pz]: number[], angle: number, scale: number, origin: 
 export function meetFigure({ parts }: Figure, pose: FigurePose, origin: number[], direction: number[], max: number, legs: Legs, time: number) {
   let best = max;
   HIT.at = Infinity;
-  for (const part of parts) {
-    let { tree } = part, met;
+  for (let joint = 0; joint < parts.length; joint++) {
+    const part = parts[joint], { tree } = part;
+    let met;
     if (part.mode === MODE.body) met = firstMet(tree, origin, direction, best);
     else if (part.mode === MODE.leg) {
       if (!throughBox(part.room!, 0, origin, direction, best)) continue;
-      if (pose.amp || pose.rear || pose.stamp) {
-        let kept = legs.get(part);
-        if (!kept) legs.set(part, (kept = { time: NaN, tree: { ...tree, corners: new Float32Array(tree.corners.length), boxes: new Float32Array(tree.boxes.length) } }));
-        if (kept.time !== time) moveLeg(part, pose, kept.tree);
-        kept.time = time;
-        ({ tree } = kept);
-      }
-      met = firstMet(tree, origin, direction, best);
+      met = firstMet(posedTree(part, pose, legs, time), origin, direction, best);
     } else {
-      turnedTo(
-        part.pivot, (part.mode === MODE.gape ? pose.open : pose.atk) * part.jointScale,
-        part.mode === MODE.throat ? 0.2 + 0.8 * Math.min(1, Math.max(0, pose.atk)) : 1, origin, direction
-      );
+      turnedTo(part.pivot, jointAngle(part, pose), jointSize(part, pose), origin, direction);
       met = firstMet(tree, LOCAL_ORIGIN, LOCAL_DIRECTION, best);
     }
     if (!met) continue;
     best = HIT.at = met.at;
     HIT.tag = met.tag;
+    HIT.joint = joint;
+    HIT.triangle = met.triangle;
   }
   if (HIT.at === Infinity) return null;
   HIT.up = origin[1] + direction[1] * HIT.at;

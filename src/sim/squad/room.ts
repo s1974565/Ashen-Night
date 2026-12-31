@@ -1,5 +1,5 @@
 // How many machines of the player's side the field takes, in three kinds that take no room from each other: squads that the player calls (ALLY_AI.called of them), those that something counts already as it sends
-// them (crews, those the last night begins with, the squads on the push in the breakthrough), and all others together (ALLY_AI.maxAlive, × the player's setting of the numbers).
+// them (crews, convoy escorts, those the last night begins with, the squads on the push in the breakthrough), and all others together (ALLY_AI.maxAlive, × the player's setting of the numbers).
 import { ALLY_AI } from '../../config/index.ts';
 import { scaled, scaledForce } from '../../core/battle/heads.ts';
 import type { Mix, AllyOptions, Beacon, World } from '../types.ts';
@@ -25,8 +25,14 @@ export const squadsFull = (world: World) => world.allies.reduce(
   (count, ally) => count + Number(ally.called && !ally.dead), 0
 ) + onTheWay(world, (beacon) => !beacon.brings) >= ALLY_AI.called * strengthOf(calledForce(world));
 
-/** Is there room for one more machine? The opts of spawnAlly. woken: of the stopped machines the player wakes, which find a little more (ALLY_AI.spare). */
-export function hasRoom(world: World, { called, crew, returned, woken }: AllyOptions) {
-  if (called || crew || returned || world.breach) return true;
-  return world.allies.reduce((count, ally) => count + Number(!(ally.dead || ally.called || ally.crew || ally.returned)), 0) < scaled(ALLY_AI.maxAlive + (woken ? ALLY_AI.spare : 0), world.swarm);
+/** A convoy has its own fixed roster even at the lowest population setting. */
+const countedApart = ({ called, crew, returned, mode }: AllyOptions) => called || crew || returned || mode === 'escort';
+
+/** Is there room for one more machine? Machines the player wakes have a little more room (ALLY_AI.spare). */
+export function hasRoom(world: World, opts: AllyOptions) {
+  if (world.breach || countedApart(opts)) return true;
+  const { woken } = opts;
+  const limit = scaled(ALLY_AI.maxAlive + (woken ? ALLY_AI.spare : 0), world.swarm);
+  const alive = world.allies.reduce((count, ally) => count + Number(!ally.dead && !countedApart(ally)), 0);
+  return alive < limit;
 }

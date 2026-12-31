@@ -2,6 +2,7 @@ import * as swatch from '../../theme/materials.ts';
 // The ash that lies over the canyon of the nests (map.pall): one haze from the floor of the valley up, the same that one stands in down there. Seen from the ship it covers the land,
 // and looking up from below nothing of the sky comes through it. Heights in units over the floor of the valley.
 export const ASHPALL = {
+  callExtra: 0.5, // extra share of the time from a player's throw to the first impact or delivery
   // up to `low` it is as thick as at the ground, from there it thins out evenly until there is none at `top` (core/world/ashpall.ts): so wide that it has no edge
   low: 2500, top: 8500,
   open: 1300, // here one who falls through it is told that the land is in sight

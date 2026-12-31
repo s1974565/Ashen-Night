@@ -9,7 +9,7 @@ import type { Load } from './types.ts';
 import { ALLIES, ALLY_AI, CARRIER, FERRY } from '../../config/index.ts';
 import { alongHull, footOf, fromHull, slopeTo, wayUp } from '../../core/flight/carrier.ts';
 import { angleDiff, clamp, dist2 } from '../../core/math.ts';
-import { sendHome, takeAboard } from '../allies.ts';
+import { leaveField, sendHome } from '../allies.ts';
 import { launch } from '../carriers.ts';
 import { wreckObstacle } from '../combat.ts';
 import { crushObstacles, heightAt } from '../terrain.ts';
@@ -85,7 +85,7 @@ function board(world: World, load: Hold) {
     const ally = crew.find((ally) => ally.ai.lane === slot && dist2(ally.x, ally.y, fx, fy) < (CREW.foot + ally.radius) ** 2);
     if (!ally || (lane.last && lane.last.s < ally.radius + lane.last.a.radius + CREW.gap)) continue;
     const count = takes(ally), place = RAMP.long - RAMP.hinge + HOLD.front - (lane.taken + count / 2) * HOLD.pitch;
-    takeAboard(world, ally);
+    leaveField(world, ally);
     crew.splice(crew.indexOf(ally), 1);
     lane.taken += count;
     lane.last = { a: ally, beside, s: 0, place, before: lane.last, dx: ally.x - fx, dy: ally.y - fy };

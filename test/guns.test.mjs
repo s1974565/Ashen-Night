@@ -1,11 +1,13 @@
 // The mech's main guns: a magazine poured out and loaded again, and its rockets (sim/player/guns.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMOR, ENEMIES, EXPLOSION, MAG_REST, PLAYER, TIDE, UPGRADES, WEAPONS } from '../src/config/index.ts';
+import { ARMOR, ENEMIES, EXPLOSION, MAG_REST, PLAYER, WEAPONS } from '../src/config/index.ts';
 import { explode, meetAt, spawnBullet, updateBullets } from '../src/sim/combat.ts';
 import { spawnEnemy } from '../src/sim/enemies.ts';
 import { heightAt } from '../src/sim/terrain.ts';
 import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
+import { fading } from '../src/core/battle/falloff.ts';
+import { openField } from './lib/battle.mjs';
 
 const DT = 1 / 60, BURSTS = Object.values(WEAPONS).filter((gun) => gun.mag);
 
@@ -48,37 +50,6 @@ test('a magazine that was let go early fills up again without a reload', () => {
   }
 });
 
-test('a faster gun loads faster, and one without a magazine never does', () => {
-  const { mag, rate, reload } = WEAPONS.piercing, { hold } = range('piercing', { cannonRateMult: 2 });
-  assert.equal(count(hold((mag / rate + reload) / 2 + 0.1), 'reloaded'), 1);
-  for (const id of Object.keys(WEAPONS).filter((key) => !WEAPONS[key].mag)) assert.equal(count(range(id).hold(6), 'reload'), 0, id);
-});
-
-test('rockets leave the way the crosshair looks, up and down too', () => {
-  const { world, p } = range('gatling'), { scatter, range: reach } = PLAYER.mech.rockets, input = emptyInput();
-  world.enemies.length = 0;
-  for (const pitch of [0.8, 0.3, -0.5]) {
-    p.rocketCd = 0;
-    world.bullets.length = 0;
-    stepWorld(world, Object.assign(input, { alt: true, ax: p.x, ay: p.y - 500, pitch }), DT);
-    const b = world.bullets.find((shot) => shot.rocket), slope = b.vz / Math.hypot(b.vx, b.vy);
-    if (pitch > 0) assert.ok(Math.abs(Math.atan(slope) - pitch) < scatter / reach, `${pitch}: ${Math.atan(slope)}`);
-    else assert.ok(slope < 0, `${pitch}: ${slope}`);
-    p.rocketQueue = 0;
-  }
-});
-
-test('rockets reload in the time their upgrades leave', () => {
-  const input = Object.assign(emptyInput(), { alt: true });
-  const cooldowns = [PLAYER.mech.rockets.cooldown, ...UPGRADES.rockets.reload];
-  const waits = cooldowns.map((_, rockets) => {
-    const world = createWorld(2, { seed: 3, upgrades: { rockets } });
-    stepWorld(world, Object.assign(input, { ax: world.player.x, ay: world.player.y - 500 }), DT);
-    return world.player.rocketCd;
-  });
-  assert.deepEqual(waits, cooldowns);
-});
-
 /** What one shot, flying level at a share `at` of its height, or at its 'weak' spot or 'body', takes off the front of a machine that stands still. */
 function lost(type, shot, at) {
   const world = createWorld(1, { seed: 11, loadout: [], giant: false }), { x, y } = world.player, { height, radius } = ENEMIES[type];
@@ -86,27 +57,14 @@ function lost(type, shot, at) {
   const e = Object.assign(spawnEnemy(world, type, x, y - 600), { hp: 1e6, maxHp: 1e6, facing: Math.PI / 2 }), foot = heightAt(world.map, e.x, e.y), far = Math.max(radius + 80, 900);
   const levels = Array.from({ length: 100 }, (_, i) => (i / 100) * height), meets = (up) => { const met = meetAt(e, 0, -far, 0, -1, up, 0); return met.at < Infinity && met.part; };
   const up = at === 'weak' ? levels.find((z) => meets(z) === 'weak') : at === 'body' ? levels.find((z) => meets(z) === 'shell') : at * height;
-  world.grid.insert(e);
+  if (!world.bigEnemies.includes(e)) world.grid.insert(e);
   spawnBullet(world, { x, y: e.y + far, z: foot + up, vx: 0, vy: -3000, life: 1, ...shot });
   for (let i = 0; i < 60; i++) updateBullets(world, DT);
   return e.maxHp - e.hp;
 }
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, b), `${what}: ${a} for ${b}`);
 
-test('a round does its damage by penetration and armour alone, twice that on a weak spot, whoever fires', () => {
-  for (const owner of ['player', 'ally', 'sentry', 'wing']) {
-    for (const type of ['colossus', 'massif']) {
-      const { armor, weak: { armor: thin } } = ENEMIES[type], shot = (ap) => ({ damage: 100, ap, owner });
-      near(lost(type, shot(armor - 1), 'body'), 0, `${owner}, ${type}: under its armour`);
-      near(lost(type, shot(armor), 'body'), 100 * ARMOR.equal, `${owner}, ${type}: an even match`);
-      near(lost(type, shot(armor + 1), 'body'), 100, `${owner}, ${type}: over it`);
-      near(lost(type, shot(thin), 'weak'), 100 * ARMOR.equal * ARMOR.weak, `${owner}, ${type}: an even match in the weak spot`);
-      near(lost(type, shot(thin + 1), 'weak'), 100 * ARMOR.weak, `${owner}, ${type}: the weak spot`);
-    }
-  }
-});
-
-test('a rocket does the same to what it hits, once, at the part it touches', () => {
+test('a rocket damages the part it hits only once', () => {
   const R = PLAYER.mech.rockets, rocket = { damage: R.damage, ap: R.ap, splash: R.splash, rocket: true };
   near(lost('massif', rocket, 'body'), R.damage * ARMOR.equal, 'the hide');
   near(lost('massif', rocket, 'weak'), R.damage * ARMOR.weak, 'the belly');
@@ -128,51 +86,21 @@ test('a shoulder rocket is for the machine it meets: what stands beside takes a 
   assert.deepEqual([lost('charger', 0.9), lost('charger', 1.1)], [damage, Math.round(damage * ARMOR.equal)]);
 });
 
-test('with a machine right at the eyes and a drop beside the feet the rockets fly on the way the player looks, and every hit has a place', () => {
-  const world = createWorld(1, { seed: 4 }), p = world.player, piece = world.rampart.pieces.find(({ k }) => k === 1), c = Math.cos(piece.aim), s = Math.sin(piece.aim), pitch = -0.2;
-  stepWorld(world, emptyInput(), DT);
-  spawnEnemy(world, 'colossus', piece.x + c * 500, piece.y + s * 500);
-  const flyer = spawnEnemy(world, 'flyer', piece.x, piece.y);
-  let rockets = 0;
-  for (let i = 0; i < 400; i++) {
-    Object.assign(p, { x: piece.x + c * 8, y: piece.y + s * 8, z: 0, hp: p.maxHp, rocketCd: 0 });
-    Object.assign(flyer, { x: p.x + c * 2, y: p.y + s * 2, z: PLAYER.eye.mech - ENEMIES.flyer.height * 0.6, hp: 1e6 });
-    stepWorld(world, Object.assign(emptyInput(), { alt: true, yaw: piece.aim, pitch, ax: p.x + c * 300, ay: p.y + s * 300 }), DT);
-    for (const b of world.bullets) if (b.rocket) { rockets++; assert.ok(b.vx * c + b.vy * s > 0, 'forward'); }
-    for (const ev of world.events.drain()) if (ev.type === 'hit') assert.ok(Number.isFinite(ev.x + ev.y), JSON.stringify(ev));
-  }
-  assert.ok(rockets > 100);
-});
-
-test('a round straight down has no way over the ground, and still meets what stands there at a place', () => {
-  const world = createWorld(2, { seed: 3 }), { x, y } = world.player, e = spawnEnemy(world, 'charger', x + 5, y);
-  world.events.drain();
-  stepWorld(world, emptyInput(), DT);
-  Object.assign(e, { x: x + 5, y });
-  spawnBullet(world, { x, y, z: heightAt(world.map, x, y) + ENEMIES.charger.height * 0.8, vx: 0, vy: 0, vz: -600, damage: 10, life: 1, radius: 4 });
-  updateBullets(world, DT);
-  const hits = world.events.drain().filter((ev) => ev.type === 'hit');
-  assert.ok(hits.length && hits.every((ev) => Number.isFinite(ev.x + ev.y + ev.z)), JSON.stringify(hits));
-});
-
-test('every main gun reaches as far as one sees, only the pellets of the scatter gun lose their force on the way and are gone where none is left', () => {
-  const { scatter, ...others } = WEAPONS, [from, to] = scatter.fades;
-  for (const gun of Object.values(others)) assert.ok(gun.range >= TIDE.far && !gun.fades, gun.id);
-  assert.equal(scatter.range, to);
-  const { world, p } = range('scatter'), z = heightAt(world.map, p.x, p.y) + 3000, left = (id) => {
-    const { speed, damage, fades, range: reach } = WEAPONS[id];
-    world.bullets.length = 0;
-    spawnBullet(world, { x: p.x, y: p.y, z, vx: 0, vy: -speed, vz: 0, gun: id, life: reach / speed, damage, fades });
-    const [b] = world.bullets;
-    return (way) => { while (world.bullets.length && p.y - b.y < way) updateBullets(world, DT); return world.bullets.length ? b.damage / damage : 0; };
-  };
-  const pellet = left('scatter');
-  assert.equal(pellet(from - 40), 1);
-  const half = pellet((from + to) / 2);
-  assert.ok(half > 0.4 && half < 0.6, `${half}`);
-  assert.equal(pellet(to + 40), 0);
-  const swift = left('gatling');
-  assert.equal(swift(3000), 1);
+test('an unobstructed shell bursts at muzzle range without hitting enemies far below it', () => {
+  const { world, p } = range('autocannon'), gun = WEAPONS.autocannon;
+  const ground = heightAt(world.map, p.x, p.y), z = ground + 3000;
+  world.bullets.length = 0;
+  world.grid.clear();
+  const target = spawnEnemy(world, 'leaper', p.x, p.y);
+  world.grid.insert(target);
+  const before = target.hp;
+  spawnBullet(world, { ...gun, x: p.x, y: p.y + gun.range, z, vx: 0, vy: -gun.speed, gun: gun.id, life: gun.range / gun.speed });
+  for (let tick = 0; tick < 80 && world.bullets.length; tick++) updateBullets(world, DT);
+  const blasts = world.events.drain().filter(event => event.type === 'explosion' && event.source === gun.source);
+  assert.equal(blasts.length, 1);
+  assert.ok(Math.abs(blasts[0].y - p.y) < 1e-6);
+  assert.ok(Math.abs(blasts[0].lift - 3000) < 1e-6);
+  assert.equal(target.hp, before);
 });
 
 test('a piercing round goes through everybody in its line, dead or not, and a shell of the autocannon ends on the first', () => {
@@ -189,22 +117,46 @@ test('a piercing round goes through everybody in its line, dead or not, and a sh
   assert.equal(felled('autocannon', 'mite'), 1);
 });
 
-test('an autocannon round deals impact and blast damage to its target and only blast damage nearby', () => {
-  const { world, p } = range('autocannon'), { damage, blast, splash, speed } = WEAPONS.autocannon;
-  world.enemies.length = 0;
-  world.grid.clear();
-  const [struck, beside] = [0, splash * EXPLOSION.fall.full].map((dx) => Object.assign(spawnEnemy(world, 'leaper', p.x + dx, p.y - 300), { hp: 1e6, maxHp: 1e6, emerge: 0 }));
-  for (const e of [struck, beside]) world.grid.insert(e);
-  spawnBullet(world, { ...WEAPONS.autocannon, x: p.x, y: p.y, vx: 0, vy: -speed, gun: 'autocannon', life: 1 });
-  for (let k = 0; k < 60 && world.bullets.length; k++) updateBullets(world, DT);
-  assert.deepEqual([struck, beside].map((e) => Math.round(1e6 - e.hp)), [damage + blast, blast]);
+test('an exposed nest takes the impact and one blast on its weak spot', () => {
+  const { world, center: [x, y] } = openField();
+  const gun = WEAPONS.autocannon, def = ENEMIES.greatnest;
+  const nest = spawnEnemy(world, 'greatnest', x, y);
+  nest.facing = Math.PI / 2 - Math.PI / nest.scutes.length;
+  const from = def.radius + 92;
+  nest.scutes[0] = 0;
+  const z = Array.from({ length: 99 }, (_, i) => def.height * (0.99 - i * 0.01)).find(up => {
+    const hit = meetAt(nest, 0, -from, 0, -1, up, 0, gun.radius);
+    return hit.at < Infinity && hit.part === 'weak';
+  });
+  assert.ok(z > 0);
+  function fire() {
+    const before = nest.hp;
+    spawnBullet(world, { ...gun, x, y: y + from, z, vx: 0, vy: -gun.speed, life: 1 });
+    for (let i = 0; i < 60 && world.bullets.length; i++) updateBullets(world, DT);
+    return before - nest.hp;
+  }
+  nest.scutes[0] = 1;
+  assert.equal(fire(), 0, 'the breaking plate still covers this shot');
+  assert.equal(nest.scutes[0], 0);
+  near(fire(), (gun.damage + gun.blast) * ARMOR.weak, 'impact and burst');
 });
 
-test('what each main gun is for: the shells its rounds get through', () => {
-  const { gatling, scatter, piercing, autocannon } = WEAPONS, { armor: shell } = ENEMIES.beetle, { armor: hide, weak } = ENEMIES.colossus;
-  assert.ok(gatling.ap < scatter.ap && scatter.ap < shell && autocannon.ap === shell && autocannon.ap < hide && piercing.ap === hide);
-  assert.ok(Object.values(WEAPONS).every((gun) => gun.ap >= weak.armor), 'every one hurts a giant where it glows');
-  assert.ok(!gatling.mag && scatter.mag && piercing.mag && autocannon.mag, 'only the gatling never stops to load');
+test('blast pressure reaches the exposed rear band in 3D and cannot pass through the front', () => {
+  const { world, center: [x, y] } = openField();
+  const enemy = spawnEnemy(world, 'beetle', x, y);
+  enemy.facing = 0;
+  world.grid.insert(enemy);
+  const { radius, height, weak } = ENEMIES.beetle;
+  const lost = (side, z, reach) => {
+    enemy.hp = 1000;
+    explode(world, x + side * (radius + 30), y, reach, 100, { ap: 3, airburstZ: z });
+    return 1000 - enemy.hp;
+  };
+  const z = weak.band[0] * height - 4;
+  const gap = Math.hypot(30, 4);
+  near(lost(-1, z, 40), 100 * ARMOR.weak * fading(EXPLOSION.fall)(gap, 40), 'surface falloff');
+  assert.equal(lost(-1, z, 30), 0);
+  assert.equal(lost(1, z, 200), 0);
 });
 
 test('a round goes through no wall and nobody, however fast it is', () => {

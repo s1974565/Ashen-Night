@@ -76,11 +76,11 @@ export function drive(world: World, truck: Truck, { before, free, held }: { befo
   const room = roomFor(truck, before, free), backing = before && before.v < -4 && room < 0; // the one before it comes backwards: it makes room
   const want = clamp(Math.min(held, room) * 1.1, backing ? -CONVOY.flee.reverse : 0, most); // eases off as the gap closes
   truck.v = towards(truck.v, want, (want > truck.v === truck.v >= 0 ? DRIVE.accel : DRIVE.brake) * deltaTime);
-  truck.s = Math.max(CONVOY.inside, truck.s + truck.v * deltaTime);
+  truck.s = Math.max(Math.min(0, truck.s), truck.s + truck.v * deltaTime);
   truck.lat = towards(truck.lat, truck.side * DRIVE.weave, Math.abs(truck.v) * 0.2 * deltaTime);
   truck.yaw = towards(truck.yaw, 0, Math.min(1, Math.abs(truck.v) / 40) * CONVOY.flee.straighten * deltaTime);
   setOnRoad(world.convoy!.road, truck);
-  if (truck.v > CONVOY.plough.from) plough(world, truck);
+  if (truck.s >= 0 && truck.v > CONVOY.plough.from) plough(world, truck);
 }
 
 /** What the bumper meets: the small ones of the swarm go under it, a wreck is shoved off the road. */

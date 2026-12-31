@@ -351,14 +351,11 @@ function drawPass(ctx: Brush, map: GameMap, toScreen: ToScreen, glyph: Glyph) {
   for (const [pointX, pointY] of lines![0].heads) paintPointer(ctx, way, ...toScreen(pointX, pointY), Math.PI / 2);
 }
 
-/**
- * A map of the story before its night, with no more marks than the story has told of by then: of the bases only the one behind the swarm's walls, no place where a giant
- * comes, and no nests under closed ash (map.pall), where nobody knows them. A night played `again` has all its marks, but nobody sees through the ash then either.
- */
-export function asTold(map: GameMap, again = false) {
+/** The first briefing reveals only known objectives. Replay uses the full map. */
+export function asTold(map: GameMap, replay = false) {
+  if (replay) return map;
   const { anchors: { bases, nests, bossSpawn, ...told }, pall } = map;
-  if (again && !pall) return map;
-  return { ...map, anchors: { ...told, bases: wallsOf(map)?.hostile ? bases.filter(([, , size]) => size === 'large') : [], ...(nests && !pall && { nests }) } };
+  return { ...fromAbove(map), anchors: { ...told, bases: wallsOf(map)?.hostile ? bases.filter(([, , size]) => size === 'large') : [], ...(nests && !pall && { nests }) } };
 }
 
 /** A map as it is drawn before the drop: under closed ash without what the swarm has grown there, which would lead to its nests. */

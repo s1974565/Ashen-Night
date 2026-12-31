@@ -25,7 +25,7 @@ import type { Catalog, Tuning } from '../records.ts';
 // blast: damage of the blast around a round, where that is not what the body it lands on takes (`damage`).
 // fall: { full, edge }: how a round thins out toward its rim (core/battle/falloff.ts), for everybody alike: whole within the share `full` of its splash, `edge` of it left at the rim.
 import { T, worded } from '../../text/index.ts';
-import { HORIZON } from './weapons.ts';
+import { GATLING_TURRET, ROCKET_TURRET } from '../turrets.ts';
 
 const FALL = { full: 0.6, edge: 0.38 };
 /** How the bombers come at each level (`waves` of a formation): the lane is never wider than of three abreast, what follows drops on the same place, in the gaps of those before it. */
@@ -56,15 +56,12 @@ export const STRIKE_COLORS: Record<string, string> = {
 };
 
 /**
- * The guns of the turrets that the player calls: as far as one sees, as long as their rounds last (a minute of steady fire) or their thin hull stands; whoever wants them to hold stands beside them.
+ * The turrets the player calls carry a minute of steady fire.
  * plain: at the middle of a body, not at its weak spot; source: the look and the sound of its blast.
  */
 const turretsData = worded({
-  gun: { gun: 'gun', color: STRIKE_COLORS.sentry, ammo: 2160, hp: 1500, rate: 36, damage: 18, pierce: 0, ap: 3, range: HORIZON, speed: 4000, spread: 0.02 },
-  rocket: {
-    gun: 'rocket', color: STRIKE_COLORS.sentry, ammo: 84, hp: 1500, rate: 1.4, damage: 200, splash: 80, ap: 5,
-    prefers: 3, plain: true, source: 'turretRocket', rocketSpeed: 2400, range: HORIZON
-  },
+  gun: { ...GATLING_TURRET, color: STRIKE_COLORS.sentry, ammo: 2160 },
+  rocket: { ...ROCKET_TURRET, color: STRIKE_COLORS.sentry, ammo: 84 },
 }, () => T.calledTurrets);
 export const TURRETS = turretsData as Catalog<typeof turretsData>;
 /** Which one each level of the strike adds, the bare one first. */
@@ -74,15 +71,15 @@ const strikesData = worded({
   // ---- sweep: many small machines at once; the wider, the longer the wait
   strafe: {
     job: 'sweep', color: STRIKE_COLORS.strafe, code: ['R', 'R', 'D'],
-    cooldown: 30, delay: 3, kind: 'strafe' as const, count: 24, passes: { n: 3, gap: 0.55 }, length: 1100, width: 280, interval: 0.0217, stray: 0.8, // as fast as the bombers
+    cooldown: 30, delay: 3, kind: 'strafe' as const, count: 24, passes: { n: 1, gap: 0.55 }, length: 1100, width: 280, interval: 0.0217, stray: 0.8,
     // a run clears what has a light shell on any difficulty; off a thick one (level 4) it bounces, unless a round lands right on it
     damage: 110, ap: 4, apBlast: 3, splash: 100, fall: FALL, friendlyFrac: 0.05, jet: { lead: 1700, past: 850, craft: 'fighter' as const }, unlocked: true,
   },
   cluster: {
     job: 'sweep', color: STRIKE_COLORS.cluster, code: ['D', 'R', 'R', 'U'],
-    cooldown: 60, delay: 1.8, kind: 'carpet' as const, count: 26, passes: { n: 4, gap: 1.05 }, spread: 470, interval: 0.012, stray: 0.5,
+    cooldown: 60, delay: 1.8, kind: 'carpet' as const, count: 26, passes: { n: 3, gap: 1.05 }, spread: 470, interval: 0.012, stray: 0.5,
     split: { n: 2, gap: 0.01, fall: 0.24, height: 520, clear: 200 },
-    damage: 100, ap: 3, apBlast: 2, splash: 125, fall: FALL, friendlyFrac: 0.03, unlocked: false, cost: 45,
+    damage: 100, ap: 3, apBlast: 2, splash: 125, fall: FALL, friendlyFrac: 0.03, unlocked: false, cost: 50,
   },
   barrage: {
     job: 'sweep', color: STRIKE_COLORS.barrage, code: ['D', 'U', 'R', 'D'],
@@ -93,8 +90,8 @@ const strikesData = worded({
   napalm: {
     job: 'hold', color: STRIKE_COLORS.napalm, code: ['D', 'L', 'U', 'D'],
     cooldown: 95, delay: 1.5, kind: 'fire' as const, count: 28, spread: 355, interval: 0.08, stray: 0.5,
-    damage: 180, ap: 5, apBlast: 4, splash: 125, size: 105, fall: FALL, friendlyFrac: 0.03, radius: 480, life: 25, dps: 40, wreck: 0.43, // burns trees, hay and fences down
-    unlocked: false, cost: 65,
+    damage: 180, ap: 5, apBlast: 4, splash: 125, size: 105, fall: FALL, friendlyFrac: 0.03, radius: 480, life: 22, dps: 40, wreck: 0.43, // burns trees, hay and fences down
+    unlocked: false, cost: 60,
   },
   // guns: which of TURRETS come down, a pod each, podGap s apart (where: sim/strikes/pods.ts); ap: of the best of them, for the card
   sentry: {
@@ -104,7 +101,7 @@ const strikesData = worded({
   // it slows whoever is in it to `slow` × the speed and takes a level off their armour (STRIKE_RULES.bare); guns that are rooted fall silent, what flies comes down
   emp: {
     job: 'hold', color: STRIKE_COLORS.emp, code: ['U', 'R', 'L', 'D'],
-    cooldown: 60, delay: 0.6, kind: 'emp' as const, radius: 540, life: 25, slow: 0.4, damage: 60, ap: 6, // damage: to what flies
+    cooldown: 50, delay: 0.6, kind: 'emp' as const, radius: 540, life: 25, slow: 0.4, damage: 60, ap: 6, // damage: to what flies
     unlocked: false, cost: 40,
   },
   // ---- hunt: few targets, thick armour
@@ -116,7 +113,7 @@ const strikesData = worded({
   railgun: {
     job: 'hunt', color: STRIKE_COLORS.railgun, code: ['R', 'U', 'D', 'D', 'R'],
     cooldown: 60, delay: 1.4, kind: 'rail' as const, shots: 3, gap: 0.5, seek: 450, damage: 3000, ap: 8, blast: SHELL.blast, apBlast: SHELL.apBlast, radius: SHELL.reach, size: 70, fall: FALL, // damage: of each shot, to what it lands on
-    unlocked: false, cost: 70,
+    unlocked: false, cost: 60,
   },
   // seek: how far from where it stands it looks for the biggest machine, of the kinds with `least` hp or more; follow: how fast it moves;
   // shares of its dps: wreck on buildings, wear on a shield
@@ -131,11 +128,11 @@ const strikesData = worded({
     job: 'support', color: STRIKE_COLORS.resupply, code: ['D', 'D', 'U', 'R'],
     cooldown: 90, delay: 1.8, kind: 'resupply' as const, radius: 280, life: 50,
     dome: { h: 0.6, hp: 40000 }, // over its circle (sim/domes.ts): h: its height as a share of the radius; hp: what it takes before it breaks
-    dropDamage: 250, dropRadius: 90, unlocked: true,
+    dropDamage: 250, dropRadius: 90, unlocked: false, cost: 50,
   },
   squad: {
     job: 'support', color: STRIKE_COLORS.squad, code: ['U', 'L', 'D', 'R'],
-    cooldown: 90, delay: 2.2, kind: 'squad' as const, force: { trooper: 16, launcher: 4, walker: 2 },
+    cooldown: 90, delay: 2.2, kind: 'squad' as const, force: { trooper: 10, launcher: 4, walker: 2 },
     // pods land podGap s apart, podSpread around the beacon;
     // machines step out onto a ring
     pods: 4, podGap: 0.3, podSpread: 130, ring: 40, friendlyFrac: 0.1,
@@ -143,7 +140,7 @@ const strikesData = worded({
   },
   wing: {
     job: 'support', color: STRIKE_COLORS.wing, code: ['U', 'R', 'U', 'L'],
-    cooldown: 80, delay: 0.6, kind: 'wing' as const, craft: 6, life: 20, range: 560, rate: 14, damage: 14, ap: 2, pierce: 1, unlocked: false, cost: 45,
+    cooldown: 80, delay: 0.6, kind: 'wing' as const, craft: 5, life: 20, range: 560, rate: 14, damage: 14, ap: 2, pierce: 1, unlocked: false, cost: 50,
   },
   mechdrop: {
     job: 'support', color: STRIKE_COLORS.mechdrop, code: ['U', 'D', 'R', 'L', 'U'],
@@ -161,8 +158,7 @@ export type StrikeByKind = {
   [Id in keyof typeof strikesData as typeof strikesData[Id]['kind']]: typeof STRIKES[Id]
 };
 
-/** What a level of an upgrade costs (parts). */
-export const STRIKE_LEVELS = { costs: [20, 30, 50] };
+export const STRIKE_LEVELS = { costs: [30, 40, 50] };
 
 type Strike = NamedStrikes[keyof NamedStrikes];
 type Growth = { trait: string; step?: string | string[]; at(level: number): Strike };
@@ -190,12 +186,23 @@ function scale<Definition extends Strike>(
   return upgrade(definition, trait, step, (strike, level) => change(strike, 1 + perLevel * level));
 }
 
-/** Each upgrade improves one trait without changing the strike's role or penetration. */
+const strafeCooldownCut = 0.2;
+const clusterGrowth = { bomblets: 0.2, area: 0.1 };
+const clusterSteps = [clusterGrowth.bomblets, clusterGrowth.area].map(gain => `+${Math.round(gain * 100)}%`);
+
+/** Upgrades preserve each strike's role and penetration. */
 export const STRIKE_GROWTH: Record<string, Growth> = {
-  strafe: scale(STRIKES.strafe, 'wait', -0.15, ({ cooldown }, factor) => ({ cooldown: Math.round(cooldown * factor) })),
-  cluster: scale(STRIKES.cluster, 'area', 0.2, ({ spread, count, interval }, factor) => ({
-    spread: spread * Math.sqrt(factor), count: Math.round(count * factor), interval: interval / factor,
+  strafe: upgrade(STRIKES.strafe, 'strafe', `-${strafeCooldownCut * 100}%`, ({ passes, cooldown }, level) => ({
+    passes: { ...passes, n: passes.n + Math.min(level, STRIKE_LEVELS.costs.length - 1) },
+    cooldown: level === STRIKE_LEVELS.costs.length ? cooldown * (1 - strafeCooldownCut) : cooldown,
   })),
+  cluster: upgrade(STRIKES.cluster, 'cluster', clusterSteps, ({ spread, count, interval }, level) => {
+    const countFactor = 1 + level * clusterGrowth.bomblets;
+    return {
+      spread: spread * Math.sqrt(1 + level * clusterGrowth.area),
+      count: Math.round(count * countFactor), interval: interval / countFactor,
+    };
+  }),
   barrage: upgrade(STRIKES.barrage, 'pour', '+3', ({ count, interval }, level) => ({ count: count + (3 / interval) * level })),
   napalm: scale(STRIKES.napalm, 'life', 0.2, ({ life }, factor) => ({ life: life * factor })),
   sentry: upgrade(STRIKES.sentry, 'turrets', TURRET_ROW.slice(1), (_, level) => ({
@@ -251,7 +258,7 @@ export const STRIKE_RULES = {
   podAp: 6, // of everything that drops from orbit
   podKnock: 300,
   bigPodKnock: 600,
-  podSearch: { step: 20, reach: 700 }, // a pod steers to the nearest open ground this far around its beacon
+  podSearch: { step: 20, reach: 1800 }, // The northern ridge can be over 1,400 units from a clear landing site.
   mechPickupRadius: 70,
   allyTick: 0.25, // s between damage ticks on the player's side in a fire or under the lance
   stunRefresh: 0.25, // s that what is rooted in an EMP stays dead after its last step in it
@@ -266,7 +273,7 @@ export const STRIKE_RULES = {
   // idle: s between looks of a town's gun. tilt: how far down and up a gun goes (radians).
   sentry: {
     spinUp: 0.7, spinDown: 1.8, fireAt: 0.35, turnRate: 5, aimTol: 0.14, swing: 0.9, beneath: 4, retarget: 0.35, look: 0.1, idle: 0.4, over: 18,
-    rings: [700, 3], radius: 16, maxCalled: 8,
+    rings: [700, 3], radius: 16, maxCalled: 12, lowAmmo: 0.25, resumeAmmo: 0.1,
     sites: {
       reach: 260, step: 45, apart: 95, room: 28, sky: 60, level: 14, off: 60, heads: 2,
       fan: [-0.7, -0.35, 0, 0.35, 0.7], looks: [250, 600], mark: 10, lane: 1, wide: 34, far: 700, stray: 0.25

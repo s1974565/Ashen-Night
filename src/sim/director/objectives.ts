@@ -78,7 +78,9 @@ const OBJECTIVES: Record<string, Objective> = {
       const kind = world.mission.defendTarget as Exclude<keyof typeof STRUCTURES, 'train' | 'relay'>, { name, radius, hp } = STRUCTURES[kind], { anchors } = world.map, { w: width, h: height } = world.arena;
       const [positionX, positionY] = anchors.structures?.[kind] || anchors.structure || [width / 2, height / 2 - 140];
       takeCare(addSite(world, { kind, name, x: positionX, y: positionY, radius, hp }), STRONGPOINT.care);
-      for (const { aim, ...at } of world.map.strongpoint ?? []) addSentry(world, STRONGPOINT.gun, at.x, at.y, { ...at, aim, town: true, place: name });
+      for (const { gatling, ...mount } of world.map.strongpoint) {
+        addSentry(world, gatling ? STRONGPOINT.gatling : STRONGPOINT.gun, mount.x, mount.y, { ...mount, town: true, place: name });
+      }
       if (anchors.afield) world.heads = anchors.afield.map((coordinates) => [...coordinates]);
       setupTrains(world);
       setupExodus(world);

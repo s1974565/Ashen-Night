@@ -16,8 +16,6 @@ export const nightAfter = (id: number): number | null => NIGHT_ORDER[NIGHT_ORDER
 export interface MissionMods {
   defendTarget?: string;
   trucks?: number;
-  frontGate?: boolean;
-  spawnMult?: number;
   armorMult?: number;
   escort?: number;
   walkers?: number;

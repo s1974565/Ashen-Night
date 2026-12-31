@@ -48,12 +48,13 @@ export const QUARTERS = {
 
 /**
  * The evacuation of the first night (map.anchors.evacuation: {way [[x, y], ...] south, stops [s along the way], doors [[x, y], ...]}). stops: [south of the middle of the walls, s at which
- * that bus leaves: first the one by the square, where the player comes down, whose neighbour's place is empty, then from the south on; the last ones after the first stretch of the wall has fallen]: all along the main street of the village; `curb` beside the middle of the road, on its left;
+ * that bus leaves on the boarding clock, starting by the square and then from the south on]. The siren speeds up this clock for everyone still waiting. `curb` beside the middle of the road, on its left;
  * in the lane `lane` beside it they drive; long, half, height: of a bus.
  */
 export const EVACUATION = {
   stops: [[-640, 20], [310, 60], [185, 90], [60, 120], [-65, 155], [-190, 200], [-315, 245]],
   curb: -60, lane: -21, over: 220, speed: 170, gain: 46, long: 108, half: 15, height: 36, // over: so far on it is in the lane; gain: units/s² as it sets off
+  rush: { pace: 2.5, speed: 205, gain: 78 },
   gone: 40, // it is gone so far before the end of the way
   /** Who they are: so many to a bus, half of them there so many s before their turn (`early`), `walk` units/s, a queue `step` apart beside it, boarding one every `board` s; the last is in `shut` s before it leaves. child: share of small ones; bag: of those with luggage. One in a `vest` waves them on at every door. */
   people: { each: 29, early: [40, 170], walk: [17, 25], step: 11, board: 0.62, shut: 2.5, reach: 1000, child: 0.24, bag: 0.5, vest: swatch.orange711, height: [16, 18.6] },

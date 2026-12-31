@@ -3,6 +3,7 @@ import type { Context, Door, Valley } from './types.ts';
 // mountains): a floor where the ways run (the config says where), and from its edge cliffs, scree and wooded shoulders up into the mountains, in the arena as well as outside.
 // ctx.valley.d: for every cell how far it lies from the edge of the floor into the rock (less than 0: on the floor). No machine walks up there: circles of rock (`crag`) that nobody sees stand in the slopes.
 // The player is stopped by the slope itself (map.steep), and may get about on top of the rock.
+import { PLAYER } from '../../config/game.ts';
 import { CAPITAL } from '../../config/world/capital.ts';
 import { SURFACE_ID } from '../../config/world/catalog.ts';
 import { MAP_RULES } from '../../config/world/maps.ts';
@@ -12,10 +13,12 @@ import { taperDist } from '../../core/geom.ts';
 import { TAU, clamp, lerp, smoothstep } from '../../core/math.ts';
 import { fbm, ridged } from '../../core/noise.ts';
 import { sampleGrid } from '../terrain.ts';
-import { WATER_CLASS, cellIndex, viewShare } from './context.ts';
+import { MASK, WATER_CLASS, cellIndex, viewShare } from './context.ts';
 import { curtainsOf, doorsOf, floorAt, layRiver, onRamp, sheerAt, strayed } from './damvalley.ts';
-import { everyCell } from './grid.ts';
-import { commitObstacle, makeObstacle } from './place.ts';
+import { everyCell, stampSegment, stampShape } from './grid.ts';
+import { occNear } from './occupancy.ts';
+import { addDecor, canPlace, commitObstacle, makeObstacle, shapeGap } from './place.ts';
+import { frame } from './settlements/common.ts';
 
 /** Two distances flow into one: where both are near their edge the corner between them is rounded. */
 function joined(first: number, second: number, slot: number) {
@@ -62,10 +65,17 @@ function mesaAt({ seed }: Context, mesa: NonNullable<Valley['mesa']>, positionX:
   ), count = fbm(positionX / 170, positionY / 170, seed + 233, 2), rise = lerp(...mesa.rise, clamp(middle * 1.7 - 0.35, 0, 1)), width = lerp(...mesa.width, count);
   const { at, deep } = mesa.ledge, into = Math.max(0, distance - mesa.foot.reach), low = rise * at * smoothstep(0, 1, into / width), high = rise * (1 - at) * smoothstep(0, 1, (into - width - deep * count * 2) / width);
   const face = low + high, progress = face / mesa.strata.step, layer = (Math.floor(progress) + smoothstep(0.55, 1, progress - Math.floor(progress))) * mesa.strata.step, on = smoothstep(width * 2, width * 2 + 260, into);
-  return mesa.foot.slope * Math.min(distance, mesa.foot.reach) + lerp(face, layer, mesa.strata.share * (1 - on)) + (fbm(
+  const cliff = mesa.foot.slope * Math.min(distance, mesa.foot.reach) + lerp(face, layer, mesa.strata.share * (1 - on)) + (fbm(
     positionX / mesa.top.scale, positionY / mesa.top.scale, seed + 235, 3
   ) - 0.5) * 2 * mesa.top.amp * on
     + ridged(positionX / 1100, positionY / 1100, seed + 237, 4) * mesa.far.amp * smoothstep(mesa.far.from, mesa.far.full, distance);
+  // A walkable shelf wraps behind the northern nests, below the outer cliff.
+  const ridge = mesa.northRidge;
+  const blend = smoothstep(...ridge.blend, positionY) * (1 - smoothstep(...ridge.rim, positionY));
+  if (!blend) return cliff;
+  const crest = lerp(...ridge.height, middle) * smoothstep(0, ridge.climb, distance);
+  const dip = ridge.drop * smoothstep(ridge.climb, ridge.climb * 1.5, distance);
+  return lerp(cliff, crest - dip, blend);
 }
 
 /** Height of the walls over the floor, `d` into the rock. */
@@ -101,7 +111,29 @@ export function valleyAt(context: Context, index: number, positionX: number, pos
 
 /** The slopes keep their steepness: the clamp inside the arena is for ground that is walked on. */
 export function lockWalls(context: Context) {
-  if (context.valley) for (let index = 0; index < context.lock.length; index++) if (context.valley!.d[index] > 0) context.lock[index] = 1;
+  if (!context.valley) return;
+  const { d, def } = context.valley;
+  for (let index = 0; index < context.lock.length; index++) if (d[index] > 0) context.lock[index] = 1;
+
+  // Grade the canyon floor before roads are laid. The approaches share the usual slope limit.
+  for (const { at: [x, y], flat, rise, skirt } of def.terraces ?? []) {
+    const level = sampleGrid(context.hgrid, x, y) + rise;
+    stampShape(context.grid, x, y, 0, 0, 0, flat, skirt, (index, distance) => {
+      // Raise the foot of the cliff with the terrace without shaving off its face.
+      const ground = context.height[index];
+      if (d[index] <= 0 || ground < level) context.height[index] = lerp(level, ground, smoothstep(0, skirt, distance));
+    });
+  }
+  // Old furrows catch the ash. Cut them before the road and farm pads are graded.
+  for (const lot of def.lots ?? []) {
+    if (!('furrows' in lot)) continue;
+    const at = frame(lot.at[0], lot.at[1], lot.rot), { rows, half, width, depth } = lot.furrows;
+    for (const row of rows) {
+      stampSegment(context.grid, ...at(-half, row), ...at(half, row), width, (index, distance) => {
+        context.height[index] -= depth * (1 - smoothstep(0, width, distance));
+      });
+    }
+  }
 }
 
 /** How steep the ground is at cell i. */
@@ -140,14 +172,51 @@ export function onRock(context: Context, positionX: number, positionY: number) {
 /** What may stand on the rock above the canyon. */
 const WILD = new Set(['tree', 'rock', 'boulder', 'bush', 'spire', 'grass', 'stump', 'log', 'root', 'resin', 'vine', 'shroud']);
 
+/** Dress the benches after the abandoned farm and the scree have settled. Leave the tracks clear. */
+function dressLots(context: Context, lots: NonNullable<Valley['lots']>) {
+  for (const { at: [cx, cy], rot, hw, hh, surface, remnants } of lots) {
+    const at = frame(cx, cy, rot);
+    stampShape(context.grid, cx, cy, rot, hw, hh, 0, 0, index => {
+      if (!context.lock[index] && !(context.mask[index] & (MASK.ROAD | MASK.PAVED))) context.surface[index] = SURFACE_ID[surface];
+    });
+    for (const [kind, along, across, scale] of remnants) {
+      const [x, y] = at(along, across), r = (kind === 'boards' ? 50 : 22) * scale;
+      if (onRock(context, x, y) || !canPlace(context, { kind, shape: 'circle', x, y, r }, { gap: 0 })) continue;
+      addDecor(context, kind, x, y, rot, { scale });
+    }
+  }
+}
+
+/** Cut benches into the inner rock after the woods have been seeded. Follow the
+ * wandering foot of each mesa, leaving both the routes below and the outer rim alone. */
+function cutBenches(context: Context, mesa: NonNullable<Valley['mesa']>) {
+  const { benches, foot } = mesa, { at: [cx, cy], hw, hh, blend, pitch, lip } = benches;
+  const { height, grid: { cols, cell, x0, y0 } } = context, { d } = context.valley!;
+  stampShape(context.grid, cx, cy, 0, hw, hh, 0, blend, (index, edge) => {
+    const depth = d[index] - foot.reach;
+    if (depth <= 0) return;
+    const x = x0 + index % cols * cell, y = y0 + Math.floor(index / cols) * cell;
+    const rim = Math.hypot(x - benches.pass[0], y - benches.pass[1]) - benches.rim;
+    if (rim <= 0) return;
+    // Jump the first lip from the scree. The upper steps have weathered into ramps.
+    const climb = Math.max(0, depth - benches.landing);
+    const step = Math.floor(climb / pitch), across = climb - step * pitch;
+    const layers = step + smoothstep(0, benches.ramp, across);
+    const rise = lerp(...lip, fbm(x / mesa.top.scale, y / mesa.top.scale, context.seed + 235, 3));
+    const top = foot.reach * foot.slope + rise + climb * benches.grade + layers * benches.step;
+    const cut = smoothstep(0, blend, rim) * smoothstep(blend, 0, edge);
+    if (height[index] > top) height[index] = lerp(height[index], top, cut);
+  });
+}
+
 /** No machine walks up the walls: circles of rock that are not drawn, close along their feet and wide apart farther in. Broken stone along the foot. */
 export function closeWalls(context: Context) {
   if (!context.valley) return;
   const { rng, w: width, h: height } = context, BLOCK = VALLEY.block, group = context.groupSeq++, at = (positionX: number, positionY: number) => { const index = cellIndex(context, positionX, positionY); return index < 0 ? Infinity : context.valley!.d[index]; };
   const { dam, mesa } = context.valley!.def, edge = mesa?.closed ?? BLOCK.from; // in the canyon the scree is ground for machines too
-  const put = (positionX: number, positionY: number, row: number, style: string = 'brow') => context.fixed.add(commitObstacle(
+  const put = (x: number, y: number, radius: number, crest?: number) => context.fixed.add(commitObstacle(
     context,
-    makeObstacle(context, 'crag', { x: positionX, y: positionY, r: row, group, height: 400, shots: false, style })
+    makeObstacle(context, 'crag', { x, y, r: radius, group, height: 400, shots: false, crest, style: crest === undefined ? 'brow' : 'sheer' })
   ));
   const [from, radius, step] = BLOCK.deep, close = from + step * Math.SQRT1_2 - BLOCK.r; // from there on the wide ones leave no hole
   for (let positionY = -BLOCK.margin; positionY < height + BLOCK.margin; positionY += BLOCK.step) for (let positionX = -BLOCK.margin; positionX < width + BLOCK.margin; positionX += BLOCK.step) {
@@ -156,14 +225,16 @@ export function closeWalls(context: Context) {
   }
   for (let positionY = -BLOCK.margin; positionY < height + BLOCK.margin + step; positionY += step) for (let positionX = -BLOCK.margin; positionX < width + BLOCK.margin + step; positionX += step) if (at(positionX, positionY) >= from) put(positionX, positionY, radius);
   if (mesa) { // nobody has ever built up there
+    cutBenches(context, mesa);
     context.obstacles = context.obstacles.filter((scenery) => at(scenery.x, scenery.y) < 12 + Math.min(scenery.r ?? 40, 40) || WILD.has(scenery.kind) || scenery.kind === 'crag');
     context.decor = context.decor.filter((decor) => at(decor.x, decor.y) < 10 || WILD.has(decor.kind));
   }
-  for (const [values, otherValues] of context.valley!.curtains) { // whatever comes flying: over its crest nobody gets, wherever it is seen to stand higher than anybody jumps
-    const count = Math.ceil(Math.hypot(otherValues[0] - values[0], otherValues[1] - values[1]) / VALLEY.curtain.core);
+  for (const [start, end] of context.valley.curtains) {
+    const count = Math.ceil(Math.hypot(end[0] - start[0], end[1] - start[1]) / VALLEY.curtain.core);
     for (let slot = 0; slot <= count; slot++) {
-      const [positionX, positionY] = strayed(context, lerp(values[0], otherValues[0], slot / count), lerp(values[1], otherValues[1], slot / count), -1);
-      if (sampleGrid(context.hgrid, positionX, positionY) - floorAt(context, positionX, positionY) > VALLEY.curtain.seen) put(positionX, positionY, VALLEY.curtain.core, 'sheer');
+      const [x, y] = strayed(context, lerp(start[0], end[0], slot / count), lerp(start[1], end[1], slot / count), -1);
+      const crest = sampleGrid(context.hgrid, x, y);
+      if (crest - floorAt(context, x, y) > VALLEY.curtain.seen) put(x, y, VALLEY.curtain.core, crest);
     }
   }
   if (dam) context.fixed.add(commitObstacle(context, makeObstacle(context, 'dam', { x: dam.x, y: dam.y, rot: -Math.PI / 2, group })));
@@ -175,5 +246,50 @@ export function closeWalls(context: Context) {
       context, 'rock',
       { x: px, y: py, r: size, rot: rng.next() * TAU, height: size * rng.range(0.7, 1.4), style: dam ? 'granite' : context.biome.nature.rock, group }
     ));
+  }
+  if (context.valley.def.lots) dressLots(context, context.valley.def.lots);
+}
+
+/** Fit the tunnel faces against the finished cliff, after the roads and outposts have settled. */
+export function placeGalleries(context: Context) {
+  const galleries = context.valley?.def.galleries;
+  if (!galleries) return;
+  const { from, to, step, inset, half, depth, apron } = galleries, { probe, walk } = PLAYER.slope;
+  for (const { at: [cx, cy], face, offsets, style, scale } of galleries.sites) {
+    const road = frame(cx, cy, face), span = half * scale;
+    const foot = (across: number) => {
+      for (let depth = from; depth <= to; depth += step) {
+        const high = sampleGrid(context.hgrid, ...road(-depth - probe, across));
+        const low = sampleGrid(context.hgrid, ...road(-depth + probe, across));
+        if (high - low > 2 * probe * walk) return depth;
+      }
+    };
+    let best: { x: number; y: number; rot: number; cost: number } | undefined;
+    for (const offset of offsets) {
+      // Turn the front along the contour. Prefer a level sill with a clear approach.
+      const left = foot(offset - span), middle = foot(offset), right = foot(offset + span);
+      if (left === undefined || middle === undefined || right === undefined) continue;
+      const rot = face + Math.atan2(right - left, 2 * span);
+      const [x, y] = road(-middle - inset, offset), local = frame(x, y, rot);
+      const [ax, ay] = local(apron / 2, 0), sill = sampleGrid(context.hgrid, x, y);
+      const entry = { shape: 'box' as const, x: ax, y: ay, rot, hw: apron / 2, hh: span };
+      let cost = Math.abs(left + right - 2 * middle);
+      occNear(context.occ, entry, 0, obstacle => {
+        if (obstacle.kind === 'crag' || shapeGap(entry, obstacle) >= 0) return;
+        // Low scree is part of the blockage. Avoid rocks that obscure the arch.
+        const top = sampleGrid(context.hgrid, obstacle.x, obstacle.y) + obstacle.height;
+        const across = Math.abs((obstacle.y - y) * Math.cos(rot) - (obstacle.x - x) * Math.sin(rot));
+        cost += Math.max(0, top - sill) * Math.max(0, 1 - across / span);
+      });
+      if (!best || cost < best.cost) best = { x, y, rot, cost };
+    }
+    if (!best) continue;
+    const { x, y, rot } = best;
+    const base = sampleGrid(context.hgrid, x, y), height = galleries.height * scale;
+    const mouth = makeObstacle(context, 'wall', {
+      x, y, rot, style, hw: depth * scale, hh: span, height, crest: base + height, group: context.groupSeq++,
+    });
+    mouth.base = base;
+    context.fixed.add(commitObstacle(context, mouth));
   }
 }

@@ -7,13 +7,13 @@ import { collect } from './kit.ts';
 import { massif } from './massif.ts';
 import { MITES, bomber, flyer, leaper } from './swarm/fodder.ts';
 import { beetle, brood, charger, colossus, reaver, spitter } from './swarm/heavies.ts';
-import { gland, greatnest, mothernest, scute } from './swarm/greatnests.ts';
+import { fortnest, gland, greatnest, mothernest, scute } from './swarm/greatnests.ts';
 import { HEAPS } from './swarm/heaps.ts';
 import { furnace, greatfurnace, mine, mortar, nest, thorn } from './swarm/planted.ts';
 
 /** Builders by type: one, or a list of bodies that a crowd of them mixes. */
 const plans = { mite: MITES, leaper, beetle, spitter, bomber, charger, flyer, reaver, mortar, thorn, furnace, greatfurnace, heap: HEAPS, mine, brood, nest, greatnest, mothernest, gland, colossus,
-  massif };
+  fortnest, massif };
 const BUILDERS: Record<string, ((kit: Kit) => void)[]> = Object.fromEntries(
   Object.entries(plans).map(([type, plan]) => [type, Array.isArray(plan) ? plan : [plan]]),
 );

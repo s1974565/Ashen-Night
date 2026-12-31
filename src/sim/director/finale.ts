@@ -1,4 +1,4 @@
-import type { Mix, World } from '../types.ts';
+import type { World } from '../types.ts';
 import type { Aim } from '../terrain.ts';
 import type { Finale, Stage } from './types.ts';
 import type { Variant } from '../../config/records.ts';
@@ -9,13 +9,11 @@ import type { Variant } from '../../config/records.ts';
 // one has ended, though they go on coming, waiting: the stage counts only from the beacon for the fleet on, rings [{posts [{x, y, aim}], guns (sentries), great (the siege guns behind it)}], lost, step, held, filled (line.ts), since: world.time as the stage began, sent: how often each row of `press` has in it, due: how many of it were to come at the usual number of machines,
 // flow: what sets off on the horizon meanwhile (tide.ts sendTide)}.
 // Events: stage {id, index}, those of line.ts, and those of the fleet.
-import { ARMADA, DEFENCE, FINALE, FRONT, GIANT, RINGS } from '../../config/index.ts';
+import { ARMADA, DEFENCE, EMPLACEMENTS, FINALE, FRONT, GIANT, RINGS, type Formation } from '../../config/index.ts';
 import { nextShare, scaled } from '../../core/battle/heads.ts';
-import { strikeAt } from '../../core/campaign/arsenal.ts';
 import { squadNow, strengthOf } from '../squad/room.ts';
 import { launchStrike, quicken } from '../calls.ts';
-import { crowding } from '../crowd.ts';
-import { handful } from '../enemies.ts';
+import { flowOf, planWave } from '../kinds.ts';
 import { gainReinforcement } from '../perks.ts';
 import { addSentry } from '../sentries.ts';
 import { sendTide } from '../tide.ts';
@@ -36,8 +34,9 @@ function armRing(world: World, posts: Aim[], index: number) {
     posts,
     great: manGreat(world, index).map((group) => group.gun),
     guns: posts.map((post, slot) => {
-      const gun = DEFENCE.turrets[guns[slot % guns.length]];
-      const def = { ...gun, hp: RINGS.hp, arc: FRONT, spared: false };
+      const kind = guns[slot % guns.length];
+      const gun = kind === 'light' ? EMPLACEMENTS.gun : DEFENCE.turrets[kind];
+      const def = { ...gun, arc: FRONT, spared: false };
       return addSentry(world, def, post.x, post.y, standsAt(world, post));
     }),
   };
@@ -63,7 +62,12 @@ export function setupFinale(world: World) {
 /** From now on as many set off on the horizon as `tide` says; without one nobody does. */
 function flow(world: World, finale: Finale, tide: Stage['tide']) {
   if (finale.flow) finale.flow.over = 0;
-  finale.flow = tide ? sendTide(world, { rate: tide.rate * crowding(world, tide.mix), mix: tide.mix, from: tide.arc[0], to: tide.arc[1] }) : null;
+  if (!tide) {
+    finale.flow = null;
+    return;
+  }
+  const { mix, per } = flowOf(world, tide.formation);
+  finale.flow = sendTide(world, { rate: tide.rate * per, mix, from: tide.arc[0], to: tide.arc[1] });
 }
 
 function stageAt(world: World, index: number) {
@@ -90,8 +94,30 @@ function beginFlood(world: World) {
   gainReinforcement(world, FINALE.reserve);
 }
 
-function sendPack(world: World, { n: arrivals, over, r: radius, arc: [from, to], mix }: { n: number; over: number; r: number; arc: number[]; mix: Mix }) {
-  sendTide(world, { n: handful(world, arrivals, mix), over, r: radius, mix, from, to });
+/** Fast-forward a fresh benchmark world to the last line. Let the normal director call the fleet and run relief. */
+export function prepareLastStand(world: World) {
+  const { finale } = world;
+  const flood = STAGES.findIndex((stage) => stage.id === 'flood');
+  if (!finale || flood < 0) throw new Error('Missing final line');
+  world.returning = null;
+  enter(world, finale, flood);
+  const { song, stand, fleet } = FINALE.line.steps;
+  finale.step = 2;
+  finale.held = fleet.latest;
+  finale.lost = stand.from + finale.held;
+  finale.t = song.from + finale.lost;
+  updateLine(world, 0);
+
+  const last = finale.rings.length - 1;
+  for (const [index, ring] of finale.rings.entries()) {
+    if (index < last) for (const gun of ring.guns) gun.dead = true;
+    if (index < last - 1) for (const gun of ring.great) gun.dead = true;
+  }
+  world.sentries = world.sentries.filter((gun) => !gun.dead);
+}
+
+function sendPack(world: World, { budget, formation, over, r, arc: [from, to] }: { budget: number; formation: Formation; over: number; r: number; arc: number[] }) {
+  sendTide(world, { ...planWave(world, budget, formation), over, r, from, to });
 }
 
 function runEvents(world: World, finale: Finale) {
@@ -125,7 +151,7 @@ function pressOn(world: World, finale: Finale) {
     const arrivals = Math.min(coming, limit - walking(world).length);
     finale.due[index] += due;
     if (arrivals > 0) bringBosses(world, enemy, arrivals, as ?? (largest ? 'assault' : 'van'));
-    if (!index && pack) sendPack(world, { ...pack, n: pack.n + pack.more * finale.sent[index] });
+    if (!index && pack) sendPack(world, { ...pack, budget: pack.budget + pack.more * finale.sent[index] });
     finale.sent[index]++;
   });
 }
@@ -136,7 +162,7 @@ function relieve(world: World, finale: Finale) {
   enter(world, finale, STAGES.length - 1);
 }
 
-const { ships: SHIPS, squads: SQUADS } = ARMADA, SQUAD = strikeAt('squad', SQUADS.level);
+const { ships: SHIPS, squads: SQUADS } = ARMADA;
 
 /** One after the other, from one ship and from the other in turn. */
 function dropGuards(world: World, deltaTime: number) {
@@ -145,12 +171,11 @@ function dropGuards(world: World, deltaTime: number) {
   const count = fleet.squads++;
   const [east, north] = SQUADS.at[count % SQUADS.at.length];
   const { x, y } = world.player;
-  if (!SQUAD.force || SQUAD.pods === undefined) throw new Error('Missing guard squad delivery');
-  const { force } = squadNow(world, { force: SQUAD.force });
+  const { force } = squadNow(world, SQUADS);
   fleet.squadT = SQUADS.every;
   if (!count) world.events.emit('allyDrop', { x, y, n: SHIPS * SQUADS.each * strengthOf(force) });
   launchStrike(world, 'squad', x + east, y - north, 0, -1, {
-    force, pods: SQUAD.pods, mode: 'follow', returned: true, guard: true, ship: (count % SHIPS) + 1,
+    force, pods: SQUADS.pods, mode: 'follow', returned: true, guard: true, ship: (count % SHIPS) + 1,
   });
 }
 

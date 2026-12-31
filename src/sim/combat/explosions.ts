@@ -4,17 +4,19 @@ import type { Point } from '../../core/math.ts';
 // Explosions and the map breaking: obstacles chip, collapse, topple onto what stands beside them and (fuel tanks, cars)
 // chain-explode after a visible warning, so every big moment has a cause the player saw coming.
 import { BASES, FAIRNESS, ENEMIES, DESTRUCTION, EXPLOSION as X, OBSTACLE_RULES } from '../../config/index.ts';
-import { fading } from '../../core/battle/falloff.ts';
+import { fading, verticalGap } from '../../core/battle/falloff.ts';
+import { isShaped } from '../../models/figure.ts';
 import { dist2, norm, segDist } from '../../core/math.ts';
-import { blastPeople } from '../people.ts';
-import { damageObstacles, damageObstacle, goesOff } from '../terrain.ts';
+import { alarmPeople, blastPeople } from '../people.ts';
+import { damageObstacles, damageObstacle, feetAt, goesOff, heightAt } from '../terrain.ts';
 import { addHazard } from '../hazards.ts';
 import { shieldTop, wearShields } from '../shields.ts';
 import { nearestOn } from '../../core/world/gate.ts';
-import { partUnder } from './meet.ts';
+import { weakBlast } from './blast.ts';
+import { shapeReach, shapeUnder } from './shapes.ts';
 import { blastOurs } from './ownfire.ts';
 import { blastTide } from './tidal.ts';
-import { hitResidents } from '../residents.ts';
+import { hitResidents, warnResidents } from '../residents.ts';
 import { damageTrains } from './trains.ts';
 import { blowShell, damageAlly, damageStructure, hurtPlayer } from './damage.ts';
 
@@ -23,30 +25,49 @@ const CAREFUL = new Set(['ally', 'sentry', 'wing']);
 const careful = (owner?: string) => owner !== undefined && CAREFUL.has(owner);
 
 /**
- * Area explosion. own: the player called or fired it, and it hurts all of their side in full (ownfire.ts). friendly: it came from that side without their call (can hurt the player, capped, and allies).
+ * Area explosion. own: the player called it and it hurts all of their side in full (ownfire.ts). friendly: it came from that side without their call (can hurt the player, capped, and allies).
  * opts: {ap (penetration of a direct hit: it goes off on the body itself, which takes it whole; without one it goes through everything), apBlast (of the blast around it, for whoever stands beside; the same when left out), own, friendly, friendlyFrac (this blast's cap
  * on the player), knock, source, noSelf, spares (it does the machines on that side nothing), hitsStructures, owner and from (kill credit), struck (the machine it went off on, which has had its share)}.
  * blast: damage around it, where that is not what the body it goes off on takes (`damage`).
  * wear: the share of its damage that it wears the shield of a base by (without one BASES.shield.blast of what is around it; none of the swarm's own does); one that lies on a shield bursts up there.
  * fall: how it thins out toward its rim (core/battle/falloff.ts). size: how large it looks and sounds, and the mark it leaves, where that is not its radius.
- * lift: how high above the ground it bursts otherwise, where it met a body (sim/hull.ts). That is for the eye: it hurts the same around it.
+ * lift sets the visual height. A shell bursting in open air also supplies airburstZ for damage in 3D.
  * Every other explosion also damages the map. spareFuel: it leaves alone what would go off with it, as all does that our side fires or sets down without the player (`careful`).
  */
 export function explode(world: World, worldX: number, worldY: number, radius: number, damage: number, opts: BlastOptions = {}) {
+  const { airburstZ, round } = opts;
   const knock = opts.knock ?? X.knock, ap = opts.ap ?? Infinity, apBlast = opts.apBlast ?? ap, fall = opts.fall ?? X.fall, fade = fading(fall), blast = opts.blast ?? damage;
   const harm = (distance: number, direct?: boolean) => (direct ? damage : blast * fade(distance, radius)); // to one so far off
   const ours = opts.owner !== DESTRUCTION.envOwner, bySide = !!(opts.friendly || opts.own); // ours: not a tank or a car that nobody fired at
+  const shield = ours ? shieldTop(world, worldX, worldY) : 0, lift = Math.max(shield, opts.lift ?? 0), size = opts.size ?? radius;
+  const z = airburstZ ?? round?.z ?? heightAt(world.map, worldX, worldY) + lift;
+  const pressure = { x: worldX, y: worldY, z, radius, damage: blast, ap: apBlast, fade, round };
+  const falling = !round && airburstZ === undefined && opts.lift !== undefined && !shield;
   world.forEnemiesNear(worldX, worldY, radius + X.reach, (enemy) => {
     if (enemy.dead || enemy === opts.struck) return;
-    const { radius: body } = ENEMIES[enemy.type], rr = Math.max(radius + body * X.body, body + X.touch);
+    const def = ENEMIES[enemy.type], { radius: body, height } = def, rr = Math.max(radius + body * X.body, body + X.touch);
     const d2 = dist2(enemy.x, enemy.y, worldX, worldY);
-    if (d2 > rr * rr) return;
+    let inRange = d2 <= rr * rr;
+    if (!inRange && !def.weak) return;
     const distance = Math.sqrt(d2);
-    const [nx, ny] = distance > 0.01 ? [(enemy.x - worldX) / distance, (enemy.y - worldY) / distance] : [0, 0];
-    const direct = distance <= body;
-    blowShell(world, enemy, direct ? ap : apBlast, harm(distance - body * X.body, direct), nx, ny, knock, opts.owner, opts.from, direct ? partUnder(enemy, worldX, worldY) : 'shell');
+    let gap = distance - body * X.body, direct = distance <= body;
+    if (airburstZ !== undefined) {
+      const base = feetAt(world.map, enemy.x, enemy.y, height) + (enemy.z || 0);
+      gap = Math.hypot(Math.max(0, gap), verticalGap(airburstZ, base, height));
+      inRange = inRange && gap <= radius;
+      direct = false;
+    }
+    const onFigure = falling && isShaped(def) && d2 <= shapeReach(enemy) ** 2;
+    const under = onFigure || (direct && enemy.slabs) ? shapeUnder(enemy, worldX - enemy.x, worldY - enemy.y) : null;
+    const contact = round?.met === enemy ? round.metPart : falling ? under?.part : undefined;
+    const charge = contact === 'weak' ? { ...pressure, damage, ap } : pressure;
+    const weak = weakBlast(world, enemy, charge, contact, falling ? under?.height : undefined) * (round?.owner === 'player' ? world.critMult : 1);
+    if (!inRange && !weak) return;
+    const nx = distance > 0.01 ? (enemy.x - worldX) / distance : 0, ny = distance > 0.01 ? (enemy.y - worldY) / distance : 0;
+    blowShell(world, enemy, direct ? ap : apBlast, inRange ? harm(gap, direct) : 0, nx, ny, knock, opts.owner,
+      { weak, from: opts.from, torn: under?.part === 'torn', playerRound: round?.owner === 'player' });
   });
-  if (ours) blastTide(world, worldX, worldY, radius, blast, apBlast, fall, opts.owner ?? 'strike', opts.from);
+  if (ours) blastTide(world, worldX, worldY, radius, blast, apBlast, fall, opts.owner ?? 'strike', opts.from, airburstZ);
   if (opts.own) blastOurs(world, worldX, worldY, radius, harm, opts);
   else if (opts.friendly && !opts.noSelf) {
     const player = world.player;
@@ -68,7 +89,9 @@ export function explode(world: World, worldX: number, worldY: number, radius: nu
       }
     }
   }
-  blastPeople(world, worldX, worldY, radius, bySide && ours); // a car or a tank that goes up is no strike
+  const groundRadius = airburstZ === undefined ? radius : Math.sqrt(Math.max(0, radius ** 2 - (opts.lift ?? 0) ** 2));
+  const shoulderRocket = round?.rocket && round.owner === 'player';
+  if (groundRadius > 0 && !shoulderRocket) blastPeople(world, worldX, worldY, groundRadius, bySide && ours);
   if (opts.hitsStructures) {
     for (const structure of world.structures) {
       if (structure.hp <= 0) continue;
@@ -76,9 +99,8 @@ export function explode(world: World, worldX: number, worldY: number, radius: nu
       if (dist2(at.x, at.y, worldX, worldY) < (radius + structure.radius) ** 2) damageStructure(world, structure, damage * X.structureFrac);
     }
   }
-  const shield = ours ? shieldTop(world, worldX, worldY) : 0, lift = Math.max(shield, opts.lift ?? 0), size = opts.size ?? radius;
   world.events.emit('explosion', { x: worldX, y: worldY, radius: size, big: size > X.bigFrom, source: opts.source || 'strike', owner: opts.owner || 'strike', lift });
-  if (ours) wearShields(world, [[worldX, worldY]], radius, opts.wear === undefined ? blast * BASES.shield.blast : damage * opts.wear, opts.owner);
+  if (ours) wearShields(world, [[worldX, worldY]], radius, opts.wear === undefined ? blast * BASES.shield.blast : damage * opts.wear, opts.owner, airburstZ);
   if (shield) return;
   if (size > X.scorch.from && lift < size * X.scorch.near) world.decals.push({ x: worldX, y: worldY, r: size * X.scorch.size });
   blastObstacles(world, worldX, worldY, radius, damage, opts.source || 'strike', { ...opts, spareFuel: opts.spareFuel ?? (ours && !opts.own && (!!opts.friendly || careful(opts.owner))) });
@@ -89,10 +111,10 @@ export function explode(world: World, worldX: number, worldY: number, radius: nu
 /** Explosion damage on every obstacle in a circle (terrain applies falloff and each kind's blast factor, or that for the player's own strikes); wreck what breaks. */
 export function blastObstacles(
   world: World, worldX: number, worldY: number, radius: number, amount: number, by: string,
-  { own = false, fall, blast, spareFuel = false }: BlastSettings = {}
+  { own = false, fall, blast, spareFuel = false, airburstZ }: BlastSettings = {}
 ) {
   if (amount <= 0) return;
-  for (const obstacle of damageObstacles(world.map, worldX, worldY, radius, amount, { by, own, fall, blast, spareFuel })) wreckObstacle(world, obstacle, by);
+  for (const obstacle of damageObstacles(world.map, worldX, worldY, radius, amount, { by, own, fall, blast, spareFuel, airburstZ })) wreckObstacle(world, obstacle, by);
 }
 
 /**
@@ -129,6 +151,9 @@ export function wreckObstacle(world: World, obstacle: Obstacle, by: string, { ha
 /** A fuel tank or car is about to go: a flashing warning circle, then the blast after its delay. */
 function queueChain(world: World, obstacle: Obstacle, blast: NonNullable<Obstacle['blast']>) {
   const hz = addHazard(world, { kind: 'circle', x: obstacle.x, y: obstacle.y, r: blast.radius, t: blast.delay, damage: 0, visualOnly: true, source: 'tank', big: true });
+  const until = world.time + hz.total;
+  warnResidents(world, obstacle.x, obstacle.y, blast.radius, until);
+  if (world.people) alarmPeople(world, obstacle.x, obstacle.y, blast.radius, until);
   world.events.emit('tankWarn', { id: obstacle.id, x: obstacle.x, y: obstacle.y, kind: obstacle.kind, t: hz.total, r: blast.radius });
   world.pendingBlasts.push({ kind: 'chain', t: hz.total, x: obstacle.x, y: obstacle.y, radius: blast.radius, damage: blast.damage, obstacle: obstacle.kind });
 }

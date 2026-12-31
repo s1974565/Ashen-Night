@@ -5,8 +5,9 @@ import type { Tuning } from '../records.ts';
 // Units: 10 cm. A place is [beside the road (to the right of who drives in), behind the outside of the wall].
 export const ARRIVAL = {
   out: 170, // from the border to the outside of the wall at the gate
+  driveOut: 1400, // from the border until the carrier is inside the hall
   reach: 8, // pieces of the wall to either side of the gate
-  gate: { way: 92, tower: { hw: 56, hh: 40, height: 236 } }, // the way is open so far to each side of the road's middle, then a tower stands
+  gate: { way: 92, closeTime: 3, tower: { hw: 56, hh: 40, height: 236 } },
   /** The ground is as high as the road's end from behind the wall to `level` before it, and even with the land again `fade` farther out; so far out nothing stands or grows `clear` before it. */
   ground: { level: 120, fade: 620, clear: 330 },
   yard: { paved: 420, half: 460 }, // concrete so far behind the wall, and gravel on along the way in, so far to each side

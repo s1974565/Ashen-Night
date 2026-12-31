@@ -72,9 +72,14 @@ export function inBackground<T>(steps: Steps<T>, budget: number) {
 
 /** Re-map an inner builder's progress into [from, to] of the outer one. */
 export function* part<T>(steps: Steps<T>, from: number, to: number): Steps<T> {
-  for (;;) {
-    const { value, done } = steps.next();
-    if (done) return value;
-    yield typeof value === 'number' ? from + (to - from) * value : value;
+  try {
+    for (;;) {
+      const { value, done } = steps.next();
+      if (done) return value;
+      yield typeof value === 'number' ? from + (to - from) * value : value;
+    }
+  } finally {
+    // Closing a progress wrapper must also release an unfinished texture or shader builder.
+    steps.return(undefined as T);
   }
 }

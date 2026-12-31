@@ -3,7 +3,72 @@ export type Perf = ReturnType<typeof createPerf>;
 
 // Performance log (no DOM): frame times, CPU time per section, hitches and the phases of the last loading.
 // Everything per frame goes into ring buffers, so recording allocates nothing while the game runs.
-import { PERF } from '../config/presentation/ui.ts';
+import { BENCHMARK, PERF } from '../config/presentation/ui.ts';
+import { SETTINGS } from '../config/presentation/controls.ts';
+import type { RENDER } from '../config/presentation/render.ts';
+
+export interface VideoPreset {
+  quality: keyof typeof RENDER.quality;
+  swarm: number;
+}
+
+export interface BattleSample {
+  fps: number;
+  crowdFps: number;
+  simMs: number;
+  workMs: number;
+  gpuMs: number | null;
+}
+
+export interface VideoTrial {
+  preset: VideoPreset;
+  sample: BattleSample;
+}
+
+/** Find the slowest sustained stretch. Clearing the field can make the final blast faster than the initial rush. */
+export function battleFrames(intervals: readonly number[]) {
+  const windowMs = BENCHMARK.peakSeconds * 1000;
+  let first = 0, elapsed = 0, total = 0, slowestMs = 0;
+  for (let index = 0; index < intervals.length; index++) {
+    total += intervals[index];
+    elapsed += intervals[index];
+    if (elapsed < windowMs) continue;
+    while (elapsed - intervals[first] >= windowMs) elapsed -= intervals[first++];
+    slowestMs = Math.max(slowestMs, elapsed / (index + 1 - first));
+  }
+  if (!slowestMs) throw new Error('Incomplete battle sample');
+  return { fps: 1000 * intervals.length / total, crowdFps: 1000 / slowestMs };
+}
+
+export const meetsTarget = ({ sample }: VideoTrial) => sample.fps >= BENCHMARK.minimum;
+
+/** Change one setting per trial. Timers guide the search, never disqualify a smooth run. */
+export function nextVideoTrial(trials: readonly VideoTrial[]): VideoPreset | null {
+  const last = trials.at(-1);
+  if (!last) return { quality: 'medium', swarm: 1 };
+  const { preset: { quality, swarm }, sample } = last;
+  if (meetsTarget(last)) return trials.length === 1 ? { quality: 'high', swarm } : null;
+  if (quality === 'high') return null; // medium already passed at full population
+
+  const { simMs, workMs, gpuMs } = sample;
+  const simulationBound = simMs > workMs - simMs && (gpuMs === null || simMs > gpuMs);
+  if (quality === 'medium' && (!simulationBound || swarm < 1)) return { quality: 'low', swarm };
+
+  const { min, step } = SETTINGS.swarm;
+  if (swarm <= min) return null;
+  // Estimate only the next test point. If that still falls short on low, check the minimum once.
+  const ratio = sample.fps / BENCHMARK.target;
+  const reduced = swarm < 1 ? min : Math.min(swarm - step, Math.floor(ratio / step) * step);
+  return { quality, swarm: Number(Math.max(min, reduced).toFixed(1)) };
+}
+
+/** The last passing trial is the highest successful preset. If none passed, show the closest measured result. */
+export function recommendVideo(trials: readonly VideoTrial[]): VideoTrial {
+  return trials.reduce((best, trial) => {
+    if (meetsTarget(trial)) return trial;
+    return trial.sample.fps > best.sample.fps ? trial : best;
+  });
+}
 
 const mean = (sum: number, count: number) => (count ? sum / count : 0);
 

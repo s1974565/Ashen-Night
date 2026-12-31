@@ -4,9 +4,9 @@ Run everything from the root of the repository, after `npm install`. Pictures an
 
 ## While developing
 
-Run the files for the change you just made. For example, `node --test test/codes.test.mjs test/triggers.test.mjs` covers movement, input methods, strike cancellation and firing. Use `node --test test/story.test.mjs` for story branches and `node --test test/model-quality.test.mjs` for model detail levels. Add `--watch` after `--test` to rerun a selection as you edit.
+Run the files relevant to the change. For example, `node --test test/codes.test.mjs test/triggers.test.mjs` covers movement, input methods, strike cancellation and firing. Use `node --test test/story.test.mjs` for story branches. Add `--watch` after `--test` to rerun a selection as you edit.
 
-Keep expectations tied to behavior. A change to a translation, cooldown or turret upgrade should only need an accompanying test edit when it changes the rule being tested. The scene tests check loading progress during a single build. Run `node test/dev-bench.mjs scene units` on an idle machine to compare build times, longest steps and unit frame costs.
+Keep regression coverage focused on failures that are hard to catch in play. Check balance, presentation and timing experiments separately. Run `node test/dev-bench.mjs scene units` on an idle machine to compare build times, longest steps and unit frame costs.
 
 ## Full checks before a release
 

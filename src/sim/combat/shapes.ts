@@ -5,6 +5,7 @@ import type { Point } from '../../core/math.ts';
 import { ENEMIES, VISUALS } from '../../config/index.ts';
 import { lerp } from '../../core/math.ts';
 import { SHELL, WEAK, bodyOf, figureOf, gaitFoot, meetFigure } from '../../models/figure.ts';
+import { nearestWeak } from '../../models/exposure.ts';
 
 const TOP = 2, ORIGIN = [0, 0, 0], DIRECTION = [0, 0, 0], NEAR = 1.3; // NEAR: × the reach of a figure, within which its shape is looked at: room for a stride and a rearing body; TOP: × the height of a figure, from where what falls on it comes
 type Shaped = Pick<Enemy, 'type' | 'slabs' | 'id' | 'stance' | 'facing'>;
@@ -21,16 +22,22 @@ function into(out: number[], worldX: number, worldY: number, height: number, { p
   out[2] = (az * cr - by * sr) / sx;
 }
 
-/** The ray O, D meets the figure of e in its stance before `max` of D: {at, part} (reused), or null. */
-function meet(enemy: Shaped, figure: Figure, max: number) {
+function prepare(enemy: Shaped) {
   const stance = enemy.stance!;
   POSE.atk = POSE.rear = POSE.stamp = 0;
   if (ACTS[stance.act]) POSE[ACTS[stance.act]] = stance.atk - stance.sag;
   POSE.phase = stance.phase;
   POSE.amp = stance.amp;
   POSE.open = stance.open;
-  if (!legsOf.has(enemy)) legsOf.set(enemy, new Map());
-  const met = meetFigure(figure, POSE, ORIGIN, DIRECTION, max, legsOf.get(enemy)!, stance.age);
+  let legs = legsOf.get(enemy);
+  if (!legs) legsOf.set(enemy, legs = new Map());
+  return legs;
+}
+
+/** The ray O, D meets the figure of e in its stance before `max` of D: {at, part} (reused), or null. */
+function meet(enemy: Shaped, figure: Figure, max: number) {
+  const legs = prepare(enemy);
+  const met = meetFigure(figure, POSE, ORIGIN, DIRECTION, max, legs, enemy.stance!.age);
   if (!met) return null;
   MET.at = met.at;
   MET.part = met.tag === SHELL ? 'shell' : met.tag === WEAK || inBelt(enemy, met.up / figure.height) ? 'weak' : isTorn(enemy, met.at) ? 'torn' : 'shell';
@@ -50,12 +57,52 @@ export function meetShape(enemy: Shaped, ox: number, oy: number, dx: number, dy:
   return meet(enemy, figure, max);
 }
 
-/** Does something that falls straight down on e, (x, y) from its middle, land where its shell is torn open? */
-export function tornUnder(enemy: Enemy, worldX: number, worldY: number) {
+/** Horizontal reach including room for movement, as for an aimed shot. */
+export const shapeReach = (enemy: Enemy) => figureOf(enemy.type, bodyOf(enemy)).far * enemy.stance!.sx * NEAR;
+
+const BELOW = { part: 'shell', height: 0 };
+
+/** First surface straight below the drop, relative to the foot (reused). */
+export function shapeUnder(enemy: Enemy, worldX: number, worldY: number) {
   const stance = enemy.stance!, figure = figureOf(enemy.type, bodyOf(enemy)), cosine = Math.cos(enemy.facing), sine = Math.sin(enemy.facing), high = figure.height * stance.sy * TOP;
   into(ORIGIN, worldX, high, worldY, stance, cosine, sine);
   into(DIRECTION, 0, -1, 0, stance, cosine, sine);
-  return meet(enemy, figure, high)?.part === 'torn';
+  const hit = meet(enemy, figure, high);
+  if (!hit) return null;
+  BELOW.part = hit.part;
+  BELOW.height = stance.over + high - hit.at;
+  return BELOW;
+}
+
+type Visible = (offsetX: number, offsetY: number, relativeHeight: number) => boolean;
+const VIEW = { x: 0, y: 0, up: 0, c: 0, s: 0, cp: 0, sp: 0, cr: 0, sr: 0, test: null as Visible | null };
+
+/** Undo the rotations in into() for a candidate offset from the burst in world units. */
+function visibleFromBurst(x: number, y: number, z: number) {
+  const { c, s, cp, sp, cr, sr } = VIEW;
+  const up = y * cr - z * sr, side = y * sr + z * cr, along = x * cp - up * sp;
+  return VIEW.test!(VIEW.x + along * c - side * s, VIEW.y + along * s + side * c, VIEW.up + x * sp + up * cp);
+}
+
+/** Distance in world units from a burst to the nearest exposed weak surface. Both burst and optional cover test are relative to the foot. */
+export function weakDistance(enemy: Enemy, dx: number, dy: number, height: number, radius: number, visible?: Visible) {
+  const { weak } = ENEMIES[enemy.type];
+  if (!weak) return Infinity;
+  const stance = enemy.stance!, figure = figureOf(enemy.type, bodyOf(enemy)), legs = prepare(enemy);
+  const c = Math.cos(enemy.facing), s = Math.sin(enemy.facing);
+  into(ORIGIN, dx, height - stance.over, dy, stance, c, s);
+  const low = weak.shut ? lerp(weak.shut[0], weak.band![0], stance.open) * figure.height : -Infinity;
+  const high = weak.shut ? lerp(weak.shut[1], weak.band![1], stance.open) * figure.height : Infinity;
+  if (visible) {
+    VIEW.test = visible;
+    VIEW.x = dx; VIEW.y = dy; VIEW.up = height;
+    VIEW.c = c; VIEW.s = s;
+    VIEW.cp = Math.cos(stance.pitch); VIEW.sp = Math.sin(stance.pitch);
+    VIEW.cr = Math.cos(stance.roll); VIEW.sr = Math.sin(stance.roll);
+  }
+  const distance = nearestWeak(figure, POSE, legs, stance.age, ORIGIN, stance.sx, stance.sy, radius, low, high, visible && visibleFromBurst);
+  VIEW.test = null;
+  return distance;
 }
 
 /** Is this share of the height of e within its weak belt, which is as wide as its mouth is open? */

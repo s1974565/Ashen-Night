@@ -82,9 +82,9 @@ export function throughBox(boxes: Float32Array, offset: number, origin: ArrayLik
   return near <= far;
 }
 
-const STACK = new Uint32Array(64), MET = { at: Infinity, tag: 0 };
+const STACK = new Uint32Array(64), MET = { at: Infinity, tag: 0, triangle: 0 };
 
-/** What the ray from o along d meets first of the tree, from either side, before `max` of d: {at (share of d), tag} (reused), or null. */
+/** What the ray from o along d meets first of the tree, from either side, before `max` of d: {at (share of d), tag, triangle (in tree order)} (reused), or null. */
 export function firstMet({ corners, tags, boxes, next, from, count }: TriangleTree, origin: ArrayLike<number>, direction: ArrayLike<number>, max: number) {
   let top = 0, best = max, met = -1;
   if (next.length) STACK[top++] = 0;
@@ -112,5 +112,6 @@ export function firstMet({ corners, tags, boxes, next, from, count }: TriangleTr
   if (met < 0) return null;
   MET.at = best;
   MET.tag = tags[met];
+  MET.triangle = met;
   return MET;
 }

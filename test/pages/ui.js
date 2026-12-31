@@ -77,7 +77,7 @@ const PARTS = [{ id: 'reward', label: '밤을 버틴 보상', amount: 40 }, { id
 const told = (id) => ({ orders: { ...ordersOf(id), rewards: describeMods({ returned: { tank: 1, walker: 4, launcher: 6, trooper: 26 }, escort: 24, walkers: 4, townSentries: true }) } });
 /** A past night with results to pick, one of them locked. */
 function again(id) {
-  const facts = { defended: 'generator', n2_held: true, gates_held: 3, saved: 5, guns_lost: '', tanks_left: 1, walkers_left: 4, launchers_left: 6, troopers_left: 26 };
+  const facts = { defended: 'generator', n2_held: true, saved: 5, guns_lost: '', tanks_left: 1, walkers_left: 4, launchers_left: 6, troopers_left: 26 };
   const results = createResults(id, facts, true, (choice) => choice !== 'clinic'), map = withBases(missionMap(id, { seed: 1234 }));
   return { orders: ordersOf(id, results.mods), results, repick: () => ({ orders: ordersOf(id, results.mods), map }) };
 }
@@ -231,7 +231,7 @@ const LIVE_STATES = {
   sidemap(w, hud, input) { LIVE_STATES.side(w, hud, input); input.mapHeld = true; },
   /** Swarm bases: one beside the player, one further off, one already broken; a raid and a pack on their way. */
   bases(w, hud) {
-    const place = (id, name, d, a, more) => { const [x, y] = ahead(w, d, a); return { id, name, x, y, r: 260, size: 'medium', state: 'active', raidT: 20, core: { type: 'nest', x, y, hp: 1650, maxHp: 2550 }, ...more }; };
+    const place = (id, name, d, a, more) => { const [x, y] = ahead(w, d, a); return { id, name, x, y, r: 260, size: 'medium', state: 'active', core: { type: 'nest', x, y, hp: 1650, maxHp: 2550 }, ...more }; };
     w.bases = [place(1, '북쪽 거점', 620, 0.22, {}), place(2, '서쪽 거점', 2100, -1.4, {}), place(3, '동쪽 거점', 900, 1.9, { state: 'done', core: null })];
     const [near, far, gone] = w.bases;
     hud.handleEvent({ type: 'baseAlert', id: 1, name: near.name, x: near.x, y: near.y });

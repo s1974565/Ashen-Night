@@ -32,17 +32,16 @@ export default {
     rows: {
       place: ['Destination', { generator: 'Power complex', clinic: 'Newfield Station' }] as const,
       station: ['Newfield Station', { held: 'Held', lost: 'Lost' }] as const,
-      gates: ['Front floodgate', { held: 'Held', lost: 'Lost' }] as const,
       trucks: ['Carriers escorted', {}] as const,
       survivors: ['Breakthrough survivors', { none: 'None', usual: 'Average', many: 'Many', own: 'My record' }] as const,
       power: ['Power complex', { held: 'Held', lost: 'Lost' }] as const,
     },
   },
-  /** What binds the player besides, as [what, its rule], only where a mission has such a rule: by its id, a list or a function as above. They have to stay as true as the simulation is (test/orders.test.mjs). */
+  /** What binds the player besides, as [what, its rule], only where a mission has such a rule: by its id, a list or a function as above. */
   limits: {
     1: closed('village, shelter'),
     2: ({ place }: { place: string }) => closed(place === 'generator' ? 'machinery, work sites' : 'inside the station'),
-    3: [['Thick ash', 'You see less far.']],
+    3: [['Thick ash', 'Support takes 50% longer to arrive after you throw a beacon.']],
     5: closed('convoy carriers'),
     6: ROOF,
     breach: ROOF,

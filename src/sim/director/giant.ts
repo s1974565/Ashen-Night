@@ -105,13 +105,14 @@ function pickBed(world: World) {
   const { base, lines } = breach;
   const last = lines[lines.length - 1];
   const radius = ENEMIES[GIANT.enemy].radius;
+  const clearance = Math.max(least, (base.shield?.r ?? 0) + radius);
   const from = Math.atan2(base.y - last.y, base.x - last.gates[0].x);
   const offsets = [[0, 0], [radius, 0], [-radius, 0], [0, radius], [0, -radius]];
   const friends = [player, ...allies];
   let bed: Pair | null = null, bad = Infinity;
   for (let positionX = radius; positionX <= width - radius; positionX += 60) for (let positionY = 60; positionY < base.y; positionY += 60) {
     const off = dist(positionX, positionY, base.x, base.y), aside = Math.abs(angleDiff(from, Math.atan2(positionY - base.y, positionX - base.x))) * off;
-    if (off < least || off > most || !world.nav.wide.open(positionX, positionY)) continue;
+    if (off < clearance || off > most || !world.nav.wide.open(positionX, positionY)) continue;
     const under = offsets.map(([dx, dy]) => heightAt(map, positionX + dx, positionY + dy));
     const uneven = Math.max(...under) - Math.min(...under);
     if (uneven > rough) continue;

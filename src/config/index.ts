@@ -1,6 +1,8 @@
 // Single entry point for every constant in the game. Each domain keeps its own file.
+export type { FormationPool } from './records.ts';
 export * from './trial.ts';
 export * from './game.ts';
+export * from './turrets.ts';
 export * from './project.ts';
 export * from './combat/armor.ts';
 export * from './combat/weapons.ts';

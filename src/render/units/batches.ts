@@ -127,7 +127,9 @@ export function* buildBatches(scene: Three.Scene, mats: UnitMaterials, quality: 
     const shaped = enemy && isShaped(enemy);
     // A plated machine needs the full curve of its shield and hood even up close on low.
     const far = shaped ? 0 : enemy?.plate || quality.tess === 2 ? 'compact' : 'distant';
-    const cheap = yield* batch(build(type, far, body), set, cap);
+    // Each distant batch shares one shadow draw. Keep the largest silhouettes on medium.
+    const castShadow = quality.shadows && (quality.farShadows || set === mats.giant || levels === 1);
+    const cheap = yield* batch(build(type, far, body), set, cap, { castShadow });
     if (levels === 1) return [cheap, cheap];
     const near = !shaped && quality.tess === 1 ? 'balanced' : quality.tess;
     return [cheap, yield* batch(build(type, near, body), set, cap)];

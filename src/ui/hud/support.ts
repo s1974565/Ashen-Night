@@ -50,7 +50,12 @@ export function createSupport() {
   /** A row for each kind of turret that stands: how many, and how the one is off that is worst off. */
   function updateTurrets(world: World) {
     const kinds = new Map<string, Sentry[]>();
-    for (const sentry of world.sentries) if (!sentry.town) kinds.set(sentry.def.name!, [...(kinds.get(sentry.def.name!) ?? []), sentry]);
+    for (const sentry of world.sentries) {
+      if (sentry.town) continue;
+      const name = sentry.def.name!, group = kinds.get(name);
+      if (group) group.push(sentry);
+      else kinds.set(name, [sentry]);
+    }
     for (const [name, row] of turrets) {
       if (kinds.has(name)) continue;
       row.el.remove();
@@ -68,6 +73,7 @@ export function createSupport() {
       row.state(`${turretLeft(low)}${Number.isFinite(low.maxAmmo) ? hurtText(hurt) : ''} · ${T.hud.support.kills(list.reduce((sum, sentry) => sum + (sentry.kills ?? 0), 0))}`);
       row.lit(list.some((sentry) => sentry.firing), 'firing');
       row.lit(left(low) < SUPPORT_UI.ending.ammo || whole(hurt) < SUPPORT_UI.ending.hp, 'ending');
+      row.lit(list.some((sentry) => sentry.empty), 'empty');
     }
   }
 

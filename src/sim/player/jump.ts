@@ -20,7 +20,7 @@ export const topAt = (
   map: GameMap, surface: { height: number; crest?: number }, worldX: number, worldY: number
 ) => (surface.crest === undefined ? surface.height : surface.crest - heightAt(map, worldX, worldY));
 /** Is this such an obstacle, and its top no higher than `feet`? */
-export const underFeet = (feet: number) => (obstacle: Obstacle) => obstacle.crest! <= feet;
+export const underFeet = (feet: number) => (obstacle: Obstacle) => obstacle.crest !== undefined && obstacle.crest <= feet;
 
 /** Whether a dash still meets light machines and obstacles. */
 export const isLow = (player: Player) => player.z < JUMP.low;
@@ -38,7 +38,7 @@ export function takeOff(world: World, player: Player, kit: PlayerKit, input: Inp
   player.jumpT = 0;
   player.air = true;
   player.boosted = boost;
-  player.vz = kit.jump.speed * (boost ? ABILITIES.airJump.rise : 1);
+  player.vz = boost ? ABILITIES.airJump.speed : kit.jump.speed;
   player.perch = null;
   world.events.emit('jump', { x: player.x, y: player.y, mode: player.mode, height: player.z, boost });
 }

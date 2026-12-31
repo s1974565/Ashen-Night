@@ -52,7 +52,7 @@ Use `node test/dev-bench.mjs scene units` for loading times. The tests check tha
 | Nobody mends anything in the field: gates, walls, the shelter, the station, the plant and the carriers keep what harm they took until dawn. Only energy shields recover by themselves, and a supply station repairs whoever stands in it | `sim/director/care.ts`, `sim/director/works.ts` |
 | The outer wall of the power complex goes sooner the more press from behind on those who bite it | `WORKS.press`, `sim/director/holdout.ts` |
 | On mission 3 the ship sends a squad and two gun turrets down with the player by itself | `sim/director/nests.ts`, `LANDING` in `config/missions/nests.ts`, `landing` of the mission |
-| A nest or base that is hit swells for a second and pours out a pack after the player. Then it rests for a while, each for itself (`rest` of its pack); one whose shield burst or half of which is gone goes once more without a hit. A crowd sleeps around every nest of the canyon. Thorns and mortars aim at where one walks to | `sim/director/hives.ts`, `HIVES`, `burst.lead`, `leads` |
+| A nest fires on a seeded schedule. Player attacks on it or its defences can trigger a second launch after one second. Both clocks are independent. | `sim/director/hives.ts`, `HIVES` |
 | The horde: 1000 out of each of two places (one on story), and as many as die come after them until all are spent | `sim/director/horde.ts`, `HORDE`, `DIFFICULTY.mouths` |
 | A second flow field, toward everything of the player's side | `sim/nav.ts` `toOurs` |
 | The player's own strikes hurt their own side in full. What ground a strike marks, how a blast thins out, whom of ours it would hit and whether anything stands in its way are each asked in one place | `sim/marks.ts`, `core/battle/falloff.ts`, `sim/underfire.ts`, `sim/combat/ownfire.ts`, `sim/reach.ts`, `sim/places.ts`, `sim/strikes/prey.ts`, `sim/planes.ts` |
@@ -133,13 +133,13 @@ For TypeScript: esbuild takes `.ts` as it is, so files can move one at a time. T
 
 ## Easier or harder
 
-All in `src/config/`. Difficulty levels multiply these (`DIFFICULTY` in `game.ts`): health, damage and numbers of the swarm; `mites` is the one number for who comes: the share of the points of every crowd that the mites get (0.8, 0.7, 0.6), while all others buy themselves in with the rest (`CROWDS` in `swarm.ts`, `special` of a night in `config/missions/campaign.ts`, `sim/kinds.ts`), and a crowd is worth the same whatever it is. The player never waits longer for anything. Mechs in reserve are the same number on every night: 10, 7, 5.
+In `src/config/game.ts`, `DIFFICULTY` controls health, damage, numbers, reserve mechs and the fraction of regular points spent on mites (70%, 60%, 50%). See the [formation and budget tables](SPAWN-PLAN.md) for the level pools and dedicated scripted orders.
 
 | Night | Turn this | Now |
 |---|---|---|
 | All | `ENEMY_AI.sight`: smaller leaves the player alone more; `near`: larger has them go for allies more | 2800, 500 |
-| Nests, bases | `HIVES.out`: how many pour out and how often; `HIVES.guard` | |
-| All with a horde | `HORDE.each`, `deep` (how many at once), `horde.count` | 1000, 1.5 |
+| Nests, bases | `HIVES.out` points per launch, `period` and `cooldown` | 1,000, 1,500, 2,000, 3,000 points. Regular launches wait 60 s after the final unit deploys. A hit starts a separate 60 s cooldown. |
+| All with a horde | `HORDE.each`, `deep` (how many at once), `horde.budget` | 1000, 1.5 |
 | 1, 4, 6, 7 | `RESERVES.charges`, `RESERVES.refill` in `allies.ts` | 3 (`BREACH.squads` on night 6: 7, hard 5), 40 s (30 s) |
 | 1, 4 | the squad that comes: `relief` in `config/missions/campaign.ts` | 8 and 9 machines |
 | 6 | `BREACH.squads`: how many squads push at once by the gates that are open, and what is in one | 4, then 5; 22 machines |
@@ -147,29 +147,30 @@ All in `src/config/`. Difficulty levels multiply these (`DIFFICULTY` in `game.ts
 | 6 | `ALLIES.tank`: `wide`, `through`, `skims`, `carries`: a tank's shell goes on through whoever it meets, over the ground, until a giant, a piece of a base or a steep slope stops it | 13 (the piercing gun's); 900 beyond its mark; some 20 bodies a shell into a pack of chargers |
 | 6 | `ALLIES.*.keeps`, `ALLY_AI.give`: how far each kind stays from a giant in the breakthrough, and how a company that is pushed gives ground | troopers 300, launchers 600, walkers 450, tanks 700; 120 at a time, 360 at most |
 | 6 | `BREACH.roof.fall`: how long a panel cracks before it comes down, and when it is heard to crack again | 7 s and 3 more until it lies; tanks leave earlier (`early`) |
-| 6 | `BREACH.sizes.large`: the shield over the last base and what each great furnace takes of it; the radio tells who keeps at it to go for the furnaces (`RADIO_RATE.shieldFed`) | 1 000 000, 30 % |
+| 6 | `BASES.sizes.large` defines the final shield and the share each Large Generator removes. | 1,000,000 HP and 30% per generator |
 | All | `ALLY_AI.flee`: how our machines find their way out of danger; the roof, what falls, the player's strikes and a giant's blows come before the swarm's shells (sim/squad/danger.ts) | |
 | All | `ALLY_AI.called`: squads of the player's that may stand at once | 3 |
-| 1 | `MISSIONS[1].flood`: `n` of each send; from 88 s on pushes and waves of flyers follow on one another. The list is taken in its order. `presses` | 8,000 and 5,500 up to the wall, then 1,400 to 2,200 a push, 900 to 1,600 flyers a wave; 0.5 |
+| 1 | `MISSIONS[1].flood` selects a formation and budget per launch | Ground, armoured vanguard, flyers and level 1 waves |
 | 1 | `RAMPART.turrets.ready`: on which pieces a small gun stands on the first night | 20 in all; 50 on the last: 24 on the inner wall, 16 on the rubble, `RAMPART.wrecked.turrets` 11 on what is left of the outer one, and 12 more in the town |
 | 1 | `STRUCTURES.refuge.hp` in `game.ts`, `RAMPART.refuge.care.guard`: how soon the shelter falls | 22,000; 1.8 % a second at most |
 | 1 | `RAMPART.wear`: what each blow takes of a piece, `hull`; `RAMPART.cutters`: when the colossi set off, how many together (`first`), how many at once after these (`atOnce`), `cut` of one shot. The great guns fell most of them on their way: with 6 at first on normal the wall is cut in nearly every run and the bot wins two of six, with 5 in one of three and it wins five of six. The first piece falls some 120 to 150 s into the night | see there; 104 s; 5, on hard 8; 1 or 2; 0.45 |
 | 2 | `WORKS.hp`, `WORKS.press` in `works.ts`: when the outer wall of the power complex first breaks, some 140 to 230 s into the night on normal, 95 to 150 s on hard | 52,000, 32,000, 21,000; 0.3 |
 | All | `PLAYER.mech.hp`, `PLAYER.pilot.hp`, `PLAYER.recover` in `game.ts` | 800, 170, 5 % a second after 3 s |
-| 3 | `LANDING` in `nests.ts`: what comes down with the player | a squad, two turrets until they fall |
-| 2 | `rate` in `phases`, `horde.count` in `config/missions/campaign.ts` | |
+| 3 | `LANDING` in `nests.ts` | One squad and two guns with finite magazines |
+| 2 | `rate` in `phases`, `horde.budget` in `config/missions/campaign.ts` | Both objectives end with a 6,000 point level 1 horde |
 | 3 | `rate` in `phases`; no horde: it ends in quiet, at the house of the signal (`SIGNAL`) | |
 | 4 | `rate` in `phases`, `colossi` (how many at once and in all, how long after a fall the next one comes); `hp` of `DEFENCE.lines` | 9700, 17300, 30200 |
 | 4 | `guard` of `DAM` in `defence.ts`: share of its hull a door loses to the crowd a second at most. On normal the first door falls after some 155 to 225 s to a good bot, the second after 300 to 530 s, the third after 485 to 795 s, and the last mast holds | 0.0055 |
-| 4 | What makes hard harder than its × 1.2: `after` and `most` of `colossi`, the `count` of the chargers from 285 s on (`MISSIONS[4]`), `escort` (`GIANT.when[4]`), each by level. With 15 s in place of 20 the good bot, with two levels and the rail gun, won two of six | 20 s and 7 for 30 and 5; 6 for 3; 1 for 0.25 |
-| 5 | `rate` and `assault.count` in `CONVOY.stages` | |
-| 6 | `SIEGE` in `config/missions/campaign.ts`, a stage per wall and one for the base: `rate`, `assault.count`, the groups of `big`; `surge`: so many on the field, and nothing more sets off until so few are left (the last stage never stops) | 48, 67, 86, 130 a second; 1200/580, 1550/740, 1800/900 |
+| 4 | `MISSIONS[4].colossi`, scripted chargers from 285 s and `GIANT.when[4].escort` | 3, 4 or 8 chargers by difficulty |
+| 5 | `CONVOY.stages` and `CONVOY.horde` | Mixed assaults of 1,000 points at the first two stops and 1,500 at the next two, then an 8,000 point level 2 horde |
+| 6 | `LAST_ASSAULT` in `config/missions/campaign.ts` | 12,000 points at level 2 |
+| 6 | `SIEGE` in `config/missions/campaign.ts`, a stage per wall and one for the base: `rate`, `assault.budget`, the groups of `big`; `surge`: so many on the field, and nothing more sets off until so few are left (the last stage never stops) | 66, 102, 151, 218 points a second; 1200/580, 1550/740, 1800/900 |
 | 6 | `BREACH.hold`: when the swarm has taken a camp, so that squads and tanks come down a line further back | 40 machines within 350, or a giant; won back after 6 s with 15 at most |
-| 7 | `tide.rate` and `mix` of each stage in `FINALE.stages`; `count` and `around` in `GIANT.when[7]`: the great assault; `FINALE.press`: how often colossi and massifs follow it, `atOnce`; `FINALE.line`: the three steps in which the line gives way, row after row of RINGS: the song, the radio's words, the fleet (`from`, `latest`: the least and the most s for each), and when giants fill the horizon (`host`) | 650, then 1600 a second; 2 and 5; 15 and 55 s, 9; see there |
-| 6 | `BREACH.colossi`: when the first one comes, then one every so often, how many at once, in which turns; `special` of the mission: how much of a crowd is more than mites | 30 s, 40 s, 3 (2, 4), 2 1 1; after the massifs `late`: 10 s, 25 s, 5 (4, 6), 3 2 2; 1.25 |
+| 7 | `tide.rate` and `formation` in `FINALE.stages`. Giants follow their own clocks in `GIANT.when[7]` and `FINALE.press`. | 1000, 3800 and 4000 points per tide second |
+| 6 | `BREACH.colossi` controls the colossi independently of regular level 2 waves. | See `missions/breach.ts` |
 | 6 | `BREACH.roof.ahead`: how far the roof juts out before the first wall, so that no strike reaches its shields | 500 |
 | 6 | `shield` of `BREACH.lines`: strength of the shield over each gate; `BREACH.furnace`: hull of each of its two furnaces | 15000, 17000, 19000; 10000 |
-| 6 | The last base. `BREACH.sizes.large`: `shield.hp`, `takes`: what each great furnace takes of that along, `core.hp`: × `ENEMIES.nest.hp`; `ENEMIES.greatfurnace.hp` | 200000, a quarter each, never mending; 100000; 20000 |
+| 6 | `ENEMIES.fortnest.hp` and `ENEMIES.greatfurnace.hp` | 100,000 and 40,000 |
 | All | `DOME_HULL` in `strikes.ts`: s without a hit until a dome recovers, share of its strength a second; both sides alike | 8, 0.008 |
 | All | `STRIKES.resupply.dome.hp`: how long the stronghold holds | 40,000 |
 | 1, 7 | `DEFENCE.turrets.siege`: `damage`, `blast`, `every`; `reach`. How hard they make it goes by who comes (`RAMPART.cutters`, `FINALE.press`) | 1000, 600, 6 s (8 when nearly gone, `worn`); 8800 |

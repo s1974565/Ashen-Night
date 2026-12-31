@@ -3,15 +3,15 @@ import type { Tuning } from '../records.ts';
 // mans them for the night). They buy time and no more: a gun drops a few mites a second, where a turret from orbit (STRIKES.sentry)
 // drops a score. They never run dry, but a broken one stays down until morning.
 import { T, worded } from '../../text/index.ts';
-import { DEFENCE, FRONT } from './defence.ts';
+import { GATLING_TURRET, LIGHT_MG, WALL_CANNON } from '../turrets.ts';
+import { DEFENCE } from './defence.ts';
 
 /** radius: how near a machine has to come to hit it. */
-const GUN = { gun: 'light', rate: 10, damage: 8, pierce: 0, ap: 2, range: 520, hp: 1000, radius: 38 };
+const GUN = { ...LIGHT_MG, hp: 1000, radius: 38 };
 
 export const EMPLACEMENTS = worded({
   gun: GUN,
-  /** Those along the edge of the walls of a fortress: on places that stand out from it: they fire at what is still some way off and leave alone what they would have to look down on (STRIKE_RULES.sentry.turret.tilt), `arc` rad to either side of their front. plates: as those of DEFENCE.turrets. */
-  turret: { gun: 'turret', rate: 2.5, damage: 10, pierce: 0, ap: 3, range: 1500, spread: 0.02, arc: FRONT, hp: 1000, radius: 26, plates: { n: 4, over: 3.2, share: 0.5 } },
+  turret: WALL_CANNON,
   /** Guns per settlement; `small`: in the hamlets and camps between the places a night is about. */
   count: {
     main: { village: 4, farmstead: 2, town: 5, city: 6, industrial: 4, outpost: 3, mining: 3 },
@@ -33,9 +33,10 @@ export const STRONGPOINT = worded({
   // a ring `r` from the middle with so many openings, each `gap` wide (a mech and the flow field need 110)
   ring: { r: 160, openings: 3, gap: 124 },
   gun: GUN,
+  gatling: GATLING_TURRET,
   guns: { r: 112, turns: [-0.42, 0.42] }, // behind every stretch of the ring: how far from the middle, rad off the middle of the stretch
   care: { guard: 0.012, warnAt: DEFENCE.warnAt }, // as for a gate (DEFENCE), sim/director/care.ts
-}, () => ({ gun: T.townGun }));
+}, () => ({ gun: T.townGun, gatling: T.calledTurrets.gun }));
 
 /** The stand of a gun behind a barricade it could not fire over from the ground (sim/worldgen/gunstand.ts); how high it is depends on what is in front (WORKS.stand, STATION.line.stand, RINGS.stand). half: half its width. */
 export const STAND = { half: 17 };

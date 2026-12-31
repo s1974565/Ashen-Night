@@ -6,7 +6,7 @@ import type { Train } from './types.ts';
 // world.trains: [{kind 'train', name, line (0..), x, nose (y where its nose stops), y (its middle now), off (how far south of its place it is), half, rot, radius (a long target: core/world/gate.ts),
 //   hp, maxHp, speed, n (which one on its line, from 1), aboard, stood (s it has been standing), state: away | in | stand | out | wreck}].
 // Events: trainIn, trainOut {n, line, x, y, aboard}, trainHit {x, y, line, left (0..1)} at each of TRAIN.warnAt, trainDown {x, y, line, aboard, open (lines left)}.
-import { TRAIN, ENEMIES, STRUCTURES } from '../../config/index.ts';
+import { TRAIN, EXODUS, ENEMIES, STRUCTURES } from '../../config/index.ts';
 import { clamp } from '../../core/math.ts';
 import { damageEnemy, explode } from '../combat.ts';
 import { countLost } from '../people.ts';
@@ -18,7 +18,7 @@ const LONG = (TRAIN.cars + 2) * TRAIN.car, CYCLE = TRAIN.run + TRAIN.stand + TRA
 
 export function setupTrains(world: World) {
   world.trains = (world.map.anchors.rails ?? []).map(({ x: positionX, y: positionY }, line) => ({ kind: 'train', name: STRUCTURES.train.name, line, x: positionX, nose: positionY, y: positionY + TRAIN.far + LONG / 2, off: TRAIN.far, half: LONG / 2, rot: Math.PI / 2,
-    radius: TRAIN.half, hp: TRAIN.hp, maxHp: TRAIN.hp, calm: 99, warned: 0, speed: 0, n: 0, aboard: 0, stood: 0, state: 'away' }));
+    radius: TRAIN.half, hp: TRAIN.hp, maxHp: TRAIN.hp, calm: 99, warned: 0, speed: 0, n: 0, aboard: 0, called: 0, early: 0, stood: 0, state: 'away' }));
 }
 
 /** Lines on which trains still run. */
@@ -57,6 +57,11 @@ function runOver(world: World, train: Train) {
 /** It goes up where it is: nobody in it lives, nor many beside it. */
 function lose(world: World, train: Train) {
   const { aboard } = train;
+  // Departure was already credited if the train is hit on its way out.
+  if (train.state === 'out' && world.exodus) {
+    world.exodus.gone -= aboard;
+    world.exodus.tonight -= aboard;
+  }
   Object.assign(train, { state: 'wreck', speed: 0, aboard: 0, hp: 0 });
   countLost(world, false, aboard);
   if (world.residents) world.residents.dead += aboard;
@@ -77,7 +82,12 @@ function updateTrain(world: World, train: Train, running: boolean) {
   if (world.dawn && (train.state === 'stand' || train.state === 'away')) return; // the last ones stay there until everybody is in
   const progress = world.time - TRAIN.first - train.line * TRAIN.stagger, slot = Math.floor(progress / CYCLE), { state } = train;
   if (slot < 0 || (state === 'away' && !running)) return;
-  const now = timetable(progress - slot * CYCLE);
+  // Close up a full train without advancing the next arrival on this line.
+  if (train.n !== slot + 1) train.early = 0;
+  if (state === 'stand' && train.aboard >= TRAIN.seats && !train.early) {
+    train.early = Math.max(0, TRAIN.stand - train.stood - EXODUS.boarding.close);
+  }
+  const now = timetable(progress - slot * CYCLE + train.early);
   if (state === 'away' && now.state === 'out') return; // it opens again in the middle of a turn: the next one
   Object.assign(train, now, { y: train.nose + now.off + train.half, n: slot + 1 });
   if (train.state !== state) {
@@ -87,6 +97,7 @@ function updateTrain(world: World, train: Train, running: boolean) {
       if (train.state === 'in') world.events.emit('trainIn', at);
     }
     if (train.state === 'out') {
+      train.called = 0;
       departed(world, train.aboard);
       world.events.emit('trainOut', at);
     }
@@ -99,8 +110,9 @@ function updateTrain(world: World, train: Train, running: boolean) {
 
 /** running: whether another train still comes. */
 export function updateTrains(world: World, deltaTime: number, running: boolean) {
+  const needed = running && (!world.exodus || world.exodus.hall > 0);
   for (const train of world.trains) {
     train.calm += deltaTime;
-    updateTrain(world, train, running);
+    updateTrain(world, train, needed);
   }
 }

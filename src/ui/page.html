@@ -157,7 +157,6 @@ h2 { font-size: var(--fs-screen); font-weight: var(--fw-bold); line-height: 1.25
 .gauge { display: flex; }
 .gauge i { height: 10px; border: solid transparent; border-width: 0 3px 0 6px; border-left-color: var(--gauge-tick); }
 .gauge i.on { border-left-color: var(--c); }
-.meter b { font-weight: var(--fw-semibold); color: var(--text); font-variant-numeric: tabular-nums; }
 .job-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--text); font-size: var(--fs-group); font-weight: var(--fw-bold); }
 .job-head::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg in srgb, var(--text), transparent); opacity: .35; }
 .job-head:first-child { margin-top: 0; }
@@ -221,6 +220,22 @@ h2 { font-size: var(--fs-screen); font-weight: var(--fw-bold); line-height: 1.25
 .note.small { margin-top: 6px; font-size: var(--fs-small); }
 .set-row { display: grid; grid-template-columns: minmax(9em, 30%) 1fr 3.5em; gap: 12px; align-items: center; margin: 10px 0; }
 .set-row .v { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sec:has(.auto-set) .aside { margin-left: auto; }
+.sec .auto-set { padding: 6px 14px; margin: 0; font-size: var(--fs-text); color: var(--amber); }
+.overlay.benchmark-cover { background-color: var(--bg); background-image: radial-gradient(ellipse at center in srgb, var(--panel-top), var(--bg)); }
+body:has(.benchmark-cover) :is(#hud, .perf, .toast) { visibility: hidden; }
+.benchmark p { line-height: 1.65; font-size: var(--fs-button); margin: 14px 0; }
+.benchmark .btn { text-align: center; margin: 20px auto 0; }
+.benchmark .btn.quiet { margin-top: 10px; }
+.benchmark .load-line { margin-top: 30px; }
+.benchmark table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: var(--fs-text); font-variant-numeric: tabular-nums; }
+.benchmark :is(th, td) { padding: 6px 0; border-bottom: 1px solid var(--line); text-align: right; }
+.benchmark :is(th, td):first-child { text-align: left; }
+.benchmark th { font-weight: var(--fw-medium); color: var(--muted); }
+.benchmark .chosen { color: var(--amber); }
+.benchmark-stats { display: grid; grid-template-columns: auto 1fr; gap: 12px 24px; }
+.benchmark-stats > div { display: grid; gap: 5px; font-size: var(--fs-text); color: var(--muted); }
+.benchmark-stats b { color: var(--amber); font-size: var(--fs-section); font-variant-numeric: tabular-nums; }
 .set-row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--amber); }
 .seg { display: flex; gap: 6px; } .seg .btn { margin: 0; padding: 6px 10px; text-align: center; }
 .seg .btn.on { border-color: var(--amber); background: var(--primary-start); color: var(--primary); }
@@ -431,6 +446,10 @@ body.perf-on .hud-obj { margin-top: 168px; }
 .hud-edge.s3::before { background: linear-gradient(to right in srgb, var(--damage-edge-critical), transparent 7% 93%, var(--damage-edge-critical)),
   linear-gradient(to bottom in srgb, var(--damage-edge-critical), transparent 11% 89%, var(--damage-edge-critical)),
   radial-gradient(ellipse 50% 50% at center in srgb, transparent 62%, var(--damage-critical-haze) 82%, var(--damage-critical-ring) 122%); }
+.hud-edge.protected::before { --beat: 2.6s; background:
+  linear-gradient(to right in srgb, var(--immunity-edge), transparent 5% 95%, var(--immunity-edge)),
+  linear-gradient(to bottom in srgb, var(--immunity-edge), transparent 8% 92%, var(--immunity-edge)),
+  radial-gradient(ellipse 50% 50% at center in srgb, transparent 74%, var(--immunity-haze) 105%); }
 @keyframes swell { from { opacity: .5; } }
 #hud.calm .hud-edge::before { animation: none; }
 @media (prefers-reduced-motion: reduce) { .hud-edge::before { animation: none !important; } }
@@ -473,7 +492,6 @@ body.perf-on .hud-obj { margin-top: 168px; }
 .arm-lbl { position: absolute; top: 66px; left: 0; transform: translateX(-50%); white-space: nowrap; color: var(--c); font-size: var(--fs-small);
   font-weight: var(--fw-semibold); letter-spacing: 0.04em; }
 .arm-lbl.ours { top: 86px; color: var(--danger); font-size: var(--fs-hud); text-shadow: 0 1px 3px var(--shadow-95), 0 0 6px var(--shadow-80); }
-.hud-xhair.mind .ring { border-color: var(--ally); border-style: dashed; }
 .hud-xhair.far .arm-lbl { color: var(--out-of-range); }
 .hud-xhair.barred .arm-lbl { font-size: var(--fs-hud); text-shadow: 0 1px 3px var(--shadow-95), 0 0 6px var(--shadow-80); }
 .hud-xhair.barred .ring { border-style: solid; animation: none; }
@@ -850,6 +868,7 @@ body.perf-on .hud-obj { margin-top: 168px; }
 .sup .nm { color: var(--ally); font-weight: var(--fw-semibold); }
 .sup .st { font: var(--fw-medium) var(--fs-detail) var(--sans); color: var(--ink); }
 .sup.ending .st { color: var(--warn); }
+.sup.empty .st { color: var(--danger); }
 @keyframes firing { from { opacity: 1; } to { opacity: .3; } }
 .chips { display: flex; gap: 6px; }
 .chip { position: relative; overflow: hidden; display: flex; align-items: center; gap: 6px; padding: 2px 8px 3px;
@@ -887,6 +906,20 @@ body.perf-on .hud-obj { margin-top: 168px; }
 .hud-tac .tac-head span { color: var(--ink3); font-size: var(--fs-detail); }
 .hud-radar .maphint { font-size: var(--fs-distance); color: var(--ink3); }
 .notices .nt.cache { border-left-color: var(--caution); color: var(--notice-cache); }
+.notices .nt.salvage { border-left: 4px solid currentColor; color: var(--cache-parts);
+  font-size: var(--fs-emphasis); font-weight: var(--fw-bold); background: var(--glass); }
+/* The boost timers and these highlights share the battle clock. */
+.cache-lit { --glow: var(--cache-pulse); }
+#hud.calm .cache-lit { --glow: .5; }
+.load.on.cache-lit { --c: var(--cache-rocket); opacity: calc(.72 + .28 * var(--glow)); transition: none; }
+.load.cache-lit .fill { stroke-width: 3.5; }
+.load.cache-lit text { fill: var(--c); }
+.chip.cache-lit { color: var(--cache-rocket); border-color: currentColor;
+  box-shadow: 0 0 calc(2px + 6px * var(--glow)) color-mix(in srgb, currentColor 60%, transparent); }
+.chip.cache-lit > i { height: 2px; background: currentColor; }
+.hud-status .bar2.hp.cache-lit { outline-color: var(--cache-health);
+  box-shadow: 0 0 calc(4px + 8px * var(--glow)) color-mix(in srgb, var(--cache-health) 65%, transparent); }
+.hud-status .bar2.hp.cache-lit i { background: var(--cache-health); transition: none; }
 
 /* ---------- pointer-lock prompt ---------- */
 .lock-prompt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--lock-overlay);

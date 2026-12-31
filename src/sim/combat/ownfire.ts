@@ -1,6 +1,6 @@
 import type { Pair, OwnFire, World, HitOptions } from '../types.ts';
 import type { Point } from '../../core/math.ts';
-// The player's own strikes and shoulder rockets against their own side (OWN_FIRE): whatever they fall on is hurt in full, nobody is spared. What each called strike struck is told once it is over.
+// Player-called strikes hurt their own side in full. Each call reports its losses once.
 // world.ownFire: {me (what the player has taken), allies, turrets, sites (Sets of those hit since it was told last), fallen (how many of them are gone), x, y (the last hit), from, t (world.time of the first and the last),
 // site (the last building or carrier that fell did so to it), lostMech (when the last mech did)}.
 // Event: ownFire {x, y, me (whether the player was hit), allies, turrets (how many of each), sites (those that were hit), fallen (how many of all these are gone)}.
@@ -78,7 +78,7 @@ function hurtMe(world: World, damage: number, push?: HitOptions) {
   world.ownFire.me += dealt;
 }
 
-/** One blast of the player's own around (x, y), `lift` over the ground there, as hard as it meets the swarm (harm(how far off, whether it went off on that body itself): explode). noSelf: it spares the player (their rockets). */
+/** One player-called blast at (x, y), `lift` above the ground. */
 export function blastOurs(world: World, worldX: number, worldY: number, radius: number, harm: (distance: number, direct: boolean) => number, { lift = 0, noSelf = false }) {
   const player = world.player, body = player.radius * EXPLOSION.body, places = [[worldX, worldY, heightAt(world.map, worldX, worldY) + lift]], distance = apart(places, player, 0, feetOf(world, player));
   if (!noSelf && distance < radius + body) {

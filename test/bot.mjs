@@ -53,7 +53,7 @@ export function createBot(opts = {}) {
     const running = world.defence && (world.defence.phase === 'fallback' || inFlight(p)); // for the next door, whatever is behind
     if (world.rampart) [gx, gy] = onRampart(world);
     if (world.works) [gx, gy] = behindWall(world);
-    const canyon = world.map.anchors.rooms && !world.dawn && canyonGoal(world, last);
+    const canyon = world.map.anchors.rooms && !world.dawn && canyonGoal(world, last, best);
     const nest = world.breach ? siegeTarget(world) : canyon ? canyon.target : world.enemies.find((e) => e.objective || e.type === 'heap');
     if (nest) { gx = nest.x; gy = nest.y; }
     if (canyon?.at) [gx, gy] = canyon.at;
@@ -64,9 +64,9 @@ export function createBot(opts = {}) {
     // a quiet moment: go and grab a nearby supply cache
     const cache = !world.convoy && bd > 300 * 300 && world.map.caches?.find((c) => !c.taken && (c.x - p.x) ** 2 + (c.y - p.y) ** 2 < 500 * 500);
     if (cache && !world.works) { gx = cache.x; gy = cache.y; }
-    const side = !world.boss && !nest && !canyon?.at && world.sides.find((s) => s.state === 'active' && (bd > 220 * 220 || Math.hypot(s.x - p.x, s.y - p.y) < s.r + 200)); // so near to one it stays, whoever comes
+    const side = !world.convoy && !world.boss && !nest && !canyon?.at && world.sides.find((s) => s.state === 'active' && (bd > 220 * 220 || Math.hypot(s.x - p.x, s.y - p.y) < s.r + 200)); // so near to one it stays, whoever comes
     if (side && !world.works) { gx = side.x; gy = side.y; }
-    const asleep = canyon && opts.wakes !== false && toWake(world, last); // first the positions that are to be woken, then the nests
+    const asleep = canyon && world.signal?.state === 'calls' && opts.wakes !== false && toWake(world, last);
     if (asleep) [gx, gy] = asleep;
     const x = world.extract;
     if (x && (x.state === 'inbound' || x.state === 'boarding')) { gx = x.x; gy = x.y; }
@@ -242,8 +242,9 @@ function toWake(world, last) {
   return [p.x + (side.x - p.x) * 5, p.y + (side.y - p.y) * 5]; // it stays there, whoever comes
 }
 
-function canyonGoal(world, last) {
+function canyonGoal(world, last, nearest) {
   const p = world.player, from = ROOMS.near(p.x, p.y), order = { nest: 0, greatnest: 1, mothernest: 2 };
+  if (world.signal?.state === 'clearing') return { target: nearest, at: nearest && wayTo(p, nearest.x, nearest.y) };
   const way = (e) => ROOMS.far[from][ROOMS.near(e.x, e.y)] + Math.hypot(e.x - p.x, e.y - p.y) * 0.1 + order[e.type] * 1500 - (e === last.goal ? 300 : 0);
   const nest = world.enemies.filter((e) => e.objective).sort((a, b) => way(a) - way(b))[0];
   if (!nest) return { target: null, at: world.signal && wayTo(p, world.signal.x, world.signal.y) }; // what is left is the house that the signal comes from

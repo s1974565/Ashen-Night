@@ -2,16 +2,62 @@ import * as swatch from '../../theme/materials.ts';
 import type * as Three from 'three';
 import type { World } from '../../sim/types.ts';
 import type { Builder } from './builder.ts';
+import type { ObstacleShape } from './place.ts';
 import type { LightCandidate } from './lights.ts';
 import type { ModelEnv, Haloed } from './model.ts';
-// The old positions of the canyon (world.positions): the box with the switch, a mast with a floodlight at every gun and a few over the yard. Dark while they sleep and under ash; each light comes on as what stands
-// there wakes. The lamp at a gun says what is left of its rounds: green, amber once they run low, out when it has none.
-import { ALLIES, POSITIONS } from '../../config/index.ts';
+import { ALLIES, STRIKE_RULES } from '../../config/index.ts';
 import { ashHeap } from './drifts.ts';
 import { buildModel } from './model.ts';
 import { HALF_PI } from './parts.ts';
 
-const MAST = 34, OUT = 13, WHITE = swatch.sand958, TOP = { light: 25, turret: 36 }, LAMPS = { full: swatch.green891, low: swatch.amber788 };
+const MAST = 34, OUT = 13, WHITE = swatch.sand958, ACTIVE = swatch.green891;
+const TOP = { light: 25, gun: 36, rocket: 34 };
+
+/** Armoured vehicle bay. The apron and canopy face the yard along +X. */
+export function motorpool(builder: Builder, { W: x, D: z, H: height }: ObstacleShape) {
+  const bay = 27, top = 50, depth = z - bay;
+  builder.box('concreteDark', 0, -10, 0, x * 2 + 4, 12, z * 2 + 4);
+  builder.box('concrete', -12, 2, 0, x * 2 - 24, height - 6, z * 2, { tint: swatch.stone758 });
+  builder.box('charred', x - 24, 1, 0, 2, top, bay * 2);
+  builder.box('concreteDark', x - 12, top, 0, 24, height - top - 4, z * 2);
+  builder.box('concrete', 0, height - 5, 0, x * 2 + 6, 5, z * 2 + 6);
+  builder.box('metalDark', x + 4, top, 0, 58, 4, bay * 2 + 14, { closed: true });
+  builder.box('hazard', x + 33, top, 0, 1, 4, bay * 2 + 14, { cast: false });
+  builder.box('metalDark', x + 7, -2, 0, 60, 4, bay * 2);
+  for (const side of [-1, 1]) {
+    builder.box('concrete', x - 12, 2, side * (z - depth / 2), 24, height - 7, depth);
+    builder.box('metal', x, 0, side * (bay + 3), 6, top, 6, { tint: swatch.sage484 });
+    builder.beam('metalDark', x, top - 17, side * (bay + 3), x + 28, top, side * (bay + 3), 3);
+    builder.box('paint', x + 7, 2, side * 18, 60, 0.3, 2, { tint: WHITE, cast: false });
+    builder.box('corrugated', x, top + 9, side * 18, 1, 14, 28, { tint: swatch.slate441 });
+    for (const along of [-0.7, 0, 0.7]) {
+      builder.box('concreteDark', along * x, 0, side * z, 7, height - 5, 6);
+    }
+  }
+}
+
+export function guardhouse(builder: Builder, { W: halfWidth, D: halfDepth, H: height }: ObstacleShape) {
+  const width = halfWidth * 2, depth = halfDepth * 2, sill = height - 21;
+  builder.box('concreteDark', 0, -9, 0, width, 17, depth);
+  builder.box('plaster', 0, 8, 0, width - 1, height - 12, depth - 1, { tint: swatch.stone871 });
+  builder.box('paint', 0, sill - 6, 0, width, 5, depth, { tint: swatch.mist533 });
+  builder.box('concrete', 0, height - 5, 0, width + 5, 5, depth + 5);
+  builder.box('rust', 1, height - 6, 0, width + 8, 2, depth + 7);
+  for (const side of [-1, 1]) {
+    builder.box('glass', 0, sill, side * halfDepth, width - 10, 11, 1.5);
+    builder.box('metalDark', 0, sill, side * halfDepth, 2, 11, 2);
+    builder.box('wood', -6, sill + 3, side * (halfDepth + 1), width * 0.6, 3, 1.6, { rz: side * 0.23 });
+  }
+  const door = halfDepth * 0.5;
+  builder.box('glass', halfWidth, sill, -door * 0.7, 1.5, 11, halfDepth);
+  builder.box('metalDark', halfWidth, 0, door, 2, sill + 6, 19);
+  builder.box('corrugated', halfWidth + 1, 2, door, 1.5, sill + 2, 16, { tint: swatch.stone720 });
+  builder.box('hazard', halfWidth + 1, sill + 6, door, 2, 4, 20, { cast: false });
+  builder.beam('rust', -12, height, -14, -12, height + 17, -14, 2);
+  builder.beam('metalDark', -12, height + 17, -14, 5, height + 24, -10, 1);
+  ashHeap(builder, -2, height, 5, 24, 6);
+  ashHeap(builder, halfWidth, -1, door, 21, 12);
+}
 
 /** The box, its front toward +Z: a steel cabinet on a block, a door half open on its switches, cables into the ground. Ash lies on it. */
 export function powerbox(builder: Builder, length: number, thickness: number, height: number) {
@@ -61,7 +107,7 @@ export function* buildPositions(env: ModelEnv, haloed: Haloed, world: World) {
   };
   type Position = NonNullable<World['positions']>[number];
   type Group = Three.Group;
-  const guns: { g: Position['guns'][number]; pos: Position; light: LightCandidate; flood: Group; full: Group; low: Group }[] = [];
+  const guns: { mount: Position['guns'][number]; light: LightCandidate; beam: Group; ready: Group; low: Group }[] = [];
   const boxes: { pos: Position; off: Group; on: Group }[] = [];
   const covered: { one: { awake: boolean }; ash: Group }[] = []; // covered: the ash on what has not moved for years
   for (const pos of positions) {
@@ -69,19 +115,20 @@ export function* buildPositions(env: ModelEnv, haloed: Haloed, world: World) {
     const { x: posX, y: posY } = pos.box;
     boxes.push({
       pos, off: yield* put(posX, posY, 0, (builder) => builder.halo(5, 16, 7, 10, swatch.red653, 0.7), true),
-      on: yield* put(posX, posY, 0, (builder) => { builder.halo(5, 16, 7, 14, LAMPS.full, 0.9); })
+      on: yield* put(posX, posY, 0, (builder) => builder.halo(5, 16, 7, 14, ACTIVE, 0.9))
     });
-    for (const gun of pos.guns) {
+    for (const mount of pos.guns) {
+      const { x, y, up, aim, kind } = mount;
       covered.push({
-        one: gun,
-        ash: yield* put(gun.x, gun.y, gun.aim, (builder) => { ashHeap(builder, -4, gun.up! + TOP[gun.kind as keyof typeof TOP], 0, 20, 7); ashHeap(builder, 2, gun.up!, 8, 26, 6); }, true)
+        one: mount,
+        ash: yield* put(x, y, aim, (builder) => { ashHeap(builder, -4, up + TOP[kind], 0, 20, 7); ashHeap(builder, 2, up, 8, 26, 6); }, true)
       });
-      yield* put(gun.x, gun.y, gun.aim, (builder) => mast(builder, gun.up!), true);
-      const cosine = Math.cos(gun.aim), sine = Math.sin(gun.aim), height = ctx.heightAt(gun.x, gun.y);
+      yield* put(x, y, aim, (builder) => mast(builder, up), true);
       guns.push({
-        g: gun, pos, light: { x: gun.x + cosine * 40, y: height + gun.up! + 24, z: gun.y + sine * 40, color: WHITE, intensity: 1.6, distance: 1.6 },
-        flood: yield* put(gun.x, gun.y, gun.aim, (builder) => flood(builder, gun.up!)),
-        full: yield* put(gun.x, gun.y, gun.aim, (builder) => lamp(builder, gun.up!, LAMPS.full)), low: yield* put(gun.x, gun.y, gun.aim, (builder) => lamp(builder, gun.up!, LAMPS.low)),
+        mount, beam: yield* put(x, y, aim, (builder) => flood(builder, up)),
+        ready: yield* put(x, y, aim, (builder) => lamp(builder, up, ACTIVE)),
+        low: yield* put(x, y, aim, (builder) => lamp(builder, up, swatch.amber788)),
+        light: { x: x + Math.cos(aim) * 40, y: ctx.heightAt(x, y) + up + 24, z: y + Math.sin(aim) * 40, color: WHITE, intensity: 1.6, distance: 1.6 },
       });
     }
   }
@@ -91,12 +138,12 @@ export function* buildPositions(env: ModelEnv, haloed: Haloed, world: World) {
       on.visible = pos.state !== 'asleep';
       off.visible = !on.visible && time % 2.4 < 0.25; // the last of its battery
     }
-    for (const { g: geometry, flood: beam, full, low, light } of guns) {
-      const gun = geometry.gun, lit = !!gun && !gun.dead && !gun.empty, short = lit && gun.ammo < gun.maxAmmo * POSITIONS.low;
-      beam.visible = lit;
-      full.visible = lit && !short;
-      low.visible = short;
-      if (lit) lights.push(light);
+    for (const { mount, beam, ready, low, light } of guns) {
+      const { gun } = mount;
+      beam.visible = !!gun && !gun.dead && !gun.empty;
+      low.visible = beam.visible && !!gun && gun.ammo < gun.maxAmmo * STRIKE_RULES.sentry.lowAmmo;
+      ready.visible = beam.visible && !low.visible;
+      if (beam.visible) lights.push(light);
     }
   };
 }

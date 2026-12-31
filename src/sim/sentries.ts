@@ -1,16 +1,16 @@
-import type { Enemy, GunTarget, SentryDef, SentryOptions, Sentry, World } from './types.ts';
+import type { AutoSentry, Enemy, GunTarget, SentryDef, SentryOptions, Sentry, World } from './types.ts';
 // Turrets, called from orbit or set up by the town: gatlings whose barrels spin up before they pour out rounds, rocket launchers and light guns.
 // Per turret, for render/ui/audio: up (height of what it stands on), stand (that is a stand on open ground, up to whose legs one can walk, not a wall), aim, spin (0..1 of full speed), firing, kills. Events: sentryShot {id, x, y, up, aim, kind, spin, town} per
 // round, sentryEnd {id, x, y, up (undefined on a carrier's roof), aim, name, kind, kills, town (nobody called it), place (the settlement it guards), cause}. It stands until its rounds
 // are spent or the swarm has broken it; cause: 'spent' | 'lost' | 'own' (the player's own strike) | 'replaced' (a newer one took its place) | 'left' (given up with its line)
-// | 'felled' (what it stood on went down). One whose def `refills` stays when its rounds are spent, dark and silent (`empty`), until a supply station has given it some (refill); events gunEmpty and gunRefilled {x, y, up}. A gun of a fortress is hit on its plates first (combat/plates.ts), covers only `arc` to either side of its front, and says which `post` it is (director/mounts.ts).
-import { ENEMIES, POSITIONS, STRIKE_RULES } from '../config/index.ts';
+// | 'felled' (what it stood on went down). A refillable gun stays dark and silent until a supply station replenishes it.
+// A fortress gun has plates, a limited firing arc and a `post` (director/mounts.ts).
+import { ALLY_AI, ENEMIES, STRIKE_RULES } from '../config/index.ts';
 import { angleDiff, clamp, dist2, lerp } from '../core/math.ts';
-import { breakable, canHurt, damageSentry, endSentry, getsThrough, markOn, platesFor, spawnBullet } from './combat.ts';
+import { breakable, canHurt, damageSentry, endSentry, getsThrough, markOn, platesFor, spawnBullet, spotFrom } from './combat.ts';
 import { covers, footOf } from './front.ts';
 import { boostOf, paceOf } from './overcharge.ts';
 import { shieldMark } from './shields.ts';
-import type { SiegeGun } from './siegeguns.ts';
 import { updateSiegeGun } from './siegeguns.ts';
 import { feetAt, heightAt, lineOfSight, shotBlocked, wallBetween, wallsAround } from './terrain.ts';
 
@@ -19,10 +19,6 @@ export { breakable, damageSentry, endSentry, footOf };
 const SENTRY = STRIKE_RULES.sentry;
 type Barrel = typeof SENTRY.gun | typeof SENTRY.light | typeof SENTRY.turret | typeof SENTRY.rocket;
 type BarrelStats = Barrel & { tilt?: [number, number]; bulletSpeed?: number; turnRate?: number; beside?: number };
-type AutoSentry = Sentry & {
-  def: SentryDef & { range: number; rate: number };
-  kind: 'gun' | 'light' | 'turret' | 'rocket';
-};
 const barrels: Record<AutoSentry['kind'], BarrelStats> = SENTRY;
 
 /** Set up a turret of a strike's or the town's kind at (x, y), `up` over the ground there. Without `ammo` in its def it never runs dry, without `hp` nothing harms it. brow: it stands before the edge of a wall, up on it; post: which gun of a fortress it is; patched: put together again after an earlier night; given: the ship sent it by itself, so it takes no place among those called. */
@@ -32,7 +28,7 @@ export function addSentry(
 ): Sentry {
   const { ammo = Infinity, hp = Infinity, radius = SENTRY.radius } = def, id = world.nextId++;
   const sentry = { id, x, y, up, stand, def, kind: def.gun, radius, ammo, maxAmmo: ammo, ...platesFor(def, hp), town, place, post, patched, given, aim, front: aim, spin: 0, firing: false, kills: 0,
-    target: null, cd: 0, empty: false, overcharge: 0, look: town ? world.rng.next() * SENTRY.idle : 0, dead: false, end: null } as Sentry;
+    target: null, weakAim: false, cd: 0, empty: false, overcharge: 0, look: town ? world.rng.next() * SENTRY.idle : 0, dead: false, end: null } as Sentry;
   if (sentry.kind === 'siege' || sentry.kind === 'turret') sentry.side = -1; // the barrel that fired last, of two
   if (sentry.kind === 'siege') Object.assign(sentry, { pitch: 0, laid: 0, mark: null });
   sentry.brow = brow;
@@ -45,7 +41,7 @@ export function addSentry(
 export function callSentry(world: World, def: SentryDef, x: number, y: number, aim?: number) {
   const called = world.sentries.filter((sentry) => !sentry.town && !sentry.given && !sentry.dead);
   if (called.length >= SENTRY.maxCalled) endSentry(called[0], 'replaced');
-  return addSentry(world, def, x, y, { aim });
+  return addSentry(world, { ...def, refills: true }, x, y, { aim });
 }
 
 /** Can one walk right up to it? Not where it stands up on a wall. */
@@ -55,22 +51,35 @@ export const onFoot = (sentry: Sentry) => !sentry.up || sentry.stand;
 export const reachable = (world: World, sentry: Sentry, x: number, y: number) => breakable(sentry) && footOf(world, sentry) - heightAt(world.map, x, y) < SENTRY.climb;
 
 /**
- * The nearest enemy it can see and whose body it gets through from where it stands, for a weak spot makes no target of a giant (the higher above it, the taller the things between them it looks over); one off to the side of the barrels counts as farther, so it sweeps the crowd instead of
- * jumping about, and one with less armour than the turret `prefers` much farther. The town's guns leave what is dug in alone; those that the player calls, which reach as far as one sees, leave whoever sleeps asleep.
+ * Weak-point aim never qualifies a target. Recheck a gatling's firing angle as a plate turns towards it.
+ */
+function canEngage(sentry: AutoSentry, enemy: Enemy) {
+  if (sentry.kind === 'gun' && ENEMIES[enemy.type].strides) return false;
+  const { ap } = sentry.def;
+  return sentry.kind === 'rocket' ? canHurt(ap, enemy, true) : getsThrough(ap, enemy, sentry.x, sentry.y, 'body');
+}
+
+/**
+ * Weight distance by barrel travel and preferred armour so the turret sweeps a crowd in order.
  */
 function pickTarget(world: World, sentry: AutoSentry) {
   const ux = Math.cos(sentry.aim), uy = Math.sin(sentry.aim);
-  const { ap, prefers = 0 } = sentry.def, blast = sentry.kind === 'rocket', foot = footOf(world, sentry);
+  const { prefers = 0 } = sentry.def, foot = footOf(world, sentry);
   const sees = (enemy: Enemy) => (sentry.def.fall || lineOfSight(
     world.map, sentry.x, sentry.y, enemy.x, enemy.y,
     SENTRY.over + Math.max(0, foot - heightAt(world.map, enemy.x, enemy.y)) / 2
   )) && clearTo(world, sentry, enemy);
   const found: [number, Enemy][] = []; // [how far it counts as, whom], within the rings looked at and not found hidden yet
+  let heap: Enemy | null = null;
   const add = (from2: number, to2: number) => (enemy: Enemy) => {
     const d2 = dist2(enemy.x, enemy.y, sentry.x, sentry.y);
-    if (enemy.dead || d2 > to2 || d2 <= from2 || !covers(sentry, enemy.x, enemy.y) || !(blast ? canHurt(ap, enemy, true) : getsThrough(ap, enemy, sentry.x, sentry.y, 'body'))) return;
+    if (enemy.dead || d2 > to2 || d2 <= from2 || !covers(sentry, enemy.x, enemy.y) || !canEngage(sentry, enemy)) return;
+    if (sentry.mount && sentry.kind === 'gun' && enemy.type === 'heap') {
+      if (!heap || d2 < dist2(heap.x, heap.y, sentry.x, sentry.y)) heap = enemy;
+      return;
+    }
     const { armor, static: dugIn } = ENEMIES[enemy.type];
-    if (sentry.town ? dugIn || enemy.post?.spared : enemy.post) return; // spared: those are the player's (director/prelude.ts)
+    if (sentry.town ? dugIn || enemy.post?.spared : enemy.post) return;
     const distance = Math.sqrt(d2) + 1e-6;
     found.push([distance * (armor < prefers ? SENTRY.beneath : 1) * (1 + SENTRY.swing * (1 - ((enemy.x - sentry.x) * ux + (enemy.y - sentry.y) * uy) / distance)), enemy]);
   };
@@ -82,12 +91,18 @@ function pickTarget(world: World, sentry: AutoSentry) {
       const [, enemy] = found.pop()!;
       if (sees(enemy)) return enemy;
     }
-    if (to === range) return null;
+    if (to === range) return heap && sees(heap) ? heap : null;
   }
 }
 
-/** Where on its target it aims: at the soft spot, or at the body when it is a `plain` one. */
-const aimsAt = (sentry: AutoSentry, target: GunTarget) => markOn(target, sentry.def.plain ? 'body' : 'soft', sentry.x, sentry.y);
+/** Check the body when choosing a target. A gatling may aim higher once it has a lock. */
+function aimsAt(sentry: AutoSentry, target: GunTarget) {
+  const { x, y } = sentry;
+  const spot = sentry.kind === 'gun'
+    ? spotFrom(target, x, y, sentry.target === target && sentry.weakAim)
+    : sentry.def.plain ? 'body' : 'soft';
+  return markOn(target, spot, x, y);
+}
 
 /** How far over its barrels the mark on a target is, for one that is `dist` away, and how they have to be tilted for it. */
 const riseTo = (world: World, sentry: AutoSentry, target: GunTarget) => feetAt(world.map, target.x, target.y, ENEMIES[target.type].height) + aimsAt(sentry, target).up - footOf(world, sentry) - muzzleOf(sentry);
@@ -124,15 +139,23 @@ function clearTo(world: World, sentry: AutoSentry, target: GunTarget) {
 /** Keep a living target; look for a better one now and then, and for the next one at once. */
 function updateTarget(world: World, sentry: AutoSentry, dt: number) {
   sentry.look -= dt;
-  if (sentry.target?.dead) { sentry.target = null; sentry.look = 0; }
+  const current = sentry.target;
+  if (current && (current.dead || (sentry.kind === 'gun' && 'facing' in current && !canEngage(sentry, current)))) {
+    sentry.target = null;
+    sentry.look = 0;
+  }
   if (sentry.look > 0) return;
-  sentry.target = pickTarget(world, sentry) ?? shieldMark(world, sentry.x, sentry.y, sentry.def.range);
-  if (sentry.target && !clearTo(world, sentry, sentry.target)) sentry.target = null;
+  const target = pickTarget(world, sentry) ?? shieldMark(world, sentry.x, sentry.y, sentry.def.range);
+  if (target !== sentry.target) {
+    sentry.weakAim = sentry.kind === 'gun' && !!target && 'facing' in target && !!ENEMIES[target.type].weak
+      && world.rng.chance(ALLY_AI.weakAim);
+    sentry.target = target;
+  }
+  if (target && !clearTo(world, sentry, target)) sentry.target = null;
   sentry.look = sentry.target ? SENTRY.retarget : sentry.town ? SENTRY.idle : SENTRY.look;
 }
 
-/** How high its barrels are above the ground: one on a carrier's roof (s.mount) says so itself. */
-const muzzleOf = ({ def, kind }: AutoSentry) => def.height ?? barrels[kind].height;
+const muzzleOf = ({ kind }: AutoSentry) => barrels[kind].height;
 
 /** Swing toward where the target will be; returns how far off the barrels still are (rad) and its distance. */
 function aimAt(world: World, sentry: AutoSentry, target: GunTarget, dt: number) {
@@ -170,17 +193,20 @@ export function refill(sentry: Sentry, share: number) {
 /** Has it nothing left to fire? Once empty it waits until there is a little more than the first round. */
 function runsDry(world: World, sentry: Sentry) {
   if (!sentry.def.refills) return sentry.empty;
-  const dry = sentry.empty ? sentry.ammo < sentry.maxAmmo * POSITIONS.again : sentry.ammo < 1;
+  const dry = sentry.empty ? sentry.ammo < sentry.maxAmmo * SENTRY.resumeAmmo : sentry.ammo < 1;
   if (dry === sentry.empty) return sentry.empty;
   sentry.empty = dry;
-  world.events.emit(dry ? 'gunEmpty' : 'gunRefilled', { x: sentry.x, y: sentry.y, up: sentry.up });
+  world.events.emit(dry ? 'gunEmpty' : 'gunRefilled', { id: sentry.id, x: sentry.x, y: sentry.y, up: sentry.up });
   if (dry) Object.assign(sentry, { target: null, spin: 0, firing: false });
   return dry;
 }
 
 function updateSentry(world: World, sentry: AutoSentry, dt: number) {
   if (runsDry(world, sentry)) return;
-  if (sentry.mount) ({ x: sentry.x, y: sentry.y } = sentry.mount);
+  if (sentry.mount) {
+    ({ x: sentry.x, y: sentry.y } = sentry.mount);
+    if (sentry.mount.s < 0) return;
+  }
   updateTarget(world, sentry, dt);
   sentry.spin = clamp(sentry.spin + (sentry.target ? dt / SENTRY.spinUp : -dt / SENTRY.spinDown), 0, 1);
   sentry.cd = Math.max(sentry.cd - dt, -dt); // the part of a step a round came late counts toward the next one
@@ -192,6 +218,7 @@ function updateSentry(world: World, sentry: AutoSentry, dt: number) {
   if (!clearTo(world, sentry, sentry.target)) { sentry.look = 0; sentry.firing = false; return; } // it has run behind something
   sentry.cd += 1 / (sentry.def.rate * pace * paceOf(sentry));
   fire(world, sentry, sentry.target, pitch, dist);
+  if (sentry.ammo < 1) runsDry(world, sentry);
 }
 
 export function updateSentries(world: World, dt: number) {
@@ -205,8 +232,8 @@ export function updateSentries(world: World, dt: number) {
       );
       continue;
     }
-    if (sentry.kind === 'siege') updateSiegeGun(world, sentry as SiegeGun, dt);
-    else updateSentry(world, sentry as AutoSentry, dt);
+    if (sentry.kind === 'siege') updateSiegeGun(world, sentry, dt);
+    else updateSentry(world, sentry, dt);
     keep.push(sentry);
   }
   world.sentries = keep;

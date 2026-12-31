@@ -1,8 +1,7 @@
 import type { EventPayloads, World } from '../../types.ts';
-import type { Convoy, Wave } from '../types.ts';
-// What comes at the convoy (CONVOY.stages): out of the bases that stand beside the stretch it is on (CONVOY.bases), and a little out of the open country. The fewer of them stand, the less that is.
+import type { Convoy } from '../types.ts';
 import { CONVOY } from '../../../config/index.ts';
-import { clamp, lerp } from '../../../core/math.ts';
+import { clamp } from '../../../core/math.ts';
 
 /** The bases that still feed the stretch the column is on. */
 const feeding = (convoy: Convoy) => convoy.camps[convoy.leg].filter((base) => base.state !== 'done');
@@ -14,29 +13,46 @@ function tell(world: World, convoy: Convoy, key: string | number, event: "legQui
   world.events.emit(event, payload);
 }
 
-/** The swarm comes out of the bases that stand along the stretch, and out of the open country to one side of the column by turns. */
-export function tendHeads(world: World, convoy: Convoy, deltaTime: number) {
-  if (!convoy.camps.length) convoy.camps = CONVOY.stages.map((_, leg) => world.bases.filter((_, index) => CONVOY.bases[index].feeds.includes(leg)));
+/** Keep the same coordinate pairs through warning, release and any wait for room on the field. */
+function moveFlanks(world: World, convoy: Convoy, final: boolean) {
+  const { flanks } = convoy, { x, y, hx, hy } = convoy.mid!;
+  const { w, h } = world.arena, edge = final ? CONVOY.horde.edge : CONVOY.wild.edge;
+  function move(index: number, along: number, across: number) {
+    const point = flanks[index] ??= [0, 0];
+    point[0] = clamp(x + hx * along - hy * across, edge, w - edge);
+    point[1] = clamp(y + hy * along + hx * across, edge, h - edge);
+  }
+  if (final) {
+    const { along, off } = CONVOY.horde;
+    move(0, along, -off);
+    move(1, -along, off);
+    move(2, along, off);
+    move(3, -along, -off);
+  } else {
+    const { ahead, off } = CONVOY.wild;
+    move(0, ahead, -off);
+    move(1, ahead, off);
+  }
+}
+
+/** Only the background packs use roadside bases and the alternating side. */
+export function tendHeads(world: World, convoy: Convoy, deltaTime: number, final: boolean) {
+  moveFlanks(world, convoy, final);
+  if (!convoy.camps.length) convoy.camps = Array.from({ length: convoy.blocks.length + 1 }, (_, leg) => world.bases.filter((_, index) => CONVOY.bases[index].feeds.includes(leg)));
   convoy.turnT -= deltaTime;
   if (convoy.turnT <= 0) {
     convoy.turnT = CONVOY.wild.turn;
     convoy.side = -convoy.side;
   }
-  const { x: positionX, y: positionY, hx, hy } = convoy.mid!, { w: width, h: height } = world.arena, { off, ahead, edge } = CONVOY.wild, bases = feeding(convoy), out = off * convoy.side;
-  world.heads = [
-    ...bases.map((base): [number, number] => [base.x, base.y]),
-    [clamp(positionX + hx * ahead - hy * out, edge, width - edge), clamp(positionY + hy * ahead + hx * out, edge, height - edge)]
-  ];
+  const bases = feeding(convoy);
+  world.heads = [...bases.map((base): [number, number] => [base.x, base.y]), convoy.flanks[convoy.side < 0 ? 0 : 1]];
   const [first] = bases, [camp] = convoy.camps[convoy.leg];
   if (!first) tell(world, convoy, convoy.leg, 'legQuiet', { leg: convoy.leg, x: camp.x, y: camp.y });
   else if (convoy.t > CONVOY.told) tell(world, convoy, 'base', 'roadBase', { x: first.x, y: first.y, name: first.name });
 }
 
-/** What comes now: {rate, size, mix, assault, big} by how many of the bases along the stretch stand, or null. On the road that is first what a block that fell early still owes. */
 export function convoyStage(world: World) {
   const convoy = world.convoy!;
-  if (convoy.phase === 'ready' || convoy.lull > 0 || !convoy.camps.length) return null;
-  const stage = (CONVOY.stages[convoy.leg] as Record<string, Wave>)[convoy.phase] ?? CONVOY.stages[convoy.leg].drive, left = feeding(convoy).length, slot = lerp(CONVOY.alone, 1, left / convoy.camps[convoy.leg].length);
-  const assault = (convoy.phase === 'drive' && convoy.owed[0]) || stage.assault;
-  return { ...stage, rate: stage.rate * slot, assault: left && assault ? { ...assault, count: assault.count * slot } : null, big: left ? stage.big : null };
+  if (world.horde || convoy.over || convoy.phase === 'ready' || !convoy.camps.length) return null;
+  return CONVOY.stages[convoy.leg]?.[convoy.phase === 'halt' ? 'halt' : 'drive'] ?? null;
 }

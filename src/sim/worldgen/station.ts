@@ -33,7 +33,7 @@ export function planStation(context: Context) {
 
 /** The barricades around it: along every side of the line, open where a way leads through, the guns behind them and the houses they were made of outside. */
 function line(context: Context, [positionX, positionY]: readonly number[]) {
-  const { rng } = context, { around, gap, open, pieces, guns, stand, torn } = STATION.line, group = context.groupSeq++;
+  const { rng } = context, { around, gap, open, pieces, forecourt, tracks, stand, torn, roadblocks } = STATION.line, group = context.groupSeq++;
   around.forEach(([offsetX, offsetY], index) => {
     const [u2, v2] = around[(index + 1) % around.length], long = Math.hypot(u2 - offsetX, v2 - offsetY), angle = Math.atan2(v2 - offsetY, u2 - offsetX), out = angle - TAU / 4, at = (distanceAlong: number, off = 0) => ({ x: positionX + offsetX + Math.cos(angle) * distanceAlong + Math.cos(out) * off, y: positionY + offsetY + Math.sin(angle) * distanceAlong + Math.sin(out) * off, a: out });
     if (open.closed.includes(index)) return; // where the trains go
@@ -48,7 +48,19 @@ function line(context: Context, [positionX, positionY]: readonly number[]) {
       ...Object.values(at(distanceAlong * long + side * (gap / 2 + 14), -40)).slice(0, 2) as [number,number], out
     );
   });
-  for (const [offsetX, offsetY, aim] of guns) context.strongpoint.push(gunStand(context, { x: positionX + offsetX, y: positionY + offsetY, aim }, stand));
+  for (const [guns, gatling] of [[forecourt, true], [tracks, false]] as const) for (const [offsetX, offsetY, aim] of guns) {
+    const mount = gunStand(context, { x: positionX + offsetX, y: positionY + offsetY, aim }, stand);
+    context.strongpoint.push({ ...mount, gatling });
+  }
+  const [start, end, front] = roadblocks.front;
+  for (const side of SIDES) {
+    pileUp(context, end - start, (distance) => ({
+      x: positionX + side * (start + distance), y: positionY + front, a: -SOUTH,
+    }), group, HERE, roadblocks.pieces);
+    for (const [from, to] of roadblocks.sides) pileUp(context, to - from, (distance) => ({
+      x: positionX + side * roadblocks.flank, y: positionY + from + distance, a: side < 0 ? Math.PI : 0,
+    }), group, HERE, roadblocks.pieces);
+  }
   for (const [offsetX, offsetY, rot] of torn) {
     const scenery = place(
       context, 'house',

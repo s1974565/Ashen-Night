@@ -109,9 +109,11 @@ export function* buildObstacles(site: PropSite) {
   for (const obstacle of list) {
     const box = obstacle.shape === 'box';
     const halfWidth = box ? obstacle.hw : obstacle.r, halfDepth = box ? obstacle.hh : obstacle.r;
-    const height = obstacle.height ?? defaultHeight[obstacle.kind] ?? defaultHeight.other;
     const deck = onDeck(decks, obstacle.x, obstacle.y);
     const base = deck ? deck.top : obstacle.crest !== undefined ? obstacle.base : obstacle.base !== undefined ? Math.min(obstacle.base, ctx.heightAt(obstacle.x, obstacle.y)) : footprintBase(ctx.heightAt, obstacle.x, obstacle.y, halfWidth, halfDepth, obstacle.rot);
+    // Extend a wall down to uneven ground without lowering the gun platforms on its crest.
+    const foundation = obstacle.brim !== undefined || obstacle.style === 'barbette' ? obstacle.base - base : 0;
+    const height = (obstacle.height ?? defaultHeight[obstacle.kind] ?? defaultHeight.other) + foundation;
     const slot = slots.alloc(obstacle.x, base, obstacle.y, height), seed = ((obstacle.id ?? 0) * 977 + seedOf(obstacle)) | 0;
     const shape: ObstacleShape = {
       W: halfWidth, D: halfDepth, H: height, style: styleOf(obstacle.kind, obstacle.style, map.biome, obstacle.id),

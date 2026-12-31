@@ -1,4 +1,5 @@
 import * as swatch from '../../theme/materials.ts';
+import { DAM_ARCH } from '../missions/valley.ts';
 import type { Tuning } from '../records.ts';
 // 3D scene: camera, lighting, fog, post-processing, ground, roads, water, sky and weather looks.
 // Units: sim units (≈ 10 cm). Colours are sRGB hex; intensities are three.js physical units tuned by eye.
@@ -8,18 +9,18 @@ import type { Tuning } from '../records.ts';
 export const RENDER = {
   // per-quality switches
   quality: {
-    // pixelRatio: [min, max] scaled by measured frame time (equal values = fixed). godRays: samples (0 = off).
+    // godRays: samples (0 = off).
     // aberration: edge colour fringe in the grade pass. clutter: ground clutter density (0 = none). clouds: sky cloud octaves.
     // terrainCell: ground mesh spacing near the camera; lod: extra coarser chunk levels; splat: splat texels per surface cell.
     // rain/snow/ash: particle counts at weather intensity 1; splashes: rain splash pool; mist: drifting fog banks; waterCell: lake grid.
     // ao: GTAO samples (0 = off); groundTex: terrain texture samples (1 = one scale, 2 = two scales + triplanar rock on slopes).
-    low: { pixelRatio: [0.7, 0.7], msaa: 0, shadows: false, shadowSize: 1024, shadowExtent: 900, bloom: false, terrainCell: 56, lod: 0, splat: 1,
+    low: { msaa: 0, shadows: false, shadowPerTick: false, shadowSize: 1024, shadowExtent: 900, bloom: false, terrainCell: 56, lod: 0, splat: 1,
       far: 9000, lights: 1, floodShadow: false, godRays: 0, aberration: false, grain: false, clutter: 0, clouds: 2,
       rain: 1400, snow: 900, ash: 500, splashes: 0, mist: 0, waterCell: 48, farRings: 5, skyline: 0.5, ao: 0, groundTex: 1 },
-    medium: { pixelRatio: [0.7, 1], msaa: 4, shadows: true, shadowSize: 2048, shadowExtent: 1100, bloom: true, terrainCell: 32, lod: 1, splat: 1.25,
-      far: 14000, lights: 4, floodShadow: false, godRays: 24, aberration: true, grain: true, clutter: 0.6, clouds: 4,
-      rain: 4000, snow: 2600, ash: 1100, splashes: 160, mist: 18, waterCell: 32, farRings: 8, skyline: 1, ao: 8, groundTex: 2 },
-    high: { pixelRatio: [0.85, 1.5], msaa: 4, shadows: true, shadowSize: 4096, shadowExtent: 1400, bloom: true, terrainCell: 22, lod: 2, splat: 1.5,
+    medium: { msaa: 0, shadows: true, shadowPerTick: true, shadowSize: 1024, shadowExtent: 650, bloom: true, terrainCell: 42, lod: 1, splat: 1,
+      far: 12000, lights: 2, floodShadow: false, godRays: 0, aberration: false, grain: false, clutter: 0.3, clouds: 3,
+      rain: 2800, snow: 1800, ash: 850, splashes: 80, mist: 10, waterCell: 40, farRings: 7, skyline: 0.8, ao: 0, groundTex: 1 },
+    high: { msaa: 4, shadows: true, shadowPerTick: false, shadowSize: 4096, shadowExtent: 1400, bloom: true, terrainCell: 22, lod: 2, splat: 1.5,
       far: 16000, lights: 6, floodShadow: false, godRays: 40, aberration: true, grain: true, clutter: 1, clouds: 5,
       rain: 7000, snow: 4200, ash: 1800, splashes: 320, mist: 28, waterCell: 24, farRings: 10, skyline: 1, ao: 12, groundTex: 2 },
   },
@@ -30,7 +31,7 @@ export const RENDER = {
   // so the screen gets its frames in between; more where it compiles in parallel.
   textures: {
     res: { low: 256, medium: 512, high: 1024 },
-    anisotropy: { low: 2, medium: 8, high: 12 },
+    anisotropy: { low: 2, medium: 4, high: 12 },
     propAnisotropy: 8, // at most, for the prop arrays
     compileAhead: { serial: 1, parallel: 4 },
     lib: {
@@ -45,11 +46,6 @@ export const RENDER = {
     },
     ground: ['grass', 'dirt', 'rock', 'sand', 'snow', 'asphalt', 'concreteFlat', 'gravel', 'ash', 'mud', 'ice'],
   },
-  // dynamic resolution: the pixel ratio steps between the preset's [min, max] to hold the target frame time
-  // a frame longer than hitch × the average only counts from the streak-th in a row on: a lone one is no slow GPU
-  // drop: step down above this smoothed frame time; hold: probe a step up after a steady stretch below it
-  dynamicRes: { drop: 1 / 54, hold: 1 / 58, step: 0.1, settle: 1.5, probeWait: 4.5, maxProbeWait: 60,
-    warmup: 90, smooth: 0.08, hitch: 2.5, streak: 4, pause: 0.25 }, // pause: a frame longer than this (s) is a hidden tab, not a slow one
   defaultQuality: 'medium' as const,
   shaderTimeWrap: 600, // s after which the shared shader clock starts over, so it keeps its precision
   glareCalm: 0.4, // share of the light of a great blast, of the beacon of the fleet or of the ark over the whole land that is left with view.reduceShake
@@ -67,7 +63,7 @@ export const RENDER = {
       vignette: 0.3, vignetteStart: 0.2, vignetteEnd: 1.0,
       grain: 0.025, aberration: 0.0012,
     },
-    // ground-truth AO (medium/high): radius etc. in sim units; computed at `resolution` of the frame, multiplied into the HDR
+    // Ground-truth AO on high: computed at `resolution` of the frame, multiplied into the HDR
     // frame by `strength`; pixels brighter than keepBright [from, to] (luminance) keep their glow (windows, lamps, fire); fades
     // out over view depth `fade` [from, to] units
     ao: { radius: 14, distanceExponent: 1.6, thickness: 6, distanceFallOff: 1, scale: 1.25, strength: 0.85, resolution: 0.5,
@@ -630,6 +626,8 @@ export const RENDER = {
         paint: { snow: swatch.slate804, thin: 0.1, top: [0.72, 0.9], level: [0.66, 0.84], ragged: 0.4, scale: 150, worn: [0.58, 0.76], bare: 0.7, fades: [900, 5000] },
       },
       highland: {
+        // Spread the outer terrain rings around the dam without lengthening the river.
+        stretchFrom: 3400, reach: 13600, fadeFrom: 8500, wander: 1200,
         from: [5200, 7000], blend: 700, shore: 220, deep: 120, bed: [-160, 60], climb: [-160, 500],
         stand: [60, 1500], peaks: 2600, scale: 2100, out: [1900, 6500]
       }, // around a lake behind a dam (map.reservoir): from where to the south, its shore and peaks over the water, how far below that its bed lies, and how far it goes on; by the distance from its edge: where the bed has come up, the shore climbs and the peaks stand
@@ -720,7 +718,7 @@ export const RENDER = {
     mirror: 1.1, // share of the haze and the glow on the horizon that stands in it
     lamps: { most: 10, beside: 420, gain: 0.55, sharp: 130, fall: 4e-7 }, // mirrored: so many at once, those so near to its banks; how narrow their streaks are, how they fade with the distance
     // the river beyond the field and the lake behind a dam: size of their cells, how far they lie over the land out there, how white; over which way from the field the river comes to that height, and over which it takes on the light of the open land, that whiteness and its depth [at the field, out there]; the arch that a lake begins at (its radius, how far behind its line it stands); from the ground one sees them so far
-    far: { cell: 130, lift: 26, wild: 0.18, ease: [300, 2600], open: [1600, 4400], deep: [20, 40], R: 2900, arch: -90, low: [5200, 7600] },
+    far: { cell: 130, lift: 26, wild: 0.18, ease: [300, 2600], open: [1600, 4400], deep: [20, 40], R: DAM_ARCH.radius, arch: -90, low: [5200, 7600] },
     // twinkling moon glints: density per 100 units of river length (lake: share of that per 100 × 100 units), size range, twinkle
     // sharpness and speed, lift off the water, share lost under full cloud cover
     glints: { density: 2, lake: 0.4, color: swatch.denim844, size: [5, 13], sharp: 6, speed: 2.4, lift: 0.6, overcast: 0.8 },

@@ -2,16 +2,17 @@
 // and their downwash) and side objectives (a ring with posts of light that fill as it goes on, a flare when done, a puff when lost).
 // Everything reads world.extract / world.sides and is guarded, so it stays quiet until gameplay provides them.
 import type { World, Player } from '../../sim/types.ts';
-import type { Toolkit, Color } from './toolkit.ts';
+import type { Toolkit } from './toolkit.ts';
 import type { Ev } from '../types.ts';
 import type { Side } from '../../sim/director.ts';
 import { FX, SIDE_RULES } from '../../config/index.ts';
-import { TAU, clamp, dist2 } from '../../core/math.ts';
+import { TAU, clamp, dist, dist2, lerp, smoothstep } from '../../core/math.ts';
 import { rgb, rand, pick, count, emits } from './util.ts';
 import { MARK } from './marks.ts';
 import { namedColor } from './combat.ts';
 
 type Place = Pick<Side, 'x' | 'y' | 'r' | 'holding' | 'progress'>;
+type Posts = typeof FX.sides.posts | typeof FX.sides.position.posts;
 
 const extractLook = FX.extract;
 const SD = FX.sides;
@@ -24,7 +25,8 @@ export function createObjectives(fx: Toolkit) {
   const em = fx.em;
   const colors = {
     flare: rgb(extractLook.flare.color, 3), flareCore: rgb(extractLook.flare.core, 4), signal: rgb(extractLook.smoke.color), engine: rgb(extractLook.engines.color, extractLook.engines.gain),
-    nav: rgb(extractLook.engines.nav, 3), side: namedColor(SD.color), done: namedColor(SD.done.color), fail: rgb(SD.fail.color),
+    nav: rgb(extractLook.engines.nav, 3), side: namedColor(SD.color), position: namedColor(SD.position.color),
+    done: namedColor(SD.done.color), fail: rgb(SD.fail.color),
   };
 
   /** The landing zone while the ship is inbound or boarding: flare, signal smoke, and once it is there, engines and downwash. */
@@ -63,9 +65,9 @@ export function createObjectives(fx: Toolkit) {
   }
 
   const sites = new WeakMap<Place, number[][]>(); // side objective → its posts [[x, height, z]]
-  function postsOf(place: Place) {
+  function postsOf(place: Place, count?: number) {
     if (!sites.has(place)) {
-      const { gap, count: [lo, hi] } = SD.posts, amount = clamp(Math.round((TAU * place.r) / gap), lo, hi);
+      const { gap, count: [lo, hi] } = SD.posts, amount = count ?? clamp(Math.round((TAU * place.r) / gap), lo, hi);
       sites.set(place, Array.from({ length: amount }, (_, index) => {
         const angle = (index / amount) * TAU, posX = place.x + Math.cos(angle) * place.r, posZ = place.y + Math.sin(angle) * place.r;
         return [posX, ground(posX, posZ), posZ];
@@ -75,11 +77,26 @@ export function createObjectives(fx: Toolkit) {
   }
 
   /** Posts of light around the edge, each filled as far as the job is: one of them is in view wherever the player looks. */
-  function drawPosts(posts: number[][], share: number, color: Color, gain: number) {
-    const { height, width, empty, full } = SD.posts;
-    for (const [posX, floor, posZ] of posts) {
-      streaks.add(posX, floor, posZ, posX, floor + height, posZ, width, color, empty * gain, 1);
-      if (share > 0) streaks.add(posX, floor, posZ, posX, floor + height * share, posZ, width, color, full * gain, 1);
+  function drawPost([x, floor, z]: number[], share: number, { height, width, empty, full }: Posts, gain: number, color = colors.side) {
+    streaks.add(x, floor, z, x, floor + height, z, width, color, empty * gain, 1);
+    if (share > 0) streaks.add(x, floor, z, x, floor + height * share, z, width, color, full * gain, 1);
+  }
+
+  /** The beam marks the switch from afar. Up close, follow the hillside with a dash and a gap per post. */
+  function drawPosition(side: Side, player: Player, gain: number) {
+    const { x, y, holding } = side, { height, width, glow, gain: intensity, close, posts, ring } = SD.position;
+    const distance = dist(x, y, player.x, player.y), far = smoothstep(0, side.r * close.fade, distance);
+    const floor = ground(x, y), top = floor + height;
+    // Keep a thin guide over the box during the hold, without a bright column across the sight.
+    streaks.add(x, floor, y, x, top, y, lerp(close.width, width, far), colors.position, lerp(close.gain, intensity, far) * gain, 1);
+    streaks.glow(x, top, y, glow, colors.position, intensity * gain * far);
+    if (distance >= SD.posts.near) return;
+    const points = postsOf(side, ring.dashes * 2);
+    for (let i = 0; i < points.length; i++) {
+      if (i % 2 === 0) drawPost(points[i], side.progress, posts, holding ? gain : gain * posts.away, colors.position);
+      else if (!holding) continue;
+      const [ax, ay, az] = points[i], [bx, by, bz] = points[(i + 1) % points.length];
+      streaks.add(ax, ay + TG.lift, az, bx, by + TG.lift, bz, ring.width, colors.position, gain * (holding ? ring.inside : ring.away), 1);
     }
   }
 
@@ -92,7 +109,9 @@ export function createObjectives(fx: Toolkit) {
   /** The circle of a place that fills while the player stands in it, k times as bright as it can be. */
   function drawPlace(place: Place, player: Player, gain: number) {
     const { posts, ring } = SD, posY = discGround(place.x, place.y, place.r) + TG.lift, band = Math.min(0.3, ring.edge / place.r);
-    if (dist2(place.x, place.y, player.x, player.y) < posts.near ** 2) drawPosts(postsOf(place), place.progress, colors.side, place.holding ? gain : gain * posts.away);
+    if (dist2(place.x, place.y, player.x, player.y) < posts.near ** 2) {
+      for (const point of postsOf(place)) drawPost(point, place.progress, posts, place.holding ? gain : gain * posts.away);
+    }
     if (place.holding) marks.add(MARK.RING, place.x, posY, place.y, 0, place.r, place.r, 1, colors.side, ring.inside * gain, band);
     else marks.add(MARK.DASH_CIRCLE, place.x, posY, place.y, 0, place.r, place.r, 0, colors.side, ring.away * gain, band, 0, ring.dashes);
   }
@@ -100,7 +119,9 @@ export function createObjectives(fx: Toolkit) {
   function drawSides({ sides, player }: World) {
     for (const side of sides) {
       const gain = brightness(side);
-      if (gain > 0) drawPlace(side, player, gain);
+      if (gain <= 0) continue;
+      if (side.reward.kind === 'position') drawPosition(side, player, gain);
+      else drawPlace(side, player, gain);
     }
   }
 

@@ -2,7 +2,7 @@ import type { Arena } from '../../core/math.ts';
 import type { Rng } from '../../core/rng.ts';
 import type { Pair } from '../types.ts';
 import type { GameMap, GeneratedMap, Placed, Weather } from '../terrain.ts';
-import type { Context, MapMission, MapRecipe, Scenery, Settlement, SkirmishOptions } from './types.ts';
+import type { Context, MapMission, MapRecipe, RoadSpec, Scenery, Settlement, SiteSpec, SkirmishOptions } from './types.ts';
 // World generation entry: buildMapSteps(source, rng, arena, mission) -> map (docs/ARCHITECTURE.md "Map") as a step generator
 // (core/tasks.ts), buildMap for the same in one go, plus the skirmish recipe builder. Pipeline: plan sites, roads, rivers, bases, lakes and
 // the country between them -> heights (relief, mountains, passes, water carve, pads,
@@ -25,7 +25,7 @@ import { paintBase } from './surface.ts';
 import { creepOf, growthGrid } from './growth.ts';
 import { abandon } from './abandoned.ts';
 import { overgrow, paintPit } from './pit.ts';
-import { closeWalls, lockWalls, paintValley, planValley } from './valley.ts';
+import { closeWalls, lockWalls, paintValley, placeGalleries, planValley } from './valley.ts';
 import { layRamps, paintRamps, raiseHills } from './damvalley.ts';
 import { layLair } from './lair.ts';
 import { round1, stampShape } from './grid.ts';
@@ -120,10 +120,11 @@ function* assemble(context: Context): Generator<void, { map: GeneratedMap, fixed
   }
   const decor = yield* keptDecor(context);
   const name = context.recipe.name || regionName(context);
+  const pall = context.recipe.special?.pall ?? null;
   return {
     map: {
       seed: context.seed, biome: context.biomeId, place: context.recipe.place, name, arena: { w: context.w, h: context.h },
-      weather, time, moon: context.recipe.moon ?? null, capital: context.mission.capital ?? null,
+      weather, time, moon: context.recipe.moon ?? null, capital: pall ? null : context.mission.capital ?? null,
       growth: context.growth, height: { ...context.grid, data: context.height }, surface: { ...context.grid, data: context.surface },
       water: waterRecords(context),
       top: context.rivers.length + context.lakes.length ? { ...context.grid, data: context.top } : null,
@@ -134,7 +135,7 @@ function* assemble(context: Context): Generator<void, { map: GeneratedMap, fixed
       })),
       passes: context.passes.map((pass) => ({ x: round1(pass.x), y: round1(pass.y), dx: pass.dx, dy: pass.dy, road: !!pass.road })), // where the mountains around it open, and which way
       zones: context.zones, obstacles, decor, rubble: context.rubble, caches: context.caches, plateau: context.plateau,
-      crown: context.crown ?? null, breaches: context.breaches ?? null, pall: context.recipe.special?.pall ?? null,
+      crown: context.crown ?? null, breaches: context.breaches ?? null, pall,
       creep: creepOf(context), signal: context.signal ?? null, steep: !!context.valley, decks: context.decks ?? null,
       emplacements: context.emplacements.map((aim) => ({ ...aim, x: round1(aim.x), y: round1(aim.y) })),
       strongpoint: context.strongpoint, anchors: context.anchors, rev: 0,
@@ -147,8 +148,9 @@ function* assemble(context: Context): Generator<void, { map: GeneratedMap, fixed
   };
 }
 
-/** Settlements in building order: grid types claim their ground first. */
-const gridFirst = (sites: Settlement[]) => sites.slice().sort((settlement, otherSettlement) => Number(GRID_TYPES.includes(otherSettlement.type)) - Number(GRID_TYPES.includes(settlement.type)));
+/** Build the surrounding city last so the starting settlement can claim its own lots. */
+const buildPriority = (site: Settlement) => site.inner ? -1 : Number(GRID_TYPES.includes(site.type));
+const gridFirst = (sites: Settlement[]) => sites.slice().sort((left, right) => buildPriority(right) - buildPriority(left));
 
 /** Lay out (`plan`) or build every settlement of a list; settlement modules may be step generators. */
 function* settlements(context: Context, sites: Settlement[], phase: 'plan' | 'build') {
@@ -172,7 +174,7 @@ const PIPELINE: ((context: Context) => Iterable<void> | void)[] = [
   planRelief, baseHeights, raiseHills, lockWalls, planCarve, applyCarve, routeRoads, flattenSites, levelArrival, smoothRoads, applyCarve, layRamps, buildBridges, clampSlopes, layLair,
   paintBase, paintPit, paintValley, paintRamps, paintRoads, placeSpecials, (context) => settlements(context, gridFirst(context.sites), 'build'), placeSetpieces, openFields,
   growNature, abandon, overgrow, closeWalls, roadFurniture, dressBases, batter, flattenPads, clampSlopes, raiseTerraces, setBases, hideCaches,
-  function* (context) { context.growth = yield* growthGrid(context); }, function* (context) { context.zones = yield* buildZones(context); }, placeEmplacements, placeStrongpoint, placePositions,
+  function* (context) { context.growth = yield* growthGrid(context); }, function* (context) { context.zones = yield* buildZones(context); }, placeEmplacements, placeStrongpoint, placePositions, placeGalleries,
 ];
 
 /**
@@ -221,7 +223,11 @@ export function skirmishArena(size = 'medium'): Pair {
   return [sideLength, sideLength];
 }
 
-const pickOr = (rng: Rng, name: string | undefined, list: readonly string[]) => (!name || name === 'random' ? rng.pick(list) : name);
+/** Each choice consumes one roll, including overrides, so later choices stay on the same seed. */
+function pickOr(rng: Rng, name: string | undefined, list: readonly string[]) {
+  const rolled = rng.pick(list);
+  return name && name !== 'random' ? name : rolled;
+}
 const SIDES = ['w', 'e', 'n', 's'] as const, OPPOSITE = { w: 'e', e: 'w', n: 's', s: 'n' };
 
 /**
@@ -236,11 +242,17 @@ export function skirmishRecipe(options: SkirmishOptions = {}, rng: Rng): MapReci
   const mainR = Math.round((SKIRMISH_SITE_R[type] ?? 0.2) * size);
   const radius = type === 'city' ? mainR : Math.min(mainR, RADIUS[type as keyof typeof RADIUS][1] * 1.2);
   const [px, py] = PLAN.endless.player, a0 = rng.next() * Math.PI * 2, off = (SKIRMISH_SITE_OFFSET[type] ?? 0) * radius / size;
-  const sites = [{ type, at: [px + Math.cos(a0) * off, py - 0.05 + Math.sin(a0) * off], r: radius, main: true }];
+  const start = [px + Math.cos(a0) * off, py - 0.05 + Math.sin(a0) * off];
+  const sites: SiteSpec[] = [{ type, at: start, r: radius, main: true }];
   const first = rng.pick(SIDES);
   const second = rng.chance(0.7) ? OPPOSITE[first] : rng.pick(SIDES.filter((name) => name !== first));
   const kind = ['metro', 'township', 'industrial'].includes(biome) ? 'highway' : 'dirt';
-  const roads = biome === 'metro' ? [] : [{ kind, exit: first, via: [sites[0].at], to: second }];
+  const roads: RoadSpec[] = [];
+  if (biome !== 'metro') roads.push({ kind, exit: first, via: [start], to: second });
+  else if (type !== 'city') {
+    sites.push({ type: 'city', at: [0.5, 0.5], r: size * SKIRMISH_SITE_R.city, main: true, surrounds: 0 });
+    roads.push({ kind: 'street', site: 0, link: true });
+  }
   if (biome === 'industrial' || (type === 'industrial' && rng.chance(0.6))) {
     roads.push({ kind: 'rail', exit: 'w', via: [[0.3, rng.pick([0.12, 0.88])]], to: 'e' });
   }

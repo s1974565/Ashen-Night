@@ -1,6 +1,6 @@
 // What the player and their side have put up, called or lost: beacons, turrets, the guns of settlements and walls, the machines beside them, what waits on the ground.
 // Each source takes (world, add(kind, x, y, height)) and fills in the targets it is given (hud/targets.ts).
-import { ALLIES, HUD_COLORS, POSITIONS, STRIKES } from '../../../config/index.ts';
+import { ALLIES, HUD_COLORS, STRIKE_RULES, STRIKES } from '../../../config/index.ts';
 import { SUPPORT_UI } from '../../../config/presentation/ui.ts';
 import { callsUnderWay } from '../../../sim/calls.ts';
 import { hullOf } from '../../../sim/combat.ts';
@@ -8,7 +8,7 @@ import { T } from '../../../text/index.ts';
 import { callTime } from '../support.ts';
 import { healthLeft, seconds, turretLeft } from '../util.ts';
 import type { AddTarget, Target } from '../targets.ts';
-import type { World } from '../../../sim/types.ts';
+import type { Sentry, World } from '../../../sim/types.ts';
 
 /** Beacons in the air and those of others, then the player's calls with the time they still take. */
 export function strikes(world: World, add: AddTarget) {
@@ -30,13 +30,24 @@ function ours(target: Target, of: object, foot: number, hull: { hp: number; maxH
   target.low = target.bar < SUPPORT_UI.ending.hp;
 }
 
+function turretStatus(target: Target, sentry: Sentry) {
+  ours(target, sentry, sentry.up, hullOf(sentry));
+  if (sentry.town && !Number.isFinite(sentry.maxAmmo)) {
+    target.label = sentry.def.name!;
+    return;
+  }
+  target.label = turretLeft(sentry);
+  target.icon = sentry.def;
+  if (sentry.def.refills && sentry.ammo < sentry.maxAmmo * STRIKE_RULES.sentry.lowAmmo) {
+    target.color = HUD_COLORS[sentry.empty ? 'danger' : 'low'];
+  }
+}
+
 export function turrets(world: World, add: AddTarget) {
   for (const sentry of world.sentries) {
     if (sentry.town) continue;
     const target = add('turret', sentry.x, sentry.y, sentry.up + SUPPORT_UI.turretHeight);
-    target.label = turretLeft(sentry);
-    target.icon = sentry.def;
-    ours(target, sentry, sentry.up, hullOf(sentry));
+    turretStatus(target, sentry);
   }
 }
 
@@ -45,9 +56,7 @@ export function posts(world: World, add: AddTarget) {
   for (const sentry of world.sentries) {
     if (!sentry.place) continue;
     const target = add('post', sentry.x, sentry.y, sentry.up + (SUPPORT_UI.gunHeight[sentry.kind as keyof typeof SUPPORT_UI.gunHeight] ?? SUPPORT_UI.turretHeight));
-    target.label = sentry.def.name!;
-    ours(target, sentry, sentry.up, hullOf(sentry));
-    if (sentry.def.refills && sentry.ammo < sentry.maxAmmo * POSITIONS.low) target.color = HUD_COLORS[sentry.empty ? 'danger' : 'low']; // it wants rounds
+    turretStatus(target, sentry);
   }
 }
 

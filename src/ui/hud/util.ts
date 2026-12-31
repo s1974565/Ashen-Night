@@ -54,5 +54,5 @@ export const enemyTop = (enemy: Pick<Enemy, 'type'>) => (ENEMIES[enemy.type]?.he
 /** Lies flat in the ground: no dot among the machines and no threat until somebody comes near (targets.ts shows the nearest). */
 export const isBuried = (enemy: Pick<Enemy, 'type'>) => !!ENEMIES[enemy.type].flat;
 
-/** Where the assault under way climbs out: at the places of a horde, at every one of world.heads, or at the middle of its line. */
+/** Assault sites override the background spawn points. */
 export const assaultSpots = (assault: NonNullable<World['assault']>, heads: World['heads']) => assault.sites ?? heads ?? [[assault.x, assault.y]];

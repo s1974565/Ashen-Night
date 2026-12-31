@@ -1,11 +1,12 @@
 import type { Blast, GameMap, GeneratedMap, Obstacle, Placed, Prop } from './types.ts';
 // Destroying obstacles: hit points from OBSTACLE_TUNING, bullets, blasts and crushing feet, rubble and falling towers.
 import { OBSTACLE_RULES, OBSTACLE_TUNING } from '../../config/index.ts';
-import { fading } from '../../core/battle/falloff.ts';
+import { fading, verticalGap } from '../../core/battle/falloff.ts';
+import { heightAt } from './ground.ts';
 import { TAU } from '../../core/math.ts';
 import { obstaclesNear, reindex, unindex } from './obstacles.ts';
 
-interface Damage { source?: string; by?: string; x?: number; y?: number; dir?: number; own?: boolean; spareFuel?: boolean; blast?: number; fall?: { full: number; edge: number } }
+interface Damage { source?: string; by?: string; x?: number; y?: number; dir?: number; own?: boolean; spareFuel?: boolean; blast?: number; airburstZ?: number; fall?: { full: number; edge: number } }
 interface Tuning {
   hp: number; bullet: number; blast: number; crush: number; rubble: number; perFloor?: number; own?: number;
   explode?: Blast | null; spill?: number; topple?: boolean; gnawed?: boolean; seals?: boolean; styles?: Record<string, Partial<Tuning>>;
@@ -142,6 +143,11 @@ export function damageObstacles(map: GameMap, positionX: number, positionY: numb
   const hit = { source: 'blast', ...opts, x: positionX, y: positionY };
   obstaclesNear(map, positionX, positionY, radius, (obstacle, distance) => {
     if (opts.spareFuel && goesOff(obstacle)) return;
+    if (opts.airburstZ !== undefined) {
+      const base = heightAt(map, obstacle.x, obstacle.y);
+      distance = Math.hypot(Math.max(0, distance), verticalGap(opts.airburstZ, base, obstacle.height));
+      if (distance > radius) return;
+    }
     const damage = distance > 0 ? (opts.blast ?? amount) * fade(distance, radius) : amount;
     if (damageObstacle(map, obstacle, damage, hit)) destroyed.push(obstacle);
   });

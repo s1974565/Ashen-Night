@@ -9,7 +9,7 @@ import { h } from './dom.ts';
 import { createMenus } from './screens/menus.ts';
 import { createPrep } from './screens/prep.ts';
 import { createResults } from './screens/results.ts';
-import { createPerfCopy, createSettings } from './screens/settings.ts';
+import { createBenchmarkScreens, createPerfCopy, createSettings } from './screens/settings.ts';
 import { createStoryScreens } from './screens/story.ts';
 import type { Audio } from './screens/kit.ts';
 import type { LoadInfo } from './loading.ts';
@@ -20,6 +20,7 @@ export function createScreens(root: HTMLElement, audio: Audio, { perfText = null
   const menus = createMenus(kit, perfCopy), prep = createPrep(kit, menus.controls);
   return {
     ...menus,
+    ...createBenchmarkScreens(kit),
     ...createStoryScreens(kit),
     ...createResults(kit, calm),
     ...createLockPrompt(root),

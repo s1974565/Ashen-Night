@@ -135,12 +135,18 @@ export function* buildUnits(ctx: RenderContext) {
       for (const enemy of world.enemies) syncUnit(enemy, enemyTrack, bodyOf, poseEnemy, world.map, dt, time);
       for (const enemy of inGround(world)) syncUnit(enemy, enemyTrack, bodyOf, poseEnemy, world.map, dt, time);
       for (const ally of world.allies) syncUnit(ally, allyTrack, allyPair, poseAlly, world.map, dt, time);
+      if (world.convoy?.exit) {
+        for (const ally of world.convoy.exit.through) syncUnit(ally, allyTrack, allyPair, poseAlly, world.map, dt, time);
+      }
       for (const carrier of world.carriers) {
         if (!carrier.riders || (carrier.ramp ?? 0) <= 0) continue;
         for (const rider of carrier.riders) syncUnit(rider.a, allyTrack, allyPair, poseAlly, world.map, dt, time);
       }
       for (const position of world.positions ?? []) {
         for (const member of position.crew) if (!member.awake) syncUnit(member, allyTrack, allyPair, poseAlly, world.map, dt, time);
+      }
+      for (const side of world.sides) if (side.crew) {
+        for (const member of side.crew) if (!member.awake) syncUnit(member, allyTrack, allyPair, poseAlly, world.map, dt, time);
       }
       mech.sync(world, dt, viewState?.yaw ?? world.player.aim ?? 0);
       bases.sync(world.bases, dt, time);

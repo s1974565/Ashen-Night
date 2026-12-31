@@ -64,8 +64,9 @@ export function createSideGoals() {
     row.seen = now;
     if (!active) row.endAt = Math.min(row.endAt, now + doneLife);
     row.set('state', state, (value) => { row.el.dataset.state = value; });
-    const progress = of ? `${count}/${of}` : `${pct}%`;
-    row.show(active ? [progress, time(remaining)].filter(Boolean).join(' · ') : state === 'done' ? T.hud.panel.done : T.hud.panel.failed, pct);
+    if (of) row.show(`${count}/${of}`, null);
+    else if (active) row.show([`${pct}%`, time(remaining)].filter(Boolean).join(' · '), pct);
+    else row.show(state === 'done' ? T.hud.panel.done : T.hud.panel.failed, null);
   }
   return { el, update(goals: SideGoal[], now: number) {
     for (const goal of goals) {

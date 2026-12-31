@@ -7,6 +7,7 @@ import type { ModelEnv } from './model.ts';
 // and once it has had its say it runs to the player; from there on it is part of what they see of their own machine (units/passenger.ts).
 import { ECHO } from '../../config/index.ts';
 import { runOf } from '../../core/battle/echo.ts';
+import { isSearching } from '../../sim/director.ts';
 import { TAU, lerp, smoothstep } from '../../core/math.ts';
 import { BALLS, LIGHTS, LIMBS } from '../echoshape.ts';
 import { HALF_PI } from './parts.ts';
@@ -41,7 +42,7 @@ export function* buildEcho(env: ModelEnv, world: World) {
   const lamp = { x: 0, y: 0, z: 0, color: ECHO.tint, intensity: 0, distance: ECHO.lamp.distance };
   return (inputWorld: World, time: number, lights: LightCandidate[]) => {
     const { signal, player } = inputWorld, structure = signal!, way = runOf(structure, inputWorld.time);
-    root.visible = structure.state !== 'calls' && way < 1;
+    root.visible = isSearching(inputWorld) && way < 1;
     if (!root.visible) return;
     const voice = speech(structure, time, inputWorld.time), { x: posX, y: posY, z: posZ } = echoAt(inputWorld, ctx.heightAt, inputWorld.time, root.position), still = way > 0 ? 0 : 1;
     root.rotation.y = Math.atan2(player.x - at.x, player.y - at.y) - HALF_PI + Math.sin(time * 0.7) * 0.12 * still; // it looks at whoever comes

@@ -45,8 +45,9 @@ export { isFallingBack, isLull, runLeft, standOf } from './director/defence.ts';
 export { breachDone, fieldBases, wallOf } from './director/breach.ts';
 export { burning } from './director/furnaces.ts';
 export { giantAfar, isOwed } from './director/giant.ts';
+export { prepareLastStand } from './director/finale.ts';
 export { endlessScore, missionResult } from './director/result.ts';
-export { convoyLeft, roadShare } from './director/convoy.ts';
+export { approachConvoy, convoyLeft, roadShare } from './director/convoy.ts';
 export { stillWaiting } from './director/exodus.ts';
 export { nestsLeft };
 export { manObjective } from './director/objectives.ts';
@@ -58,7 +59,7 @@ export function setupDirector(world: World, { mods, campaignSeed, giant }: { mod
   if (world.mission.relief) world.relief = createRelief();
   setupBases(world);
   setupObjective(world, mods); // after the bases: one of them may be what the night is about
-  setupHives(world); // after both
+  setupHives(world, campaignSeed);
   turnFront(world); // after the objective: walls fix where the swarm comes from
   setupGiant(world, campaignSeed, giant);
   if (mods.echo) world.lullaby = createLullaby();
@@ -75,7 +76,7 @@ function stream(world: World) {
   if (world.finale || world.rampart) return null; // everybody comes with the tide (tide.ts)
   if (world.endless) return endlessStream(world, world.endless);
   if (world.breach) return isEbbing(world) ? null : stageOf(world, world.breach);
-  if (world.convoy) return convoyStage(world);
+  if (world.convoy) return world.convoy.lull > 0 ? null : convoyStage(world);
   const { phases, pack, nests, ebb } = world.mission;
   const phase = phases.findLast((row) => world.time >= row.t);
   if (!phase || !pack) throw new Error('Missing pack definition for active mission');
@@ -84,12 +85,12 @@ function stream(world: World) {
     if (ebb === undefined) throw new Error('Missing ebb for nest mission');
     rate *= lerp(ebb, 1, nestsLeft(world) / nests);
   }
-  return { rate: escortOf(world) * rate, mix: phase.mix, size: pack };
+  return { rate: escortOf(world) * rate, formation: phase.formation, size: pack };
 }
 
 /** An event of a script comes true. */
 function bring(world: World, ev: ScriptEvent) {
-  if ('assault' in ev) return startAssault(world, ev.assault, ev.mix);
+  if ('assault' in ev) return startAssault(world, ev.assault, ev.formation);
   const count = typeof ev.count === 'number' ? ev.count : ev.count[world.difficulty];
   spawnGroup(world, ev.spawn, count, ev.at);
 }
@@ -107,7 +108,7 @@ function holdDawn(world: World, deltaTime: number) {
   if (world.time > dawnAt(world) - (world.mission.horde ? leadOf(world) : GIANT.dawn)) world.held += deltaTime;
 }
 
-/** Everything that brings new machines onto the field; none of it runs after dawn. The horde has the field to itself. */
+/** Everything that brings new machines onto the field before dawn. */
 function updateArrivals(world: World, deltaTime: number) {
   updateObjective(world, deltaTime);
   if (world.breach) updateBreach(world, world.breach, deltaTime);
@@ -119,6 +120,15 @@ function updateArrivals(world: World, deltaTime: number) {
   if (lull || isOwed(world)) holdDawn(world, deltaTime);
   updateGiant(world, deltaTime, lull || isSearching(world));
   if (lull || isSearching(world)) return;
+  if (world.signal?.state !== 'clearing') scheduleWaves(world, deltaTime);
+  updateAssault(world, deltaTime);
+  updateMusters(world, deltaTime);
+  updateBurrows(world, deltaTime);
+  updateBases(world);
+  updateHives(world, deltaTime);
+}
+
+function scheduleWaves(world: World, deltaTime: number) {
   updateLastHorde(world);
   if (world.endless) updateEndless(world, world.endless, deltaTime);
   if (world.finale) updateFinale(world, deltaTime);
@@ -129,11 +139,6 @@ function updateArrivals(world: World, deltaTime: number) {
     if (flow) updatePacks(world, flow, deltaTime);
     openSides(world);
   }
-  updateAssault(world, deltaTime);
-  updateMusters(world, deltaTime);
-  updateBurrows(world, deltaTime);
-  updateBases(world, deltaTime);
-  updateHives(world, deltaTime);
 }
 
 /** The night's work is done, dawn comes: neither happens twice. */

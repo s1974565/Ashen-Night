@@ -11,11 +11,11 @@ import { wakeBase } from './bases.ts';
 import { releaseCutters } from './cutters.ts';
 import { callHorde, dawnAt, isSpent, leadOf } from './horde.ts';
 import { winNight } from './lift.ts';
+import { canyonThreat } from './signals.ts';
 
 export function updateLastHorde(world: World) {
   if (world.mission.horde && !world.horde && world.time >= dawnAt(world) - leadOf(world)) {
-    const home = world.mission.horde;
-    callHorde(world, { ...home, count: home.at?.[world.mission.defendTarget!] ?? home.count });
+    callHorde(world, world.mission.horde);
   }
 }
 
@@ -25,7 +25,8 @@ const isLeft = (enemy: Enemy) => !enemy.dead && !ENEMIES[enemy.type].static;
 export const lastBoss = (world: World) => world.enemies.find((enemy) => isLeft(enemy) && ENEMIES[enemy.type].boss);
 /** Call visit(x, y, enemy) for each of them, and for those of the tide that still come, who are no enemies yet; for the HUD. */
 export function eachLeft(world: World, visit: (positionX: number, positionY: number, enemy?: Enemy) => void) {
-  for (const enemy of world.enemies) if (isLeft(enemy)) visit(enemy.x, enemy.y, enemy);
+  const remains = world.signal?.state === 'clearing' ? canyonThreat : isLeft;
+  for (const enemy of world.enemies) if (remains(enemy)) visit(enemy.x, enemy.y, enemy);
   eachComing(world, visit);
 }
 /** The last horde has come and nobody of it, or of anybody else, is left: on a night that ends with its objective there is nothing more to wait for. */

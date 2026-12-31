@@ -94,11 +94,14 @@ export function nearestResident(world: World, worldX: number, worldY: number, re
   return best;
 }
 
-/** A strike is about to come down around (x, y): whoever is in there runs out of it, until `until`. */
+/** A strike or chain explosion is imminent. Wake people within earshot immediately. */
 export function warnResidents(world: World, worldX: number, worldY: number, radius: number, until: number) {
   if (!world.residents) return;
   world.residents.alarms.push({ x: worldX, y: worldY, r: radius, until });
-  for (const resident of world.residents.list) resident.look = 0;
+  const reach = (radius + R.fear.strike) ** 2;
+  for (const resident of world.residents.list) {
+    if (!resident.kin && !resident.dead && dist2(resident.x, resident.y, worldX, worldY) <= reach) resident.look = 0;
+  }
 }
 
 /** Those within r of (x, y) go a few steps away from it, for so many s; they drop nothing and nobody else is frightened. */
@@ -114,14 +117,16 @@ const feared = ({ ward }: World, enemy: Enemy, distanceSquared: number) => dista
 
 /** Which way one runs, if it sees a reason to: out of a strike, and never toward the nearest machine. */
 function lookAround(world: World, resident: Resident) {
-  let ax = 0, ay = 0, near: Enemy | null = null, nd = R.fear.enemy ** 2;
-  world.forEnemiesNear(resident.x, resident.y, R.fear.enemy, (enemy) => {
+  const reach = resident.path.length && resident.pace > R.hurry ? R.fear.enRoute : R.fear.enemy;
+  let ax = 0, ay = 0, near: Enemy | null = null, nd = reach ** 2;
+  world.forEnemiesNear(resident.x, resident.y, reach, (enemy) => {
     const distanceSquared = enemy.dead ? Infinity : dist2(enemy.x, enemy.y, resident.x, resident.y);
     if (distanceSquared < nd) { nd = distanceSquared; near = enemy; }
   });
   for (const alarm of world.residents!.alarms) {
-    const dx = resident.x - alarm.x, dy = resident.y - alarm.y, distance = Math.hypot(dx, dy) || 1;
+    const dx = resident.x - alarm.x, dy = resident.y - alarm.y, distance = Math.hypot(dx, dy);
     if (world.time > alarm.until || distance > alarm.r + R.fear.strike) continue;
+    if (!distance) { ax += Math.cos(resident.aim); ay += Math.sin(resident.aim); continue; }
     ax += dx / distance;
     ay += dy / distance;
   }
@@ -150,7 +155,6 @@ export function leavePram(world: World, resident: Resident) {
   if (!resident.pram) return;
   resident.pram = false;
   world.residents!.prams.push([resident.x + Math.cos(resident.aim) * R.kin.pram, resident.y + Math.sin(resident.aim) * R.kin.pram, resident.aim + world.rng.range(-0.8, 0.8)]);
-  addChild(world, resident, 'arms', { tall: R.child.baby });
 }
 
 /** The next grown-up near a child whose own has fallen. */

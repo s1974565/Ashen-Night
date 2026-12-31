@@ -19,6 +19,7 @@ export interface AnchorPlan {
 }
 export interface SiteSpec {
   type: string; at?: Coordinates; r?: number; axis?: number; rot?: number; main?: boolean; small?: boolean;
+  surrounds?: number;
   infill?: readonly number[]; noMouth?: boolean; tower?: boolean; rich?: boolean; deserted?: boolean; refinery?: boolean;
 }
 export interface Sweep { ahead: number; r: number; turn: number }
@@ -33,12 +34,12 @@ export type Stronghold = (typeof DEFENCE & { roof?: never }) | (typeof BREACH & 
 export interface Special {
   stronghold?: Stronghold; valley?: typeof DEFENCE_RECIPE.special.valley; canyon?: typeof CANYON; pit?: Pit;
   plateau?: { at: Coordinates; bends: Points; round: number; felled: Coordinates }; rampart?: { damage: number };
-  overrun?: { least: number; bases: Coordinates }; rings?: typeof RINGS.rows; slag?: Points; positions?: boolean; signal?: boolean;
+  overrun?: { least: number }; rings?: typeof RINGS.rows; slag?: Points; positions?: boolean; signal?: boolean;
   powerplant?: boolean; station?: boolean; ward?: boolean; arrival?: boolean; roadblocks?: boolean; quarters?: boolean;
   convoyRiver?: boolean; pall?: boolean; landingField?: { at: Coordinates; r: number }; mesas?: number;
 }
 export interface MapRecipe {
-  name?: string; place?: string; biome: string; time?: string; moon?: GameMap['moon']; apart?: boolean; poles?: boolean;
+  name?: string; place?: string; biome: string; time?: string; moon?: GameMap['moon']; apart?: boolean; poles?: boolean | 'outsideClearings';
   weather?: { kind?: string; intensity?: number; open?: boolean }; water?: { lakes?: number; rivers?: number };
   anchors: AnchorPlan; sites: readonly SiteSpec[]; roads?: readonly RoadSpec[]; clear?: readonly { at: Coordinates; r: number }[];
   bases?: readonly string[]; setpieces?: readonly Setpiece[]; valleys?: readonly (readonly (string | number)[])[];
@@ -66,7 +67,7 @@ export interface TownBlock { i: number; j: number; side: number; cu: number; cv:
 export interface Lot { cu: number; cv: number; hw: number; hh: number; side: number; use: string; tracks?: number[]; x?: number; y?: number }
 export interface Settlement<Block = CityBlock | TownBlock> extends Circle {
   type: string; rot: number; axis: number | null; main: boolean | Street; def: SiteSpec; allowRiver: boolean; pads: Pad[]; name: string;
-  ports: Pair[]; place?: string; through?: string; metro?: boolean; band: number; chord?: Pair[]; passBy?: Pair;
+  ports: Pair[]; place?: string; through?: string; metro?: boolean; inner?: Circle; band: number; chord?: Pair[]; passBy?: Pair;
   at: Frame; frameRot: number; hw: number; hh: number; research: boolean; blocks: Block[];
   us: number[]; vs: number[]; yard: { hw: number; hh: number }; lots: Lot[]; track: Street; lane: Street;
   grid: { cols: number; rowsSide: number; bw: number; bh: number; total: number; vMax: number; u0: number; gapU: number };

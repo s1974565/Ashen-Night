@@ -28,7 +28,7 @@ const stand = () => false;
 // A behaviour returns true when it moved the body itself.
 const BEHAVIOUR = {
   mite: chase, beetle: chase, leaper, spitter, bomber, charger, flyer, reaver, mortar, thorn, mine, furnace: stand, greatfurnace: stand, gland: stand, heap: stand,
-  brood: spawner, nest: spawner, greatnest: spawner, mothernest: spawner, colossus: boss, massif: giant,
+  brood: spawner, nest: spawner, greatnest: spawner, mothernest: spawner, fortnest: spawner, colossus: boss, massif: giant,
 } as Record<string, (world: World, enemy: Enemy, def: EnemyDef, dt: number) => boolean | void>;
 
 const POPS: Enemy[] = [];

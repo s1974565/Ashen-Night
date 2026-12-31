@@ -8,6 +8,18 @@ import type { World } from '../../sim/types.ts';
 
 const { r: radius, span, steps, fresh, box, name } = LOAD_UI;
 
+/** The rocket gauges and health bar breathe together on the simulation clock, including pauses. */
+export function cacheGlow(el: HTMLElement) {
+  const set = createDiff();
+  return (active: boolean, now: number) => {
+    set('active', active, (value) => el.classList.toggle('cache-lit', value));
+    if (active) {
+      const pulse = 0.5 + 0.5 * Math.cos(now * 2 * Math.PI);
+      set('pulse', pulse.toFixed(2), (value) => el.style.setProperty('--cache-pulse', value));
+    }
+  };
+}
+
 /** The line right (side 1) or left (-1) of the crosshair, drawn from its lower end up. */
 function arcPath(side: number) {
   const at = (degrees: number) => {
@@ -48,9 +60,11 @@ const rocketState = ({ player: player, rocketCooldown }: World) => ({ share: 1 -
 /** Both gauges: {el, update(world, now)}. */
 export function createLoads() {
   const gun = createGauge(-1, T.hud.loads.gun), rockets = createGauge(1, T.hud.loads.rockets);
+  const glow = cacheGlow(rockets.el);
   return { el: h('div', { class: 'hud-loads' }, gun.el, rockets.el), update(world: World, now: number) {
     const on = world.player.mode === 'mech' && world.status === 'running';
     gun.update(on ? gunState(world) : null, now);
     rockets.update(on ? rocketState(world) : null, now);
+    glow(on && world.player.rocketBoost > 0, now);
   } };
 }

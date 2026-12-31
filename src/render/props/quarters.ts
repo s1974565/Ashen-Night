@@ -138,7 +138,7 @@ function repair(builder: Builder, { W: halfWidth, D: halfDepth, H: height, damag
   }
   builder.box('metal', 0, posY, 0, 27, 28, 36, { tint: hull });
   builder.box('metalDark', 12, posY + 12, 0, 9, 13, 22, { tint: swatch.steel329 });
-  builder.box('coolGlow', 16.8, posY + 17, 0, 0.8, 3, 15, { glow: damage ? 0.1 : 1.4, cast: false });
+  builder.box(damage ? 'glass' : 'coolGlow', 16.8, posY + 17, 0, 0.8, 3, 15, { glow: 1.4, cast: false });
   builder.box('metal', -2, posY + 28, 0, 22, 6, 28, { tint: swatch.sage543 });
   builder.beam('metal', 0, posY + 22, -25, 6, posY - 2, -29, 9, { tint: hull });
   builder.box('metalDark', 14, posY - 8, -29, 34, 9, 9);

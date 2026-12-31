@@ -8,8 +8,11 @@ import { overlapsObstacle, surfaceAt } from './terrain.ts';
 const BORDER = 30; // border spawns stand this far inside the arena
 const AWAY = 24; // directions tried for a spot away from the player
 
-/** Machines climb out of the ground, never out of deep water or a building, nor behind an outer line that stands (ward.ts). */
-const blockedSpawn = (world: World, worldX: number, worldY: number, radius = 20) => (world.ward && !world.ward.broken && world.ward.inside(worldX, worldY)) || overlapsObstacle(world.map, worldX, worldY, radius) || surfaceAt(world.map, worldX, worldY) === SURFACE_ID.water;
+function blockedSpawn({ ward, map }: World, x: number, y: number, radius = 20) {
+  if (ward && !ward.broken && ward.inside(x, y)) return true;
+  if (map.anchors.positions?.some(post => dist2(x, y, post.x, post.y) < (post.r + radius) ** 2)) return true;
+  return overlapsObstacle(map, x, y, radius) || surfaceAt(map, x, y) === SURFACE_ID.water;
+}
 
 /** A clear spot (radius `clear`) at a distance in [lo, hi] from (cx, cy), at least `edge` inside the arena, or null. */
 export function findSpot(world: World, cx: number, cy: number, [lo, hi]: readonly number[], clear: number, edge = 20, tries = 16): Pair | null {
@@ -80,15 +83,19 @@ export function spawnPoint(world: World, at = 'view', form: { headSpread: number
   return [world.rng.next() < 0.5 ? BORDER : width - BORDER, world.rng.range(BORDER, height - BORDER)];
 }
 
-/** Nobody climbs out at the player's feet: such a spot moves straight away from the player, or as near to that as there is clear ground. */
-function clearOfPlayer(world: World, spot: Pair): Pair {
-  const player = world.player, [worldX, worldY] = spot, radius = ENEMY_AI.underFoot, angle = Math.atan2(worldY - player.y, worldX - player.x);
-  if (!tooClose(worldX, worldY, player)) return spot;
+function openRing(world: World, centre: Point, radius: number, x: number, y: number): Pair | null {
+  const angle = Math.atan2(y - centre.y, x - centre.x);
   for (let index = 0; index < AWAY; index++) {
-    const angleOffset = angle + (index % 2 ? 1 : -1) * Math.ceil(index / 2) * (TAU / AWAY), ax = player.x + Math.cos(angleOffset) * radius, ay = player.y + Math.sin(angleOffset) * radius;
+    const angleOffset = angle + (index % 2 ? 1 : -1) * Math.ceil(index / 2) * (TAU / AWAY);
+    const ax = centre.x + Math.cos(angleOffset) * radius, ay = centre.y + Math.sin(angleOffset) * radius;
     if (world.inArena(ax, ay, -BORDER) && !blockedSpawn(world, ax, ay)) return [ax, ay];
   }
-  return spot;
+  return null;
+}
+
+function clearOfPlayer(world: World, spot: Pair): Pair {
+  if (!tooClose(spot[0], spot[1], world.player)) return spot;
+  return openRing(world, world.player, ENEMY_AI.underFoot, spot[0], spot[1]) ?? spot;
 }
 
 /** A place in the crowd of radius r around (cx, cy), never at the player's feet: clear ground, or the middle when it is packed. */
@@ -101,7 +108,14 @@ function packedSpot(world: World, cx: number, cy: number, radius: number): Pair 
     const worldX = clamp(cx + Math.cos(angle) * distance, BORDER, width - BORDER), worldY = clamp(cy + Math.sin(angle) * distance, BORDER, height - BORDER);
     if (!blockedSpawn(world, worldX, worldY)) return [worldX, worldY];
   }
-  return findSpot(world, cx, cy, [0, radius * 2], 20, BORDER) || [cx, cy];
+  const spot = findSpot(world, cx, cy, [0, radius * 2], 20, BORDER);
+  if (spot) return spot;
+  const post = world.map.anchors.positions?.find(p => dist2(cx, cy, p.x, p.y) < (p.r + 20) ** 2);
+  if (post) {
+    const outside = openRing(world, post, post.r + BORDER, cx, cy);
+    if (outside) return outside;
+  }
+  return [cx, cy];
 }
 
 /** How far the arena goes from the player toward angle `a`. */

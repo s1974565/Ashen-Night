@@ -2,24 +2,60 @@
 import { STRIKES } from '../../../config/index.ts';
 import { SUPPORT_UI } from '../../../config/presentation/ui.ts';
 import { dist } from '../../../core/math.ts';
+import type { PositionState } from '../../../sim/director.ts';
 import { T } from '../../../text/index.ts';
 import type { GameEvent } from '../../../sim/types.ts';
 import type { EventParts, Handlers } from '../events.ts';
 
+function outOfAmmo(post: PositionState) {
+  let surviving = false;
+  for (const { gun } of post.guns) {
+    if (!gun) return false;
+    if (gun.dead || gun.hp <= 0) continue;
+    if (!gun.empty) return false;
+    surviving = true;
+  }
+  return surviving;
+}
+
 export function supportEvents({ world, banner, notice, radio }: EventParts): Handlers {
+  const reportedPosts = new Set<string>();
+  const postFor = (gunId: number) => world.positions?.find(post => post.guns.some(({ gun }) => gun?.id === gunId));
+
+  function reportStopped(kind: string, cause: 'empty' | 'lost') {
+    if (world.signal?.state !== 'calls' || reportedPosts.has(kind)) return;
+    reportedPosts.add(kind);
+    if (reportedPosts.size === 1) radio.once('postStopped');
+    if (reportedPosts.size === 3) radio.once('postsFalling');
+    if (cause === 'empty' && world.call.loadout.includes('resupply')) radio.once('postDry');
+  }
+
   /** Why a turret stopped; those of a line that was given up, and the settlements' far off, go without a word. */
-  function sentryEnd({ x: pointX, y: pointY, name, place, town, cause }: GameEvent<'sentryEnd'>) {
+  function sentryEnd({ id, x: pointX, y: pointY, name, place, town, cause }: GameEvent<'sentryEnd'>) {
+    const post = town && postFor(id);
+    if (post && outOfAmmo(post)) reportStopped(post.kind, 'empty');
     const end = T.hud.events.turretEnd[cause as keyof typeof T.hud.events.turretEnd];
     if (!end || (town && dist(world.player.x, world.player.y, pointX, pointY) > SUPPORT_UI.postNear)) return;
     notice(`${place ? `${place} ` : ''}${name} ${end}`, town || cause === 'lost' ? 'danger' : '');
   }
 
-  /** One of an old position has nothing left to fire: only near the player, and what helps, for whoever has it with them. */
-  function gunEmpty({ x: pointX, y: pointY }: GameEvent<'gunEmpty'>) {
-    if (world.call.loadout.includes('resupply') && dist(world.player.x, world.player.y, pointX, pointY) < SUPPORT_UI.postNear) radio.react('gunEmpty', { x: pointX, y: pointY });
+  function gunEmpty({ id, x: pointX, y: pointY }: GameEvent<'gunEmpty'>) {
+    const post = postFor(id);
+    if (post) {
+      if (outOfAmmo(post)) reportStopped(post.kind, 'empty');
+    } else if (world.call.loadout.includes('resupply') && dist(world.player.x, world.player.y, pointX, pointY) < SUPPORT_UI.postNear) {
+      radio.react('gunEmpty', { x: pointX, y: pointY });
+    }
   }
 
   return {
+    positionOn: ({ first, kind }) => {
+      if (first && world.signal) radio.once(kind === 'outpost' ? 'outpostOn' : kind.startsWith('quarry') ? 'quarryOn' : 'postOn');
+    },
+    positionLost: (event) => {
+      notice(T.hud.events.positionLost(event.name), 'danger');
+      reportStopped(event.kind, 'lost');
+    },
     gunEmpty,
     sentryEnd,
     allyTank: (ev) => {

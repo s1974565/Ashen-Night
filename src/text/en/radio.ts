@@ -4,7 +4,7 @@
 // Short and formal: what to do, what threatens, what has changed. Alarm may sound like it, and a word between friends has its place in the calm before a fight and after it, not in the thick of it.
 
 /** Said on both of the breakthrough's battles: the night of the story and free play. */
-const WALL_RULE = ['moru', 'Every gate has a shield. Break it, then destroy the two furnaces inside. Let up and it recovers.'] as const;
+const WALL_RULE = ['moru', 'Every gate has a shield. Break it, then destroy the two generators inside. Let up and it recovers.'] as const;
 const WALL_BASES = ['moru', 'There are nests in front of every wall. That is where they come from.'] as const;
 
 export default {
@@ -19,7 +19,7 @@ export default {
       ['moru', 'If a floodgate falls, we give up that line. Fall back.'],
     ],
     5: [
-      ['dara', 'The carriers are rolling. Clear the road for them, Sol.'],
+      ['dara', 'Sol, the carriers are coming in from the west. Clear the road east for them.'],
     ],
     6: [WALL_BASES, WALL_RULE],
     7: [
@@ -56,8 +56,9 @@ export default {
     domeUp: ['crane', 'They cannot get inside the shield. Fight from there.'],
     emp: ['crane', 'They are slow and their shells are weak. Attack now.'],
     sideHow: ['moru', 'Just stay inside the green circle.'],
-    outpostOn: ['crane', 'The old outpost has power again. Some of the enemy are heading there.'], // the first position that wakes in the canyon
-    quarryOn: ['crane', 'The mechs at the old quarry are moving again. Some of the enemy are heading there.'],
+    outpostOn: ['crane', 'Checkpoint online. Hit a nest and pull back while the swarm is busy there.'],
+    quarryOn: ['crane', 'The quarry mechs are moving. Hit a nest and pull back while they draw the swarm away.'],
+    postOn: ['crane', 'Post online. Let the guns draw the swarm away. Hit a nest and get out.'],
     picksOffer: ['crane', 'Upgrades. Pick one with the number keys.'],
     extractCall: ['crane', 'The dropship is on its way. Hold out until it arrives.'],
     extractArrive: ['crane', 'The dropship is down. Stay in the circle until you are aboard.'],
@@ -93,11 +94,11 @@ export default {
     giantSeen: [
       ['moru', 'Large heat source approaching. A Colossus. Until tonight, they were only in the records.'],
       ['dara', "They're that big?"],
-      ['crane', 'The great guns will take it. Sol, stay on the wall.'],
+      ['crane', 'All batteries, concentrate fire on the Colossus!'],
     ],
     // the player's rounds glance off it, and some seconds later the weak spot, whose mark comes with the words
-    shellsBounce: ['moru', 'Our rounds do nothing. They all bounce off.'],
-    weakSpotSeen: ['dara', "Wait, see that glowing orb on top of its head? There's no shell over it. Try shooting that!"],
+    shellsBounce: ['moru', 'Every round is bouncing off its body!'],
+    weakSpotSeen: ['dara', "Sol, see that glowing orb on top of its head? There's no shell over it. Aim for that!"],
     colossusBounce: null, // those two speak
     giantAims: ['moru', 'Light is gathering in its mouth. Get clear, Sol!'],
     wallCracks: ['dara', "It's cutting the wall from all the way out there!"],
@@ -110,11 +111,11 @@ export default {
     // the wall of Reedwater, which has never been broken
     wallBreaks: [
       ['dara', "The wall's down! They're coming in!"],
-      ['dara', 'Garrison, fall back inside! Sol, hold that gap!'],
+      ['dara', 'Garrison, hold your positions! Sol, plug that gap!'],
     ],
     lastBus: ['dara', "That's the last bus leaving."], // once the wall is broken: these flee
-    yardFalls: ['dara', "We're giving up the outer wall! Get out of the yard!"],
-    innerFalls: ['dara', "The inner wall's going, too! Hold the shelter. There's still people in there!"],
+    yardFalls: ['dara', "More breaches! Take down the ones getting through!"],
+    innerFalls: ['dara', "There are still people in the shelter! Keep the swarm away!"],
     structureDown: ['dara', "They're in the shelter! Sol, get out of there!"],
     otherPosts: [
       ['crane', 'Other posts are overrun, too. All at the same time.'],
@@ -156,13 +157,16 @@ export default {
    * deserted village; where, nobody can tell until the last nest has fallen.
    */
   eventsAtNight3: {
+    postStopped: ['moru', 'Sol, one post has gone quiet. The others won’t hold out for long.'],
+    postDry: ['crane', 'The turrets are out of ammo. Call a supply station next to them to get them firing again.'],
+    postsFalling: ['crane', 'Two more posts have gone quiet. Sol, hit those nests now or we’ll be overrun.'],
     // <static>: noise on a signal out of the ash, read but never to be spoken by a voice
     dawn: null, // the night ends with what is found
     // on the way down to the closed ash
     ashVoice: ['signal', '...There are people here... <static> ...Can you hear us?'],
     ashBeacons: [
       ['crane', 'I cannot see through the ash. Throw your beacons at the nests.'],
-      ['crane', 'Some of the old defenses may still be there. If you can switch them back on, they will help.'],
+      ['crane', 'There’s a post behind the landing zone. Stand in the green circle to bring its mechs and guns online.'],
     ],
     // on the ground: each voice as it is heard for the first time, faint; all of them from the same place
     signal1: [
@@ -179,15 +183,21 @@ export default {
       ['moru', 'It is the same as this evening, down to where it breaks off.'],
       ['crane', '...Dara?'], // no answer
     ],
-    // the last nest has fallen; at the house; and who sits in it
+    signalMasked: ['moru', 'The nests are down, but the swarm is still drowning out the signal. Clear out the stragglers.'],
     signalLeft: [
-      ['moru', 'All the nests are down. Now I can tell where the signal comes from.'],
-      ['crane', 'It is a house in the northern village. Please take a look.'],
+      ['moru', '...It’s quiet now. The signal is coming through clearly.'],
+      ['crane', 'I’ve got a fix. A house in the northern village. Sol, go take a look.'],
     ],
     signalNear: ['signal', "Mama... I'm here. It's dark..."],
     signalFound: [
-      ['moru', 'It is not a person. It is a single insect, no bigger than a hand.'],
+      ['moru', "It's an insect. Small enough to fit in a hand."],
       ['echo', "...Where's Mama?"],
+      ['crane', 'It... it can talk? Sol, kill it! Now!'],
+      ['dara', "Wait... I need to know where it heard Mina's voice."],
+      ['sol', "I'll bring it back."],
+      ['sol', '...Come on. Hop in.'],
+      ['echo', '...Where are we going?'],
+      ['sol', 'To the Lighthouse. Hold on tight.'],
     ],
     nestPlates: ['moru', 'A great nest. Take off the plates around it first. Rockets are quickest.'],
     motherSeen: ['moru', 'A nest as big as a hill. The others seem to have come out of it.'],
@@ -198,7 +208,7 @@ export default {
       ['moru', 'The Colossus is coming this way.'],
       ['crane', 'I cannot see it from here. Throw a beacon and I will fire on that.'],
     ],
-    giantMore: ['moru', 'More Colossi are coming out of the ash.'],
+    giantMore: ['moru', 'Another Colossus is coming out of the ash.'],
   },
   // night 4: the first Massif, of which the records have a single sighting
   eventsAtNight4: {
@@ -220,11 +230,15 @@ export default {
   },
   // night 5: the carriers, what lies over their road, and the bases beside it
   eventsAtConvoy: {
-    dawn: ['dara', "That's the last one in. I'm closing the gate. ...Good work, Sol."],
+    dawn: ['dara', "That's the last truck in. ...Good work, Sol."],
+    convoyGateClosing: ['dara', "Everyone's through. I'm closing the gate."],
     roadBase: ['moru', 'They are coming out of the base beside the road. Destroy it.'],
     convoyHalt: ['dara', "The road's blocked! Nobody's going anywhere until that's gone!"],
-    legQuiet: ['moru', 'All the bases around here are out. Take a breath.'],
+    legQuiet: ['moru', 'All the bases on this stretch are down. Watch both sides of the road.'],
     convoyLast: ['dara', 'That was the last of them. Straight on to the gates!'],
+    escortReinforced: ['crane', 'Surviving mechs from {name} are joining the convoy.'],
+    escortThin: ['crane', 'Sol, our escort is thinning out. Please protect the convoy.'],
+    escortCritical: ['dara', "Sol, our escort's falling apart! We can't hold out much longer!"],
     carrierIn: ['dara', "They're here! Just a little more!"], // the first through the gate, with others still on the road
     // the first three that are lost, while others are still on the road; of more nobody speaks
     carrierLost1: [
@@ -268,7 +282,7 @@ export default {
     // the shell over the pit: a piece of it comes down with each wall, and stops every strike until then
     roofFirst: ['crane', 'The roof over this gate is down. Strikes can get in there now.'],
     roofCracks: ['moru', 'The roof is cracking. Get out of the marked area!'],
-    roofBlocks: ['crane', 'The roof stopped it. Put out the furnaces at the gate in front first.'],
+    roofBlocks: ['crane', 'The roof stopped it. Destroy the generators at the gate ahead first.'],
     roofLast: ['crane', 'It is wide open over the base! Call in everything, Sol!'],
   },
   // the last night, in the order of its beats
@@ -336,14 +350,14 @@ export default {
   firstSeen: {
     beetle: ['moru', 'Beetles are hard in front. Shoot the back, or use rockets.'],
     charger: ['moru', 'Chargers follow the red strip on the ground. Step aside.'],
-    furnace: ['moru', 'A furnace is weak at the fire holes around its belly.'],
+    furnace: ['moru', "Aim for the glowing vents around the generator's belly."],
     mine: ['moru', 'Ember mines on the ground. Set them off from afar.'],
   },
   // {strike} and {code}: the name and the arrows of the strike to call
   tutorial: [
     '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move · <b>Mouse</b> Look · <b>Left click</b> Fire',
     'Shoot the glowing <b>weak spots</b>',
-    '<kbd>Space</kbd> Jump',
+    '<kbd>Space</kbd> Jump · press again in midair to double jump',
     '<b>Arrow keys</b> Call {strike} · {code}',
     '<b>Left click</b> Throw it at the ground · <kbd>X</kbd> Cancel',
     'Get clear of the impact zone',
@@ -447,7 +461,7 @@ export default {
     ],
     plantLost: [['dara', 'We lost some of the machinery! Much more and the plant stops!']],
     plantLast: [['dara', "One more and it's over! Protect the machinery first!"]], // one more, and the night is lost
-    // the player's own strike or rockets have hit the player, or a gate, a building or a carrier ({name}); and the crew of the power complex
+    // the player's own strike has hit the player, or a gate, a building or a carrier ({name}); and the crew of the power complex
     ownSelf: [['crane', 'That was our own fire. You are too close!']],
     ownSite: [['crane', 'That came down on {name}! Call it farther out!']],
     strikeHitCrew: [['dara', 'The crew got hit! That was our own strike!']],
@@ -471,12 +485,12 @@ export default {
       ['moru', 'That is two. But the ground is shaking. Something big seems to be coming.'],
       ['moru', 'The last wall is open. Only the base is left.'],
     ],
-    shieldDown: [['moru', 'The shield is down. Furnaces first.']],
+    shieldDown: [['moru', 'The shield is down. Generators first.']],
     // the player keeps at the shield of the last base while furnaces feed it
     shieldFed: [
-      ['moru', '{feeds} that shield alive. Go for the furnaces first.'],
-      ['crane', 'Not the shield, Sol, the furnaces! Every one that goes out takes a big piece of it along.'],
-      ['dara', 'You can hit that shield all day. Break the furnaces first!'],
+      ['moru', '{feeds} that shield alive. Go for the generators first.'],
+      ['crane', 'Not the shield, Sol, the generators! Each one you destroy takes a big chunk off the shield.'],
+      ['dara', 'You can hit that shield all day. Break the generators first!'],
     ],
     coreBared: [['moru', 'The core is open. Hit it with everything!']],
     burrow: [['moru', 'They are coming up from below. Stay away from the dust.']],

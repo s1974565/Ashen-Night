@@ -78,7 +78,7 @@ export function swarmEvents({ world, banner, notice, radio, title, approaches, t
     },
     roofHit: () => radio.once('roofBlocks'),
     screamAnswer: () => radio.once('scream'),
-    baseAlert: (ev) => notice(`${ev.name} · ${T.hud.baseGuide[(baseOf(ev)?.def as { takes?: number } | undefined)?.takes ? 'fed' : ev.size as keyof typeof T.hud.baseGuide]}`, 'base'),
+    baseAlert: (ev) => notice(`${ev.name} · ${T.hud.baseGuide[ev.size as keyof typeof T.hud.baseGuide]}`, 'base'),
     baseDown: (ev) => {
       const reward = baseReward(ev, world);
       banner(T.hud.events.baseDown(ev.name), 'win');

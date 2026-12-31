@@ -1,6 +1,7 @@
 // The scene of the song on the last night (test/dev-song.mjs): the last ring as it is about to fall, the radio, the song, what comes after it, and the ark. Everything is the simulation's own doing but the strikes
 // that a player would call and some of the beams after the song. Query: quality, at (s of the scene that pass before it is shown), start (song: from Echo's last word), still (stands still after that), yaw, pitch (degrees);
 // window.__scene for the pictures.
+import { flowOf } from '../../src/sim/kinds.ts';
 import { createRenderer } from '../../src/render/renderer3d.ts';
 import { createAudio } from '../../src/audio/index.ts';
 import { createWorld, stepWorld, emptyInput } from '../../src/sim/world.ts';
@@ -62,11 +63,12 @@ function set() {
   const { tide } = world;
   tide.alive.fill(0);
   Object.assign(tide, { left: 0, limit: 0, sends: [], free: Array.from(tide.alive, (_, i) => tide.alive.length - 1 - i), pace: 1 });
-  sendTide(world, { rate: 1100, mix: FLOOD.tide.mix, from: -0.9, to: 0.9 });
-  sendTide(world, { n: 14000, over: 0.4, mix: FLOOD.tide.mix, from: -1, to: 1, r: 4700 });
+  const { mix } = flowOf(world, FLOOD.tide.formation);
+  sendTide(world, { rate: 1100, mix, from: -0.9, to: 0.9 });
+  sendTide(world, { n: 14000, over: 0.4, mix, from: -1, to: 1, r: 4700 });
   const front = RINGS.rows[LAST].r + 200;
   for (let i = 0; i < 1250; i++) {
-    const a = rng.range(-0.62, 0.62), r = front + rng.next() ** 1.3 * 2700, e = spawnEnemy(world, rng.weighted(FLOOD.tide.mix), MX + Math.sin(a) * r, MY - Math.cos(a) * r, { march: true, walked: true });
+    const a = rng.range(-0.62, 0.62), r = front + rng.next() ** 1.3 * 2700, e = spawnEnemy(world, rng.weighted(mix), MX + Math.sin(a) * r, MY - Math.cos(a) * r, { march: true, walked: true });
     e.facing = Math.PI / 2;
     e.vy = 100;
   }

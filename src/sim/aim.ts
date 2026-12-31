@@ -1,4 +1,4 @@
-import type { Player, World } from './types.ts';
+import type { Enemy, Player, World } from './types.ts';
 // Crosshair ray for the player's guns: from the first-person eye along (yaw, pitch) to the first enemy, shot-blocking
 // obstacle, shield of a base or ground it meets. Guns fire from their muzzles toward that point, so shots land where the player looks
 // (down at the feet, down a slope, up at a flyer). Pure sim, no DOM.
@@ -11,11 +11,12 @@ import { feetAt, heightAt, shotBlocked } from './terrain.ts';
  * @returns {{x: number, y: number, z: number, d: number}} the point the crosshair meets (z is absolute height) and its
  *   distance from the eye; at `range` with nothing in the way, the point at that distance along the ray.
  */
-export function aimRay(world: World, player: Player, yaw: number, pitch: number, range: number) {
+export function aimRay(world: World, player: Player, yaw: number, pitch: number, range: number, sight?: { enemy: Enemy | null }) {
   const AIM = PLAYER.aim, map = world.map;
   const ex = player.x, ey = player.y, ez = heightAt(map, player.x, player.y) + player.z + PLAYER.eye[player.mode === 'pilot' ? 'pilot' : 'mech'];
   const cp = Math.cos(pitch), dx = Math.cos(yaw) * cp, dy = Math.sin(yaw) * cp, dz = Math.sin(pitch);
-  let best = enemyHit(world, ex, ey, ez, dx, dy, dz, range);
+  if (sight) sight.enemy = null;
+  let best = enemyHit(world, ex, ey, ez, dx, dy, dz, range, sight);
   const outside = !shieldOver(world, ex, ey, ez);
   // ground, cover and shields: march, then refine the crossing
   const blocked = (progress: number) => {
@@ -33,6 +34,7 @@ export function aimRay(world: World, player: Player, yaw: number, pitch: number,
         if (blocked(mid)) hi = mid; else lo = mid;
       }
       best = hi;
+      if (sight) sight.enemy = null;
       break;
     }
     if (progress >= limit) break;
@@ -43,7 +45,7 @@ export function aimRay(world: World, player: Player, yaw: number, pitch: number,
 }
 
 /** Distance along the ray to the nearest enemy body (meetAt), or Infinity. */
-function enemyHit(world: World, ex: number, ey: number, ez: number, dx: number, dy: number, dz: number, range: number) {
+function enemyHit(world: World, ex: number, ey: number, ez: number, dx: number, dy: number, dz: number, range: number, sight?: { enemy: Enemy | null }) {
   const h2 = dx * dx + dy * dy;
   if (h2 < 1e-9) return Infinity; // looking straight up or down: the ground march decides
   let best = Infinity;
@@ -52,7 +54,10 @@ function enemyHit(world: World, ex: number, ey: number, ez: number, dx: number, 
     if (enemy.dead) return;
     const ox = enemy.x - ex, oy = enemy.y - ey, foot = feetAt(world.map, enemy.x, enemy.y, ENEMIES[enemy.type].height) + (enemy.z || 0);
     const met = meetAt(enemy, ox, oy, dx / flat, dy / flat, ez - foot, dz / flat, 0, Math.min(best, range) * flat).at / flat;
-    if (met < best && met <= range) best = met;
+    if (met < best && met <= range) {
+      best = met;
+      if (sight) sight.enemy = enemy;
+    }
   });
   return best;
 }

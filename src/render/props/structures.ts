@@ -23,6 +23,7 @@ import { HALF_PI, lattice } from './parts.ts';
 import { rubbleModel } from './rubble.ts';
 import { createHalos } from './lights.ts';
 import { buildGates, isGate } from './gates.ts';
+import { buildArrivalGate } from './opengate.ts';
 import { buildSeal } from './mouthseal.ts';
 import { stationHall } from './newfield.ts';
 import { controlBuilding } from './outskirts.ts';
@@ -48,7 +49,9 @@ export function* buildDynamic(ctx: RenderContext, world: World, parent: Three.Gr
   const sites = world.structures ?? [], walls = world.barriers ?? [], gates = yield* buildGates(env, [...sites, ...walls]);
   for (const side of sites) structures.push(isGate(side) ? gates!.view(side) : yield* buildStructure(env, side, face));
   const barriers = walls.map((side) => gates!.view(side));
-  for (let index = 0; index < carriersOf(world); index++) trucks.push(yield* buildCarrier(env, index));
+  const arrivalGate = yield* buildArrivalGate(env);
+  const count = carriersOf(world);
+  for (let index = 0; index < count; index++) trucks.push(yield* buildCarrier(env, index, count));
   const glows: { setScale(): void }[] = []; // materials of the halos on what moves
   const haloed = ({ group, b: builder }: BuiltModel) => {
     if (!builder.out.halos.length) return group;
@@ -71,12 +74,13 @@ export function* buildDynamic(ctx: RenderContext, world: World, parent: Three.Gr
       for (let index = 0; index < barriers.length; index++) barriers[index](inputWorld.barriers[index], dt, time, emitters, lights);
       gates?.update();
       gates?.clock(runOf(inputWorld), time);
+      arrivalGate?.(inputWorld);
       for (let index = 0; index < Math.min(trucks.length, inputWorld.trucks?.length ?? 0); index++) trucks[index](inputWorld.trucks[index], dt, time, emitters, lights);
       worksite?.(inputWorld, time, emitters, lights);
       positions?.(inputWorld, time, lights);
       people?.(inputWorld);
       trains?.(inputWorld.trains, lights, emitters);
-      leaving?.(inputWorld.evacuation!, inputWorld.player, inputWorld.time, lights);
+      leaving?.(inputWorld.evacuation!, inputWorld.player, lights);
       residents?.(inputWorld, time);
       echo?.(inputWorld, time, lights);
       wreck(inputWorld.wreck, emitters, lights);

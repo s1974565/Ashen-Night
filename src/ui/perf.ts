@@ -8,13 +8,13 @@ type Perf = ReturnType<typeof createPerf>;
 type Snapshot = ReturnType<Perf['snapshot']>;
 type Words = typeof T.screens.perf;
 interface Stats {
-  width: number; height: number; scale: number; gpuMs?: number | null; calls: number;
+  width: number; height: number; gpuMs?: number | null; calls: number;
   triangles: number; programs: number; gpu: string; failed: readonly string[];
 }
 
 const ms = (value: number) => `${value.toFixed(1)}ms`;
 const count = (value: number) => Math.round(value).toLocaleString();
-const pixels = (stats: Stats, words: Words) => `${stats.width}×${stats.height} · ${words.scale} ${stats.scale.toFixed(2)}`;
+const pixels = (stats: Stats) => `${stats.width}×${stats.height}`;
 const gpuTime = (stats: Stats, words: Words) => (stats.gpuMs == null ? words.unknown : ms(stats.gpuMs));
 const drawLine = (stats: Stats, words: Words) => `${words.calls(count(stats.calls))} · ${words.triangles} ${count(stats.triangles)} · ${words.shaders(stats.programs)}`;
 const cpuLine = (
@@ -29,7 +29,7 @@ const rowsOf = (snapshot: Snapshot, stats: Stats, words = T.screens.perf) => [
   ['CPU', `${words.sections.sim} ${snapshot.sections.sim.avg.toFixed(1)} · ${words.sections.render} ${ms(snapshot.sections.render.avg)}`],
   [words.gpuTime, gpuTime(stats, words)],
   [words.draw, drawLine(stats, words)],
-  [words.resolution, pixels(stats, words)],
+  [words.resolution, pixels(stats)],
   [words.hitches, hitchLine(snapshot.hitches, words)],
   ['GPU', stats.gpu],
 ];
@@ -64,7 +64,7 @@ export function perfReport(perf: Perf, stats: Stats, extra: Record<string, strin
     ...Object.entries(extra).map(([label, value]) => `${label}: ${value}`),
     `${words.browser}: ${navigator.userAgent}`,
     `GPU: ${stats.gpu}`,
-    `${words.resolution}: ${pixels(stats, words)} · ${words.screen} ${innerWidth}×${innerHeight} · ${words.screenScale} ${devicePixelRatio}`,
+    `${words.resolution}: ${pixels(stats)} · ${words.screen} ${innerWidth}×${innerHeight} · ${words.screenScale} ${devicePixelRatio}`,
     '',
     `[${words.last(PERF.window)}]`,
     `FPS ${snapshot.fps.toFixed(1)}`,

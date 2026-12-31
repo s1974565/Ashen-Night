@@ -1,12 +1,12 @@
 // The danger marks on the ground (world.hazards) and what flies or shines over them: enemy globs and beams.
-import type { World, Hazard } from '../../../sim/types.ts';
+import type { World, Hazard, Triple } from '../../../sim/types.ts';
 import type { Position } from '../../types.ts';
 import type { Toolkit, Color } from '../toolkit.ts';
 import type { Palette } from '../combat.ts';
 import type { Waves } from './groundwave.ts';
 import { ENEMIES, FX } from '../../../config/index.ts';
 import { clamp } from '../../../core/math.ts';
-import { hullTop } from '../../../sim/hull.ts';
+import { isLob, lobPoint } from '../../../sim/hazards.ts';
 import { memo, rand, rgb, NO_FLOOR } from '../util.ts';
 import { mawOf } from '../../units/maw.ts';
 import { MARK } from '../marks.ts';
@@ -25,11 +25,9 @@ export function createTelegraphs(fx: Toolkit, colors: Palette, waves: Waves) {
   });
   const burn = rgb(FX.burn.color), burnGlow = rgb(FX.burn.glowColor);
 
-  function drawGlob(hazard: Hazard, prog: number) {
-    const glob = globOf(hazard.source), distance = Math.hypot(hazard.x - hazard.ox!, hazard.y - hazard.oy!);
-    const arc = clamp(distance * glob.arc, glob.minArc, glob.maxArc);
-    const posX = hazard.ox! + (hazard.x - hazard.ox!) * prog, posZ = hazard.oy! + (hazard.y - hazard.oy!) * prog;
-    const groundY = ground(posX, posZ) + 10 + (hazard.oz ?? 0) * (1 - prog) + hullTop(fx.world, hazard.x, hazard.y) * prog + 4 * arc * prog * (1 - prog);
+  const flight: Triple = [0, 0, 0];
+  function drawGlob(source: string, [posX, posZ, groundY]: Triple) {
+    const glob = globOf(source);
     const size = Math.max(glob.size, glob.least && glob.least * Math.hypot(posX - fx.camPos.x, groundY - fx.camPos.y, posZ - fx.camPos.z));
     streaks.glow(posX, groundY, posZ, size, glob.tint, glob.gain);
     if (Math.random() < fx.dt / glob.trail) {
@@ -155,7 +153,7 @@ export function createTelegraphs(fx: Toolkit, colors: Palette, waves: Waves) {
           MARK.DISC, hazard.x, posY, hazard.y, 0, hazard.r, hazard.r, prog, colors.danger, TG.alpha,
           Math.min(0.5, (TG.edge * (hazard.big ? 1.6 : 1)) / hazard.r), TG.rimPulse, 1 / TG.hatch
         );
-        if (hazard.ox !== undefined) drawGlob(hazard, prog);
+        if (isLob(hazard)) drawGlob(hazard.source, lobPoint(world, hazard, prog, flight));
       } else if (hazard.kind === 'line') {
         const hw = (hazard.w || 30) / 2;
         if (hazard.firing) drawBeam(hazard, hw);

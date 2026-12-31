@@ -104,6 +104,31 @@ export function createLoader({ renderer, audio, hud, screens, perf }: Services) 
     /** Switch the quality preset. */
     setQuality: reset,
 
+    /** The benchmark borrows the renderer, never the mission, its loading record or its HUD. */
+    async loadBenchmark(world: World, quality: QualityName, signal: AbortSignal, progress: (fraction: number) => void) {
+      if (!renderer.intact(quality)) await reset(quality);
+      const cancel = () => void preparing.stop();
+      signal.addEventListener('abort', cancel);
+      try {
+        signal.throwIfAborted();
+        await preparing.join({ budget: LOADING.budget, onProgress: (share) => progress(share * 0.3) });
+        signal.throwIfAborted();
+        const phases = renderer.buildScene(world);
+        for (const [index, [, steps]] of phases.entries()) {
+          const report = (share: number) => progress(0.3 + 0.7 * (index + share) / phases.length);
+          report(0);
+          await runSliced(steps, {
+            cancelled: () => signal.aborted,
+            onProgress: report,
+          });
+          signal.throwIfAborted();
+        }
+        if (!renderer.intact(quality, world)) throw new Error('Benchmark graphics context lost');
+      } finally {
+        signal.removeEventListener('abort', cancel);
+      }
+    },
+
     /** Make the scene of a paused mission's world again, for a quality preset. Resolves false on failure. */
     async rebuild(quality: QualityName, world: World) {
       await reset(quality);

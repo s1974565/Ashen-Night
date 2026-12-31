@@ -7,10 +7,14 @@ const HIT = { share: 1, crit: false, part: false, bounce: false }; // hitFactor'
 /** Share of its damage a blow of level `ap` does to armour of level `armor`: all, ARMOR.equal or none (always none through a screen, armorOf). */
 export const penetration = (ap: number, armor: number) => (armor === Infinity ? 0 : ap > armor ? 1 : ap === armor ? ARMOR.equal : 0);
 
-/** The level of this `part` of a machine: 'weak', 'soft' (what a plate leaves open), 'torn' (where a slab of a giant broke off) or 'shell'. */
+/** Blasts and fields use the shell level unless a specific part was hit. */
 export function levelOf(type: EnemyType, part?: string) {
-  const { armor, soft, weak } = ENEMIES[type];
-  return part === 'weak' ? weak!.armor : part === 'soft' ? soft! : part === 'torn' ? GIANT.slabs.torn : armor;
+  const def = ENEMIES[type];
+  if (part === 'weak') return def.weak!.armor;
+  if (part === 'soft') return def.soft!;
+  if (part === 'flank') return def.flank!.armor;
+  if (part === 'torn') return GIANT.slabs.torn;
+  return def.armor;
 }
 
 /** What a shell or part of level `armor` still counts for on e: nothing gets through a screen or a shield, an EMP strips one off. */

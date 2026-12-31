@@ -11,7 +11,7 @@ import type { Point } from '../../core/math.ts';
 import { ENEMIES, ENEMY_AI as AI } from '../../config/index.ts';
 import { clamp, dist2, lerp } from '../../core/math.ts';
 import { damageStructure, hitObstacle } from '../combat.ts';
-import { beamOnDome, dealtBy, wearDome } from '../domes.ts';
+import { domeOnPath, dealtBy, wearDome } from '../domes.ts';
 import { damageSentry, footOf, reachable } from '../sentries.ts';
 import { coverOn, heightAt } from '../terrain.ts';
 import { blast, gatesUnder, gunsUnder, strike } from './attacks.ts';
@@ -48,7 +48,7 @@ function along({ map }: World, hazard: Hazard, factor: number) {
 
 /** What stops a straight ray from the mouth of h before `end`: {x, y, z, dome?} or null. */
 function stopOf(world: World, hazard: Hazard, end: Position) {
-  const from = mouthOf(world, hazard), to: Triple = [end.x, end.y, end.z], met = world.domes.length ? beamOnDome(world, from, to) : null;
+  const from = mouthOf(world, hazard), to: Triple = [end.x, end.y, end.z], met = world.domes.length ? domeOnPath(world, from, to) : null;
   const progress = coverOn(world.map, from, to, { spare: isSweep(hazard) ? hazard.w / 2 : 0 });
   hazard.from = from;
   return progress < 1 && !(met && met.u < progress) ? { x: lerp(from[0], to[0], progress), y: lerp(from[1], to[1], progress), z: lerp(from[2], to[2], progress) } : met;

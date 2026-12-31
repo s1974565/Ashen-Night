@@ -1,9 +1,10 @@
-import type { Target, TargetKind, Hazard, Dome, World } from '../types.ts';
+import type { Target, TargetKind, Hazard, Dome, World, Triple } from '../types.ts';
 // How the telegraphed attacks of the swarm (world.hazards) come down once their time is up: a circle with what climbs out of it, what goes on burning and what runs out from it; beams burn as beams.ts has it.
 import { ENEMY_AI as AI } from '../../config/index.ts';
 import { topAt } from '../../core/battle/dome.ts';
 import { TAU, dist2 } from '../../core/math.ts';
-import { dealtBy, domeAgainst, fromOutside, wearDome, wearNear } from '../domes.ts';
+import { dealtBy, domeAgainst, domeOnPath, fromOutside, wearDome, wearNear } from '../domes.ts';
+import { isLob, lobPoint } from '../hazards.ts';
 import { hullTop } from '../hull.ts';
 import { heightAt } from '../terrain.ts';
 import { blast, impactAt, strike } from './attacks.ts';
@@ -38,18 +39,20 @@ function hatch(world: World, { x: worldX, y: worldY, r: radius, brood }: Hazard)
   }
 }
 
-/** What comes down on a dome from outside bursts up there, and nothing of it gets in: no brood, no ring, no fire. False: it is spent. */
-function burstOn(world: World, hazard: Hazard, dome: Dome) {
-  const { x: worldX, y: worldY, r: radius, damage, source } = hazard, height = topAt(dome, Math.hypot(worldX - dome.x, worldY - dome.y));
-  wearDome(world, dome, damage, worldX, worldY, height, dealtBy(hazard));
-  world.events.emit('impact', { x: worldX, y: worldY, r: radius, source, lift: height - heightAt(world.map, worldX, worldY) });
-  return false;
+function burstOn(world: World, hazard: Hazard, dome: Dome, x: number, y: number, z: number) {
+  wearDome(world, dome, hazard.damage, x, y, z, dealtBy(hazard));
+  world.events.emit('impact', { x, y, r: hazard.r, source: hazard.source, lift: z - heightAt(world.map, x, y) });
 }
+
+const arcStart: Triple = [0, 0, 0], arcEnd: Triple = [0, 0, 0];
 
 /** A circle comes down; true unless a dome stopped it. batter: hull that a gate in it loses, whatever its guard says; brood: what climbs out; ring: what runs out from there. */
 function land(world: World, hazard: Hazard) {
   const dome = domeAgainst(world, hazard.x, hazard.y, hazard);
-  if (dome) return burstOn(world, hazard, dome);
+  if (dome) {
+    burstOn(world, hazard, dome, hazard.x, hazard.y, topAt(dome, Math.hypot(hazard.x - dome.x, hazard.y - dome.y)));
+    return false;
+  }
   impactAt(world, hazard, hazard.damage, AI.areaKnock, hazard.source, hazard.ox === undefined ? 0 : hullTop(world, hazard.x, hazard.y));
   if (hazard.batter) batter(world, hazard, hazard.batter);
   if (hazard.brood && !world.dawn) hatch(world, hazard);
@@ -76,6 +79,15 @@ export function updateHazards(world: World, dt: number) {
   for (let index = 0; index < list.length; index++) {
     const hazard = list[index];
     if (hazard.owner && hazard.owner.dead) continue;
+    if (world.domes.length && hazard.t > 0 && !hazard.visualOnly && hazard.kind === 'circle' && isLob(hazard)) {
+      lobPoint(world, hazard, 1 - hazard.t / hazard.total, arcStart);
+      lobPoint(world, hazard, 1 - Math.max(0, hazard.t - dt) / hazard.total, arcEnd);
+      const hit = domeOnPath(world, arcStart, arcEnd, hazard);
+      if (hit) {
+        burstOn(world, hazard, hit.dome, hit.x, hit.y, hit.z);
+        continue;
+      }
+    }
     hazard.t -= dt;
     if (hazard.t > 0) {
       if (hazard.owner && hazard.active && !hazard.visualOnly) lookAlong(world, hazard, dt);

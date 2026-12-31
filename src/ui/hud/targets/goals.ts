@@ -19,15 +19,22 @@ import type { World, Enemy } from '../../../sim/types.ts';
 function nestLabel({ mother }: World, enemy: Enemy) {
   const name = ENEMIES[enemy.type].name;
   if (mother?.nest === enemy && mother.shield) return T.hud.marks.shield(name, healthLeft(mother.shield));
-  if (!enemy.scutes) return name;
-  const left = scutesLeft(enemy);
-  return left === enemy.scutes.length ? T.hud.marks.scutes(name, left) : `${name} ${healthLeft(enemy)}%`;
+  if (enemy.scutes) {
+    const left = scutesLeft(enemy);
+    if (left === enemy.scutes.length) return T.hud.marks.scutes(name, left);
+  }
+  return `${name} ${healthLeft(enemy)}%`;
 }
 
 export function sides(world: World, add: AddTarget) {
   for (const side of world.sides ?? []) {
     if (side.state !== 'active') continue;
-    const target = add('side', side.x, side.y, OBJECTIVE_UI.sideHeight);
+    const position = side.reward.kind === 'position';
+    const target = add('side', side.x, side.y, position ? OBJECTIVE_UI.positionHeight : OBJECTIVE_UI.sideHeight);
+    if (position) {
+      target.of = side;
+      target.marker = !side.holding; // keep the map circle, leave the crosshair to the hold gauge
+    }
     target.r = side.r || 0;
     target.name = side.name || T.hud.marks.side;
     if (side.holding) continue; // the gauge over the crosshair says it (hold.ts)
@@ -86,6 +93,7 @@ export function objectives(world: World, add: AddTarget) {
     add('site', site.x, site.y, site.radius * HUD.marker.headroom).label = `${site.name} ${healthLeft(site)}%`;
   }
   convoyLeft(world).forEach((truck, index) => { // the first one stands for all of them; another gets a label once it is in trouble
+    if (truck.s < 0 && index) return;
     const target = add('truck', truck.x, truck.y, truck.radius * 2), trouble = stageOf(truck, CONVOY.care.warnAt) > 0;
     target.name = truck.name;
     if (trouble) target.label = `${truck.name} ${healthLeft(truck)}%`;

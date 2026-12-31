@@ -110,9 +110,12 @@ export function takeShare(world: World, base: Shielded, share: number, { x: worl
 }
 
 /** Wear every shield that one of the circles at `places` [[x, y]] touches, once: where that lies on it, or at the nearest point of its foot. */
-export function wearShields(world: World, places: Pair[], radius: number, amount: number, owner?: Owner) {
+export function wearShields(world: World, places: Pair[], radius: number, amount: number, owner?: Owner, airburstZ?: number) {
   for (const base of world.shielded) {
-    const { shield } = base, on = shield && places.find(([worldX, worldY]) => Math.hypot(worldX - shield.x, worldY - shield.y) < shield.r + radius);
+    const { shield } = base;
+    if (!shield || (airburstZ !== undefined && airburstZ > shield.ground + shield.h + radius)) continue;
+    const reach = airburstZ === undefined ? shield.r : reachAt(shield, airburstZ - radius);
+    const on = places.find(([worldX, worldY]) => Math.hypot(worldX - shield.x, worldY - shield.y) < reach + radius);
     if (on) wearShield(world, base, amount, ...pointOn(shield, ...on), owner);
   }
 }
@@ -141,7 +144,8 @@ export function leanOnShield(world: World, player: Player, height: number, dt: n
   const base = heldAtShield(world, player, player.radius, height), shield = base?.shield;
   if (!shield || shield.touchT > 0) return;
   shield.touchT = SHIELD.touch;
-  const [worldX, worldY] = beside(shield, player.x, player.y, shield.r);
+  const [worldX, worldY] = beside(shield, player.x, player.y, reachAt(shield, height));
+  if (base.size === 'gate') world.events.emit('barrierTouch', { x: worldX, y: worldY });
   world.events.emit('shieldTouch', { id: base.id, x: worldX, y: worldY, z: height + player.radius });
 }
 

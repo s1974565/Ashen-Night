@@ -24,7 +24,7 @@ export function spawnGroup(world: World, type: string, count: number, at: string
  * in from the sides. Emits `flank {x, y, n, side}` per pack so the radio can shout it.
  */
 export function flankPack(world: World, mix: Mix, size: number) {
-  const FLANK = ENEMY_AI.flank, player = world.player, rng = world.rng, count = handful(world, size, mix);
+  const FLANK = ENEMY_AI.flank, player = world.player, rng = world.rng, count = handful(world, size);
   const sides = count >= FLANK.split ? [-1, 1] : [rng.chance(0.5) ? 1 : -1];
   const back = player.aim + Math.PI;
   for (const side of sides) {
@@ -38,7 +38,7 @@ export function flankPack(world: World, mix: Mix, size: number) {
 
 /** Burrowers: a dust ring near the player (telegraph) and, after the warning, a pack climbing out of it. */
 export function queueBurrow(world: World, mix: Mix, size: number) {
-  const BURROW = ENEMY_AI.burrow, player = world.player, count = handful(world, size, mix);
+  const BURROW = ENEMY_AI.burrow, player = world.player, count = handful(world, size);
   const spot = findSpot(world, player.x, player.y, BURROW.dist, BURROW.radius, 40);
   if (!spot) return;
   const [positionX, positionY] = spot;

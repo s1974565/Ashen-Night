@@ -9,7 +9,7 @@ import type { Toolkit, Uniforms } from './toolkit.ts';
 import type { Combat } from './combat.ts';
 import type * as Three from 'three';
 import * as THREE from 'three';
-import { ENEMIES, FX } from '../../config/index.ts';
+import { FX } from '../../config/index.ts';
 import { approach, TAU } from '../../core/math.ts';
 import { layoutOf } from '../bases.ts';
 import { createFalter } from '../screens.ts';
@@ -19,7 +19,7 @@ import { DOME } from './domes.ts';
 import { MARK } from './marks.ts';
 import { FOG_PREMUL, PREMUL, withFog } from './glsl.ts';
 
-const baseLook = FX.base, { nest: NEST } = ENEMIES, SCREEN = baseLook.screen;
+const baseLook = FX.base, SCREEN = baseLook.screen;
 
 const CREEP_VERT = `
 attribute vec2 aPolar;
@@ -100,12 +100,12 @@ export function createBaseEffects(fx: Toolkit, combat: Combat) {
   const color = memo((css: string) => rgb(css));
 
   function settle(base: Base) {
-    const creep = patches.find((point) => point.free) ?? null;
+    const creep = patches.find((point) => point.free) ?? null, { screen, pylons } = layoutOf(base);
     creep?.lay(base);
     // t: s since its core died, torn: s since its dome tore, lamps: the tops of the masts that shine from afar
     const state = { creep, glow: baseLook.glow[base.state as keyof typeof baseLook.glow] ?? 1, t: 0, look: baseLook.sizes[base.size as keyof typeof baseLook.sizes] ?? baseLook.sizes.medium,
-      falter: createFalter(base.id), torn: Infinity, lamps: [] as Pylon[] };
-    if (state.look.lanterns) state.lamps = layoutOf(base).pylons.filter((pylon) => pylon.kind === 'mast');
+      screen, falter: createFalter(base.id), torn: Infinity, lamps: [] as Pylon[] };
+    if (state.look.lanterns) state.lamps = pylons.filter((pylon) => pylon.kind === 'mast');
     known.set(base.id, state);
     return state;
   }
@@ -139,7 +139,7 @@ export function createBaseEffects(fx: Toolkit, combat: Combat) {
   function dome({ id, x: posX, y: posY, core, lit, furnaces }: Base, state: BaseState, dt: number) {
     const shut = core?.screened;
     if (!shut && state.torn >= SCREEN.tear) return;
-    const strength = state.falter(lit, furnaces.length, dt, fx.now), y0 = ground(posX, posY), radius = NEST.radius * SCREEN.r, height = NEST.height * SCREEN.h;
+    const strength = state.falter(lit, furnaces.length, dt, fx.now), y0 = ground(posX, posY), { radius, height } = state.screen;
     if (!shut) state.torn += dt;
     const gain = shut ? strength : 1 + SCREEN.flare * Math.exp(-state.torn * 5);
     domes.add(posX, y0, posY, radius, height, color(SCREEN.color), SCREEN.gain * gain * fx.through(posX, y0 + height, posY, SCREEN.floor),
@@ -148,8 +148,9 @@ export function createBaseEffects(fx: Toolkit, combat: Combat) {
 
   /** Its last furnace is out: the dome bursts, sparks run off it on all sides. */
   function bare(ev: Ev<'coreBared'>) {
-    const state = known.get(ev.id), y0 = ground(ev.x, ev.y), height = NEST.height * SCREEN.h, radius = NEST.radius * SCREEN.r;
+    const state = known.get(ev.id);
     if (!state) return;
+    const y0 = ground(ev.x, ev.y), { radius, height } = state.screen;
     state.torn = 0;
     for (let index = count(SCREEN.sparks * em, 12); index > 0; index--) {
       const angle = Math.random() * TAU, up = Math.random(), out = Math.sqrt(1 - up * up), cosine = Math.cos(angle) * out, sine = Math.sin(angle) * out;

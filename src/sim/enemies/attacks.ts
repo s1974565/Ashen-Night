@@ -7,7 +7,7 @@ import { ALLIES, ENEMIES, ENEMY_AI as AI, RESIDENTS } from '../../config/index.t
 import { behindGate, nearestOn } from '../../core/world/gate.ts';
 import { clamp, dist2, norm, segDist } from '../../core/math.ts';
 import { blastObstacles, damageAlly, damageStructure, hitObstacle, hurtPlayer, onTheLine } from '../combat.ts';
-import { blastDome, domeAgainst, shotOnDome } from '../domes.ts';
+import { blastDome, domeAgainst, domeOnPath, wearDome } from '../domes.ts';
 import { addHazard } from '../hazards.ts';
 import { killPerson } from '../people.ts';
 import { hitResidents, killResident, nearestResident } from '../residents.ts';
@@ -146,13 +146,14 @@ export function blast(
   take = (target: Target, kind: TargetKind, amount: number) => strike(world, target, kind, amount, shape, knock)
 ) {
   const middle = middleOf(shape), reach = reachOf(world, shape);
-  if (world.domes.length) blastDome(world, ...middle, damage, shape);
   const count = collectVictims(world, shape, false, reach);
   for (const person of world.people?.list ?? []) if (!person.dead && person.state !== 'gone' && overlaps(shape, person.x, person.y, 0) && !isAbove(world, person, reach)) strike(world, person, 'person', 0, shape, 0);
   hitCrowd(world, ...middle, shape, reach);
   for (let index = 0; index < count; index++) {
     take(VICTIMS[index], VKINDS[index], VKINDS[index] === 'site' ? damage * AI.siteFrac : damage);
   }
+  // Keep the dome in place for everyone protected from its final hit.
+  if (world.domes.length) blastDome(world, ...middle, damage, shape);
 }
 
 /** A landed attack: area damage, impact event (lift: how high above the ground it burst, on a body) and scorch decal; heavy attacks also break the cover they land on. */
@@ -233,17 +234,34 @@ export function fireBolt(world: World, enemy: Enemy, def: EnemyDef, spread: numb
   world.events.emit('enemyShot', { x: worldX, y: worldY, z: height, enemy: enemy.type });
 }
 
+const boltStart: Triple = [0, 0, 0], boltEnd: Triple = [0, 0, 0];
+
 /** Move enemy bolts; they stop at the first player-side target, shot-blocking obstacle or dome. */
 export function updateEnemyShots(world: World, dt: number) {
   const list = world.enemyShots;
   let written = 0;
   for (let index = 0; index < list.length; index++) {
     const enemyShot = list[index];
+    if (world.domes.length) {
+      boltStart[0] = enemyShot.x;
+      boltStart[1] = enemyShot.y;
+      boltStart[2] = heightAt(world.map, enemyShot.x, enemyShot.y) + enemyShot.z;
+    }
     enemyShot.x += enemyShot.vx * dt;
     enemyShot.y += enemyShot.vy * dt;
     enemyShot.z = Math.max(0, enemyShot.z + enemyShot.vz * dt);
     enemyShot.life -= dt;
-    if (enemyShot.life <= 0 || !world.inArena(enemyShot.x, enemyShot.y, AI.bounds) || (world.domes.length && shotOnDome(world, enemyShot, dt))) continue;
+    if (enemyShot.life <= 0 || !world.inArena(enemyShot.x, enemyShot.y, AI.bounds)) continue;
+    if (world.domes.length) {
+      boltEnd[0] = enemyShot.x;
+      boltEnd[1] = enemyShot.y;
+      boltEnd[2] = heightAt(world.map, enemyShot.x, enemyShot.y) + enemyShot.z;
+      const hit = domeOnPath(world, boltStart, boltEnd, enemyShot);
+      if (hit) {
+        wearDome(world, hit.dome, enemyShot.damage, hit.x, hit.y, hit.z, enemyShot.enemy);
+        continue;
+      }
+    }
     const blocked = shotBlocked(world.map, enemyShot.x, enemyShot.y, enemyShot.z); // bolts high enough pass over low cover
     if (blocked || collectVictims(world, circleAt(enemyShot.x, enemyShot.y, enemyShot.radius), true)) {
       if (blocked) hitObstacle(world, blocked, enemyShot.damage, 'enemy', enemyShot.x, enemyShot.y);

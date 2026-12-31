@@ -1,23 +1,21 @@
-import type { Enemy, SiegeMark, Sentry, World, Shell } from './types.ts';
-import type { DEFENCE } from '../config/index.ts';
+import type { Enemy, SiegeGun, SiegeMark, Sentry, World, Shell } from './types.ts';
+export type { SiegeGun } from './types.ts';
 import type { Point } from '../core/math.ts';
 // The great guns of a fortress (a turret of kind 'siege', DEFENCE.turrets.siege): they lob shells by themselves over their front (`arc`), and what gets beside or behind them is safe from them. The
 // nearest of the giants goes before everything, from as far off as they reach; of all others they rather take what is large and what is far off, the thickest of the tide (tide.ts) above all, and leave to the small guns what is
 // near. Never at anything near the player's side, nor so near that their own blast would reach them. A shell strikes the machine it lands on, now and then on its weak point (ALLY_AI.weakAim), and bursts
 // around it. For a few small ones nobody mans them: they are silent until the first giant is within their reach or, on the first night, until they are ordered to (director/rampart.ts; world.gunsAwake, event gunsWake {x, y}), then all of them swing and open fire.
-import { ALLY_AI, ENEMIES, ENEMY_AI } from '../config/index.ts';
+import { ALLY_AI, ENEMIES, ENEMY_AI, EXPLOSION } from '../config/index.ts';
+import { fading } from '../core/battle/falloff.ts';
 import { angleDiff, clamp, dist2, lerp, norm, smoothstep } from '../core/math.ts';
-import { damageEnemy, explode, heavyOne, hitFactor, markOn, partAimedAt, spotFrom, thickest } from './combat.ts';
+import { damageEnemy, explode, heavyOne, hitFactor, hitScute, markOn, meetAt, scuteToward, spotFrom, thickest, weakBlast } from './combat.ts';
 import { covers, footOf } from './front.ts';
 import { fallsOn } from './hull.ts';
 import { boostOf, loadOf } from './overcharge.ts';
-import { heightAt } from './terrain.ts';
-
-export type SiegeGun = Sentry & {
-  def: typeof DEFENCE.turrets.siege; side: number; pitch: number; laid: number; mark: SiegeMark | null;
-};
+import { feetAt, heightAt } from './terrain.ts';
 
 const LOOKS = 12; // at how many of the crowd it looks
+const fade = fading(EXPLOSION.fall);
 const INTO = 0.6; // a shell strikes a large body so far before its middle, share of its radius
 const SLOWED = 0.25; // share of its speed it keeps for that moment (ENEMY_AI.slowRecover)
 
@@ -28,9 +26,9 @@ function fits(world: World, gun: SiegeGun, x: number, y: number, clear: number, 
   return d2 > least * least && d2 < most * most && drop < -Math.tan(gun.def.pitch[0]) * Math.sqrt(d2) && covers(gun, x, y) && dist2(x, y, player.x, player.y) > clear * clear && !world.allies.some((ally) => !ally.dead && dist2(x, y, ally.x, ally.y) < clear * clear);
 }
 
-/** What it can be laid on: {e (of the field) or x, y (of the tide), vx, vy, high (over the ground, where a shell is to strike it), r (so far before its middle), weak (on its weak point), clear (as fits() has it)}. */
-type MarkOrigin = ({ e: Enemy } | Point) & Partial<Pick<SiegeMark, 'vx' | 'vy' | 'high' | 'r' | 'weak'>>;
-const markOf = (at: MarkOrigin, clear: number): SiegeMark => ({ e: null, vx: 0, vy: 0, high: 0, r: 0, weak: false, clear, ...at });
+/** What it can be laid on: {e (of the field) or x, y (of the tide), vx, vy, high (over the ground, where a shell is to strike it), r (so far before its middle), clear (as fits() has it)}. */
+type MarkOrigin = ({ e: Enemy } | Point) & Partial<Pick<SiegeMark, 'vx' | 'vy' | 'high' | 'r'>>;
+const markOf = (at: MarkOrigin, clear: number): SiegeMark => ({ e: null, vx: 0, vy: 0, high: 0, r: 0, clear, ...at });
 
 /** The nearest of the giants on the field that may be fired at, by the edge of its body, or null. */
 function nearestGiant(world: World, gun: SiegeGun) {
@@ -46,7 +44,7 @@ function nearestGiant(world: World, gun: SiegeGun) {
   }
   if (!best || best === gun.mark?.e) return best && gun.mark;
   const weak = world.rng.chance(ALLY_AI.weakAim);
-  return markOf({ e: best, weak, high: markOn(best, spotFrom(best, gun.x, gun.y, weak), gun.x, gun.y).up, r: ENEMIES[best.type].radius * INTO }, clear);
+  return markOf({ e: best, high: markOn(best, spotFrom(best, gun.x, gun.y, weak), gun.x, gun.y).up, r: ENEMIES[best.type].radius * INTO }, clear);
 }
 
 /** What a mark of this size (units) at (x, y) is worth to it: the farther off the more (`favours`). */
@@ -146,13 +144,30 @@ function jar(world: World, enemy: Enemy, at: Point & { lift: number; weak: boole
   world.events.emit('siegeHit', { id: enemy.id, enemy: enemy.type, ...at });
 }
 
-/** A shell comes down: the machine it lands on takes it whole, on the part it was laid on, and who stands around it the blast. */
-function burst(world: World, gun: SiegeGun, { x, y, high, boost, weak }: Shell) {
+/** Trace the terminal tangent after spread and movement, against the target's current pose. */
+function struckPart(world: World, gun: SiegeGun, enemy: Enemy, x: number, y: number, z: number) {
+  const distance = Math.hypot(x - gun.x, y - gun.y) || 1;
+  const slope = (z - footOf(world, gun) - gun.def.muzzle.up) / distance - gun.def.gravity * distance / (2 * gun.def.speed ** 2);
+  const foot = feetAt(world.map, enemy.x, enemy.y, ENEMIES[enemy.type].height) + enemy.z;
+  const hit = meetAt(enemy, enemy.x - gun.x, enemy.y - gun.y, (x - gun.x) / distance, (y - gun.y) / distance, z - foot - slope * distance, slope, 0, distance);
+  return hit.at <= distance && hit.scute < 0 ? hit.part : 'shell';
+}
+
+function burst(world: World, gun: SiegeGun, { x, y, high, boost }: Shell) {
   const { splash, damage, ap, blast, apBlast, knock } = gun.def, enemy = under(world, x, y), lift = high || fallsOn(world, x, y);
-  if (enemy) {
-    const [nx, ny] = norm(enemy.x - gun.x, enemy.y - gun.y), { share, bounce } = hitFactor(enemy, ap, partAimedAt(enemy, gun.x, gun.y, spotFrom(enemy, gun.x, gun.y, weak)), false);
-    if (!bounce) damageEnemy(world, enemy, damage * boost * share, nx, ny, knock, 'sentry', false, gun);
-    if (ENEMIES[enemy.type].boss) jar(world, enemy, { x, y, lift, weak: share > 1 });
+  const plate = enemy?.scutes ? scuteToward(enemy, x - enemy.x, y - enemy.y) : -1;
+  if (enemy && plate >= 0) hitScute(world, enemy, plate, ap, damage * boost, true);
+  else if (enemy) {
+    const [nx, ny] = norm(enemy.x - gun.x, enemy.y - gun.y);
+    const z = heightAt(world.map, x, y) + lift;
+    const part = struckPart(world, gun, enemy, x, y, z);
+    const impact = damage * hitFactor(enemy, ap, part, false).share;
+    const nearby = part === 'weak' ? 0 : weakBlast(world, enemy, {
+      x, y, z, radius: splash, damage: blast, ap: apBlast, fade
+    });
+    const amount = Math.max(impact, nearby);
+    if (amount) damageEnemy(world, enemy, amount * boost, nx, ny, knock, 'sentry', false, gun);
+    if (ENEMIES[enemy.type].boss) jar(world, enemy, { x, y, lift, weak: amount > 0 && (part === 'weak' || nearby > impact) });
   }
   explode(world, x, y, splash, blast * boost, { ap: apBlast, knock, friendly: true, noSelf: true, source: 'siege', owner: 'sentry', from: gun, struck: enemy, lift });
 }
@@ -163,7 +178,7 @@ export function loadingOf(gun: Sentry, side: number) {
   return gun.side === side ? progress / 2 : (1 + progress) / 2;
 }
 
-/** Its shells {x, y, high (over the ground, where they strike), t (s until it lands), boost (× their damage), weak (laid on the weak point)} are on their way whatever becomes of the gun. */
+/** Shells in flight complete their arcs even if the gun is lost. */
 function landShells(world: World, gun: SiegeGun, dt: number) {
   if (!gun.shells?.length) return;
   gun.shells = gun.shells.filter((shell) => {
@@ -174,9 +189,9 @@ function landShells(world: World, gun: SiegeGun, dt: number) {
   });
 }
 
-function fire(world: World, gun: SiegeGun, { x, y, high }: Point & { high: number }, weak: boolean) {
+function fire(world: World, gun: SiegeGun, { x, y, high }: Point & { high: number }) {
   const { def } = gun, distance = Math.hypot(x - gun.x, y - gun.y), delay = distance / def.speed, off = def.spread * distance, tx = x + world.rng.range(-off, off), ty = y + world.rng.range(-off, off);
-  (gun.shells ??= []).push({ x: tx, y: ty, high, t: delay, boost: boostOf(gun), weak });
+  (gun.shells ??= []).push({ x: tx, y: ty, high, t: delay, boost: boostOf(gun) });
   gun.side = -gun.side;
   world.events.emit(
     'sentryShot',
@@ -220,7 +235,7 @@ export function updateSiegeGun(world: World, gun: SiegeGun, dt: number) {
   if (gun.cd > 0 || gun.laid < def.lay) return;
   gun.firing = true;
   gun.cd = gun.load = (gun.hp < gun.maxHp * def.worn.below ? def.worn.every : def.every) * world.rng.range(0.85, 1.15);
-  fire(world, gun, at, gun.mark.weak);
+  fire(world, gun, at);
   gun.mark = null;
   gun.look = def.rest;
 }

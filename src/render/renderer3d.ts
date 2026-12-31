@@ -1,5 +1,5 @@
 // First-person three.js renderer: owns the WebGL renderer, camera, sky, weather and per-map world content; props, units and
-// effects are built here and synced every frame. Lights, camera rig, post-processing and dynamic resolution have their own files.
+// effects are built here and synced every frame. Lights, camera rig and post-processing have their own files.
 // Nothing here blocks the page: a scene is built by the step generators of buildScene, which the app runs behind its loading screen.
 //
 // ctx (passed to every content module): { THREE, scene, camera, renderer, materials, textures, heightAt(x, y), quality, env } where
@@ -32,7 +32,6 @@ import { createCameraRig } from './camera.ts';
 import { buildTide } from './tide.ts';
 import { createPost } from './post.ts';
 import { createProjection } from './projection.ts';
-import { createDynamicResolution } from './resolution.ts';
 import { buildProps } from './props/index.ts';
 import { buildRoof } from './roof.ts';
 import { buildUnits } from './units.ts';
@@ -121,8 +120,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: { quality?: Qual
   let post: ReturnType<typeof createPost>, postLinked = false, content: Partial<Content> | null = null, time = 0;
   const fixtures = new Set(scene.children); // what stays from one battle to the next
   let freeOld = () => {};
-  const dyn = createDynamicResolution(() => resize());
-  let screenRatio = 0;
+  let shadowTime = -1;
   let whole = true; // false from a lost context (driver reset) on: what lived only on the GPU is gone until setQuality()
   const lost = () => { whole = false; };
   canvas.addEventListener('webglcontextlost', lost);
@@ -133,20 +131,28 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: { quality?: Qual
    */
   function setQuality(qualityName = ctx.quality.name) {
     ctx.quality = preset(qualityName);
-    disposeContent();
-    freeOld();
-    freeOld = () => {};
-    world = null;
+    clearScene();
     whole = true;
     ctx.textures.dispose();
     ctx.textures = createTextureLibrary(THREE, renderer, ctx.quality.name, gpu);
     applyQuality();
   }
 
+  function clearScene() {
+    disposeContent();
+    freeOld();
+    freeOld = () => {};
+    world = null;
+    map = null;
+    renderer.setRenderTarget(null);
+    renderer.clear();
+  }
+
   function applyQuality() {
     const { quality } = ctx;
     const relit = renderer.shadowMap.enabled !== quality.shadows;
     renderer.shadowMap.enabled = quality.shadows;
+    renderer.shadowMap.autoUpdate = !quality.shadowPerTick;
     if (relit) {
       scene.traverse((object) => {
         if (!('material' in object)) return;
@@ -157,7 +163,6 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: { quality?: Qual
     }
     lights.applyQuality(quality);
     sky.setQuality(quality);
-    screenRatio = 0;
     camera.far = env.far = quality.far;
     post?.dispose();
     post = createPost(renderer, scene, camera, quality);
@@ -169,13 +174,8 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: { quality?: Qual
   const project = createProjection(ctx, css);
   function resize() {
     const width = (css.w = canvas.clientWidth || window.innerWidth), height = (css.h = canvas.clientHeight || window.innerHeight);
-    if (window.devicePixelRatio !== screenRatio) {
-      screenRatio = window.devicePixelRatio;
-      dyn.reset(ctx.quality.pixelRatio.map((ratio) => Math.min(ratio, screenRatio)));
-    }
-    renderer.setPixelRatio(dyn.scale);
-    renderer.setSize(width, height, false);
-    post.setSize(width, height, renderer.getPixelRatio());
+    renderer.setDrawingBufferSize(width, height, window.devicePixelRatio);
+    post.setSize(canvas.width, canvas.height);
     camera.aspect = width / Math.max(1, height);
     camera.updateProjectionMatrix();
   }
@@ -305,10 +305,14 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: { quality?: Qual
   /** Render one frame of the world from the player's view. Its scene must have been built. */
   function frame(battle: World, view: RenderView, dt: number) {
     if (battle !== world) throw new Error('renderer.frame: build the scene of this world first');
-    if (window.devicePixelRatio !== screenRatio) resize(); // the window moved to a monitor with another scale, which is no resize event
-    if (dt > 0) dyn.tick(performance.now());
+    if (window.devicePixelRatio !== renderer.getPixelRatio()) resize(); // Moving between monitors can change the scale without resizing the window.
     renderer.info.reset();
     update(battle, view, dt);
+    // Reuse shadows between simulation ticks on medium. Always replace the warm-up map on the first frame.
+    if (ctx.quality.shadowPerTick && (dt === 0 || battle.time !== shadowTime)) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowTime = battle.time;
+    }
     timer.begin();
     try {
       post.render(dt, time, sky.keyDir);
@@ -348,16 +352,17 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: { quality?: Qual
 
   applyQuality();
   return {
-    resize, prepare, buildScene, handleEvent, frame, project, setQuality, dispose,
+    resize, prepare, buildScene, clearScene, handleEvent, frame, project, setQuality, dispose,
+    gpuTime: () => timer.ms,
     /** Crosshair ray (screen centre, unshaken) hit on the ground -> sim {x, y}, or null when it hits nothing in range. */
     aimPoint: () => rig.aimPoint(),
     /** Figures of the last frame for the performance display (ui/perf.ts). */
     stats: () => ({
       calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, programs: renderer.info.programs?.length ?? 0,
-      scale: dyn.scale, width: canvas.width, height: canvas.height, gpu: device, gpuMs: timer.ms, failed: [...gpu.failed],
+      width: canvas.width, height: canvas.height, gpu: device, gpuMs: timer.ms, failed: [...gpu.failed],
     }),
     /** Whether what was built is still there and of this preset. If not: setQuality(), prepare(), buildScene(). */
-    intact: (quality = ctx.quality.name) => whole && ctx.quality.name === quality,
+    intact: (quality = ctx.quality.name, battle = world) => whole && ctx.quality.name === quality && battle === world,
     /** Dev only: force a camera pose {pos: [X, Y, Z], look: [X, Y, Z]} (three.js space), or null to return to the rig. */
     debugCamera: (pose: CameraPose | null) => rig.override(pose),
     /** Dev only: the ships of the fleet as they are drawn (env.fleet). */

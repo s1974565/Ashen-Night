@@ -15,7 +15,7 @@ export default {
   threat: { enemies: '적', levels: ['고요', '경계', '위험', '극심'] },
 
   /** How to take a base, by its size. */
-  baseGuide: { small: '핵을 바로 공격', medium: '뒤로 돌아가 공격', large: '보호막을 깨고 화로 셋 파괴', fed: '바깥 화로 셋부터 파괴', brood: '핵을 바로 공격', plated: '장갑판부터 파괴' },
+  baseGuide: { small: '핵을 바로 공격', medium: '장갑판부터 파괴', large: '바깥 동력로 셋부터 파괴', brood: '핵을 바로 공격', plated: '장갑판부터 파괴' },
 
   health: {
     mech: ['장갑 손상', '장갑 부족', '장갑 위험'], // by stage
@@ -23,6 +23,8 @@ export default {
   },
 
   status: {
+    rocketBoost: (seconds: number, cut: number) => `로켓 재장전 -${cut}% · ${seconds}초`,
+    invulnerable: (seconds: number, bonus: number) => `무적 · 이동 속도 +${bonus}% · ${seconds}초`,
     mode: { mech: '기갑 장갑', pilot: '조종사', dropping: '새 기갑 낙하 중' },
     served: '보급 중', overcharge: (seconds: string | number) => `과충전 ${seconds}초`, spares: '예비 기갑', squads: '분대 보충', respawn: (seconds: string | number) => `새 기갑 낙하까지 ${seconds}초`,
     dash: '돌진', rockets: '로켓', rocketKey: '우클릭',
@@ -50,17 +52,16 @@ export default {
     nests: '둥지 파괴', signal: '구조 신호 조사',
     takeLine: (line: string) => `${line}에 자리 잡기`, fallBack: (line: string) => `${line}으로 후퇴`,
     roofFalls: '지붕 붕괴 · 표시된 곳에서 벗어나십시오', regroup: '집결지로 집합', breakWall: (wall: string) => `${wall} 돌파`,
-    baseShield: '기지 보호막 파괴', baseFurnaces: '기지 화로 파괴', baseCore: '기지 핵 파괴',
+    baseShield: '기지 보호막 파괴', baseFurnaces: '기지 동력로 파괴', baseCore: '기지 핵 파괴',
     trucks: '장갑차 편대 호위', clearRoad: (place: string) => `${place}의 막힌 길 돌파`,
     /** The last night, by stage. */
     finale: { remnants: '갈대목으로 오는 잔당 저지', host: '거상 저지', flood: '끝까지 버티기', relief: '함대와 함께 소탕' },
     toWall: '성벽으로 이동', lookOut: '성벽에서 둘러보기', tryStrike: (strike: string) => `표시된 무리에 ${strike} 호출`,
-    southward: '남쪽 집결지로 후퇴',
     holdLanding: '착륙 지점 사수', toLanding: '착륙 지점으로 이동',
     wave: (count: number) => `${count}번째 웨이브 저지`, waveSoon: (count: number) => `${count}번째 웨이브 대비`,
     liftSoon: '곧 수송선이 출발합니다', liftComing: '수송선이 오는 중', liftWaits: '큰 적을 쓰러뜨리면 수송선이 내려옵니다', toLift: '수송선 아래로 이동',
     dawn: '남은 적 처리', dawnBoss: (name: string) => `${name} 처치`,
-    bases: '적 기지 파괴', caches: '숨은 보급품 찾기',
+    positions: '방어 초소 재가동', bases: '적 기지 파괴', caches: '숨은 보급품 찾기',
   },
   /** The swarm's walls, a line for each: two columns of numbers, and what one has to do. */
   walls: { gates: '남은 관문', nests: '남은 둥지', rule: '벽마다 관문 하나만 열면 통과 · 둥지는 선택' },
@@ -79,7 +80,7 @@ export default {
   marks: {
     escape: '이쪽으로 대피', mech: '기갑 탑승', respawn: '새 기갑 낙하 지점',
     shield: (name: string, percent: number) => `${name} · 보호막 ${percent}%`, dome: (left: number | string, percent: number) => `${left} · 방어막 ${percent}%`, scutes: (name: string, count: number) => `${name} · 판 ${count}장`,
-    furnacesLeft: (name: string, count: number) => `${name} · 남은 화로 ${count}`,
+    furnacesLeft: (name: string, count: number) => `${name} · 남은 동력로 ${count}`,
     firing: (name: string) => `${name} 사격`, sweep: '문을 훑는 광선', quake: '충격파 · 뛰어넘으십시오', blowing: (name: string) => `${name} 폭발`,
     side: '보조 목표', straggler: '남은 적', stragglers: (count: number) => `남은 적 ${count}`, fallBack: (line: string) => `${line}으로`, rally: '집결지', wall: '성벽', doorWaits: '문 안으로 · 지금',
     trucks: '장갑차 편대', landing: '착륙 지점', lift: '수송선', boarding: (percent: number) => `탑승 ${percent}%`,
@@ -110,9 +111,11 @@ export default {
   /** Banners and notices. */
   events: {
     parts: (count: number) => `부품 +${count}`, points: (count: string | number) => `${count}점`,
-    rocketsLoaded: '로켓 장전',
-    armor: (count: number) => `장갑 +${count}`, health: (count: number) => `체력 +${count}`, strikesSooner: (seconds: string | number) => `폭격 대기 ${seconds}초 단축`,
-    cache: '보급품 발견', cacheWith: (gain: string) => `보급품 · ${gain}`, medkit: '수리 키트', intel: '정보',
+    rocketBoost: (seconds: number, cut: number) => `어깨 로켓 재장전 시간 -${cut}% · ${seconds}초`,
+    medkit: (seconds: number, bonus: number) => `완전 회복 · ${seconds}초간 무적 및 이동 속도 +${bonus}%`,
+    cacheWith: (gain: string) => `보급품 · ${gain}`,
+    cacheParts: (count: number) => `부품 +${count}`,
+    unbankedParts: (count: number) => `부품 ${count}개 · 이 모드에서는 저장되지 않음`,
     positionLost: (name: string) => `${name} 함락`, scuteOff: (name: string, left: number) => `${name} 판 파괴 · 남은 ${left}장`, glandsLeft: (count: number) => `분비샘 파괴 · 남은 ${count}개`,
     squadCancelled: '분대 호출 취소', squadsFull: '소환한 분대가 한도에 찼습니다',
     strikeCancelled: '폭격 취소', strikeCancelledWhy: '안쪽에 작업자들이 있습니다', strikeCancelledStation: '역 안에 주민들이 있습니다', strikeCancelledConvoy: '주민들이 차에 타고 있습니다', strikeCancelledRoof: '지붕에 막혀 닿지 않습니다', strikeCancelledLand: '산비탈에 막혀 닿지 않습니다', strikeCancelledTied: '등대가 다른 폭격 중이라 각이 나오지 않습니다', strikeCancelledHomes: '주민들이 있는 곳입니다',
@@ -122,7 +125,7 @@ export default {
     squadFill: (left: number) => (left ? `새 분대 투하 · 분대 보충 ${left}회 남음` : '마지막 보충 분대 투하'), squadOut: '분대 보충 없음 · 다음 분대 준비 중',
     squadReady: (left: number) => (left ? `분대 준비 완료 · 분대 보충 ${left}회 남음` : '분대 준비 완료 · 바로 투하'),
     turretEnd: { spent: '탄약 소진', lost: '파괴됨', felled: '파괴됨', replaced: '교체됨', own: '내 공격에 파괴됨' },
-    furnacesFirst: '화로부터 파괴하십시오', shieldFirst: '보호막부터 깨십시오', wallsFirst: '방어벽부터 돌파하십시오', fieldEdge: '전장 끝', furnacesLeft: (count: number) => `남은 화로 ${count}개`, baseShield: '기지 보호막', fedBy: (count: number) => (count === 3 ? '화로 셋이' : count > 1 ? '남은 화로들이' : '남은 화로 하나가'), shieldLoses: (share: string | number, count: number) => `보호막 ${share}% 감소 · 남은 화로 ${count}개`, feedCut: '화로 전부 파괴 · 보호막 회복 멈춤',
+    furnacesFirst: '동력로부터 파괴하십시오', shieldFirst: '보호막부터 깨십시오', wallsFirst: '방어벽부터 돌파하십시오', fieldEdge: '전장 끝', furnacesLeft: (count: number) => `남은 동력로 ${count}개`, baseShield: '기지 보호막', fedBy: (count: number) => (count === 3 ? '동력로 셋이' : count > 1 ? '남은 동력로들이' : '남은 동력로 하나가'), shieldLoses: (share: string | number, count: number) => `보호막 ${share}% 감소 · 남은 동력로 ${count}개`, feedCut: '동력로 전부 파괴 · 남은 보호막을 깨십시오',
     allGates: '모든 관문', manySides: '여러 방향',
     destroyed: (name: string) => `${name} 격파`, collapsed: (name: string) => `${name} 붕괴`, building: '건물',
     newRecord: '신기록',
@@ -130,7 +133,7 @@ export default {
     eject: '조종사 사출', ejectOwn: '내 공격에 기갑 파괴', ownFire: (whom: string) => `내 공격에 맞음 · ${whom}`, reinforce: '새 기갑 투하', embark: '기갑 탑승',
     bossArrive: (name: string, count: number) => (count > 1 ? `${name} ${count}마리 출현` : `${name} 출현`), bossesLeft: (name: string, count: number) => `남은 ${name} ${count}마리`,
     giantHurt: (name: string, count: number, of: number) => `${name} 장갑판 파괴 ${count}/${of}`,
-    yardFalls: '바깥 성벽 포기', innerFalls: (place: string, side: string) => `안쪽 성벽 포기 · ${place}로 · ${side}`,
+    yardFalls: '외벽 여러 곳 돌파당함', innerFalls: (place: string, side: string) => `${place} 방어 · ${side}`,
     wallCracks: '방벽 균열', wallCut: '광선이 방벽을 깎는 중', wallBreaks: (side: string) => `방벽 붕괴 · ${side}`,
     doorFalls: (name: string) => `${name} 닫히는 중`, doorWaits: '문이 닫히는 중 · 적이 밑으로 새어 들어옵니다', shutOut: '수문 밖 · 문은 다시 열 수 없습니다',
     lineFall: (line: string) => `${line}으로 후퇴`, lineReady: '적이 다시 몰려옵니다',
@@ -141,7 +144,7 @@ export default {
     stage: { flood: '사방에서 몰려옵니다' }, fleet: '방주 도착', fleetStrike: (name: string) => `${name} 사용 가능`,
     dawnNear: '동이 튼다', dawn: '동이 텄다', nightWon: '미션 완료',
     wingUp: (name: string) => `${name} 도착`, wingLeave: (name: string) => `${name} 복귀`,
-    convoyWaits: '폭격이 끝날 때까지 편대 대기', convoyFlees: (count: number) => `폭격 표시에 걸린 장갑차 ${count}대가 피하는 중`, convoyHalt: (place: string) => `길이 막힘 · ${place}`, heapsLeft: (count: number) => `남은 더미 ${count}개`, legQuiet: '이쪽 길 확보', convoyGo: '길 확보', convoyLost: '편대 전멸',
+    convoyWaits: '폭격이 끝날 때까지 편대 대기', convoyFlees: (count: number) => `폭격 표시에 걸린 장갑차 ${count}대가 피하는 중`, convoyHalt: (place: string) => `길이 막힘 · ${place}`, heapsLeft: (count: number) => `남은 더미 ${count}개`, legQuiet: '구간 내 적 기지 파괴', convoyGo: '길 확보', convoyLost: '편대 전멸',
     supplyEnd: (name: string) => `${name} 종료`, domeDown: '방어막 파괴', truckSafe: '장갑차 도착', truckLost: '장갑차 파괴', reinforceGain: (count: number, left: number) => `예비 기갑 +${count} · ${left}대 남음`, mechSpent: (left: number) => (left > 1 ? `예비 기갑 ${left}대 남음` : left ? '예비 기갑 한 대 남음' : '마지막 예비 기갑'),
   },
 };

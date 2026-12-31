@@ -12,6 +12,7 @@ import { surfacePalette } from './look.ts';
 import { disposeTree } from './materials.ts';
 import { buildRoads } from './roads.ts';
 import { buildFarTerrain, farHeightFn } from './terrain/farland.ts';
+import { damLandscape } from './terrain/downriver.ts';
 import { gridBounds } from '../core/world/valley.ts';
 import { armGround } from './terrain/groundmaterial.ts';
 import { buildGround, meshHeightFn } from './terrain/groundmesh.ts';
@@ -24,8 +25,9 @@ import { buildWater } from './water.ts';
  * (render/look.ts). env: shared uniforms { gEnv, gSnowCol, gSkyRefl } the renderer animates (wetness, snow, rain, time, sky
  * reflection colour). Dispose the previous map's terrain first: both use the same materials.
  */
-export function* buildTerrain(ctx: RenderContext, map: GameMap, arena: Arena, look: ResolvedLook, env: GroundUniforms) {
+export function* buildTerrain(ctx: RenderContext, worldMap: GameMap, arena: Arena, look: ResolvedLook, env: GroundUniforms) {
   const { THREE } = ctx;
+  const map = yield* damLandscape(worldMap);
   const group = new THREE.Group();
   group.name = 'terrain';
   const grid = map.height;

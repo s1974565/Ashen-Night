@@ -30,8 +30,8 @@ export function playerEvents({ world, banner, notice, radio, arcs, reticle, pick
   const screenHint = () => hint(T.hud.events.furnacesFirst), shieldHint = () => hint(T.hud.events.shieldFirst);
 
   /** A shot thrown back by the screen over a large base's core, not by a shell. */
-  const hitScreen = ({ enemy, x: pointX, y: pointY }: { enemy?: string; x: number; y: number }) => enemy === 'nest'
-    && world.bases.some(({ core }) => core.screened && dist(core.x, core.y, pointX, pointY) < ENEMIES.nest.radius * 2);
+  const hitScreen = ({ enemy, x: pointX, y: pointY }: { enemy?: string; x: number; y: number }) =>
+    world.bases.some(({ core }) => core?.screened && core.type === enemy && dist(core.x, core.y, pointX, pointY) < ENEMIES[core.type].radius * 2);
 
   return {
     hit: (ev) => {
@@ -42,7 +42,6 @@ export function playerEvents({ world, banner, notice, radio, arcs, reticle, pick
       if (ev.bounce) radio.once(ENEMIES[ev.enemy!]?.strides ? `${ev.enemy}Bounce` : ev.rocket ? 'rocketBounce' : 'bounce');
     },
     weakSpotSeen: () => weakSpots.reveal(),
-    barrierTouch: shieldHint,
     shieldWear: (ev) => {
       if (ev.owner === 'player' || ev.owner === 'strike') atFedShield(ev);
       if (ev.owner !== 'player') return;
@@ -63,7 +62,9 @@ export function playerEvents({ world, banner, notice, radio, arcs, reticle, pick
       if (ev.fromX !== undefined) arcs.add(ev.fromX, ev.fromY!, world.time, ev.friendly);
     },
 
-    eject: (ev) => banner(ev.own ? T.hud.events.ejectOwn : T.hud.events.eject, 'danger'),
+    eject: (ev) => {
+      banner(ev.own ? T.hud.events.ejectOwn : T.hud.events.eject, 'danger');
+    },
     ownFire: (ev) => { // of machines and turrets of their side the notice is enough
       notice(T.hud.events.ownFire(ownWords(ev)), 'danger');
       if (ev.sites.length || ev.me) radio.react(ev.sites.length ? 'ownSite' : 'ownSelf', ev, { vars: { name: ev.sites[0]?.name } });
@@ -78,8 +79,9 @@ export function playerEvents({ world, banner, notice, radio, arcs, reticle, pick
       if (name) notice(`${T.hud.picks.picked} · ${name}`, 'side');
     },
     cache: (ev) => {
-      const gain = ev.amount ? CACHE_GAIN[ev.kind as keyof typeof CACHE_GAIN](ev.amount, world) : (T.hud.events as Record<string, unknown>)[ev.kind] as string;
-      notice(gain ? T.hud.events.cacheWith(gain) : T.hud.events.cache, 'cache');
+      const gain = CACHE_GAIN[ev.kind](ev.amount, world);
+      if (ev.kind === 'salvage') return notice(gain, 'salvage');
+      notice(T.hud.events.cacheWith(gain), 'cache');
     },
   };
 }

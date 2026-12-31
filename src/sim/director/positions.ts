@@ -1,76 +1,150 @@
 import type { World } from '../types.ts';
+import type { Position } from '../terrain.ts';
 import type { PositionState, RestingGun, RestingMachine } from './types.ts';
-// Old positions of the player's side in the canyon (POSITIONS): guns and machines that nobody switched off twelve years ago, only their power. Until the player has held the switch (sides.ts) they are
-// part of the scenery and nobody minds them. Then they wake one after another, with what hull and rounds they have left, hold their place, and draw a share of the swarm (sim/lure.ts).
-//
-// world.positions, null on other nights: [{kind, name, x, y, r, box {x, y}, guns, crew (as on the map, and `awake`, `hull`, `rounds`, `gun` (the sentry it became); the machines stand there as an ally at rest looks), state 'asleep' | 'waking' | 'awake' | 'lost',
-// t (s since the switch), left (who is still to wake), members [{t, kind 'sentry' | 'ally'}], holds (can anybody there fight?), way (the flow field there)}].
-// Events: positionOn {kind, name, x, y, first}, positionWakes {x, y, up, gun}, positionLost {kind, name, x, y}.
-import { ALLIES, ENEMIES, POSITIONS } from '../../config/index.ts';
-import { taken } from '../../core/battle/heads.ts';
+// Crews wait outside or inside a workshop. Once active they hold the position and draw nearby enemies.
+import { ALLIES, CONVOY, ENEMIES, NAV, POSITIONS } from '../../config/index.ts';
+import { scaledForce } from '../../core/battle/heads.ts';
+import { dist2 } from '../../core/math.ts';
 import { spawnAlly } from '../allies.ts';
-import { lureOf } from '../lure.ts';
+import { canDefend, lureOf } from '../lure.ts';
 import { addSentry } from '../sentries.ts';
 import { addGroup } from '../squad/state.ts';
+import { overlapsObstacle } from '../terrain.ts';
+import { vehiclesOf, seenFrom, pushOff } from '../vehicles.ts';
+import { nearestOn } from './convoy/road.ts';
 
-/** A further machine that has no place of its own there stands halfway to where the next in the row would. */
-const beside = (machine: Pick<RestingMachine, "x" | "y" | "type" | "face">) => ({
-  ...machine, x: machine.x - Math.sin(machine.face) * (POSITIONS.parked.apart / 2),
-  y: machine.y + Math.cos(machine.face) * (POSITIONS.parked.apart / 2)
-});
+/** The swarm's navigation grid alone would take the player through the mother's shield. */
+export function switchRoute(world: World, box: Position['box']) {
+  const shield = world.mother?.shield;
+  if (!shield) return world.nav.toward(box);
+  const radius = shield.r + world.player.radius;
+  return world.nav.toward(box, [{ x: shield.x, y: shield.y, half: radius, radius }]);
+}
+
+function parkingOrder(world: World, places: readonly Position[]) {
+  const step = NAV.cell / 4;
+  const clearance = world.player.radius + POSITIONS.parked.room + POSITIONS.screen.lane;
+  const posts = places.map(({ box, parking }) => ({
+    box, reach: clearance + Math.max(0, ...parking.map(spot => Math.hypot(spot.x - box.x, spot.y - box.y))),
+    slots: parking.map(spot => ({ spot, gap: clearance * clearance })),
+  }));
+  for (const { box } of places) {
+    const route = switchRoute(world, box);
+    let { x, y } = world.player;
+    for (let left = world.arena.w + world.arena.h; left > 0; left -= step) {
+      if (Math.hypot(box.x - x, box.y - y) < POSITIONS.screen.lane) break;
+      for (const post of posts) {
+        if (Math.abs(post.box.x - x) > post.reach || Math.abs(post.box.y - y) > post.reach) continue;
+        for (const slot of post.slots) {
+          const dx = slot.spot.x - x, dy = slot.spot.y - y;
+          slot.gap = Math.min(slot.gap, dx * dx + dy * dy);
+        }
+      }
+      const [dx, dy] = route.dir(x, y);
+      x += dx * step;
+      y += dy * step;
+    }
+  }
+  return posts.map(({ slots }) => slots.sort((first, second) => second.gap - first.gap).map(slot => slot.spot));
+}
+
+export function restingMachine(world: World, type: string, x: number, y: number, face: number): RestingMachine {
+  return {
+    x, y, face, type, id: world.nextId++, awake: false, asleep: true,
+    radius: ALLIES[type].radius, vx: 0, vy: 0, facing: face, aim: face, pitch: -0.2,
+    pose: 'idle', state: 'idle', fireT: Infinity, flash: 0, hp: 1, maxHp: 1
+  };
+}
+
+/** Send the first machines straight out across the apron, then fan out to the sides. */
+function yardOrder(door: NonNullable<Position['door']>, parking: Position['parking']) {
+  const dx = Math.cos(door.face), dy = Math.sin(door.face);
+  const ahead = (spot: Position['parking'][number]) => {
+    const x = spot.x - door.x, y = spot.y - door.y;
+    return (x * dx + y * dy) / Math.max(POSITIONS.motorpool.apron, Math.hypot(x, y));
+  };
+  return parking.slice().sort((a, b) => ahead(b) - ahead(a));
+}
 
 export function setupPositions(world: World) {
-  const { rng } = world, places = world.map.anchors.positions;
+  const places = world.map.anchors.positions;
   if (!places) return;
-  world.positions = places.map((at) => ({
-    ...at, name: POSITIONS.places[at.kind as keyof typeof POSITIONS.places].name, state: 'asleep', t: 0, left: [], members: [], holds: false, way: null,
-    guns: at.guns.map((gun) => ({ ...gun, awake: false, gun: null, hull: rng.range(...POSITIONS.hull), rounds: rng.range(...POSITIONS.rounds) })),
-    crew: taken(at.crew, world.swarm, (machine) => machine.type, beside).map((machine) => ({
-      ...machine, id: world.nextId++, awake: false, hull: rng.range(...POSITIONS.hull), asleep: true,
-      radius: ALLIES[machine.type].radius, vx: 0, vy: 0, facing: machine.face, aim: machine.face, pitch: -0.2,
-      pose: 'idle', state: 'idle', fireT: Infinity, flash: 0, hp: 1, maxHp: 1
-    })),
-  }));
+  const orders = parkingOrder(world, places.filter(place => !place.door));
+  let outdoor = 0;
+  world.positions = places.map(({ parking, guns, ...site }) => {
+    const { name, crew } = POSITIONS.places[site.kind as keyof typeof POSITIONS.places];
+    const types = Object.entries(scaledForce(crew, world.swarm)).flatMap(([type, count]) => Array<string>(count).fill(type));
+    // A workshop's parking spots are destinations only. Nobody outside to draw or collide with.
+    const spots = site.door ? yardOrder(site.door, parking) : orders[outdoor++];
+    const left = site.door ? types.map((type, i) => ({ type, x: spots[i].x, y: spots[i].y })) : [];
+    return {
+      ...site, name, state: 'asleep', t: 0, left, members: [], holds: false, way: null,
+      joinAt: world.convoy ? nearestOn(world.convoy.road, site.x, site.y) + CONVOY.joinAfter : undefined,
+      guns: guns.map(gun => ({ ...gun, awake: false, gun: null })),
+      crew: site.door ? [] : spots.slice(0, types.length).map(({ x, y, face }, i) => restingMachine(world, types[i], x, y, face)),
+    };
+  });
+  // Queue only switches present on this map. They open with other jobs on the first battle step.
+  for (const { kind } of world.positions) world.mission.sides.push({ kind, t: 0 });
 }
 
 /** Its power is back: from now on they wake. */
 export function wakePosition(world: World, kind: string) {
-  const pos = world.positions!.find((positionState) => positionState.kind === kind)!, first = world.positions!.every((positionState) => positionState.state === 'asleep'), { name, x: positionX, y: positionY } = pos;
-  Object.assign(pos, { state: 'waking', t: 0, left: [...pos.guns, ...pos.crew], way: world.nav.toward(pos) });
-  world.events.emit('positionOn', { kind, name, x: positionX, y: positionY, first });
+  const pos = world.positions!.find(post => post.kind === kind)!;
+  const first = world.positions!.every(post => post.state === 'asleep');
+  pos.left.unshift(...pos.guns, ...pos.crew);
+  pos.state = 'waking';
+  pos.way = world.nav.toward(pos);
+  world.events.emit('positionOn', { kind, name: pos.name, x: pos.x, y: pos.y, first });
 }
 
 function wakeGun(world: World, pos: PositionState, restingGun: RestingGun) {
-  const def = POSITIONS.guns[restingGun.kind as keyof typeof POSITIONS.guns], sentry = addSentry(world, def, restingGun.x, restingGun.y, { ...restingGun, town: true, place: pos.name });
-  sentry.hp = sentry.maxHp * restingGun.hull;
-  sentry.ammo = Math.round(sentry.maxAmmo * restingGun.rounds);
+  const def = POSITIONS.guns[restingGun.kind], sentry = addSentry(world, def, restingGun.x, restingGun.y, { ...restingGun, town: true, place: pos.name });
   restingGun.gun = sentry;
   pos.members.push({ t: sentry, kind: 'sentry' });
 }
 
-function wakeMachine(world: World, pos: PositionState, restingMachine: RestingMachine) {
+function doorClear(world: World, door: NonNullable<Position['door']>, type: string) {
+  const { x, y } = door, { radius, height } = ALLIES[type], { player } = world;
+  if (player.mode !== 'dropping' && dist2(x, y, player.x, player.y) < (radius + player.radius) ** 2) return false;
+  for (const ally of world.allies) if (!ally.dead && dist2(x, y, ally.x, ally.y) < (radius + ally.radius) ** 2) return false;
+  for (const enemy of world.enemies) {
+    if (!enemy.dead && enemy.z < height && dist2(x, y, enemy.x, enemy.y) < (radius + ENEMIES[enemy.type].radius) ** 2) return false;
+  }
+  for (const gun of world.sentries) if (!gun.dead && dist2(x, y, gun.x, gun.y) < (radius + gun.radius) ** 2) return false;
+  if (overlapsObstacle(world.map, x, y, radius)) return false;
+  for (const vehicle of vehiclesOf(world)) if (pushOff(vehicle, seenFrom(vehicle, door, { x: 0, y: 0 }), radius, 0)) return false;
+  return true;
+}
+
+function wakeMachine(world: World, pos: PositionState, one: Exclude<PositionState['left'][number], RestingGun>) {
+  const parked = 'awake' in one;
+  const start = parked ? one : pos.door!;
   pos.group ??= addGroup(world, pos.x, pos.y);
-  const ally = spawnAlly(world, restingMachine.type, restingMachine.x, restingMachine.y, { mode: 'hold', group: pos.group, face: restingMachine.face, crew: true });
-  ally!.id = restingMachine.id; // it is the one that stood there
-  ally!.hp = ally!.maxHp * restingMachine.hull;
-  pos.members.push({ t: ally!, kind: 'ally' });
+  const ally = spawnAlly(world, one.type, start.x, start.y, {
+    mode: 'hold', group: pos.group, face: start.face, crew: true, restingId: parked ? one.id : undefined
+  })!;
+  if (!parked) {
+    ally.ai.gx = ally.ai.postX = one.x;
+    ally.ai.gy = ally.ai.postY = one.y;
+  }
+  pos.members.push({ t: ally, kind: 'ally' });
 }
 
 function wakeNext(world: World, pos: PositionState) {
-  const one = pos.left.shift()!, gun = !('type' in one && one.type);
-  one.awake = true;
-  if (gun) wakeGun(world, pos, one as RestingGun);
+  const one = pos.left.shift()!, gun = 'kind' in one;
+  if ('awake' in one) one.awake = true;
+  if (gun) wakeGun(world, pos, one);
   else wakeMachine(world, pos, one);
-  world.events.emit('positionWakes', { x: one.x, y: one.y, up: 'up' in one ? one.up ?? 0 : 0, gun });
+  const { x, y } = 'awake' in one ? one : pos.door!;
+  world.events.emit('positionWakes', { x, y, up: gun ? one.up : 0, gun });
   if (pos.members.length > 1) return;
   pos.holds = true; // the first of them: whoever is about already hears of it too
   for (const enemy of world.enemies) if (!enemy.dead && !enemy.lure && !enemy.post && !enemy.objective && !ENEMIES[enemy.type].static && !ENEMIES[enemy.type].boss) enemy.lure = lureOf(world, enemy.x, enemy.y);
 }
 
-const fights = ({ t: member }: PositionState['members'][number]) => !member.dead && member.hp > 0 && !("empty" in member && member.empty);
-
 /** Machines at rest stand in the way like any others. */
-function standFirm({ player: player }: World, crew: RestingMachine[]) {
+export function standFirm({ player }: World, crew: RestingMachine[]) {
   for (const restingMachine of crew) {
     const { radius, height } = ALLIES[restingMachine.type], dx = player.x - restingMachine.x, dy = player.y - restingMachine.y, distance = Math.hypot(dx, dy) || 1, least = radius + player.radius;
     if (restingMachine.awake || distance >= least || player.z > height) continue;
@@ -87,12 +161,22 @@ export function updatePositions(world: World, deltaTime: number) {
     pos.way!.ready(pos.box.x, 0);
     if (pos.state === 'waking') {
       pos.t += deltaTime;
-      while (pos.left.length && pos.t >= POSITIONS.wake.first + POSITIONS.wake.each * pos.members.length) wakeNext(world, pos);
+      while (pos.left.length) {
+        const due = POSITIONS.wake.first + POSITIONS.wake.each * pos.members.length;
+        if (pos.t < due) break;
+        const next = pos.left[0];
+        if (pos.door && 'type' in next && !doorClear(world, pos.door, next.type)) {
+          pos.t = due; // retry without banking time for a burst of machines
+          break;
+        }
+        wakeNext(world, pos);
+      }
+      if (pos.door) pos.holds = pos.members.some(canDefend);
       if (!pos.left.length) pos.state = 'awake';
       continue;
     }
-    pos.holds = pos.members.some(fights);
-    if (pos.members.some(({ t: sentry }) => !sentry.dead && sentry.hp > 0)) continue;
+    pos.holds = pos.members.some(canDefend);
+    if (pos.holds || pos.members.some(({ t: member }) => !member.dead && member.hp > 0)) continue;
     pos.state = 'lost';
     world.events.emit('positionLost', { kind: pos.kind, name: pos.name, x: pos.x, y: pos.y });
   }

@@ -26,7 +26,11 @@ export function createTide(): Tide {
  */
 export function sendTide(world: World, { n: count = Infinity, over = Infinity, rate = count / over, mix, from, to, r: radius = TIDE.far }: SendOptions): TideSend {
   const send = { left: count, over, rate, mix, from, to, r: radius, due: 0, worth: worthNow(world) };
-  world.tide!.sends.push(send);
+  const sends = world.tide!.sends;
+  // Give finite orders a slot before a continuous stream can fill the horizon.
+  const stream = Number.isFinite(count) ? sends.findIndex(other => !Number.isFinite(other.left)) : -1;
+  if (stream < 0) sends.push(send);
+  else sends.splice(stream, 0, send);
   return send;
 }
 
@@ -49,25 +53,32 @@ function setOff(world: World, tide: Tide, angle: number, radius: number, kind: E
   tide.left++;
 }
 
-/** Those who set off in these `dt` s of the tide's clock: more of them in some places than in others. */
+/** Clumping changes the angle of arrival without consuming a body on a rejected angle. */
 function advanceSends(world: World, tide: Tide, dt: number) {
   const { rng } = world;
-  let any = false;
-  tide.sends = tide.sends.filter((tideSend) => {
-    tideSend.due += Math.min(tideSend.rate * dt, tideSend.left);
-    for (; tideSend.due >= 1; tideSend.due--) {
-      const angle = rng.range(tideSend.from, tideSend.to), thick = valueNoise(angle * CLUMPS.across + 40, tide.clock * CLUMPS.along, 23);
-      tideSend.left--;
-      any = true;
-      if (rng.chance(clamp((thick - 0.3) * 2.5, CLUMPS.least, 1))) setOff(world, tide, angle, tideSend.r + rng.next() * TIDE.spread, drawKind(world, tideSend.mix), tideSend.worth, thick);
+  const before = tide.left;
+  tide.sends = tide.sends.filter(send => {
+    const finite = Number.isFinite(send.left);
+    if (!finite && send.over <= 0) return false;
+    send.over -= dt;
+    send.due = send.over <= 0 ? send.left : Math.min(send.left, send.due + send.rate * dt);
+    while (send.due >= 1 && tide.free.length) {
+      let angle = 0, thick = 0;
+      for (let attempt = 0; attempt < 6; attempt++) {
+        angle = rng.range(send.from, send.to);
+        thick = valueNoise(angle * CLUMPS.across + 40, tide.clock * CLUMPS.along, 23);
+        if (rng.chance(clamp((thick - 0.3) * 2.5, CLUMPS.least, 1))) break;
+      }
+      setOff(world, tide, angle, send.r + rng.next() * TIDE.spread, drawKind(world, send.mix), send.worth, thick);
+      send.left--;
+      send.due--;
     }
-    tideSend.over -= dt;
-    return tideSend.over > 0 && tideSend.left >= 1;
+    if (!finite) send.due %= 1;
+    return send.left > 0;
   });
-  if (any) tide.setOff++;
+  if (tide.left !== before) tide.setOff++;
 }
 
-/** How far the body in `slot` at `distance` from the middle and `off` from the player still runs before it has to wait for room, in units. */
 const runLeft = (tide: Tide, slot: number, distance: number, off: number) => { const own = 1 - tide.lead[slot]; return Math.min(distance - lerp(...RUN.to, own), off - lerp(...RUN.off, own)); };
 
 const [FROM, FROM1] = RUN.from, [TO, TO1] = RUN.to, [OFF, OFF1] = RUN.off;

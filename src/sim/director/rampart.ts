@@ -1,20 +1,14 @@
 import type { Pair, World } from '../types.ts';
 import type { Aim } from '../terrain.ts';
 import type { Piece, Rampart } from './types.ts';
-// The first night in the fortress of Reedwater (RAMPART): a wall without a way through, guns and a garrison on it, and more of the swarm than anybody has ever seen. What the swarm and the player
-// do to the wall wears it down (wallwear.ts, cutters.ts); a piece without a hull falls and leaves a slope of rubble. With the first the garrison goes back to the inner wall, whose gates stand
-// open; with enough of them to the shelter. The town is closed to strikes all night (ward.ts).
-// world.rampart: {pieces [{k, x, y, aim, wall, housing (of its large gun, and the step behind it; all obstacles), guns (sentries), harm (what wore it), down}], inner (the guns of the inner
-// wall), flood (what is still to set off on the horizon: the mission's), broken (how many pieces have fallen), said (the night's events so far), brokeT (when the other towns report)}; its times are the night's (nightTime).
-// It begins quietly (prelude.ts).
-// Events: surge, wallHolds, wallBreaks {x, y, aim, n (how many by now)}, otherPosts, yardFalls (the outer wall is given up), innerFalls {x, y} (so is the inner one, for the shelter at x, y).
+// On the first night a breach only costs the guns on that piece. The surviving garrison holds its posts.
+// Multiple breaches expose the great guns and bring supplies to the shelter. The town remains closed to strikes.
 import { RAMPART, STRUCTURES } from '../../config/index.ts';
 import { taken } from '../../core/battle/heads.ts';
-import { NORTH, dist } from '../../core/math.ts';
+import { dist } from '../../core/math.ts';
 import { spawnAlly } from '../allies.ts';
 import { explode, wreckObstacle } from '../combat.ts';
-import { crowding } from '../crowd.ts';
-import { moveMechs } from '../mechcall.ts';
+import { planWave } from '../kinds.ts';
 import { loseNight } from '../outcome.ts';
 import { dropFeet } from '../player.ts';
 import { endSentry } from '../sentries.ts';
@@ -28,7 +22,7 @@ import { setupWard } from '../ward.ts';
 import { takeCare, tend } from './care.ts';
 import { updateCutters } from './cutters.ts';
 import { nightTime } from './horde.ts';
-import { giveUpGuns, manGreat, manTurrets } from './mounts.ts';
+import { exposeGuns, manGreat, manTurrets } from './mounts.ts';
 import { setupPrelude, updatePrelude } from './prelude.ts';
 import { siegeWall } from './wallwear.ts';
 
@@ -79,43 +73,10 @@ export function manRampart(world: World) {
   });
   for (const { type, p: piece, group, beside, back } of taken(
     posts, world.swarm, (candidate) => candidate.type,
-    (candidate) => ({ ...candidate, back: candidate.back + RAMPART.crew.ranks.deep })
+    (candidate) => ({ ...candidate, back: candidate.back + RAMPART.crew.depth })
   )) {
     spawnAlly(world, type, ...spot(piece, beside, back), { mode: 'hold', group, face: piece.aim, crew: true });
   }
-}
-
-/** The garrison goes back to `posts` [{x, y, aim}], whoever falls or waits for a mech comes in at `rally`. */
-function withdraw(world: World, posts: Aim[], rally: Pair) {
-  const groups = posts.map((at) => addGroup(world, at.x, at.y)), { abreast, apart, deep } = RAMPART.crew.ranks;
-  world.allies.filter((ally) => !ally.dead && ally.crew).forEach((ally, index) => {
-    const slot = index % posts.length, count = Math.floor(index / posts.length), [postX, postY] = spot(posts[slot], (count % abreast - (abreast - 1) / 2) * apart, deep * (1 + Math.floor(count / abreast)));
-    Object.assign(ally.ai, { group: groups[slot], postX, postY });
-  });
-  world.rally = rally;
-  moveMechs(world, rally);
-}
-
-const giveUpWall = (world: World) => withdraw(
-  world, world.map.anchors.bulwark!.filter((wallPiece) => !wallPiece.gate && Math.abs(wallPiece.k) <= 3),
-  spot(world.map.anchors.bulwark!.find((wallPiece) => wallPiece.k === 0)!, 0, RAMPART.crash.back)
-);
-
-/** Too many holes: what still stands of the outer wall is no use to anybody now. */
-function giveUpYard(world: World, rampart: Rampart) {
-  giveUpGuns(rampart.pieces.flatMap((piece) => piece.guns));
-  speak(world, rampart, 'yardFalls', true);
-}
-
-/** The inner wall goes as well: the last stand is before the shelter. */
-function giveUpInner(world: World, rampart: Rampart) {
-  const [{ x: positionX, y: positionY }] = world.structures, { beside, back, turn } = REFUGE.posts, posts = [-1, 0, 1].map((side) => ({
-    x: positionX + side * beside, y: positionY - REFUGE.stand + Math.abs(side) * back, aim: NORTH + side * turn
-  }));
-  giveUpGuns(rampart.inner);
-  giveStation(world, REFUGE.station, positionX, positionY - REFUGE.stand);
-  withdraw(world, posts, [positionX, positionY - REFUGE.stand / 2 - 40]);
-  speak(world, rampart, 'innerFalls', true, { x: positionX, y: positionY });
 }
 
 /** A piece goes down with its guns, outward onto whoever stands there, and throws back who stands behind it; what it held back comes after it. */
@@ -136,12 +97,18 @@ function fall(world: World, rampart: Rampart, { k: slot, x: positionX, y: positi
   explode(world, positionX + Math.cos(aim) * out, positionY + Math.sin(aim) * out, radius, damage, { ap: 1, knock: 0, source: 'rampart', friendly: false, owner: 'env' });
   rampart.broken++;
   world.events.emit('wallBreaks', { x: positionX, y: positionY, aim, n: rampart.broken });
-  if (world.after) return; // nobody has to fall back any more
-  if (rampart.broken === REFUGE.yields.yard) giveUpYard(world, rampart);
-  if (rampart.broken === REFUGE.yields.inner) giveUpInner(world, rampart);
-  if (rampart.broken > 1) return;
-  rampart.brokeT = nightTime(world) + others;
-  giveUpWall(world);
+  if (world.after) return;
+  if (rampart.broken === 1) rampart.brokeT = nightTime(world) + others;
+  if (rampart.broken === REFUGE.exposed.outer) {
+    exposeGuns(rampart.pieces.flatMap((piece) => piece.guns));
+    speak(world, rampart, 'yardFalls', true);
+  }
+  if (rampart.broken === REFUGE.exposed.inner) {
+    const [{ x, y }] = world.structures;
+    exposeGuns(rampart.inner);
+    giveStation(world, REFUGE.station, x, y - REFUGE.stand);
+    speak(world, rampart, 'innerFalls', true, { x, y });
+  }
 }
 
 /** Once in the night, when it is time for it. */
@@ -196,8 +163,8 @@ export function updateRampart(world: World, deltaTime: number) {
   const time = nightTime(world);
   updateCutters(world, deltaTime);
   while (rampart.flood[0]?.t <= time) {
-    const send = rampart.flood.shift()! as Rampart['flood'][number] & { mix: Record<string, number> };
-    sendTide(world, { ...send, n: send.n * crowding(world, send.mix) });
+    const { budget, formation, over, from, to, r } = rampart.flood.shift()!;
+    sendTide(world, { ...planWave(world, budget, formation), over, from, to, r });
   }
   soundAlarm(world, rampart, time);
   speak(world, rampart, 'wallHolds', time >= RAMPART.calls.holds);

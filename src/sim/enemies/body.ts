@@ -1,4 +1,4 @@
-import type { Mix, EnemyType, EnemyDef, Player, SpawnOptions, Enemy, World } from '../types.ts';
+import type { EnemyType, EnemyDef, Player, SpawnOptions, Enemy, World } from '../types.ts';
 import type { Point } from '../../core/math.ts';
 // The body of one machine: how it is made and the small questions every part of the swarm asks about it.
 import { ENEMIES, ENEMY_AI as AI, GIANT } from '../../config/index.ts';
@@ -6,7 +6,6 @@ import { objDist } from '../../core/geom.ts';
 import { TAU, angleDiff, clamp, dist2 } from '../../core/math.ts';
 import { growScutes } from '../combat.ts';
 import { domeOver, outsideDomes } from '../domes.ts';
-import { sharedOut } from '../kinds.ts';
 import { lureOf } from '../lure.ts';
 import { overlapsObstacle, resolveObstacles } from '../terrain.ts';
 import { takeStance } from './stance.ts';
@@ -35,7 +34,7 @@ export function turnToward(enemy: Enemy, ang: number, step: number) {
 export const worthNow = (world: World) => (world.mission.worth ?? 1) / world.swarm;
 
 /** What is left of a small group of a `mix` (kinds.ts) at the player's setting: never nobody. */
-export const handful = (world: World, count: number, mix?: Mix) => Math.max(1, Math.round(count * world.swarm * (mix ? sharedOut(world, mix).per : 1)));
+export const handful = (world: World, count: number) => Math.max(1, Math.round(count * world.swarm));
 
 /** How many machines the field takes at once at the player's setting, and how many more. */
 export const fieldRoom = (world: World) => Math.round(AI.maxAlive * world.swarm);
@@ -72,8 +71,8 @@ export function spawnEnemy(
     worth: def.static || type === GIANT.enemy ? 1 : def.boss ? 1 / world.swarm : (worth ?? worthNow(world)) * pay,
     lure: def.static || def.boss || post || grudge ? null : lureOf(world, worldX, worldY), // the old position that draws it (sim/lure.ts)
     grudge: world.time + grudge, // until then it goes for the player and nobody else
-    // of a base's core: how slowly it breeds, what, and whether furnaces keep a screen over it; of anyone: standing in a shield (sim/shields.ts)
-    flank, emerge, march, post, breed: 1, brood: null, screened: false, sheltered: false,
+    // A furnace screen protects a core. An area shield can protect any unit.
+    flank, emerge, march, post, screened: false, sheltered: false,
     within: domeOver(world, worldX, worldY), // the player's dome it is in (sim/domes.ts)
     // of the giant and who walks in with it: where it is, the site it stands at, slabs of its hull it has lost
     scutes: growScutes(def, world.diff.enemyHp), // a nest's plates (combat/scutes.ts)

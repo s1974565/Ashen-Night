@@ -39,15 +39,28 @@ export default {
     hold: (key: string) => `Hold ${key}`, afterCode: (key: string) => `${key} after the code`,
   },
   pause: { title: 'Paused', resume: 'Resume', restart: 'Restart this night' },
-  fail: { lost: { pilot: 'The pilot is down', dam: 'The dam is gone', refuge: 'The shelter has fallen', convoy: 'The convoy is lost' }, own: 'You were caught in your own strike or rockets', ownSite: 'What you had to hold fell to your own strike', retry: 'Try again', ease: 'Try again, one step easier' },
+  fail: { lost: { pilot: 'The pilot is down', dam: 'The dam is gone', refuge: 'The shelter has fallen', convoy: 'The convoy is lost' }, own: 'You were caught in your own strike', ownSite: 'What you had to hold fell to your own strike', retry: 'Try again', ease: 'Try again, one step easier' },
   ending: {
     end: 'The end', opened: 'The other modes are open now',
+  },
+
+  benchmark: {
+    auto: 'Performance check', title: 'Performance Check', start: 'Start check',
+    recommend: 'We strongly recommend running this check first.',
+    about: 'We’ll aim for 60 FPS on average in large battles and recommend enemy and ally counts based on your CPU and graphics quality based on your GPU. This takes about 2–4 minutes.',
+    preparing: 'Preparing', measuring: 'Measuring performance', cancel: 'Cancel', stopping: 'Stopping',
+    complete: 'Performance results', average: 'Average FPS', crowd: 'Slowest 4s FPS',
+    trial: (round: number, settings: string) => `Run ${round} · ${settings}`,
+    trialName: 'Settings', recommended: 'Recommended settings',
+    apply: 'Apply recommended settings', keep: 'Keep current settings',
+    changeLater: 'You can change these anytime in Settings.',
+    failed: 'The check was interrupted. Try again in Settings.',
   },
 
   options: {
     language: 'Language', play: 'Controls', sensitivity: 'Mouse sensitivity', invertY: 'Invert vertical look', fullscreen: 'Full screen on drop',
     screen: 'Display', fov: 'Field of view', quality: 'Graphics', qualities: { low: 'Low', medium: 'Medium', high: 'High' },
-    swarm: 'Enemies and allies', swarmNote: 'If the game stutters, lower the number of machines or graphics', reduceShake: 'Less shaking and flashing', perf: 'Show performance',
+    swarm: 'Number of enemies and allies', swarmNote: 'If the game stutters, reduce the number of enemies and allies or lower the graphics quality', reduceShake: 'Less shaking and flashing', perf: 'Show performance',
     sound: 'Sound', master: 'Volume', music: 'Music', weapons: 'Your weapons', strikes: 'Strikes', sfx: 'Other effects', ambience: 'Ambience',
     game: 'Game', nextDifficulty: 'Difficulty from the next drop', allModes: 'Unlock all modes', teachAgain: 'Hear all the tips again', teachesAgain: 'You will hear every tip again from now on',
   },
@@ -55,10 +68,10 @@ export default {
   story: { next: 'Click or Space', stopped: 'This choice matters', skip: 'Skip' },
   /** What the player did on the nights before, and what it brings for this one, on the screens before a mission: "deed: gain, gain" (story/consequences.ts). */
   mods: {
-    deeds: { survivors: 'Back from the breakthrough', reserve: 'Reserve from the Lighthouse', frontGate: 'Front floodgate held', trucks: (count: number) => `${count} carrier${count === 1 ? '' : 's'} escorted`, power: 'Power complex defended' },
+    deeds: { survivors: 'Back from the breakthrough', reserve: 'Reserve from the Lighthouse', trucks: (count: number) => `${count} carrier${count === 1 ? '' : 's'} escorted`, power: 'Power complex defended' },
     returned: (name: string, count: number) => `${name} ×${count}`,
     gains: {
-      frontGate: 'fewer enemies', escort: (count: number) => `${count} light mechs join`, walkers: (count: number) => `${count} heavy mechs join`, townSentries: (count: number) => `${count} more turrets at Reedwater`, trucks: (count: number) => `${count} carriers to escort`,
+      escort: (count: number) => `${count} light mechs join`, walkers: (count: number) => `${count} heavy mechs join`, townSentries: (count: number) => `${count} more turrets at Reedwater`, trucks: (count: number) => `${count} carriers to escort`,
     },
   },
 
@@ -69,18 +82,19 @@ export default {
     reset: 'Reset purchases', refund: (count: number) => `Get ${count} parts back`, nothingBought: 'Nothing bought yet',
   },
   cards: {
-    damage: 'Damage', area: 'Area', ap: 'Pierce', stay: 'Duration', wait: 'Cooldown', hit: 'Per shot', dps: 'Per second', range: 'Range',
+    damage: 'Damage', area: 'Area', ap: 'Pierce', stay: 'Duration',
+    hit: 'Per shot', dps: 'Avg. DPS', range: 'Range',
     story: 'Story', closed: 'Unavailable tonight', refunded: (count: number) => `${count} parts returned`,
     equipped: 'Equipped',
     armor: 'Enemy armor',
   },
   free: {
-    options: { biome: 'Region', settlement: 'Settlement', size: 'Size', weather: 'Weather', time: 'Time' },
+    options: { biome: 'Region', settlement: 'Starting settlement', size: 'Size', weather: 'Weather', time: 'Time' },
     seed: 'Seed', newSeed: 'New seed', reroll: 'Reroll', code: 'Seed code', copyCode: 'Copy code', copied: 'Seed code copied',
     unnamed: 'Nameless ground', impossible: "This mix can't make a map",
   },
   map: {
-    drawing: 'Drawing the map…', sealedGate: 'Sealed gate', gate: 'Gate', way: 'Enemy approach', homes: 'Homes, shops', blocks: 'Tall buildings', industry: 'Factories, stores',
+    nest: 'Nest', drawing: 'Drawing the map…', sealedGate: 'Sealed gate', gate: 'Gate', way: 'Enemy approach', homes: 'Homes, shops', blocks: 'Tall buildings', industry: 'Factories, stores',
     explosive: 'Explosive', water: 'Water', trees: 'Trees', start: 'Start', protect: 'To protect',
   },
 
@@ -117,7 +131,7 @@ export default {
   perf: {
     copy: 'Copy performance record', copied: 'Performance record copied', byHand: 'Please copy the text below yourself', record: 'Performance record',
     title: 'Ashen Night performance record', version: 'Version', quality: 'Graphics', place: 'Place', menu: 'Menu',
-    browser: 'Browser', resolution: 'Resolution', scale: 'scale', screen: 'screen', screenScale: 'screen scale', last: (seconds: string | number) => `Last ${seconds} s`,
+    browser: 'Browser', resolution: 'Resolution', screen: 'screen', screenScale: 'screen scale', last: (seconds: string | number) => `Last ${seconds} s`,
     frame: 'Frame', average: 'average', most: 'longest', gpuTime: 'GPU time', unknown: 'unknown', draw: 'Drawing', calls: (count: string | number) => `${count} calls`,
     triangles: 'triangles', shaders: (count: number) => `${count} shaders`, failedShaders: 'Failed shaders',
     hitches: 'Hitches', noHitches: 'none', hitchCount: (count: number, ms: string | number) => `${count} · longest ${ms}ms`,
@@ -127,7 +141,7 @@ export default {
     notes: {
       explosion: 'explosion', beacon: 'beacon', jet: 'Aircraft', rail: 'orbital shot', emp: 'EMP', field: 'field', collapse: 'building collapse',
       wave: 'enemy pack', assault: 'assault', bossArrive: 'boss arrives', summon: 'summoning', extractArrive: 'dropship lands', embark: 'boarding', eject: 'ejection',
-      truckLost: 'carrier explodes', structureDown: 'building destroyed', lineFall: 'line falls', lineBreak: 'wall breaks', gateOpen: 'gate opens', furnaceDown: 'furnace explodes', coreBared: 'base screen gone', shieldDown: 'base shield broken',
+      truckLost: 'carrier explodes', structureDown: 'building destroyed', lineFall: 'line falls', lineBreak: 'wall breaks', gateOpen: 'gate opens', furnaceDown: 'generator explodes', coreBared: 'base screen gone', shieldDown: 'base shield broken',
       picksOffer: 'upgrade choice', pack: 'enemy pack', raid: 'raid', baseAlert: 'base found', baseDown: 'base destroyed', dawn: 'dawn',
       titanWarn: 'Massif announced', volley: 'Massif strike', giantHurt: 'Massif hull plate destroyed',
     },

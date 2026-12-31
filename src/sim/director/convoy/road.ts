@@ -3,10 +3,11 @@ import type { Road, Truck } from '../types.ts';
 import { alongPoly } from '../../../core/geom.ts';
 import { dist2 } from '../../../core/math.ts';
 
-/** The point `s` along the road, `lat` to its right. */
+/** Negative distances follow the straight run-in outside the western edge. */
 export function onRoad(road: Road, distanceAlong: number, lat = 0) {
   const { x: positionX, y: positionY, tx, ty } = alongPoly(road.pts, road.cum, distanceAlong);
-  return { x: positionX - ty * lat, y: positionY + tx * lat, hx: tx, hy: ty };
+  const before = Math.min(0, distanceAlong);
+  return { x: positionX + tx * before - ty * lat, y: positionY + ty * before + tx * lat, hx: tx, hy: ty };
 }
 
 /** How far along the road the point nearest to (x, y) lies. */

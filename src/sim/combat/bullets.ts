@@ -1,11 +1,13 @@
 import type { EnemyDef, Enemy, Collision, Bullet, World, BulletSpec } from '../types.ts';
 // Rounds and rockets in flight: they stop on enemies, cover and the ground.
-import { PLAYER, ENEMIES, ENEMY_AI } from '../../config/index.ts';
+import { PLAYER, ENEMIES, ENEMY_AI, EXPLOSION } from '../../config/index.ts';
+import { fading } from '../../core/battle/falloff.ts';
 import { clamp, dist2, norm } from '../../core/math.ts';
 import type { ProtectedSite } from '../shields.ts';
 import { shieldEntry, wearShield } from '../shields.ts';
 import { shotBlocked, feetAt, heightAt } from '../terrain.ts';
 import { hitFactor } from './armor.ts';
+import { weakBlast } from './blast.ts';
 import { bite, damageEnemy, engage } from './damage.ts';
 import { explode, hitObstacle } from './explosions.ts';
 import { markOn, meetAt } from './meet.ts';
@@ -15,6 +17,7 @@ import { onTheWay, shootTide } from './tidal.ts';
 const { arm: ARM, through: THROUGH } = PLAYER.mech.rockets;
 const STEEP = 0.4; // of a slope that a round which keeps to the ground does not follow
 const STRIDE = 40; // units a round goes at most between two looks at what is in its way
+const fadeBlast = fading(EXPLOSION.fall);
 
 export function spawnBullet(world: World, bulletSpec: BulletSpec) {
   const round: Bullet = {
@@ -25,9 +28,9 @@ export function spawnBullet(world: World, bulletSpec: BulletSpec) {
     gun: bulletSpec.gun, // the main gun it left (its look)
     // bodies it still flies on through as it kills them (through: also as it only wounds them; struck: those)
     pierce: bulletSpec.pierce ?? 0, through: !!bulletSpec.through, struck: null,
-    met: null, // the body a rocket went off on
+    met: null, // the body the round went off on
     shot: bulletSpec.shot, // the player's: {x, y, z, side, goal} where and from which barrel it left, and how far off the aimed point was (for its look)
-    shoulder: !!bulletSpec.shoulder, unarmed: bulletSpec.shoulder ? ARM : 0, // one of the player's rockets, which hurts their own side too (ownfire.ts), and how far it still flies before its charge is live
+    unarmed: bulletSpec.shoulder ? ARM : 0,
     from: bulletSpec.from, // the turret whose kill count it adds to
     x0: bulletSpec.x, y0: bulletSpec.y, // where it left its muzzle
     z: bulletSpec.z, vz: bulletSpec.vz ?? 0, // z (absolute height) only on aimed shots: they fly in 3D and stop on the ground
@@ -53,6 +56,7 @@ const taken = (world: World, enemy: Enemy, { owner }: Bullet, amount: number) =>
  * Returns whether it got through the shell.
  */
 function bulletHit(world: World, bullet: Bullet, enemy: Enemy, worldX: number, worldY: number, height: number | undefined, { part: on, scute }: Collision) {
+  if (typeof RECORD_PAGE !== 'undefined' && RECORD_PAGE && bullet.shot) world.onGunContact?.(bullet.shot, enemy.id);
   const def = ENEMIES[enemy.type];
   const [nx, ny] = norm(bullet.vx, bullet.vy);
   if (scute >= 0) {
@@ -78,7 +82,7 @@ function thrownOff(enemy: Enemy, worldX: number, worldY: number, nx: number, ny:
 
 /** A rocket goes off on a body: this one takes the whole blast, against the armour of the `part` it touched, or a plate that stands before it (`scute`). */
 function rocketHit(world: World, bullet: Bullet, enemy: Enemy, height: number | undefined, { part, scute }: Collision) {
-  const [nx, ny] = norm(bullet.vx, bullet.vy), { share, crit, bounce } = hitFactor(enemy, bullet.ap, part, bullet.owner === 'player');
+  const [nx, ny] = norm(bullet.vx, bullet.vy);
   bullet.met = enemy;
   engage(world, enemy, bullet.owner);
   if (scute >= 0) {
@@ -86,8 +90,15 @@ function rocketHit(world: World, bullet: Bullet, enemy: Enemy, height: number | 
     world.events.emit('hit', { x: bullet.x, y: bullet.y, z: height, owner: bullet.owner, enemy: enemy.type, crit: false, part: true, bounce: !through, rocket: true, scute: true });
     return;
   }
+  const direct = hitFactor(enemy, bullet.ap, part, bullet.owner === 'player');
+  const impact = bullet.blast * direct.share * sharper(world, direct.crit), critical = direct.crit;
+  const weak = part === 'weak' || bullet.unarmed > 0 ? 0 : weakBlast(world, enemy, {
+    x: bullet.x, y: bullet.y, z: height ?? heightAt(world.map, bullet.x, bullet.y), radius: bullet.splash,
+    damage: bullet.blast, ap: bullet.apBlast ?? bullet.ap, fade: fadeBlast, round: bullet
+  }) * sharper(world, bullet.owner === 'player');
+  const crit = critical || (weak > impact && bullet.owner === 'player'), bounce = !impact && !weak;
   if (bounce) glance(world, enemy);
-  else damageEnemy(world, enemy, taken(world, enemy, bullet, bullet.blast * share * sharper(world, crit)), nx, ny, bullet.knock, bullet.owner, crit, bullet.from);
+  else damageEnemy(world, enemy, taken(world, enemy, bullet, Math.max(impact, weak)), nx, ny, bullet.knock, bullet.owner, crit, bullet.from);
   if (bounce || ENEMIES[enemy.type].boss) world.events.emit('hit', { x: bullet.x, y: bullet.y, z: height, owner: bullet.owner, enemy: enemy.type, crit, bounce, rocket: true });
 }
 
@@ -129,7 +140,13 @@ function meetBody(enemy: Enemy) {
     return;
   }
   const wounded = bulletHit(world, bullet, enemy, x0 + dx * at, y0 + dy * at, height, met);
-  if (bullet.pierce <= 0 || !(enemy.dead || (bullet.through && wounded)) || (bullet.gun === 'cannon' && holds(def))) return stopAt(bullet, at);
+  if (bullet.pierce <= 0 || !(enemy.dead || (bullet.through && wounded)) || (bullet.gun === 'cannon' && holds(def))) {
+    if (bullet.splash) {
+      bullet.met = enemy;
+      bullet.metPart = met.scute >= 0 ? 'scute' : met.part;
+    }
+    return stopAt(bullet, at);
+  }
   bullet.pierce--;
   if (!enemy.dead) (bullet.struck ??= []).push(enemy);
 }
@@ -166,11 +183,14 @@ function meetBodies(world: World, bullet: Bullet, dt: number) {
 /** A round ends on a shield and wears it; what bursts does its part as a blast. */
 function meetShield(world: World, bullet: Bullet, base: ProtectedSite) {
   stopAt(bullet, SHOT.open);
+  if (bullet.splash) bullet.intercepted = base.shield;
   if (!bullet.rocket || bullet.unarmed > 0) wearShield(world, base, bullet.damage, bullet.x, bullet.y, bullet.z ?? base.shield.ground, bullet.owner);
 }
 
-const burst = (world: World, bullet: Bullet) => explode(world, bullet.x, bullet.y, bullet.splash, bullet.blast, {
-  ap: bullet.ap, apBlast: bullet.apBlast, knock: bullet.knock, source: bullet.source, own: bullet.shoulder, noSelf: bullet.shoulder, owner: bullet.owner, from: bullet.from, struck: bullet.met, wear: 1,
+const burst = (world: World, bullet: Bullet, airburstZ?: number) => explode(world, bullet.x, bullet.y, bullet.splash, bullet.blast, {
+  airburstZ, round: bullet,
+  ap: bullet.rocket ? bullet.ap : bullet.apBlast ?? bullet.ap, apBlast: bullet.apBlast,
+  knock: bullet.knock, source: bullet.source, owner: bullet.owner, from: bullet.from, struck: bullet.rocket ? bullet.met : null, wear: 1,
   lift: bullet.z === undefined ? 0 : Math.max(0, bullet.z - heightAt(world.map, bullet.x, bullet.y)), // where it met what it hit
 });
 
@@ -214,6 +234,7 @@ function dive(bullet: Bullet, height: number, goal: NonNullable<Bullet['dives']>
 function fly(world: World, bullet: Bullet, dt: number) {
   const map = world.map, inert = bullet.unarmed > 0; // inert: a rocket whose charge is not live yet meets things like any round
   if (bullet.prey) home(world, bullet, bullet.prey);
+  if (bullet.gun && bullet.owner === 'player') dt = Math.min(dt, bullet.life);
   bullet.x += bullet.vx * dt;
   bullet.y += bullet.vy * dt;
   bullet.life -= dt;
@@ -242,7 +263,7 @@ function fly(world: World, bullet: Bullet, dt: number) {
     hit = true;
     if (!bullet.splash || inert) world.events.emit('hit', { x: bullet.x, y: bullet.y, z: bullet.z - rel, ground: true });
   }
-  if (bullet.splash && !inert && (hit || bullet.life <= 0)) burst(world, bullet);
+  if (bullet.splash && !inert && (hit || bullet.life <= 0)) burst(world, bullet, !hit && bullet.gun && bullet.owner === 'player' ? bullet.z : undefined);
   else if (!hit && bullet.life > 0) return true;
   return false;
 }

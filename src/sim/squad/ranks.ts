@@ -27,11 +27,21 @@ export function takePlace(
   rows: Record<string, { deep: number; wide: number; gap: number; rank: number; ahead: number; open?: number }>,
   calm: boolean, dt: number
 ) {
-  const { ai } = ally, { deep, wide, gap, rank, ahead, open = 0 } = rows[ai.role], { hx, hy } = mid;
+  const { ai } = ally, { deep, wide, gap, rank, ahead, open = 0 } = rows[ai.role];
   const block = deep * wide, slot = ai.slot % block, file = Math.floor(slot / deep), row = (slot % deep) + deep * Math.floor(ai.slot / block);
   const out = open + (Math.floor(file / 2) + 0.5 + (row % 2) / 2) * gap; // odd ranks look through the gaps of those before them
   const lateral = (file % 2 ? 1 : -1) * out * (calm ? RANKS.calm : 1) + ai.offLat, depth = ahead - row * rank + ai.offDep;
+  fitPost(world, ally, mid, depth, lateral, dt);
+}
+
+/** Close in around obstacles, keeping a carrier's hull clear even in the narrowest file. */
+export function fitPost(
+  world: World, ally: Ally, mid: Point & { hx: number; hy: number },
+  depth: number, lateral: number, dt: number, clearance = 0
+) {
+  const { ai } = ally, { hx, hy } = mid;
   const stand = (share: number) => {
+    if (clearance) share = Math.max(share, clearance / Math.abs(lateral));
     ai.postX = mid.x + hx * depth - hy * lateral * share;
     ai.postY = mid.y + hy * depth + hx * lateral * share;
   };

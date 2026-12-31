@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
-import { Pass } from 'three/examples/jsm/postprocessing/Pass.js';
+import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputShader } from 'three/examples/jsm/shaders/OutputShader.js';
 import { RENDER } from '../config/index.ts';
@@ -14,22 +14,26 @@ import { screenTriangle } from './geometry.ts';
 
 const FULLSCREEN_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 
-/**
- * First pass after the scene render: scrubs NaN/Inf (one bad pixel would be spread over the whole screen by the bloom blur and
- * turn it black) and, with AO defined, multiplies in the ambient occlusion (itself scrubbed; bright emitters keep their glow).
- */
+const CLEAN_HDR = `
+  uniform float uMax;
+  vec4 cleanHdr(vec4 color) {
+    // One non-finite pixel can spread through the entire bloom blur.
+    if (any(notEqual(color, color)) || any(greaterThan(color.rgb, vec3(1e4)))) return vec4(0.0, 0.0, 0.0, 1.0);
+    return clamp(color, vec4(0.0), vec4(vec3(uMax), 1.0));
+  }`;
+
+/** Keep the sky mask in alpha for light shafts. Bright emitters keep their glow even under ambient occlusion. */
 const SANITIZE = {
   defines: {},
   uniforms: { tScene: { value: null }, tAO: { value: null }, tDepth: { value: null }, uMax: { value: RENDER.post.maxRadiance }, uAO: { value: 0 },
     uAOKeep: { value: new THREE.Vector2(...RENDER.post.ao.keepBright) }, uAOFade: { value: new THREE.Vector2(...RENDER.post.ao.fade) },
     uNearFar: { value: new THREE.Vector2(1, 1000) } },
   vertexShader: FULLSCREEN_VERT,
-  fragmentShader: `uniform sampler2D tScene, tAO, tDepth; uniform float uMax, uAO; uniform vec2 uAOKeep, uAOFade, uNearFar; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tScene, tAO, tDepth; uniform float uAO; uniform vec2 uAOKeep, uAOFade, uNearFar; varying vec2 vUv;
+    ${CLEAN_HDR}
     void main() {
-      vec4 c = texture2D(tScene, vUv);
-      // NaN fails every comparison; Inf exceeds uMax. Alpha (0 = open sky) is kept for the god-ray pass.
-      bool bad = !(c.r == c.r && c.g == c.g && c.b == c.b && c.a == c.a) || c.r > 1e4 || c.g > 1e4 || c.b > 1e4;
-      vec3 rgb = min(max(c.rgb, 0.0), vec3(uMax));
+      vec4 c = cleanHdr(texture2D(tScene, vUv));
+      vec3 rgb = c.rgb;
       #ifdef AO
         float ao = texture2D(tAO, vUv).r;
         ao = ao == ao ? clamp(ao, 0.0, 1.0) : 1.0;
@@ -40,7 +44,7 @@ const SANITIZE = {
         ao = mix(ao, 1.0, smoothstep(uAOFade.x, uAOFade.y, viewZ));
         rgb *= mix(1.0, ao, uAO);
       #endif
-      gl_FragColor = bad ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(rgb, clamp(c.a, 0.0, 1.0));
+      gl_FragColor = vec4(rgb, c.a);
     }`,
 };
 
@@ -102,6 +106,10 @@ const GRADE = {
   vertexShader: FULLSCREEN_VERT,
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uPivot, uContrast, uSat, uLift, uVig, uVigStart, uVigEnd, uGrain, uCA;
     uniform vec2 uRes; uniform vec3 uShadow, uHigh; varying vec2 vUv;
+    #ifdef DIRECT_OUTPUT
+      #include <tonemapping_pars_fragment>
+      ${CLEAN_HDR}
+    #endif
     vec3 curve(vec3 x) {
       vec3 lo = uPivot * pow(x / uPivot, vec3(1.0 + uContrast));
       vec3 hi = 1.0 - (1.0 - uPivot) * pow((1.0 - x) / (1.0 - uPivot), vec3(1.0 + uContrast));
@@ -110,7 +118,10 @@ const GRADE = {
     void main() {
       vec2 cd = vUv - 0.5;
       float r2 = dot(cd, cd);
-      #ifdef ABERRATION
+      #ifdef DIRECT_OUTPUT
+        vec3 hdr = cleanHdr(texture2D(tDiffuse, vUv)).rgb;
+        vec3 c = sRGBTransferOETF(vec4(AgXToneMapping(hdr), 1.0)).rgb;
+      #elif defined(ABERRATION)
         vec2 off = cd * (r2 * uCA * 4.0);
         vec3 c = vec3(texture2D(tDiffuse, vUv - off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + off).b);
       #else
@@ -138,11 +149,43 @@ const outputPass = () => new ShaderPass(new THREE.RawShaderMaterial({
   uniforms: { tDiffuse: { value: null }, toneMappingExposure: { value: RENDER.post.exposure } },
 }));
 
+/** Skip both full-size composer buffers when all colour operations can run in one draw. */
+function directOutput(renderer: Three.WebGLRenderer, scene: Three.Scene, camera: Three.PerspectiveCamera, sceneTarget: Three.WebGLRenderTarget) {
+  const material = new THREE.ShaderMaterial({
+    ...GRADE, defines: { DIRECT_OUTPUT: '' }, toneMapped: false, depthTest: false, depthWrite: false,
+    uniforms: {
+      ...GRADE.uniforms, tDiffuse: { value: sceneTarget.texture },
+      uMax: { value: RENDER.post.maxRadiance }, toneMappingExposure: { value: RENDER.post.exposure },
+    },
+  });
+  const quad = new FullScreenQuad(material);
+  return {
+    sceneTarget,
+    * link(gpu: Gpu) {
+      yield* gpu.linkAll([new THREE.Mesh(screenTriangle(THREE), material)], { camera });
+    },
+    render() {
+      renderer.setRenderTarget(sceneTarget);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      quad.render(renderer);
+    },
+    setSize(width: number, height: number) {
+      sceneTarget.setSize(width, height);
+    },
+    dispose() { material.dispose(); quad.dispose(); sceneTarget.dispose(); },
+  };
+}
+
 /** Creates the passes of a quality preset. */
 export function createPost(renderer: Three.WebGLRenderer, scene: Three.Scene, camera: Three.PerspectiveCamera, quality: RenderQuality) {
   const depthTexture = quality.ao ? new THREE.DepthTexture(1, 1) : null;
   const sceneTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: quality.msaa, depthTexture });
+  if (!quality.ao && !quality.bloom && !quality.godRays && !quality.aberration && !quality.grain && RENDER.post.toneMapping === 'AGX_TONE_MAPPING') {
+    return directOutput(renderer, scene, camera, sceneTarget);
+  }
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
+  composer.setPixelRatio(1); // setSize receives the canvas dimensions in physical pixels.
   composer.addPass(new ScenePass(scene, camera, sceneTarget));
   const sanitize = new ShaderPass({ ...SANITIZE, defines: quality.ao ? { AO: '' } : {} });
   sanitize.uniforms.tScene.value = sceneTarget.texture; // independent of the composer's read buffer
@@ -210,10 +253,9 @@ export function createPost(renderer: Three.WebGLRenderer, scene: Three.Scene, ca
       grade.uniforms.uTime.value = time;
       composer.render(dt);
     },
-    setSize(width: number, height: number, pr: number) {
-      composer.setPixelRatio(pr);
+    setSize(width: number, height: number) {
       composer.setSize(width, height);
-      grade.uniforms.uRes.value.set(width * pr, height * pr);
+      grade.uniforms.uRes.value.set(width, height);
     },
     dispose() {
       for (const pass of [sanitize, gtao, rays, bloom, output, grade]) pass?.dispose();

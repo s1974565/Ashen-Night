@@ -72,7 +72,7 @@ export function createSupport(batches: Batches, heightAt: HeightAt) {
   }
 
   /** A town's gun, or the same one on a carrier's roof (s.mount), where its foot is part of the carrier: it jerks back while it fires. */
-  function pushTownGun(sentry: Sentry | (RestingGun & { empty: true; mount?: never; firing?: never; def?: never }), dt: number) {
+  function pushTownGun(sentry: Sentry | (RestingGun & { empty: true; mount?: never; firing?: never }), dt: number) {
     const ground = heightAt(sentry.x, sentry.y) + sentry.up!;
     resetPose(pose);
     place(sentry.x, ground, sentry.y, TOWN.scale);
@@ -81,7 +81,7 @@ export function createSupport(batches: Batches, heightAt: HeightAt) {
     const kick = sentry.firing ? Math.random() * TOWN.kick : 0;
     pose.x -= Math.cos(sentry.aim) * kick;
     pose.z -= Math.sin(sentry.aim) * kick;
-    pose.y = ground + (sentry.mount ? sentry.def!.height! : TOWN.axis * TOWN.scale);
+    pose.y = ground + TOWN.axis * TOWN.scale;
     pose.pitch = sentry.empty ? SENTRY.droop : tiltOf(sentry as Sentry, dt);
     pose.glow = sentry.empty ? 0 : SENTRY.glow;
     batches.townGun.head.push(pose);
@@ -93,7 +93,7 @@ export function createSupport(batches: Batches, heightAt: HeightAt) {
     for (const sentry of world.sentries) {
       if (sentry.kind === 'light') { pushTownGun(sentry, dt); continue; }
       if (sentry.empty) { pushDark(sentry); continue; }
-      if (sentry.town) mounts.pushAround(sentry, dt);
+      if (sentry.town && !sentry.mount) mounts.pushAround(sentry, dt);
       if (sentry.kind === 'siege' || sentry.kind === 'turret') { mounts.pushCannon(sentry, dt); continue; }
       const blink = sentry.ammo < sentry.maxAmmo * SENTRY.lowAmmo && Math.sin(time * SENTRY.blinkRate * TAU) < 0;
       const { kind } = sentry, scale = SENTRY.scale[kind as keyof typeof SENTRY.scale], ground = heightAt(sentry.x, sentry.y) + sentry.up!;
@@ -102,7 +102,7 @@ export function createSupport(batches: Batches, heightAt: HeightAt) {
       pose.yaw = 0;
       pose.char = sentry.town ? harmOf(sentry) * SENTRY.hurt.char : 0;
       pose.glow = blink ? SENTRY.blinkGlow : SENTRY.glow;
-      batches.sentryBase.push(pose);
+      if (!sentry.mount) batches.sentryBase.push(pose);
       pose.yaw = -(sentry.aim || 0);
       if (sentry.firing) { pose.x += (Math.random() - 0.5) * SENTRY.jolt; pose.z += (Math.random() - 0.5) * SENTRY.jolt; }
       pose.tilt = tiltOf(sentry as Sentry, dt);

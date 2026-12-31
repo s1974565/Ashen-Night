@@ -1,6 +1,23 @@
-import type { EnemyType, Enemy, Hazard, World, Telegraph } from './types.ts';
+import type { EnemyType, Enemy, Hazard, World, Telegraph, Triple } from './types.ts';
 // Telegraphs: every area attack is shown on the ground before it lands.
 import { ENEMIES, ENEMY_AI, FAIRNESS } from '../config/index.ts';
+import { clamp, lerp } from '../core/math.ts';
+import { hullTop } from './hull.ts';
+import { heightAt } from './terrain.ts';
+
+type Lob = Hazard & { ox: number; oy: number };
+export const isLob = (hazard: Hazard): hazard is Lob => hazard.ox !== undefined && hazard.oy !== undefined;
+
+/** Absolute position on the arc used by both the shield collision and the visible projectile. */
+export function lobPoint(world: World, shot: Lob, progress: number, out: Triple) {
+  const path = ENEMY_AI.lob, distance = Math.hypot(shot.x - shot.ox, shot.y - shot.oy);
+  const arc = clamp(distance * path.arc, path.minArc, path.maxArc);
+  out[0] = lerp(shot.ox, shot.x, progress);
+  out[1] = lerp(shot.oy, shot.y, progress);
+  out[2] = heightAt(world.map, out[0], out[1]) + path.lift
+    + lerp(shot.oz ?? 0, hullTop(world, shot.x, shot.y), progress) + 4 * arc * progress * (1 - progress);
+  return out;
+}
 
 /**
  * What one attack of a machine may still take from the player, as shares of their full armour: {left, pace: at most so much a tick}; undefined where its type sets no limit (`most`).

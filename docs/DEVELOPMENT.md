@@ -16,6 +16,8 @@ npm run headless    # builds, then plays the whole game without a browser
 
 `node build.mjs --trial` (with `--min` if you like) writes `dist/trial.html`, a page to try everything on: every night and mode is open from the title, with nothing bought and parts for all there is, and what it stores is kept apart from the game's (`trial.mjs`, `src/config/trial.ts`). The story in it is that of the game.
 
+`node build.mjs --min --record` builds `dist/record.html` with separate trial saves. Opt in before a drop, then download the JSON after the battle, on restart or on return to the title. Each input row represents one fixed step, numbered from 1. The log includes the loadout and seed, aim samples, combat events and convoy positions. A shot counts once if any pellet touches an enemy, including armour. Optional silent WebM captures only the 3D canvas and stops at 384 MiB. Closing the tab discards unsaved data.
+
 `play/ashen-night.html` is the build people download. To refresh it: `node build.mjs --min && cp dist/index.html play/ashen-night.html`. Do that once per version, since every copy stays in the history.
 
 Work happens on the `next` branch. `main` gets one commit per version, with the version raised in `package.json` and `src/config/game.ts` and the download refreshed.
@@ -32,6 +34,14 @@ Add these to the address of the page. They work even for modes that are still lo
 
 `window.__ashen` in the console gives access to the running game. Settings has a performance display and a button that copies the numbers.
 
+**Performance check** is offered once per browser storage area and can be repeated under Settings → Display. Each candidate renders a fresh, silent copy of the last stand behind an opaque panel, from just before the fleet appears through the first shock front. The director controls the fleet and reinforcement drops. The benchmark stages the opening ranks and scripts the player's calls. Keep the window at the intended play size. Each run measures about 22 seconds of battle at the same native resolution used during play. Map loading, shader preparation, the first second of play and time in a hidden tab are excluded. A paused mission rebuilds its own scene after the check.
+
+The first run uses medium quality at ×1.0 population. An average of at least 54 FPS qualifies a setting for the 60 FPS target. The slowest four seconds are shown for reference only. If medium qualifies, the game tries high at the same population. Otherwise average simulation, CPU drawing and available GPU timings guide which setting to lower first. Each change gets a new run. If no run qualifies, the game recommends the highest measured average. Only accepting the recommendation changes settings.
+
+For a slower CPU, use Chrome DevTools → Performance → Capture settings → CPU. This leaves GPU speed unchanged. To repeat the first prompt without losing a save, remove only `ashen-night-benchmark-offered` from local storage and reload. The trial uses its own key.
+
+Compare presets at the same population and viewport. Every preset renders at 100% of the canvas size in physical pixels, including the browser’s device pixel ratio. Frame time never changes the resolution. Low combines tone mapping and colour grading in one pass. Medium retains bloom and nearby shadows, refreshing its shadow map once per simulation tick. High adds 4× MSAA, ambient occlusion, light shafts and full-rate shadows. The display refresh rate and CPU work can limit the FPS gain from reducing GPU load.
+
 ## Changing numbers
 
 Every number of the game is in `src/config/`. Change it and build again.
@@ -41,6 +51,7 @@ Every number of the game is in `src/config/`. Change it and build again.
 | Enemy health, armour, speed, attacks | `combat/enemies.ts` | `ENEMIES.<enemy>` |
 | How near the player has to be to draw a machine, and who else it goes for | `combat/enemies.ts` | `ENEMY_AI.sight` and `near`, `sight` of one type; the rule is in `src/sim/quarry.ts` |
 | Most enemies alive at once | `combat/enemies.ts` | `ENEMY_AI.maxAlive` (from about 3,500 on, raise `capacity.mite` in `presentation/visuals.ts` too) |
+| Spawn budgets and [formation rules](SPAWN-PLAN.md) | `combat/swarm.ts`, `game.ts` | `CROWDS`, `HIVES.out`, `DIFFICULTY.mites` |
 | How many come each night | `missions/campaign.ts` | `MISSIONS[1]` to `[7]`: `phases`, `pack`, `events` |
 | Night 1, the fortress: what comes, what wears the wall down, its guns | `missions/campaign.ts`, `missions/rampart.ts`, `missions/defence.ts` | `MISSIONS[1].flood`, `RAMPART.wear`, `RAMPART.cutters`, `DEFENCE.turrets.siege` |
 | Night 2, the power complex: how much its outer wall takes, how soon the works are done, its crews | `missions/works.ts` | `WORKS` (by difficulty) |
@@ -50,7 +61,7 @@ Every number of the game is in `src/config/`. Change it and build again.
 | Night 7: its stages, its rings, the fleet and the ark | `missions/finale.ts`, `fleet/ark.ts` | `FINALE`, `RINGS`, `ARMADA`, `ARK` |
 | The crowd on the horizon and the giants that walk in | `missions/tide.ts` | `TIDE` |
 | Squads that replace fallen ones in a siege | `combat/allies.ts`, `missions/campaign.ts`, `missions/breach.ts` | `RESERVES`, `relief`, `BREACH.squads` |
-| The last assault | `missions/campaign.ts`, `combat/swarm.ts` | `horde.count`, `HORDE` |
+| The last assault | `missions/campaign.ts`, `combat/swarm.ts` | `horde.budget`, `HORDE` |
 | Free play | `missions/endless.ts` | `ENDLESS` |
 | Nights 4 and 6: the dam's three lines and the breakthrough | `missions/defence.ts`, `missions/breach.ts`, `missions/campaign.ts` | `DEFENCE`, `BREACH`, `MISSIONS.defence`, `MISSIONS.breach` |
 | The giant: when it comes, how far off it shows, its strikes | `combat/giant.ts` | `GIANT`; its health is `ENEMIES.massif`, the same on every night |

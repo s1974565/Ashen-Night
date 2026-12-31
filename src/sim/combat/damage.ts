@@ -1,7 +1,8 @@
 import type { EnemyType, Owner, Player, Site, Enemy, Ally, Sentry, Wing, World, HitOptions } from '../types.ts';
 import type { Point } from '../../core/math.ts';
 // Who loses how much: enemies, the player (with the fairness caps), allies and structures, and what their end sets off.
-import { ALLIES, BOSS_FOE, ENEMIES, FAIRNESS, GIANT, KILL_PAY, OWN_FIRE, PLAYER, STRIKES, STRIKE_RULES } from '../../config/index.ts';
+import { ALLIES, BOSS_FOE, ENEMIES, EXPLOSION, FAIRNESS, GIANT, KILL_PAY, OWN_FIRE, PLAYER, STRIKES, STRIKE_RULES } from '../../config/index.ts';
+import { fading } from '../../core/battle/falloff.ts';
 import { dist2, norm } from '../../core/math.ts';
 import { provoke } from '../grudge.ts';
 import { landingGround } from '../clearsky.ts';
@@ -10,6 +11,8 @@ import { giveUpMech, hasSpare, spendMech } from '../mechcall.ts';
 import { isSafe, loseNight } from '../outcome.ts';
 import { earn } from '../salvage.ts';
 import { layWreck } from '../wrecks.ts';
+import { heightAt } from '../terrain.ts';
+import { weakBlast } from './blast.ts';
 import { armorOf, levelOf, penetration } from './armor.ts';
 import { meetPlates } from './plates.ts';
 import { blowScutes } from './scutes.ts';
@@ -17,16 +20,21 @@ import { blowScutes } from './scutes.ts';
 /** The player goes for `e` with a weapon of theirs or a strike, whether it gets through or not. Fire that burns on by itself does not count. */
 export function engage(world: World, enemy: Enemy, owner: Owner = 'strike') {
   if (owner === 'player' || owner === 'strike') provoke(world, enemy);
-  if (owner === 'player') enemy.foughtAt = world.time;
+  if (owner === 'player' || (owner === 'strike' && ENEMIES[enemy.type].static)) enemy.foughtAt = world.time;
   else if (owner === 'strike') enemy.foughtAt = Math.max(enemy.foughtAt, world.time - BOSS_FOE.strike);
 }
 
-/** A blow of penetration `ap` against the whole shell (a blast, a field, a shove), or the `part` it goes off on (armor.ts); one that does not get through does nothing. */
-export function blowShell(world: World, enemy: Enemy, ap: number, amount: number, kx?: number, ky?: number, knock?: number, owner?: Owner, from?: Sentry | Wing, part = 'shell') {
-  const share = penetration(ap, armorOf(enemy, levelOf(enemy.type, part)));
+interface BlastHit { from?: Sentry | Wing; torn?: boolean; weak: number; playerRound?: boolean }
+
+/** Apply armour and plate wear once, then take the stronger of shell and exposed weak damage. */
+export function blowShell(world: World, enemy: Enemy, ap: number, amount: number, kx?: number, ky?: number, knock?: number, owner?: Owner, blast?: BlastHit) {
+  const share = penetration(ap, armorOf(enemy, levelOf(enemy.type, blast?.torn ? 'torn' : 'shell')));
   engage(world, enemy, owner);
   const open = enemy.scutes ? blowScutes(world, enemy, ap, amount, kx, ky) : 1;
-  if (share * open) damageEnemy(world, enemy, bite(world, enemy, amount * share * open), kx, ky, knock, owner, false, from);
+  const shell = amount * share * open, weak = blast?.weak ?? 0, best = Math.max(shell, weak);
+  if (!best) return;
+  const taken = blast?.playerRound ? best : bite(world, enemy, best);
+  damageEnemy(world, enemy, taken, kx, ky, knock, owner, weak > shell && owner === 'player', blast?.from);
 }
 
 /** What a blow of `amount` that is not one of the player's own guns or rockets really takes: from a giant with a guard (GIANT.guard) no more than it can lose in that time, until the fleet is called. */
@@ -115,6 +123,7 @@ export function hurtPlayer(world: World, amount: number, opts: HitOptions = {}) 
     { amount: dmg, frac: dmg / player.maxHp, x: player.x, y: player.y, friendly: !!(opts.friendly || opts.own), own: !!opts.own, fromX: opts.fromX, fromY: opts.fromY }
   );
   if (player.hp > 0) return dmg;
+  player.medkitTime = 0;
   if (player.mode === 'mech') ejectPilot(world, !!opts.own);
   else if (hasSpare(world)) reinforcePlayer(world);
   else {
@@ -151,12 +160,16 @@ function ejectPilot(world: World, own: boolean) {
   player.flinch = 0;
   if (own) world.ownFire.lostMech = world.time;
   player.rocketQueue = 0;
-  Object.assign(player, { vz: PLAYER.eject.up, air: true, boosted: false, perch: null, thrusts: PLAYER.pilot.jump.leaps }); // high into the air
+  Object.assign(player, { vz: PLAYER.eject.up, air: true, boosted: false, perch: null, thrusts: PLAYER.pilot.jump.leaps });
   world.stats.ejects++;
   world.events.emit('eject', { x: player.x, y: player.y, own });
   const EJECT = PLAYER.eject;
+  const pressure = { ...EJECT, x: player.x, y: player.y, z: heightAt(world.map, player.x, player.y) + player.z, fade: fading(EXPLOSION.fall) };
   for (const enemy of world.enemies) {
-    if (dist2(enemy.x, enemy.y, player.x, player.y) < EJECT.radius ** 2) blowShell(world, enemy, EJECT.ap, EJECT.damage, ...norm(enemy.x - player.x, enemy.y - player.y), EJECT.knock);
+    if (enemy.dead) continue;
+    const amount = dist2(enemy.x, enemy.y, player.x, player.y) < EJECT.radius ** 2 ? EJECT.damage : 0;
+    const weak = weakBlast(world, enemy, pressure);
+    if (amount || weak) blowShell(world, enemy, EJECT.ap, amount, ...norm(enemy.x - player.x, enemy.y - player.y), EJECT.knock, 'strike', { weak });
   }
 }
 

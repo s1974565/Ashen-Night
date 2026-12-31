@@ -4,7 +4,7 @@
 import type { World } from '../../sim/types.ts';
 import type { Toolkit } from './toolkit.ts';
 import type { Ev } from '../types.ts';
-import { ENEMIES, FX, VISUALS } from '../../config/index.ts';
+import { ENEMIES, FX, PROPS, VISUALS } from '../../config/index.ts';
 import { fallsOn } from '../../sim/hull.ts';
 import { rgb, rand } from './util.ts';
 import { createBlast } from './combat/blast.ts';
@@ -84,7 +84,7 @@ export function createCombat(fx: Toolkit) {
     embark: (ev: Ev<'embark'>) => burst('embark', ev.x, ev.y),
     allySpawn: (ev: Ev<'allySpawn'>) => burst('allySpawn', ev.x, ev.y),
     resupplied: (ev: Ev<'resupplied'>) => burst('resupplied', ev.x, ev.y),
-    cache: (ev: Ev<'cache'>) => burst('cache', ev.x, ev.y),
+    cache: (ev: Ev<'cache'>) => burst('cache', ev.x, ev.y, 1, rgb(PROPS.cache.colors[ev.kind])),
     structureDown: (ev: Ev<'structureDown'>) => ev.kind !== 'gate' && explosion(ev.x, ev.y, explosionLook.structureRadius, true, 'structure'), // gates: effects/gates.ts
   };
 

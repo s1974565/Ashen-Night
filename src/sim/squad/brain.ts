@@ -6,7 +6,7 @@
 // 'kite' (a melee swarm is on top of it: step back, still firing), plus 'flee' set by the step itself.
 import { ALLY_AI } from '../../config/index.ts';
 import { clamp, dist, norm } from '../../core/math.ts';
-import { lineOfSight, overlapsObstacle } from '../terrain.ts';
+import { clearApproach, lineOfSight, overlapsObstacle } from '../terrain.ts';
 import { perceive } from './perceive.ts';
 import { callout } from './callouts.ts';
 import { squadState, roll } from './state.ts';
@@ -51,13 +51,13 @@ export function think(world: World, ally: Ally, def: AllyDef, group: Group) {
   }
   if (ai.boards) { // to a carrier that fetches it (sim/director/ferry.ts): the same, and by the way there until it is near
     ai.far = off > FORMATION.catchUp;
-    ai.useNav = !!ai.way && (!ai.nears || !lineOfSight(world.map, ally.x, ally.y, ai.postX, ai.postY));
+    ai.useNav = !!ai.way && (!ai.nears || !clearApproach(world.map, ally, ai.postX, ai.postY));
     ai.tactic = 'move';
     return goTo(ai, ai.postX, ai.postY);
   }
   ai.far = roams && off > FORMATION.catchUp;
   // whoever is stuck goes by the way there: a line that is free to the eye may be too narrow for its hull, beside a gate
-  ai.useNav = roams && off > FORMATION.navUse[ally.mode] && (ally.mode === 'stand' ? !ai.nears : ai.stuckN > 0 || !lineOfSight(world.map, ally.x, ally.y, ai.gx, ai.gy));
+  ai.useNav = roams && off > FORMATION.navUse[ally.mode] && (ally.mode === 'stand' ? !ai.nears : ai.stuckN > 0 || !clearApproach(world.map, ally, ai.gx, ai.gy));
   if (!ai.engaged) return calm(world, ally);
   if (ai.role !== 'heavy' && ai.close && off < AI.leash) return kite(world, ally);
   if (ai.kiteT > 0) return;

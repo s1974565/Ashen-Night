@@ -9,19 +9,20 @@ import { groundAt } from './ground.ts';
 import { GEOMETRY_STRIDE, bucket, candidates, geoDist, obstaclesNear, CANDIDATES, segSpan } from './obstacles.ts';
 
 const SHEER = new Set(OBSTACLE_RULES.sheer), { brow: BROW } = OBSTACLE_RULES;
-const always = (obstacle: Obstacle) => SHEER.has(obstacle.kind) || obstacle.style === 'sheer';
-const bears = (obstacle: Obstacle) => !obstacle.vital && obstacle.kind !== BROW && obstacle.brim === undefined && !always(obstacle);
+const boundary = (map: GameMap, obstacle: Obstacle) => SHEER.has(obstacle.kind) || (!!map.crown && obstacle.kind === 'cliff');
+const bears = (map: GameMap, obstacle: Obstacle) => !obstacle.vital && obstacle.kind !== BROW && obstacle.brim === undefined && !boundary(map, obstacle);
 
-/** Push a circle (obj.x, obj.y, radius `wide`, no wider than its `brim` for an obstacle that has one) out of every obstacle higher than `clear`, and with `sheer` out of what nobody gets over at any height. climbs: it is stopped by the ground itself instead of by the brows in it; passes(o): it gets through that one. Mutates obj; returns the last one that moved it, or null. */
-export function resolveObstacles(map: GameMap, obj: Point, wide: number, clear = -1, sheer = false, climbs = false, passes: ((obstacle: Obstacle) => boolean) | null = null) {
+/** Push a circle out of obstacles above its clearance. Returns the last obstacle that moved it. */
+export function resolveObstacles(map: GameMap, obj: Point, wide: number, clear = -1, player = false, climbs = false, passes: ((obstacle: Obstacle) => boolean) | null = null) {
   const geometry = map.index.geo;
   let last = -1;
   const slots = candidates(map, obj.x, obj.y, wide);
   for (let offset = CANDIDATES.lo; offset < CANDIDATES.hi; offset++) {
     const index = slots[offset] * GEOMETRY_STRIDE;
     const obstacle = map.index.objs[slots[offset]], radius = obstacle.brim === undefined ? wide : Math.min(wide, obstacle.brim);
-    if ((climbs && obstacle.kind === BROW && obstacle.style !== 'sheer') || passes?.(obstacle)) continue;
-    if (geometry[index + 8] <= clear && !(sheer && always(obstacle))) continue;
+    if (climbs && obstacle.kind === BROW && obstacle.style !== 'sheer') continue;
+    if (passes?.(obstacle)) continue;
+    if (geometry[index + 8] <= clear && !(player && boundary(map, obstacle))) continue;
     const dx = obj.x - geometry[index], dy = obj.y - geometry[index + 1], rr = geometry[index + 6];
     if (rr > 0) {
       const d2 = dx * dx + dy * dy, lim = rr + radius;
@@ -59,7 +60,7 @@ export function footing(map: GameMap, positionX: number, positionY: number, radi
   const slots = candidates(map, positionX, positionY, radius);
   for (let offset = CANDIDATES.lo; offset < CANDIDATES.hi; offset++) {
     const slot = slots[offset], { crest } = obstacleIndex.objs[slot], height = crest === undefined ? geometry[slot * GEOMETRY_STRIDE + 8] : crest - ground;
-    if (height > high && height <= top && bears(obstacleIndex.objs[slot]) && geoDist(geometry, slot * GEOMETRY_STRIDE, positionX, positionY) < radius) { best = slot; high = height; }
+    if (height > high && height <= top && bears(map, obstacleIndex.objs[slot]) && geoDist(geometry, slot * GEOMETRY_STRIDE, positionX, positionY) < radius) { best = slot; high = height; }
   }
   return best < 0 ? null : obstacleIndex.objs[best];
 }
@@ -140,7 +141,15 @@ function overGround(map: GameMap, x0: number, y0: number, x1: number, y1: number
 
 /** True if no shot-blocking obstacle higher than `clear` crosses the segment, nor a steep rise of the ground. */
 export function lineOfSight(map: GameMap, x0: number, y0: number, x1: number, y1: number, clear = -1) {
-  if (map.steep && overGround(map, x0, y0, x1, y1, clear)) return false;
+  return clearSegment(map, x0, y0, x1, y1, clear);
+}
+
+export function clearApproach(map: GameMap, from: Point, x: number, y: number) {
+  return clearSegment(map, from.x, from.y, x, y, 'ground');
+}
+
+function clearSegment(map: GameMap, x0: number, y0: number, x1: number, y1: number, clear: number | 'ground') {
+  if (map.steep && overGround(map, x0, y0, x1, y1, clear === 'ground' ? 0 : clear)) return false;
   const obstacleIndex = map.index, geometry = obstacleIndex.geo;
   const tick = ++obstacleIndex.tick;
   const len = Math.hypot(x1 - x0, y1 - y0);
@@ -152,7 +161,9 @@ export function lineOfSight(map: GameMap, x0: number, y0: number, x1: number, y1
       const item = obstacleIndex.items[offset];
       if (obstacleIndex.stamp[item] === tick) continue;
       obstacleIndex.stamp[item] = tick;
-      if (geometry[item * GEOMETRY_STRIDE + 7] > 0 && geometry[item * GEOMETRY_STRIDE + 8] > clear && segSpan(geometry, item * GEOMETRY_STRIDE, x0, y0, x1, y1)) return false;
+      const base = item * GEOMETRY_STRIDE;
+      if (clear !== 'ground' && (!geometry[base + 7] || geometry[base + 8] <= clear)) continue;
+      if (segSpan(geometry, base, x0, y0, x1, y1)) return false;
     }
   }
   return true;

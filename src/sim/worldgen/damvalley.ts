@@ -1,6 +1,7 @@
 import type { Context, Door } from './types.ts';
+import type { GameMap } from '../terrain.ts';
 // What only the valley of the dam has (valley.ts; recipe.special.valley with a `dam`): the floor that climbs a step at every line of doors, the river as wide as its doors, the hills from which one
-// gets onto the bridges over them, and the sheer rock nobody gets over, beside the doors and along the field's border.
+// gets onto the bridges over them, and the ridges beside the doors and along the field's border.
 import { SURFACE_ID } from '../../config/world/catalog.ts';
 import { DEFENCE } from '../../config/missions/defence.ts';
 import { VALLEY } from '../../config/missions/valley.ts';
@@ -8,7 +9,7 @@ import { chaikin } from '../../core/curve.ts';
 import { alongGate, behindGate, besideGate, hillRise } from '../../core/world/gate.ts';
 import { taperDist } from '../../core/geom.ts';
 import { clamp, lerp, smoothstep } from '../../core/math.ts';
-import { fbm } from '../../core/noise.ts';
+import { crests, fbm } from '../../core/noise.ts';
 import { makeDeck } from '../terrain.ts';
 import { eachCellSteps } from './grid.ts';
 
@@ -58,9 +59,31 @@ function resampled(pts: number[][], step: number) {
   return out;
 }
 
+/** The valley floor ends behind the dam, but the grid runs well into the lake. Keep its bed open to the distant water. */
+function* highland(context: Context, lake: NonNullable<GameMap['reservoir']>) {
+  const { grid, height, seed, w, h } = context, { beyond, scale, rise, bank, wander, depth, shore, peaks } = VALLEY.highland;
+  const { level, line } = lake;
+  yield* eachCellSteps(grid, grid.x0, 0, Infinity, Infinity, (index, x, y) => {
+    const edge = smoothstep(...beyond, Math.max(-x, x - w, y - h)) * smoothstep(0, scale, y);
+    if (!edge) return;
+    const upland = height[index] + edge * rise * crests(x / scale, y / scale, seed + 247);
+    const behind = smoothstep(...beyond, y - h);
+    height[index] = upland;
+    if (behind) {
+      let off = Infinity;
+      for (let i = 1; i < line.length; i++) off = Math.min(off, taperDist(x, y, line[i - 1], line[i]));
+      off += wander[0] * (2 * fbm(x / wander[1], y / wander[1], seed + 251) - 1);
+      const bed = level - depth + (depth + shore) * smoothstep(...bank, off);
+      height[index] = lerp(upland, bed, behind * (1 - smoothstep(...peaks, off)));
+    }
+  });
+}
+
 /** The hills beside the doors, over whose tops one gets onto the bridges: they stand as they are, whatever the river and the slopes around them do. */
 export function* raiseHills(context: Context) {
   if (!context.valley?.def.dam) return;
+  const { lake } = context.valley.def;
+  if (lake) yield* highland(context, lake);
   const { gates, def: { step } } = context.valley, { reach, wide, uneven: [rough, scale] } = VALLEY.hills;
   for (const door of gates) {
     const top = step! * (door.line + 1) + OVER;
@@ -126,7 +149,7 @@ export function strayed({ seed, valley }: Context, positionX: number, positionY:
   return [positionX, positionY + by * calm * amount * (fbm(positionX / scale, 0.5, seed + 233, 2) - 0.5) * 2];
 }
 
-/** The rock that nobody gets over, on top of the slopes: beside the doors and along the field's border, but where the valley is open. */
+/** Rock ridges beside the flood doors and along the edges of the valley. */
 export function sheerAt(context: Context, positionX: number, positionY: number, distance: number) {
   const CURTAIN = VALLEY.curtain, RIM = VALLEY.rim, [px, py] = strayed(context, positionX, positionY);
   let off = Infinity;

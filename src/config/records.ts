@@ -10,3 +10,5 @@ export type Catalog<Rows, Extra = {}> = {
 
 // Give coordinates and min/max pairs a fixed length while inferring the individual fields of each recipe.
 export type Tuning = number | string | boolean | null | undefined | [number, number] | Tuning[] | { [name: string]: Tuning };
+
+export type FormationPool = 1 | 2 | 'mixed';

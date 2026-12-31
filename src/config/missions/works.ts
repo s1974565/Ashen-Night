@@ -4,6 +4,7 @@ import type { Tuning } from '../records.ts';
 // what the place had: casings of old turbines, lengths of pipe, steel plate meant for repairs, gantry beams to prop it. Behind it they are still at it all night: turrets, an inner line, banks of earth.
 // Places are [beside, south of] the middle of the control building, or an angle off the north (rad, + to the east) and a distance from the middle of the ring.
 import { T, worded } from '../../text/index.ts';
+import { GATLING_TURRET } from '../turrets.ts';
 
 const DEG = Math.PI / 180;
 
@@ -47,10 +48,10 @@ export const WORKS = worded({
   dozer: { long: 30, half: 17, height: 30 },
   floods: [[-4, 610], [-44, 640], [46, 700], [-22, 850], [22, 850], [-12, 990]],
   depot: [[-70, -700, 0.2], [70, -712, -0.3]], // lorries with what they need
-  turret: { gun: 'gun', rate: 14, damage: 10, pierce: 1, ap: 3, range: 640, hp: 1000, radius: 24 },
+  turret: GATLING_TURRET,
   toldAt: 8, hitEvery: 9, // s into the night at which one hears what is going on here; least time between two warnings that something is at the core
   siren: 16, // s the siren goes once the line is broken
-} satisfies Tuning, () => ({ turret: T.turret }));
+} satisfies Tuning, () => ({ turret: T.calledTurrets.gun }));
 
 export const WORKS_LOOK = {
   coats: [swatch.orange681, swatch.amber752, swatch.orange681, swatch.denim473, swatch.stone825], helmet: swatch.gold825,

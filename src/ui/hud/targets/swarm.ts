@@ -113,8 +113,10 @@ export function garrisons(world: World, add: AddTarget) {
 
 /** The machines that are left after dawn, so that nobody has to search for them: groups with their number, the last ones one by one. The arrow leads to the nearest. */
 export function stragglers(world: World, add: AddTarget, remnants: () => { x: number; y: number; n: number }[]) {
-  const player = world.player, single = world.dawn && world.dawn.left <= DAWN_UI.markLast;
-  if (!world.dawn?.left || (world.mission.sweeps && !single)) return; // the fleet looks for the others
+  const left = world.signal?.state === 'clearing' ? world.signal.left : world.dawn?.left;
+  if (!left) return;
+  const player = world.player, single = left <= DAWN_UI.markLast;
+  if (world.mission.sweeps && !single) return; // the fleet looks for the others
   let nearest: Target | undefined, best = Infinity;
   const mark = (pointX: number, pointY: number, height: number, label: string) => {
     const target = add('straggler', pointX, pointY, height), distance = dist2(player.x, player.y, pointX, pointY);

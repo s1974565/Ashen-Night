@@ -3,7 +3,7 @@ import type { Ally, Pair, Sentry, World } from '../types.ts';
 import type { Breakthrough, Gate, Wave } from './types.ts';
 // The breakthrough (config/missions/breach.ts): the swarm holds three walls, the player breaks through one after another to the large base behind them.
 // Over a gate of theirs (world.barriers) and its furnaces stands a shield (sim/shields.ts) that keeps out the player's side and all its fire until it is shot down; it alone, the other gates
-// have their own. Then the way in is free as far as the next wall (world.frontier, sim/sites.ts), and with its last furnace that gate opens. The first of a wall to open breaks the line; the others
+// have their own. Then the squads advance to the next wall (world.frontier), and with its last furnace that gate opens. The first of a wall to open breaks the line; the others
 // hold until their own furnaces are out. A roof that strikes burst on (world.roof, sim/roof.ts) begins well before
 // the first wall, over the shields of its gates, and some way behind each of the others; with each gate a panel of it falls, soon after.
 // Every gate that opens becomes a camp of the player's: guns, a crew, supplies and a tank or two by carrier. Two more come down beside the player at the start and go with them.
@@ -12,7 +12,7 @@ import type { Breakthrough, Gate, Wave } from './types.ts';
 // world.breach: {lines [{name, y, gates, bases}], index (the line that stands; past the last: the base lies open), lull (s without anything
 // new after one fell, nothing wears the next shields yet; then they can be shot down and an assault answers), base (the large one, of world.bases),
 // assaultT, bigT, dropT, tankT (s to the next assault and group of big machines, to the next of the first squads and until the carriers with the player's own tanks set out), tanks (how many of the night's have set out), spare (those in reserve, counted like the squads: relief.ts), opening (how many of the first squads are still to come), due [{gate, first}] (open gates that have no camp yet), camps, lookT (s to the next look at them; camps.ts), bigs (how many big groups came), colossusT (s to the next colossi; it stands still while a massif is about), colossi (how many turns of them were taken), ebbT (s for which a swarm that has spent itself still holds back, at most: press.ts), fieldT (s of fighting before the same wall or base), doneT (s since the large base fell), aims (what the push goes for)}.
-// Events: lineBreak {index, name, next, x, y, left (gates of it still shut), last}, gateOpen {name, x, y} (a further gate of a broken wall), allyDrop {x, y, n} (the first squads), allyTank {x, y}, campUp {ids (of its barricades)}, barrierTouch {x, y}, scream {x, y}, screamAnswer {x, y}, and those of furnaces and bases.
+// Events: lineBreak {index, name, next, x, y, left (gates of it still shut), last}, gateOpen {name, x, y} (a further gate of a broken wall), allyDrop {x, y, n} (the first squads), allyTank {x, y}, campUp {ids (of its barricades)}, scream {x, y}, screamAnswer {x, y}, and those of furnaces and bases.
 import { isSpent } from './horde.ts';
 import { BREACH, GIANT, RESERVES, campAt } from '../../config/index.ts';
 import { nextShare, scaled } from '../../core/battle/heads.ts';
@@ -77,7 +77,6 @@ function raiseGate(world: World, { name, x: positionX, force }: typeof BREACH.li
     furnaces: [], lit: 0, hp: 0, maxHp: 0,
   };
   gate.furnaces = furnacesOf(digIn(world, gate, force, { face: SOUTH }));
-  for (const enemy of gate.furnaces) enemy.hp = enemy.maxHp = BREACH.furnace * world.diff.enemyHp;
   gate.lit = gate.furnaces.length;
   gate.hp = gate.maxHp = gate.furnaces.reduce((sum, enemy) => sum + enemy.maxHp, 0);
   raiseShield(world, gate).locked = gate.sealed;
@@ -93,7 +92,7 @@ export function setupBreach(world: World) {
   }));
   const { tanks } = BREACH.squads;
   const breakthrough: Breakthrough = {
-    lines, index: 0, lull: 0, base, touchT: 0,
+    lines, index: 0, lull: 0, base,
     assaultT: BREACH.press[0], bigT: BREACH.press[1], dropT: BREACH.squads.first,
     opening: squadsAt(0), tankT: BREACH.tankAtStart.after, tanks: 0,
     spare: createRelief(scaled(tanks.charges, world.swarm), tanks.refill),
@@ -101,9 +100,6 @@ export function setupBreach(world: World) {
     colossi: 0, escorted: false, last: null, ebbT: 0, fieldT: 0, doneT: 0,
   };
   world.breach = breakthrough;
-  for (const base of world.bases) {
-    base.raids = base.raidT = Infinity; // without end, once their field is reached
-  }
   for (const enemy of base.furnaces) enemy.screened = true;
   if (base.shield) base.shield.locked = true;
   const charges: Record<string, number> = BREACH.squads.charges;
@@ -116,7 +112,7 @@ export function setupBreach(world: World) {
   unseal(breakthrough);
 }
 
-/** The player's side gets as far as the first wall whose gates are all under their shields. */
+/** Allied units can advance up to the first line with all shields intact. */
 function setFrontier(world: World, breakthrough: Breakthrough) {
   const wall = breakthrough.lines.find((wall) => !hasWay(wall));
   world.frontier = wall ? wall.y + BREACH.gate.thick : null;
@@ -134,7 +130,7 @@ function openField(world: World, breakthrough: Breakthrough) {
   for (const base of basesAt(breakthrough)) {
     if (base.state === 'done') continue;
     postGuards(world, base);
-    base.raidT = world.rng.range(...BREACH.raidAfter);
+    base.canRaid = true;
   }
 }
 
@@ -213,7 +209,7 @@ function settle(world: World, breakthrough: Breakthrough) {
 /** The way through the wall is free at `gate`: the fight moves on, and whatever was on its way is thrown into confusion. */
 function breakLine(world: World, breakthrough: Breakthrough, gate: Gate) {
   const wall = breakthrough.lines[gate.line], REWARD = BREACH.reward;
-  for (const base of wall.bases) base.raidT = Infinity; // the fight has moved on
+  for (const base of wall.bases) base.canRaid = false; // the fight has moved on
   breakthrough.index++;
   breakthrough.lull = BREACH.lull;
   breakthrough.fieldT = 0;
@@ -238,16 +234,6 @@ function tendGate(world: World, gate: Gate) {
   if (hp < gate.hp) gate.flash = 0.12;
   gate.hp = hp;
   tendFurnaces(world, gate);
-}
-
-/** Sparks where the player leans on a wall that lets nobody over it. */
-function feelScreen(world: World, breakthrough: Breakthrough, deltaTime: number) {
-  const player = world.player;
-  breakthrough.touchT = Math.max(0, breakthrough.touchT - deltaTime);
-  if (breakthrough.touchT) return;
-  if (world.frontier === null || player.y > world.frontier + player.radius + 1) return;
-  breakthrough.touchT = BREACH.touch;
-  world.events.emit('barrierTouch', { x: player.x, y: world.frontier });
 }
 
 /** How many tanks of the player's side stand or are on their way. */
@@ -352,7 +338,6 @@ export function updateBreach(world: World, breakthrough: Breakthrough, deltaTime
   setFrontier(world, breakthrough);
   outcry(world, breakthrough, deltaTime);
   breakthrough.aims = aims(breakthrough);
-  feelScreen(world, breakthrough, deltaTime);
   watchCamps(world, deltaTime);
   reinforce(world, breakthrough, deltaTime);
   if (breakthrough.lull > 0) {

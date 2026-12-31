@@ -7,7 +7,7 @@ import type { SpatialGrid } from '../core/spatial.ts';
 import type { JumpShip } from '../core/flight/ship.ts';
 import type { Rng } from '../core/rng.ts';
 import type { DirectorState, Mission, Structure, Train, Truck, PlatformSpot, Spot, Base, Mother, Gate } from './director.ts';
-import type { GameMap, Obstacle, Zone } from './terrain.ts';
+import type { GameMap, Obstacle, Zone, Cache } from './terrain.ts';
 import type { Navigation, Route } from './nav.ts';
 import type { SkirmishOptions } from './worldgen/index.ts';
 
@@ -42,9 +42,9 @@ export interface Player {
   mode: 'mech' | 'pilot' | 'dropping'; x: number; y: number; vx: number; vy: number; aim: number; z: number;
   vz: number; air: boolean; perch: Obstacle | null; barred: Obstacle | GameMap['anchors']['keepout'] | null; atEdge: boolean; jumpT: number;
   boosted: boolean; slips: boolean; slip?: Pair | null; high: boolean; thrusts: number; slamCd: number; radius: number; hp: number;
-  maxHp: number; iframes: number; flinch: number; regenTimer: number; dashT: number; dashCd: number; dashX: number;
+  maxHp: number; iframes: number; medkitTime: number; flinch: number; regenTimer: number; dashT: number; dashCd: number; dashX: number;
   dashY: number; fireCd: number; side: number; rounds: number; reload: number; gunAsk: number; rocketAsk: number;
-  rocketCd: number; rocketQueue: number; rocketTimer: number; rocketPrey: Enemy[]; overcharge: number;
+  rocketCd: number; rocketBoost: number; rocketQueue: number; rocketTimer: number; rocketPrey: Enemy[]; overcharge: number;
   atStation: boolean; walk: number; fireT: number; stepAt: number; shoved: Enemy[];
 }
 
@@ -70,20 +70,36 @@ export interface SpawnOptions {
   from?: Enemy | null; asleep?: boolean; worth?: number; grudge?: number; pay?: number;
 }
 
-export interface Enemy {
+interface DamageableUnit extends Point {
+  id: number;
+  hp: number;
+  maxHp: number;
+  dead: boolean;
+}
+
+interface CombatUnit<Kind extends string> extends DamageableUnit {
+  type: Kind;
+  vx: number;
+  vy: number;
+  facing: number;
+  flash: number;
+  state: string;
+}
+
+export interface Enemy extends CombatUnit<EnemyType> {
   height?: number;
   fires?: boolean; turns?: Target | null; afield?: boolean; under?: Structure | null; objective?: boolean;
-  id: number; type: EnemyType; x: number; y: number; z: number; vx: number; vy: number; kx: number; ky: number;
-  facing: number; hp: number; maxHp: number; guard: { left: number; at: number } | null; dead: boolean;
-  spent: boolean; flash: number; slow: number; rapt: number; stun: number; stunned: boolean; bare: number;
+  z: number; kx: number; ky: number;
+  guard: { left: number; at: number } | null;
+  spent: boolean; slow: number; rapt: number; stun: number; stunned: boolean; bare: number;
   felledBy: Owner | 'dawn' | null; glanced: boolean; blocked: Obstacle | Dome | true | null; burns: Flame | null;
-  through: Point | null; batters: Pair | null; atWall: boolean; told: Hazard | true | null; state: string; st: number;
+  through: Point | null; batters: Pair | null; atWall: boolean; told: Hazard | true | null; st: number;
   stT: number; cd: number; atkCd: number; spawnT: number; target: Target | null; tk: TargetKind;
   grip: Target | null; gripAt: number; wall: WallTarget | null; sees: boolean; retarget: number; dirX: number;
   dirY: number; tx: number; ty: number; sx: number; sy: number; airT: number; shots: number; orbit: number;
   wob: number; hits: Target[] | null; cds: Mix | null; worth: number; lure: import('./director.ts').PositionState | null; grudge: number;
-  flank: number; emerge: number; march: boolean; post: { alarm: boolean; spared?: boolean } | null; breed: number;
-  brood: Mix | null; screened: boolean; sheltered: boolean; within: Dome | null | undefined; scutes: number[] | null;
+  flank: number; emerge: number; march: boolean; post: { alarm: boolean; spared?: boolean } | null;
+  screened: boolean; sheltered: boolean; within: Dome | null | undefined; scutes: number[] | null;
   prowl: { way: Pair[]; pace: number } | null; abroad: boolean; walked: boolean; gait: number; party: { here: boolean; told: boolean; far: { enemy: EnemyType; n: number; as: string } | null } | null;
   siege: Structure | null; after: string | null; minds: number; site: Structure | null; row: number | null;
   headway: Timed | null; rests: number; leant: number; waits: Enemy | null; onGround: Pair | null; slabs: number;
@@ -113,14 +129,15 @@ export interface AllyMind {
 
 export type AllyMode = 'follow' | 'hold' | 'push' | 'escort' | 'stand';
 export interface AllyOptions {
+  restingId?: number;
   mode?: AllyMode; name?: string; group?: number; face?: number; crew?: boolean;
   returned?: boolean; called?: boolean; guard?: boolean; woken?: boolean;
 }
 
-export interface Ally {
-  id: number; type: AllyType; x: number; y: number; vx: number; vy: number; facing: number; aim: number;
-  radius: number; hp: number; maxHp: number; damage: number; dead: boolean; crew: boolean; returned: boolean;
-  guard: boolean; called: boolean; flash: number; state: string; pose: string; speed: number; fireT: number;
+export interface Ally extends CombatUnit<AllyType> {
+  aim: number; radius: number; damage: number;
+  crew: boolean; returned: boolean; guard: boolean; called: boolean;
+  pose: string; speed: number; fireT: number;
   mode: AllyMode; overcharge: number; name: string; ai: AllyMind; up?: number; pitch?: number;
 }
 
@@ -134,31 +151,54 @@ export interface Squad {
   groups: Map<number, Group>; nextGroup: number; form: Point & { hx: number; hy: number };
   claims: Map<number, number>; spotted: Set<number>; calls: { any: number; kind: Mix };
 }
-export interface SentryDef extends Partial<Omit<typeof import('../config/index.ts').DEFENCE.turrets.siege, 'gun' | 'name' | 'plates'>> {
-  height?: number; spared?: boolean; prefers?: number; fall?: number; plain?: boolean;
-  rocketSpeed?: number; pierce?: number; source?: string;
-  gun: string; name?: string; ammo?: number; hp?: number; radius?: number;
-  plates?: { n: number; over: number; share: number }; range?: number; speed?: number; damage: number;
-  ap: number; rate?: number; spread?: number; knock?: number; arc?: number; refills?: boolean;
+interface SentryBaseDef {
+  name?: string; damage: number; ap: number; ammo?: number; refills?: boolean;
+  hp?: number; radius?: number; arc?: number; spared?: boolean;
+  plates?: { n: number; over: number; share: number };
 }
+export interface AutoSentryDef extends SentryBaseDef {
+  gun: 'gun' | 'light' | 'turret' | 'rocket';
+  range: number; rate: number; prefers?: number; plain?: boolean;
+  speed?: number; spread?: number; fall?: number; pierce?: number;
+  rocketSpeed?: number; splash?: number; source?: string;
+}
+export interface SiegeGunDef extends SentryBaseDef {
+  gun: 'siege'; rate?: never; range?: never;
+  every: number; worn: { below: number; every: number };
+  rest: number; last: number; lay: number; turn: number;
+  reach: readonly [number, number]; clear: readonly [number, number]; heavy: number;
+  favours: { crowd: number; far: readonly [number, number]; near: number };
+  muzzle: { up: number; ahead: number; beside: number }; pitch: readonly [number, number];
+  speed: number; gravity: number; spread: number;
+  blast: number; apBlast: number; splash: number; knock: number;
+}
+export type SentryDef = AutoSentryDef | SiegeGunDef;
 export interface SentryOptions {
   aim?: number; up?: number; stand?: boolean; town?: boolean; place?: string | null;
   post?: string | null; patched?: boolean; brow?: boolean; given?: boolean;
 }
 export type SiegeMark = {
-  weak: boolean; high: number; clear: number; r: number; vx: number; vy: number;
+  high: number; clear: number; r: number; vx: number; vy: number;
 } & ({ e: Enemy; x?: never; y?: never } | { e: null; x: number; y: number });
 
-export interface Sentry {
+interface SentryBase extends DamageableUnit {
   half?: number;
-  mount?: Truck; alone?: boolean; load?: number; shells?: Shell[];
-  id: number; x: number; y: number; up: number; stand: boolean; def: SentryDef; kind: string; radius: number;
+  mount?: Truck; alone?: boolean;
+  up: number; stand: boolean; radius: number;
   ammo: number; maxAmmo: number; town: boolean; place: string | null; post: string | null; patched: boolean;
   given: boolean; aim: number; front: number; spin: number; firing: boolean; kills: number; target: GunTarget | null | undefined;
-  cd: number; empty: boolean; overcharge: number; look: number; dead: boolean; end: string | null;
-  hp: number; maxHp: number; plateHp: number; plates: { a: number; hp: number }[];
-  brow: boolean; walls: Obstacle[]; side?: number; pitch?: number; laid?: number; mark?: SiegeMark | null;
+  cd: number; empty: boolean; overcharge: number; look: number; end: string | null;
+  plateHp: number; plates: { a: number; hp: number }[];
+  brow: boolean; walls: Obstacle[];
 }
+export interface AutoSentry extends SentryBase {
+  kind: AutoSentryDef['gun']; def: AutoSentryDef; weakAim: boolean; side?: number; pitch?: number; load?: never;
+}
+export interface SiegeGun extends SentryBase {
+  kind: SiegeGunDef['gun']; def: SiegeGunDef; side: number; pitch: number;
+  laid: number; mark: SiegeMark | null; load?: number; shells?: Shell[];
+}
+export type Sentry = AutoSentry | SiegeGun;
 
 export interface Resident {
   held?: string; carries?: Resident; look?: number;
@@ -202,7 +242,8 @@ export interface Bullet {
   x: number; y: number; vx: number; vy: number; damage: number; ap: number; apBlast?: number; radius: number;
   life: number; knock: number; owner: Owner; splash: number; blast: number; prey?: Enemy | null; source: string;
   tx?: number; ty?: number; rocket: boolean; gun?: string; pierce: number; through: boolean; struck: Enemy[] | null;
-  met: Enemy | null; shot?: Position & { side: number; goal: number }; shoulder: boolean; unarmed: number; from: Sentry | Wing | undefined; x0: number;
+  met: Enemy | null; metPart?: string; intercepted?: Shield;
+  shot?: Position & { side: number; goal: number }; unarmed: number; from: Sentry | Wing | undefined; x0: number;
   y0: number; z?: number; vz: number; fall: number; skims: number; dives?: { z: number; t: number }; low: boolean; fades?: readonly number[];
   full: number; flown: number; far: Encounter[] | null;
 }
@@ -323,7 +364,7 @@ export interface OwnFire extends Point {
   from: number; t: number; site: boolean; lostMech: number;
 }
 export interface Queue {
-  n: number; kinds: Record<string, { place: () => Pair; opts: SpawnOptions }[]>;
+  n: number; reserve: number; kinds: Record<string, { place: () => Pair; opts: SpawnOptions }[]>;
 }
 export type PendingBlast = Timed & { obstacle: string } & (
   { kind: 'chain'; radius: number; damage: number } | { kind: 'topple'; x2: number; y2: number; w: number }
@@ -335,6 +376,7 @@ export interface Stats {
 }
 
 export interface World extends DirectorState {
+  onGunContact?(shot: NonNullable<Bullet['shot']>, enemyId: number | null): void;
   missionId: MissionId; mission: Mission; mods: Mods; rng: Rng; map: GameMap; nav: Navigation;
   replay: boolean; again: boolean; arena: Arena; difficulty: keyof typeof DIFFICULTY;
   diff: typeof DIFFICULTY[keyof typeof DIFFICULTY]; time: number; status: 'running' | 'won' | 'lost';
@@ -348,7 +390,7 @@ export interface World extends DirectorState {
   decals: (Point & { r: number; enemy?: boolean })[]; embers: Timed[]; residents: Residents | null;
   playerMarked: number; wreck: Timed | null; mechPending: boolean; pendingBlasts: PendingBlast[];
   obstacleHits: Map<number, number>; zone: { t: number; current: Zone | null; seen: Map<Zone, number> };
-  queue: Queue; owed: Mix; shared: WeakMap<Mix, { heads: Mix; per: number }>;
+  queue: Queue; draws: WeakMap<Mix, { total: number; owed: Mix }>;
   domes: Dome[]; shielded: Shielded[]; holes: number; ward: Ward | null; people: People | null;
   lost: string | null; ending: number; ownFire: OwnFire; lostBy: 'own' | 'swarm' | null;
   gunsAwake: boolean; tide: Tide | null; fleet: Fleet | null; lifeline: boolean;
@@ -391,7 +433,7 @@ export interface EventPayloads {
   breather: { n: number; t: number };
   burrow: { x: number; y: number; r: number; t?: number; phase: string; n: number };
   busLeaves: { x: number; y: number; n: number };
-  cache: { id: number; kind: string; x: number; y: number; amount: number };
+  cache: { id: number; kind: Cache['kind']; x: number; y: number; amount: number };
   campUp: { x: number; y: number; ids: number[]; dur?: number; works?: boolean };
   carrierDown: { x: number; y: number; job: string };
   chainBlast: { x: number; y: number; radius: number; kind: string };
@@ -408,7 +450,9 @@ export interface EventPayloads {
   };
   complexStart: object;
   convoyFlees: { x: number; y: number; n: number };
+  convoyGateClosing: object;
   convoyGo: { index: number; name: string; left: number; halted: boolean; x: number; y: number };
+  postJoined: { name: string };
   convoyHalt: { index: number; name: string; x: number; y: number };
   convoyLost: Point;
   convoyWaits: Point;
@@ -475,10 +519,10 @@ export interface EventPayloads {
   giantSeen: Point;
   giantStir: { t: number; x?: number; y?: number };
   glandDown: { x: number; y: number; left: number };
-  gunEmpty: Point & { up: number };
+  gunEmpty: Point & { id: number; up: number };
   gunLost: { left: number };
   gunPlate: { id: number; x: number; y: number; up: number; kind: string; i: number; a: number; patched: boolean; left: number };
-  gunRefilled: Point & { up: number };
+  gunRefilled: Point & { id: number; up: number };
   gunsWake: Point;
   heapDown: { index: number; left: number; x: number; y: number };
   herdSeen: Point & { n: number; enemy: EnemyType; as: string };
@@ -586,6 +630,7 @@ export interface EventPayloads {
   signal4: Point;
   signal5: Point;
   signalAboard: Point;
+  signalMasked: Point;
   signalFound: Point;
   signalLeft: Point;
   signalNear: Point;
@@ -672,14 +717,15 @@ export interface HitOptions {
   friendly?: boolean; friendlyFrac?: number; own?: boolean; crushed?: boolean; contact?: boolean;
   kx?: number; ky?: number; fromX?: number; fromY?: number;
 }
-export interface BlastSettings { own?: boolean; fall?: Falloff; blast?: number; spareFuel?: boolean }
+export interface BlastSettings { own?: boolean; fall?: Falloff; blast?: number; spareFuel?: boolean; airburstZ?: number }
 export interface BlastOptions extends BlastSettings {
+  round?: Bullet;
   damage?: number; ap?: number; apBlast?: number; knock?: number; source?: string; lift?: number; size?: number;
   friendly?: boolean; friendlyFrac?: number; noSelf?: boolean; hitsStructures?: boolean; spares?: boolean;
   struck?: Enemy | null; owner?: Owner; from?: Wing | Sentry; wear?: number;
 }
 export interface Topple { dir: number; t: number; len: number }
-export type BulletSpec = Pick<Bullet, 'x' | 'y' | 'vx' | 'vy' | 'damage' | 'life'> & Partial<Bullet>;
+export type BulletSpec = Pick<Bullet, 'x' | 'y' | 'vx' | 'vy' | 'damage' | 'life'> & Partial<Bullet> & { shoulder?: boolean };
 export type SendOptions = Pick<TideSend, 'mix' | 'from' | 'to'> & { n?: number; over?: number; rate?: number; r?: number };
 export type TideFormation = 'van' | 'herd' | 'assault' | 'host' | 'late';
 export interface MusterOptions {
@@ -717,7 +763,7 @@ export interface Squadron {
   n?: number; apart?: number; back?: number; each: number; scatter: readonly number[]; length: number;
   speed: number; lead: number; stick?: number; seeks?: boolean;
 }
-export interface Shell extends Timed { high: number; boost: number; weak: boolean }
+export interface Shell extends Timed { high: number; boost: number }
 export interface Flame extends Point {
   range: number; w: number; windup: number; time: number; rest: number; dps: number; wait: number;
   wall: Obstacle; shot?: Hazard;

@@ -17,7 +17,7 @@ import { startSide } from './sides.ts';
 
 export function setupEndless(world: World) {
   world.endless = {
-    wave: 0, phase: 'calm', t: ENDLESS.calm, rate: 0, ph: { rate: 0, mix: {} }, pushT: 0, surged: false, assaults: [], warned: false,
+    wave: 0, phase: 'calm', t: ENDLESS.calm, rate: 0, ph: { rate: 0 }, introduced: new Set<string>(), pushT: 0, surged: false, assaults: [], warned: false,
     bigN: 0, // walking hives and colossi so far
     next: { // when the clocks below strike
       big: ENDLESS.big.first, mortars: ENDLESS.mortars.first, reinforce: ENDLESS.reinforceEvery,
@@ -28,17 +28,19 @@ export function setupEndless(world: World) {
 
 /** The part of a mix that has joined the waves by time t. */
 const unlocks: Mix = ENDLESS.unlock;
-const weights: Mix = ENDLESS.weights;
 const introductions: Mix = ENDLESS.intro;
 
 export const joined = (mix: Mix, time: number) =>
   Object.fromEntries(Object.entries(mix).filter(([type]) => time >= unlocks[type]));
 
-/** What the stream sends now (director/packs.ts): {rate, mix, size}. */
+/** Level two joins the regular draw once chargers arrive. */
+const formationOf = (world: World): 1 | 'mixed' => world.time < ENDLESS.unlock.charger ? 1 : 'mixed';
+
+/** Points per second and per pack (director/packs.ts). */
 export function endlessStream(world: World, { wave, ph }: Endless) {
   const { base, perWave, max, vary } = ENDLESS.pack;
   const size = Math.min(max, base + perWave * Math.max(0, wave - 1));
-  return { rate: ph.rate * (extracting(world) ? ENDLESS.extract.rateMult : 1), mix: ph.mix, size: [size * (1 - vary), size * (1 + vary)] };
+  return { rate: ph.rate * (extracting(world) ? ENDLESS.extract.rateMult : 1), formation: formationOf(world), size: [size * (1 - vary), size * (1 + vary)] };
 }
 
 // ---------------------------------------------------------------- waves
@@ -57,12 +59,12 @@ const isHorde = (endless: Endless) => endless.phase === 'push' && endless.wave %
 
 /** Each push is longer and denser than the last, with one or two assaults in it; every few waves it is a horde and nothing else. */
 function startPush(world: World, endless: Endless) {
-  const slot = endless.wave++, PUSH = ENDLESS.push, RATE = ENDLESS.rate, ambushDef = ENDLESS.assault;
+  const slot = endless.wave++, PUSH = ENDLESS.push, RATE = ENDLESS.rate, assault = ENDLESS.assault;
   endless.phase = 'push';
   endless.t = endless.pushT = Math.min(PUSH.max, PUSH.base + PUSH.perWave * slot);
   endless.surged = false;
   endless.rate = endless.ph.rate = Math.min(RATE.max, RATE.base + RATE.perWave * slot);
-  endless.assaults = ambushDef.at.slice(0, endless.wave >= ambushDef.twoFrom ? 2 : 1).map((factor) => endless.t * (1 - factor));
+  endless.assaults = assault.at.slice(0, endless.wave >= assault.twoFrom ? 2 : 1).map((factor) => endless.t * (1 - factor));
   world.events.emit('wave', { n: endless.wave, phase: 'push' });
   if (!isHorde(endless) || extracting(world)) return;
   endless.surged = true;
@@ -84,30 +86,29 @@ function swell(world: World, endless: Endless) {
   }
 }
 
-/** The bodies in an assault of this wave. */
-function assaultSize(wave: number) {
-  const ambushDef = ENDLESS.assault;
-  return Math.min(ambushDef.max, ambushDef.size + ambushDef.perWave * (wave - 1));
+function assaultBudget(wave: number) {
+  const { budget, max, perWave } = ENDLESS.assault;
+  return Math.min(max, budget + perWave * (wave - 1));
 }
 
 function hordeOf(world: World, wave: number) {
-  const { size, step, max, every, mix } = ENDLESS.horde;
-  return { count: Math.min(max, size + step * (wave / every - 1)), mix: joined(mix, world.time) };
+  const { budget, step, max, every } = ENDLESS.horde;
+  return { budget: Math.min(max, budget + step * (wave / every - 1)), formation: formationOf(world) };
 }
 
 /** Assaults at their moments of the push (s.assaults: what its clock reads then). An extraction under way has its own. */
 function updateAssaults(world: World, endless: Endless) {
   if (endless.phase !== 'push' || !endless.assaults.length || endless.t > endless.assaults[0]) return;
   endless.assaults.shift();
-  if (!extracting(world)) startAssault(world, assaultSize(endless.wave), joined(ENDLESS.assault.mix, world.time));
+  if (!extracting(world)) startAssault(world, assaultBudget(endless.wave), formationOf(world));
 }
 
 /** New machine types join, first as a small group of their own. */
 function updateUnlocks(world: World, endless: Endless) {
-  for (const type in ENDLESS.unlock) {
-    if (endless.ph.mix[type] || world.time < unlocks[type]) continue;
-    endless.ph.mix[type] = weights[type];
-    if (introductions[type]) spawnGroup(world, type, introductions[type]);
+  for (const type in introductions) {
+    if (endless.introduced.has(type) || world.time < unlocks[type]) continue;
+    endless.introduced.add(type);
+    spawnGroup(world, type, introductions[type]);
   }
 }
 
@@ -235,7 +236,8 @@ function callShip(world: World) {
   world.extract = { x: positionX, y: positionY, r: EXTRACT.r, t: EXTRACT.inbound, total: EXTRACT.inbound, state: 'inbound', board: 0, holding: false, linger: 0 };
   world.canExtract = false;
   world.events.emit('extractCall', { x: positionX, y: positionY, t: EXTRACT.inbound, r: EXTRACT.r });
-  startAssault(world, EXTRACT.breach);
+  // A horde already covers the landing. Its sites and remaining count belong to its own muster.
+  if (!world.horde || isSpent(world)) startAssault(world, EXTRACT.breach, formationOf(world));
   return world.extract;
 }
 

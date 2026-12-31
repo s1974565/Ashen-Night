@@ -148,7 +148,7 @@ export function updateLift(world: World, input: Input, deltaTime: number) {
   const { lift } = world;
   if (!lift) return;
   const { carrier } = lift;
-  if (world.ferry || isQuiet(world) || lift.from) updateFerry(world, deltaTime); // whoever leaves at once sees them come as well
+  if (!world.convoy && (world.ferry || isQuiet(world) || lift.from)) updateFerry(world, deltaTime);
   lift.t += deltaTime;
   if (lift.state === 'coming') come(world, lift, deltaTime);
   if (carrier.t >= CARRIER.arrive) carrier.hang! += deltaTime;

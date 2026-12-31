@@ -1,6 +1,8 @@
 // The names and descriptions of the things in config/, Korean, at the places where each thing stands in its constant (see worded()),
 // and the names worldgen makes up.
 
+const supportPost = (place: string) => ({ name: `${place} 초소 기동`, reward: { name: `${place} 초소 지원 사격 개시` } });
+
 export default {
   title: '잿빛 밤',
 
@@ -8,7 +10,8 @@ export default {
     mite: { name: '진드기' }, leaper: { name: '도약충' }, beetle: { name: '갑충' }, spitter: { name: '포격충' }, bomber: { name: '자폭충' },
     charger: { name: '돌격충' }, flyer: { name: '날벌레' }, reaver: { name: '약탈충' }, mortar: { name: '포낭' }, brood: { name: '모체' },
     heap: { name: '길막이 더미' },
-    nest: { name: '둥지' }, greatnest: { name: '큰 둥지' }, mothernest: { name: '어미 둥지' }, gland: { name: '분비샘' }, thorn: { name: '가시탑' }, furnace: { name: '화로' }, greatfurnace: { name: '큰 화로' }, mine: { name: '불씨 지뢰' }, colossus: { name: '거상' }, massif: { name: '산괴' },
+    nest: { name: '하급 둥지' }, greatnest: { name: '중급 큰 둥지' }, mothernest: { name: '상급 어미 둥지' }, fortnest: { name: '최상급 요새 둥지' },
+    gland: { name: '분비샘' }, thorn: { name: '가시탑' }, furnace: { name: '동력로' }, greatfurnace: { name: '큰 동력로' }, mine: { name: '불씨 지뢰' }, colossus: { name: '거상' }, massif: { name: '산괴' },
   },
   allies: {
     trooper: { name: '경기갑' }, launcher: { name: '포격 기갑' }, walker: { name: '중기갑' }, tank: { name: '대장갑 전차' },
@@ -23,8 +26,8 @@ export default {
   weapons: {
     gatling: { name: '개틀링', desc: '연사가 빠르고 사거리가 긴 기본 무기입니다. 중장갑은 관통하지 못합니다.' },
     scatter: { name: '산탄포', desc: '산탄을 연달아 발사합니다. 가까울수록 강하고, 거리가 멀면 피해가 크게 줄어듭니다.' },
-    piercing: { name: '관통탄', desc: '일렬로 선 적을 모두 관통합니다. 대형 적에게도 효과적입니다.' },
-    autocannon: { name: '기관포', desc: '한 발마다 크게 폭발하는 포탄을 연달아 발사합니다. 모여 있는 중형 적에게 강합니다.' },
+    piercing: { name: '관통탄', desc: '먼 거리에서도 중장갑을 뚫고 일렬로 늘어선 적을 관통합니다.' },
+    autocannon: { name: '기관포', desc: '명중하거나 최대 사거리에 도달하면 폭발합니다. 가까이 몰려든 적에게 강합니다.' },
   },
   upgrades: {
     armor: { name: '장갑 보강', desc: '최대 장갑 +15%' },
@@ -58,7 +61,7 @@ export default {
     railgun: { name: '레일포', desc: '가장 큰 적을 자동으로 조준해 연달아 발사합니다.' },
     sunlance: { name: '태양창', desc: '강력한 광선이 대형 적을 따라갑니다. 대기시간이 깁니다.' },
     emp: { name: '전자기탄', desc: '범위 안의 적을 느리게 하고 장갑을 한 단계 낮춥니다. 피해는 거의 없습니다.' },
-    resupply: { name: '보급 기지', desc: '방어막을 펼치고 아군을 수리합니다. 범위 안에서는 주무기의 재장전 속도와 피해가 증가합니다.' },
+    resupply: { name: '보급 기지', desc: '방어막을 펼치고 아군을 수리하며 센트리 탄약을 채웁니다. 범위 안에서는 나와 아군의 공격력과 재장전 속도가 증가합니다.' },
     squad: { name: '기갑 분대', desc: '경기갑과 중기갑이 합류해 함께 싸웁니다. 파괴될 때까지 남습니다. 소환한 분대는 최대 3분대까지 유지됩니다.' },
     wing: { name: '비행 엄호', desc: '무인기 편대가 잠시 따라다니며 주변 적의 약점을 공격합니다. 약점이 등에 있으면 뒤로 돌아가 쏩니다.' },
     armada: { name: '함대 포격', desc: '방주와 새로 온 등대함 두 척, 비행 편대가 적을 전부 쓸어버릴 때까지 공격합니다. 한 번만 던질 수 있습니다.' },
@@ -66,7 +69,9 @@ export default {
   },
   /** What a level of a strike's upgrade adds, by the trait it changes (STRIKE_GROWTH): (its `step`, the level it goes up from). */
   growth: {
-    wait: (step: string) => `대기 ${step}`, area: (step: string) => `범위 ${step}`, bombers: (_: undefined, level: number) => ['나란히 3대', '뒤따르는 1대', '뒤따르는 2대'][level], life: (step: string) => `지속 ${step}`, pour: (step: string) => `지속 ${step}초`, power: (step: string) => `화력 ${step}`, turrets: (guns: readonly ('gun' | 'rocket')[], level: number) => ({ gun: '개틀링 포탑 1기 추가', rocket: '로켓 포탑 1기 추가' })[guns[level]],
+    pass: '기총 소사 1회 추가',
+    wait: (step: string) => `대기 ${step}`, bombers: (_: undefined, level: number) => ['나란히 3대', '뒤따르는 1대', '뒤따르는 2대'][level], life: (step: string) => `지속 ${step}`, pour: (step: string) => `지속 ${step}초`, power: (step: string) => `화력 ${step}`, turrets: (guns: readonly ('gun' | 'rocket')[], level: number) => ({ gun: '개틀링 포탑 1기 추가', rocket: '로켓 포탑 1기 추가' })[guns[level]],
+    cluster: ([bomblets, area]: readonly string[]) => `자탄 수 ${bomblets}, 살포 면적 ${area}`,
     radius: (step: string) => `반경 ${step}`, stay: ([radius, hull, life]: readonly string[]) => `반경 ${radius}, 방어막 ${hull}, 지속 ${life}초`, squad: ([light, gun, heavy]: readonly string[]) => `경기갑 ${light}, 포격 기갑 ${gun}, 중기갑 ${heavy}`, craft: ([craft, life]: readonly string[]) => `무인기 ${craft}대, 지속 ${life}초`,
   },
 
@@ -81,7 +86,7 @@ export default {
       { name: '최후 방어선', gates: [{ name: '마지막 수문' }] },
     ],
     core: { name: '유도탑' },
-    turrets: { gun: { name: '방어선 포탑' }, rocket: { name: '방어선 로켓 포탑' }, heavy: { name: '중로켓 포탑' }, siege: { name: '요새포' } },
+    turrets: { siege: { name: '요새포' } },
   },
   breach: {
     lines: [
@@ -112,14 +117,27 @@ export default {
     7: { title: '마지막 밤 · 잿빛 새벽' },
     skirmish: { title: '자유 전투 · 끝없는 밤', brief: '예비 기갑이 바닥날 때까지 버팁니다.' },
     defence: { title: '방어선 사수', brief: '동이 틀 때까지 유도탑을 지킵니다. 수문이 뚫리면 다음 방어선으로 물러납니다.' },
-    breach: { title: '방어벽 돌파', brief: '관문의 보호막을 깨고 안쪽 화로 두 개를 부수면 그 관문이 열립니다. 벽마다 관문 하나만 열면 지나갈 수 있습니다. 앞에 있는 둥지를 부수면 몰려오는 적이 줄어듭니다. 세 겹 너머가 대규모 기지입니다.' },
+    breach: { title: '방어벽 돌파', brief: '관문의 보호막을 깨고 안쪽 동력로 두 개를 부수면 그 관문이 열립니다. 벽마다 관문 하나만 열면 지나갈 수 있습니다. 앞에 있는 둥지를 부수면 몰려오는 적이 줄어듭니다. 세 겹 너머가 대규모 기지입니다.' },
   },
   difficulty: { story: { label: '쉬움' }, normal: { label: '보통' }, hard: { label: '어려움' } },
-  positions: { outpost: { name: '방어 기지' }, quarryWest: { name: '서쪽 채굴장' }, quarryEast: { name: '동쪽 채굴장' } },
+  positions: {
+    outpost: { name: '옛 검문소' }, quarryWest: { name: '서쪽 채굴장' }, quarryEast: { name: '동쪽 채굴장' },
+    rearPost: { name: '후방 초소' }, ridgeWest: { name: '서쪽 능선 초소' }, ridgeEast: { name: '동쪽 능선 초소' },
+    northWest: { name: '북서 고지 초소' }, northCrest: { name: '북쪽 정상 초소' }, northEast: { name: '북동 고지 초소' },
+    westSpur: { name: '서쪽 절벽 초소' }, eastSpur: { name: '동쪽 절벽 초소' },
+    bridgePost: { name: '제1 도로 초소' },
+    roadPost: { name: '제2 도로 초소' },
+  },
   sides: {
-    outpost: { name: '방어 기지 전원 켜기', reward: { name: '방어 기지 포탑 가동' } },
+    outpost: { name: '옛 검문소 전원 켜기', reward: { name: '검문소 기갑과 포탑 가동' } },
     quarryWest: { name: '서쪽 채굴장 기동', reward: { name: '서쪽 채굴장 기갑과 포탑 가동' } },
     quarryEast: { name: '동쪽 채굴장 기동', reward: { name: '동쪽 채굴장 기갑과 포탑 가동' } },
+    rearPost: { name: '후방 초소 기동', reward: { name: '후방 초소 기갑과 포탑 가동' } },
+    ridgeWest: supportPost('서쪽 능선'), ridgeEast: supportPost('동쪽 능선'),
+    northWest: supportPost('북서 고지'), northCrest: supportPost('북쪽 정상'), northEast: supportPost('북동 고지'),
+    westSpur: supportPost('서쪽 절벽'), eastSpur: supportPost('동쪽 절벽'),
+    bridgePost: supportPost('제1 도로'),
+    roadPost: supportPost('제2 도로'),
     survivors: { name: '멈춘 경기갑 재가동', reward: { name: '기갑 14대 합류', some: '기갑 {n}대 합류', none: '예비 기갑 확보' } },
     beacon: { name: '방공 표지등 복구', reward: { name: '무료 포화 지원', none: '폭격 대기시간 단축' } },
     cache: { name: '자료 회수', reward: { name: '부품 +40' } },

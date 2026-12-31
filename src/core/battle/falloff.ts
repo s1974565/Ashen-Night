@@ -1,5 +1,8 @@
 export interface Falloff { full: number; edge: number }
 
+/** Vertical distance from an airburst to the nearest point on a target. */
+export const verticalGap = (z: number, base: number, height: number) => Math.max(0, base - z, z - base - height);
+
 // How a blast thins out from its middle to its rim. A fall {full, edge}: up to the share `full` of the way to the rim it does everything, from there on it falls off by one power law, as pressure does,
 // down to the share `edge` at the rim.
 const power = ({ full, edge }: Falloff) => Math.log(edge) / Math.log(full);

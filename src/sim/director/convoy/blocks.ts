@@ -1,32 +1,31 @@
 import type { Point } from '../../../core/math.ts';
 import type { World } from '../../types.ts';
 import type { Obstacle } from '../../terrain.ts';
-import type { Block, Convoy, Road, Wave } from '../types.ts';
+import type { Block, Convoy, Road } from '../types.ts';
 // What shuts the convoy's road (CONVOY.blocks): heaps that lie across it from the beginning, each among its wrecks. They break in any order; the column stops short of the first that is left.
-import { CONVOY } from '../../../config/index.ts';
-import { launchStrike, quicken } from '../../calls.ts';
+import { CONVOY, ROADBLOCK } from '../../../config/index.ts';
+import { quicken } from '../../calls.ts';
 import { explode, wreckObstacle } from '../../combat.ts';
-import { callOff } from '../../crowd.ts';
+import { digIn } from '../garrison.ts';
 import { spawnEnemy } from '../../enemies.ts';
 import { gainReinforcement } from '../../perks.ts';
 import { damageObstacle } from '../../terrain.ts';
-import { squadNow, strengthOf } from '../../squad/room.ts';
 import { nearestOn } from './road.ts';
 
 /** The blocks of the road, heap by heap, and what lies around each. */
 export function layBlocks(world: World, road: Road) {
   const spots = world.map.anchors.road!.blocks;
-  return CONVOY.blocks.map(({ name, tough }, index) => {
+  return CONVOY.blocks.map(({ name }, index) => {
     const heaps: Block['heaps'] = [], wrecks: Block['wrecks'] = [];
     spots.forEach(({ x: positionX, y: positionY, dx, dy, block }, otherIndex) => {
       if (block !== index) return;
       const heap = spawnEnemy(world, 'heap', positionX, positionY);
       Object.assign(heap, { x: positionX, y: positionY, facing: Math.atan2(dy, dx), s: nearestOn(road, positionX, positionY) }); // it lies among its wrecks, not beside them
-      heap.hp = heap.maxHp *= tough;
       heaps.push(heap as Block['heaps'][number]);
+      if (heaps.length === 1 || index >= ROADBLOCK.guards.eachHeapFrom) digIn(world, heap, ROADBLOCK.guards.force, { face: heap.facing + Math.PI });
       wrecks.push(world.map.obstacles.filter((obstacle) => obstacle.block === otherIndex));
     });
-    return { name, index, heaps, wrecks, at: heaps[0].s, state: 'shut', relieved: false };
+    return { name, index, heaps, wrecks, at: heaps[0].s, state: 'shut' };
   });
 }
 
@@ -51,37 +50,20 @@ function burst(world: World, { x: positionX, y: positionY }: Point, wrecks: Obst
   blast(world, positionX, positionY, 'heap');
 }
 
-/** Help comes down beside the column, once for every block. */
-function relieve(world: World, convoy: Convoy, block: Block) {
-  if (block.relieved) return;
-  block.relieved = true;
-  const { force, pods } = squadNow(world, CONVOY.help[block.index]), { x: positionX, y: positionY, hx, hy } = convoy.mid!;
-  launchStrike(world, 'squad', positionX, positionY, hx, hy, { force, pods, mode: 'escort' });
-  world.events.emit('allyDrop', { x: positionX, y: positionY, n: strengthOf(force) });
-}
-
 /** The column stops before a block, and the flood sets in. */
 function halt(world: World, convoy: Convoy, block: Block) {
-  Object.assign(convoy, { phase: 'halt', t: 0, sent: 0, assaultT: 0, bigT: ((CONVOY.stages[convoy.leg] as { halt: Wave }).halt.big?.every ?? 0) / 2 });
-  relieve(world, convoy, block);
+  Object.assign(convoy, { phase: 'halt', t: 0, bigT: (CONVOY.stages[block.index].halt?.big?.every ?? 0) / 2 });
   const [{ x: positionX, y: positionY }] = standing(block);
   world.events.emit('convoyHalt', { index: block.index, name: block.name, x: positionX, y: positionY });
 }
 
-/** Nothing of the block lies on the road any more; if the column stood before it the engines pull. What had not come at it by then comes on the road. */
+/** The engines pull as soon as the last heap falls. */
 function open(world: World, convoy: Convoy, block: Block) {
   const halted = convoy.phase === 'halt' && block.index === convoy.index;
   block.state = 'open';
   convoy.index = convoy.blocks.findIndex((block) => block.state === 'shut');
   if (convoy.index < 0) convoy.index = convoy.blocks.length;
-  const { waves, assault } = (CONVOY.stages[block.index] as { halt: Wave }).halt, came = halted ? convoy.sent - (world.assault?.phase === 'warn' ? 1 : 0) : 0;
-  for (let count = came; count < waves!; count++) convoy.owed.push(assault!);
-  if (halted) {
-    Object.assign(convoy, { phase: 'drive', t: 0, lull: CONVOY.lull, assaultT: 0, bigT: 0 });
-    world.assault = null;
-    callOff(world);
-  }
-  relieve(world, convoy, block);
+  if (halted) Object.assign(convoy, { phase: 'drive', t: 0, lull: CONVOY.lull, bigT: 0 });
   const left = convoy.blocks.filter((block) => block.state === 'shut').length;
   quicken(world, CONVOY.reward.cooldownCut);
   gainReinforcement(world, CONVOY.reward.reinforce);

@@ -17,15 +17,15 @@ export function createRng(seed = 1) {
     pick: <Value>(arr: readonly Value[]) => arr[Math.floor(next() * arr.length)],
     chance: (probability: number) => next() < probability,
     /** Pick a key from an object of weights. */
-    weighted(weights: Readonly<Record<string, number>>) {
+    weighted<Key extends string>(weights: Partial<Record<Key, number>>): Key {
       let total = 0;
-      for (const key in weights) total += weights[key];
+      for (const key in weights) total += weights[key] ?? 0;
       let threshold = next() * total;
       for (const key in weights) {
-        threshold -= weights[key];
+        threshold -= weights[key] ?? 0;
         if (threshold <= 0) return key;
       }
-      return Object.keys(weights)[0];
+      return Object.keys(weights)[0] as Key;
     },
   };
 }

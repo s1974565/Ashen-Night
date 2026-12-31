@@ -102,7 +102,7 @@ export const RECORDS = {
 export const FOES = { mite: 1, flyer: 1, bomber: 1, leaper: 1, spitter: 2, reaver: 5, brood: 2, beetle: 1, charger: 1, mortar: 3, nest: 3, colossus: 1, massif: 4 };
 
 /** Other machines that are one of FOES to the player. */
-export const FOE_KIN = { greatnest: 'nest', mothernest: 'nest', greatfurnace: 'furnace' };
+export const FOE_KIN = { greatnest: 'nest', mothernest: 'nest', fortnest: 'nest', greatfurnace: 'furnace' };
 
 /** A large one counts as met from this near on, units, looked at every so many s. */
 export const ENCOUNTER = { near: 2200, every: 1 };
@@ -170,6 +170,7 @@ export const WEAK_UI = { near: 1900, hits: 3, apart: 1 };
  * fade: how fast they come and go (1/s). loads: the room of the lines beside the crosshair (LOAD_UI), from its middle, in units of clamp(least, share of the window's height, most) px: only a `strong` label lies there. The rest is the room they take on the screen, px as in page.html .mk; letter: width in em.
  */
 export const LABEL_UI = {
+  canyon: { bottom: 184, gap: 28 }, // keep edge arrows clear of the hull and rocket hint, in pixels
   near: 600, aimed: 1800, slack: 14, girth: 0.25, keep: 1.08, most: 3, stay: 0.85, fade: 5,
   loads: { from: 96, to: 176, up: 58, down: 78, unit: [0.9, 0.001, 1.4] },
   size: { plain: 15, strong: 19, metres: 13 }, letter: { wide: 0.8, narrow: 0.5 }, bar: { plain: 150, quiet: 54, high: 12 }, lift: { plain: 11, icon: 17 }, pad: 6, gap: 3,
@@ -232,7 +233,7 @@ export const RADIO_RATE = {
   read: { least: 2, letter: 0.055, patience: 16 },
   atOnce: [
     'plea', 'lullaby', 'lullabyCharge', 'lullabyEnd', 'gunLost', 'massSeen', 'manGuns', 'roofCracks',
-    'structureDown', 'coreDown', 'convoyLost'
+    'structureDown', 'coreDown', 'convoyLost', 'signalMasked', 'signalLeft', 'signalFound'
   ], // lines of the story that wait for nobody
   tankWarn: { cooldown: 45, near: 700 },
   flank: { cooldown: 45 },
@@ -268,7 +269,7 @@ export const RADIO_RATE = {
   trainLostAgain: { cooldown: 0, gap: 1 },
   allyTank: { cooldown: 30, gap: 0, again: true }, // again: news each time, though in the same words; two that come at once are told as one
   squadNone: { cooldown: 120, gap: 25 },
-  gunEmpty: { cooldown: 120, gap: 20 }, // of an old position in the canyon
+  gunEmpty: { cooldown: 120, gap: 20 },
   lineFall: { cooldown: 0, gap: 0 },
   shutOut: { cooldown: 20, gap: 0 },
   lineBreak: { cooldown: 0, gap: 0 },
@@ -309,10 +310,11 @@ export const SUPPORT_UI = {
 export const OBJECTIVE_UI = {
   rallied: 420, // this near the rally point of the first night the player has fallen back to it
   intro: 6, // s the panel stands larger at the start (page.html .hud-obj.intro)
-  maxSides: 4, // rows of side goals
+  maxSides: 4,
   doneLife: 3, // s a side goal that is over stays listed
   fade: 0.6, // s it then takes to go (page.html .task.gone)
   sideHeight: 26, // marker height above ground
+  positionHeight: 74, // above the parked machines, partway up the switch beacon
   outside: 90, // the mark of the way out from under a falling roof stands so far beyond its edge
   lzHeight: 70,
   ring: { points: 40, near: 1600, margin: 20 }, // landing-zone ground circle: vertices; drawn within this distance (plus its radius), and so many pixels past the rim of the screen
@@ -348,6 +350,25 @@ export const SCREENS = {
 
 /** Results sheet: its width (CSS px), and ms its figures take to build up (page.html @keyframes fill). */
 export const RESULTS_UI = { width: 860, build: 900 };
+
+/** Auto setup replays the same last stand for each candidate. Times in seconds, positions relative to the player. */
+export const BENCHMARK = {
+  seed: 513, warmup: 1, beforeFleet: 1, afterBlast: 4,
+  ranks: { share: 0.9, near: 320, depth: 2050, spread: 0.75 },
+  horizon: { waves: 12, attempts: 3200, near: 4100 },
+  giants: [
+    ['colossus', -260, 860], ['colossus', 350, 1080], ['colossus', 790, 1530],
+    ['colossus', -920, 1670], ['colossus', 80, 2420],
+    ['massif', -420, 1950], ['massif', 610, 2310],
+  ] as const,
+  // Repeated player orders. The fleet has its own gunners and target selection.
+  orders: [
+    [0.1, 'barrage', -250, 1180], [1.6, 'railgun', 0, 1000], [4, 'airstrike', 290, 1550],
+    [7, 'railgun', 0, 1000], [9, 'barrage', 300, 1640], [13, 'railgun', 0, 1000],
+    [15, 'airstrike', -400, 1320], [18, 'railgun', 0, 1000],
+  ] as const,
+  target: 60, minimum: 54, peakSeconds: 4,
+};
 
 /** Performance log (core/perf.ts) and its display (ui/perf.ts). */
 export const PERF = {

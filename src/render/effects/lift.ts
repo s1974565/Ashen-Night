@@ -10,7 +10,7 @@ import { rgb } from './util.ts';
 const liftLook = FX.lift;
 
 export function createLiftEffects(fx: Toolkit) {
-  const { tracers, streaks, outline, lights, sparkBurst, transient, ground, camPos, through } = fx;
+  const { tracers, streaks, outline, lights, sparkBurst, transient, ground, camPos, fogTransmission } = fx;
   const colors = { light: rgb(liftLook.color), core: rgb(liftLook.core), spark: rgb(liftLook.sparks.color, 1.5) };
   let shown = 0; // 0..1: it comes up slowly and is gone once the player hangs
 
@@ -20,7 +20,9 @@ export function createLiftEffects(fx: Toolkit) {
     if (!shown || !lift) return;
     const { x: posX, y: posZ, r: radius, board } = lift, groundY = ground(posX, posZ), [high, width, gain] = liftLook.column, distance = Math.hypot(posX - camPos.x, posZ - camPos.z);
     const pulse = 0.86 + 0.14 * Math.sin(fx.now * TAU * liftLook.pulse), near = smoothstep(...liftLook.near, distance); // from close by it would only be in the way
-    const wide = width * Math.max(1, distance * liftLook.least), strength = gain * shown * pulse * through(posX, groundY + 300, posZ, liftLook.floor);
+    const wide = Math.max(width, distance * liftLook.least);
+    // Tracers skip shader fog, so apply the beacon's visibility floor directly.
+    const strength = gain * shown * pulse * Math.max(liftLook.floor, fogTransmission(posX, groundY + 300, posZ));
     const from = lift.state === 'coming' ? groundY : lift.carrier.z + liftLook.over;
     tracers.add(posX, groundY + high, posZ, posX, from, posZ, wide * 2.4, colors.light, strength * 0.3 * near, 0);
     tracers.add(posX, groundY + high * 0.8, posZ, posX, from, posZ, wide * 0.5, colors.core, strength * near, 0);

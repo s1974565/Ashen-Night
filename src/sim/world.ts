@@ -33,7 +33,7 @@ import { buildNav } from './nav.ts';
 import { createOwnFire, tellOwnFire, updateBullets, updateEmbers, updatePendingBlasts } from './combat.ts';
 import { updateResidents } from './residents.ts';
 import { buildMapSteps, skirmishRecipe, skirmishArena } from './worldgen/index.ts';
-import { manObjective, setupDirector, updateDirector } from './director.ts';
+import { approachConvoy, manObjective, setupDirector, updateDirector } from './director.ts';
 import { openLedger } from './salvage.ts';
 
 /**
@@ -116,7 +116,7 @@ export function* buildWorld(missionId: MissionId, opts: WorldOptions = {}): Step
     horde: null, // what is on its way of it, and then nothing else sets off (director/horde.ts)
     musters: [], burrows: [], // crowds on their way out of the ground: at a distance, near the player
     queue: createQueue(), // who waits for room on the field (crowd.ts)
-    owed: {}, shared: new WeakMap(), // how far each kind is behind its share of the crowds, and what each mix comes as tonight (kinds.ts)
+    draws: new WeakMap(), // independent progress within each formation
     domes: [], // over the stations the player calls (sim/domes.ts)
     shielded: [], // what stands under a shield (sim/shields.ts)
     bases: [], garrisons: [], hives: [], giant: null, // the swarm's bases, what is dug in around what it holds, what pours out of either (director/hives.ts), and the giant's visits
@@ -140,7 +140,7 @@ export function* buildWorld(missionId: MissionId, opts: WorldOptions = {}): Step
     finale: null, stands: null, fleet: null, // the stages of the last night (director/finale.ts), where our side stands in it (director/stands.ts) and who comes in the end (fleet.ts)
     lullaby: null, trance: null, // the song of that night (director/lullaby.ts), and a sound that the swarm stops for (enemies/trance.ts)
     lifeline: false, // a pilot who falls always gets another mech
-    barriers: [], frontier: null, // the swarm's gates; y that nobody on the player's side gets north of while their wall stands
+    barriers: [], frontier: null, // The first intact line limits allied reinforcements.
     roof: null, // y north of which the swarm's roof keeps strikes off (sim/roof.ts)
     falls: [], // its panels that are coming down
     sides: [], // side objectives (startSide)
@@ -164,7 +164,7 @@ export function* buildWorld(missionId: MissionId, opts: WorldOptions = {}): Step
     cannonMult: 1 + UPGRADES.cannon.per * lvl(up, 'cannon'),
     rocketCooldown: rocketReload(lvl(up, 'rockets')),
     cooldownMult: 1 - UPGRADES.uplink.per * lvl(up, 'uplink'),
-    spawnMult: mods.spawnMult || 1,
+    spawnMult: 1,
     swarm: opts.swarm ?? 1, // the player may change it in the middle of a fight
     // free-play perks (sim/perks.ts applyPerk) change these
     critMult: 1, cannonRateMult: 1, speedMult: 1, dashCdMult: 1, squadBonus: 0, rocketCount: PLAYER.mech.rockets.count,
@@ -195,7 +195,11 @@ export function* buildWorld(missionId: MissionId, opts: WorldOptions = {}): Step
 export function stepWorld(world: World, input: Input, dt: number) {
   const over = world.status !== 'running';
   if (over && !world.ending) return;
-  if (world.opening) { updateOpening(world, dt); return; }
+  if (world.opening) {
+    if (world.convoy) approachConvoy(world, world.opening.t + dt);
+    updateOpening(world, dt);
+    return;
+  }
   world.time += dt;
   updateCallInput(world, input, dt);
   updatePlayer(world, input, dt);

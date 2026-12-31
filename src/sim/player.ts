@@ -1,6 +1,6 @@
 import type { Input, Player, World, PlayerKit } from './types.ts';
 // Player control: mech or ejected pilot. Input is an abstract per-step object (see world.ts).
-import { PLAYER, FAIRNESS, SURFACE, DESTRUCTION, ENEMIES, OPENING, ASHPALL } from '../config/index.ts';
+import { PLAYER, FAIRNESS, SURFACE, DESTRUCTION, ENEMIES, OPENING, ASHPALL, CACHE_REWARDS } from '../config/index.ts';
 import { norm, approach, dist2 } from '../core/math.ts';
 import { OPENING_TIME, SHIP_THERE, cloudsOver, dropCues, isClosed } from '../core/flight/opening.ts';
 import { blowShell, explode, wreckObstacle } from './combat.ts';
@@ -12,7 +12,7 @@ import { isLow, moveFeet, reach, underFeet, setDown, slideOff, takeOff } from '.
 import { keepOut } from './player/keepout.ts';
 import { heldInField, keepBelow, onSlope, overEdge } from './player/slope.ts';
 import { leanOnShield } from './shields.ts';
-import { heldAtDoor, heldAtFrontier } from './sites.ts';
+import { heldAtDoor } from './sites.ts';
 import { heightAt, resolveObstacles, terrainSpeed, surfaceAt, stepMaterial, crushObstacles } from './terrain.ts';
 
 export { dropFeet, inFlight } from './player/jump.ts';
@@ -22,14 +22,15 @@ export function createPlayer(worldX: number, worldY: number, world: World): Play
   const player: Player = {
     mode: 'mech', x: worldX, y: worldY, vx: 0, vy: 0, aim: 0,
     // feet above the ground, the obstacle they stand on, s a pressed jump still counts (player/jump.ts)
-    z: 0, vz: 0, air: false, perch: null, barred: null, atEdge: false, jumpT: 0, boosted: false, slips: false, high: false, thrusts: PLAYER.pilot.jump.leaps, slamCd: 0, // thrusts: leaps a pilot has left until the feet are on something again; slips: on ground too steep to stand or jump on; high: up on a slope that machines keep out of
+    z: 0, vz: 0, air: false, perch: null, barred: null, atEdge: false, jumpT: 0,
+    boosted: false, slips: false, high: false, thrusts: PLAYER.pilot.jump.leaps, slamCd: 0,
     radius: PLAYER.mech.radius,
     hp: world.mechMaxHp, maxHp: world.mechMaxHp,
-    iframes: 0, flinch: 0, regenTimer: 0, // flinch: how much of the immunity comes from a hit alone
+    iframes: 0, medkitTime: 0, flinch: 0, regenTimer: 0, // flinch: how much of the immunity comes from a hit alone
     dashT: 0, dashCd: 0, dashX: 0, dashY: 0,
     fireCd: 0, side: 1, rounds: 0, reload: 0, // the main gun's magazine (player/guns.ts): shots left (a share of one while it fills), s of the reload left
     gunAsk: 0, rocketAsk: 0, // s a click on the trigger still counts (player/guns.ts)
-    rocketCd: 0, rocketQueue: 0, rocketTimer: 0, rocketPrey: [],
+    rocketCd: 0, rocketBoost: 0, rocketQueue: 0, rocketTimer: 0, rocketPrey: [],
     overcharge: 0, atStation: false, // supply stations: s that their hold on the weapons lasts (overcharge.ts), standing in one
     walk: 0, fireT: 9, stepAt: 0, shoved: [],
   };
@@ -42,26 +43,33 @@ export const knows = (world: World, player: Player, ability: string) => player.m
 
 const kit = (player: Player) => (player.mode === 'mech' ? PLAYER.mech : PLAYER.pilot);
 
+const extraRocketRate = 100 / (100 - CACHE_REWARDS.ammo.cooldownCut) - 1;
+
 /** One step of the player: timers and healing, the legs, then the guns. */
 export function updatePlayer(world: World, input: Input, dt: number) {
   const player = world.player;
   rememberClicks(world, player, input, dt);
+  // Cache timers run through changes of suit, but the drop still pauses weapon cooldowns.
+  const speedTime = Math.min(dt, player.medkitTime);
+  player.medkitTime -= speedTime;
+  const boostedTime = Math.min(dt, player.rocketBoost);
+  player.rocketBoost -= boostedTime;
   if (player.mode === 'dropping') return;
   const equipment = kit(player);
-  recover(world, player, dt);
+  recover(world, player, dt, boostedTime * extraRocketRate);
   player.aim = Math.atan2(input.ay - player.y, input.ax - player.x);
-  walk(world, player, equipment, input, dt);
+  walk(world, player, equipment, input, dt, speedTime);
   pullTriggers(world, player, input);
   if (player.rocketQueue > 0) launchSalvo(world, player, dt, input);
 }
 
 /** What time alone gives back: dash, guns and rockets, armour (or the pilot's breath) after a quiet spell. */
-function recover(world: World, player: Player, dt: number) {
+function recover(world: World, player: Player, dt: number, extraRecharge: number) {
   player.iframes = Math.max(0, player.iframes - dt);
   player.flinch = Math.max(0, player.flinch - dt);
   player.dashCd = Math.max(0, player.dashCd - dt);
   player.fireCd = Math.max(-dt, player.fireCd - dt); // the part of a step a shot came late counts toward the next one
-  player.rocketCd = Math.max(0, player.rocketCd - dt);
+  player.rocketCd = Math.max(0, player.rocketCd - dt - extraRecharge);
   player.slamCd = Math.max(0, player.slamCd - dt);
   player.fireT += dt;
   if (player.mode === 'mech') feedMagazine(world, player, dt);
@@ -70,7 +78,7 @@ function recover(world: World, player: Player, dt: number) {
 }
 
 /** Dash or walk, through what gives way and around what does not, inside the arena. */
-function walk(world: World, player: Player, equipment: PlayerKit, input: Input, dt: number) {
+function walk(world: World, player: Player, equipment: PlayerKit, input: Input, dt: number, speedTime: number) {
   const [mx, my] = norm(input.mx, input.my);
   if (input.dash && player.dashCd <= 0 && knows(world, player, 'dash')) startDash(world, player, equipment, mx, my);
   takeOff(world, player, equipment, input, dt);
@@ -79,7 +87,8 @@ function walk(world: World, player: Player, equipment: PlayerKit, input: Input, 
     player.vx = player.dashX * equipment.dash.speed;
     player.vy = player.dashY * equipment.dash.speed;
   } else {
-    const speed = equipment.speed * world.speedMult * (player.z > 0 ? 1 : terrainSpeed(world.map, player.x, player.y));
+    const pace = speedTime > 0 ? 1 + CACHE_REWARDS.medkit.speedBonus / 100 * (speedTime / dt) : 1;
+    const speed = equipment.speed * world.speedMult * pace * (player.z > 0 ? 1 : terrainSpeed(world.map, player.x, player.y));
     const response = approach(player.air && equipment.jump.drag ? equipment.jump.drag : (equipment.accel / equipment.speed) * (player.air ? equipment.jump.air! : 1), dt);
     player.vx += (mx * speed - player.vx) * response;
     player.vy += (my * speed - player.vy) * response;
@@ -105,7 +114,6 @@ function walk(world: World, player: Player, equipment: PlayerKit, input: Input, 
   if (player.walk - player.stepAt > PLAYER.stride[player.mode as 'pilot' | 'mech']) step(world, player);
   if (world.map.steep) keepBelow(world.map, player, worldX, worldY, stood);
   heldInField(world, player);
-  heldAtFrontier(world, player, player.radius);
   heldAtDoor(world, player, player.radius, stood + player.z);
   overEdge(player, stood - heightAt(world.map, player.x, player.y), world.map.steep);
   leanOnShield(world, player, heightAt(world.map, player.x, player.y) + player.z, dt);
@@ -218,7 +226,7 @@ export function embark(world: World, worldX: number, worldY: number) {
   setDown(world, player);
   player.maxHp = world.mechMaxHp;
   player.hp = player.maxHp;
-  player.iframes = FAIRNESS.dropIFrames;
+  player.iframes = Math.max(player.iframes, FAIRNESS.dropIFrames);
   fillMagazine(world, player);
   world.wreck = null;
   world.events.emit('embark', { x: worldX, y: worldY });

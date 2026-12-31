@@ -1,11 +1,11 @@
 import type { Arena, Point } from '../../core/math.ts';
-import type { WORKS } from '../../config/index.ts';
+import type { CACHES, POSITIONS, WORKS } from '../../config/index.ts';
 export type Pair = [number, number];
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 export interface Layout { x0: number; y0: number; cell: number; cols: number; rows: number }
 export interface Grid<Data extends ArrayLike<number> = Float32Array> extends Layout { data: Data }
 export interface Zone extends Point { kind: string; r: number; place?: string }
-export interface Cache extends Point { kind: string; id: number; taken: boolean }
+export interface Cache extends Point { kind: keyof typeof CACHES.kinds; id: number; taken: boolean }
 export interface Deck extends Point { half: number; rot: number; top: number; whole: boolean; far: number }
 export interface Crown extends Point { outer: boolean[]; inner: boolean[]; free: { outer: boolean; inner: boolean } }
 export interface Slab extends Point { hw: number; hh: number; rot: number; top: number; east: number; south: number; paved: boolean }
@@ -38,9 +38,10 @@ export interface ObstacleIndex extends Layout {
 export interface Aim extends Point { aim: number }
 export interface WallPiece extends Aim { k: number; gate?: boolean }
 export interface Mount extends WallPiece { ring: number; post: string; up?: number; level?: number; wrecked?: boolean }
-export interface Gun extends Aim { up?: number; stand?: boolean }
+export interface Gun extends Aim { up?: number; stand?: boolean; gatling?: boolean }
 export interface Position extends Point {
-  kind: string; r: number; box: Point; guns: (Gun & { kind: string })[]; crew: (Point & { type: string; face: number })[];
+  door?: Point & { face: number };
+  kind: string; r: number; box: Point; guns: (Gun & { kind: keyof typeof POSITIONS.guns; up: number })[]; parking: (Point & { face: number })[];
 }
 export interface Job extends Aim { kind: string; takes: number; done: number; camps: string[] }
 export interface Circle extends Point { r: number }

@@ -10,7 +10,7 @@ import type { Ferry, Load } from './types.ts';
 // Events: ferryCall {n} (machines that are fetched, once, as the first carrier sets out).
 import { ALLIES, CARRIER, ENEMIES, FERRY } from '../../config/index.ts';
 import { dist2 } from '../../core/math.ts';
-import { sendHome, takeAboard } from '../allies.ts';
+import { leaveField, sendHome } from '../allies.ts';
 import { launch } from '../carriers.ts';
 import { gripPlace, seekPlace } from './carrierplaces.ts';
 import { createHold, fitsIn, updateHold } from './ferryhold.ts';
@@ -51,7 +51,7 @@ function updateGrip(world: World, load: Load, deltaTime: number) {
   if (!ally || carrier!.t < CARRIER.arrive) return;
   load.waited += deltaTime;
   if (dist2(ally.x, ally.y, carrier!.x, carrier!.y) > FERRY.grip.near ** 2 && load.waited < FERRY.grip.time) return;
-  takeAboard(world, ally);
+  leaveField(world, ally);
   Object.assign(carrier!, { type: ally.type, from: { x: ally.x, y: ally.y, z: carrier!.z, face: ally.facing, aim: ally.aim } });
   load.crew.length = 0;
 }

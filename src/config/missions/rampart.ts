@@ -29,13 +29,12 @@ export const RAMPART = {
   reeds: { n: 420, from: 2350, to: 3700, arc: 0.6 },
   lamp: 170, // so far behind the wall, at every end of a piece
   /**
-   * The guns stand up on the walls, over the parapet, each `up` over the terrace: the great ones (DEFENCE.turrets.siege, `gunHp` hull) at these k in housings built into the wall (barbette: half as wide
+   * The guns stand up on the walls, over the parapet, each `up` over the terrace: the great ones (DEFENCE.turrets.siege) at these k in housings built into the wall (barbette: half as wide
    * and deep as they are there; drop: how far they reach down before it; step: the block behind one from which one jumps on top), small ones (EMPLACEMENTS.turret) on bastions
    * that stand out from every piece, about so far beside its middle: they keep `housing` from the middle of a housing and are `apart` from each other. ahead: of the middle of the wall, so that whoever walks to the brim has room, and no barrel the wall under
    * it. bastion: a round floor `r` wide and `thick`, `over` the parapet, on a bracket that goes `deep` down the wall, `half` as wide.
    */
   cannons: { outer: [-6, -4, -2, 2, 4, 6], inner: [-5.5, -1.9, 1.9, 5.5], back: 34, up: 58, step: { hw: 34, hh: 22, height: 30 } },
-  gunHp: 9000,
   /**
    * A gun that was lost on the first night stands again on the last (sim/director/mounts.ts), with this share of its `hull` and without these of its plates (`gaps`). usual: which ones, where nobody knows how the first night went. cradle: those whose wall is
    * gone stand in the yard, `at` rad off the north and r from the middle, on a bed of girders.
@@ -47,8 +46,8 @@ export const RAMPART = {
     bastion: { r: 37, over: 2, thick: 11, deep: 84, half: 17 },
     ready: { outer: [-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6], inner: [-6, -5, -2, -1, 1, 2, 5, 6] }
   }, // ready: the pieces with one of them on the first night, on which nobody expects much; by the last all have been set up
-  /** One crew of the garrison behind each of these pieces: [type, beside, behind]. ranks: how those stand who have gone back to a place farther in, so many abreast. */
-  crew: { pieces: [-3, -1, 0, 1, 3], posts: [['trooper', -50, 44], ['trooper', 0, 44], ['trooper', 50, 44]], ranks: { abreast: 3, apart: 80, deep: 40 } },
+  /** One crew of the garrison behind each of these pieces: [type, beside, behind]. depth separates extra ranks. */
+  crew: { pieces: [-3, -1, 0, 1, 3], posts: [['trooper', -50, 44], ['trooper', 0, 44], ['trooper', 50, 44]], depth: 40 },
   /** What stands between the walls, [kind, style, rad off the north, r, half width, half depth, height]: it faces the wall. */
   yard: [
     ['warehouse', 'hangar', -0.52, 1990, 170, 96, 130], ['warehouse', 'hangar', 0.5, 1990, 170, 96, 130], ['warehouse', 'hangar', 0.72, 2010, 130, 90, 116],
@@ -86,14 +85,10 @@ export const RAMPART = {
    */
   wear: { ram: 0.0066, burst: 0.011, teeth: 0.000015, most: 3, near: 40, press: 200, pack: 10, hull: [0.6, 1.8], cracks: 0.45, groans: 0.4, sheds: [0.18, 0.36, 0.54, 0.75] },
   hole: 2,
-  /**
-   * What the swarm is after once it is over the wall: the shelter before the town (STRUCTURES.refuge). The night is lost with it. care: see DEFENCE.guard. yields: with so many stretches gone
-   * nobody serves the guns of the outer wall any more, and with so many the garrison leaves the inner one as well, for its last stand `stand` north of the shelter, where a supply station waits: at three places, one ahead
-   * and one `beside` it to each side, `back` of that and turned `turn` rad outward.
-   */
+  // Breach counts expose each ring's great guns. At the second threshold the shelter gets a supply station.
   refuge: {
     kind: 'refuge' as const, height: 50, care: { guard: 0.018, warnAt: [0.75, 0.5, 0.25] },
-    yields: { yard: 3, inner: 4 }, stand: 170, posts: { beside: 190, back: 60, turn: 0.5 },
+    exposed: { outer: 3, inner: 4 }, stand: 170,
     station: { life: 400, radius: 330 }, closed: 130
   },
   town: { r: 330, back: 130 }, // where people live: a circle its middle so far north of the town's; no strike falls there all night, nor within `closed` of the shelter
@@ -119,8 +114,8 @@ export const RAMPART = {
   },
   ram: { from: 380, back: 900 }, // a charger so near the wall runs straight at it and is thrown back so hard
   crash: {
-    back: 260, near: 200, shove: 420, r: 260, damage: 90, others: 12, out: 80
-  }, // around a piece that falls, so far out before it: it throws back who stands nearer than `near`; back: how far inside the inner gate everybody gathers; others: s until the other towns report
+    near: 200, shove: 420, r: 260, damage: 90, others: 12, out: 80
+  }, // around a piece that falls, so far out before it: it throws back who stands nearer than `near`; others: s until the other towns report
   /** The last night: how battered what still stands is (0..1), share of the buildings that are ruins, how many of the small guns on it still have a place to stand (`turrets`; with those on its rubble and on the inner wall 50, RINGS), craters and wrecks strewn about. */
   wrecked: { hull: [0.45, 1], houses: 0.5, turrets: 11, craters: 34, wrecks: 16, burnt: 26, fires: 15,
     /**

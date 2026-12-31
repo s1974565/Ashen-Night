@@ -77,6 +77,7 @@ export function createRadio(world: World) {
     type: string, ev: object,
     { lines = (T.radio.react as Record<string, unknown>)[type] as readonly RadioLine[], rate = (RADIO_RATE as Record<string, unknown>)[type] as Rate, vars = {}, lesson = lessonAt(`react.${type}`) }: Reaction = {}
   ) {
+    if (world.signal?.state === 'found') return false; // Let Sol answer before Echo starts moving.
     const kind = rate.as ?? type, now = clock(), player = world.player, gap = rate.gap ?? RADIO_RATE.gap, idle = gap > 1;
     if (!lines?.length || (now < hushed && !rate.atOnce) || (idle && (waiting.length || now < free || busy(now))) || now - last < gap || now < (again[kind] ?? 0) || (rate.once && kind in turn)) return false;
     if (rate.near !== undefined && 'x' in ev && 'y' in ev && typeof ev.x === 'number' && typeof ev.y === 'number' && dist(player.x, player.y, ev.x, ev.y) > rate.near) return false;

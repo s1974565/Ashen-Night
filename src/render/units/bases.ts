@@ -4,12 +4,12 @@ import type { HeightAt, Base } from '../types.ts';
 import type { Batches } from './batches.ts';
 import type { Corpses } from './corpses.ts';
 import type { Sight } from '../sight.ts';
-import { ENEMIES, VISUALS } from '../../config/index.ts';
+import { VISUALS } from '../../config/index.ts';
 import { approach } from '../../core/math.ts';
 import { type Pylon, layoutOf, looksOf } from '../bases.ts';
 import { newPose } from './pose.ts';
 
-const basesLook = VISUALS.bases, CORE_TOP = ENEMIES.nest.height * basesLook.cable.core;
+const basesLook = VISUALS.bases;
 
 /**
  * Draws world.bases. parts: a batch per part of models/base.ts; corpses: the wreck pool their pylons fall into;
@@ -27,8 +27,8 @@ export function createBases(parts: Batches['baseParts'], corpses: Corpses, heigh
     return mast;
   };
   /** A cable hangs from the top of one pylon to its nearest neighbour's or to the core. */
-  function cablePose(base: Base, pylons: Pylon[], [index, offset]: readonly number[]) {
-    const pylon = pylons[index], second = offset < 0 ? { x: base.x, y: base.y, height: CORE_TOP } : pylons[offset];
+  function cablePose({ anchor, pylons }: ReturnType<typeof layoutOf>, [index, offset]: readonly number[]) {
+    const pylon = pylons[index], second = offset < 0 ? anchor : pylons[offset];
     const y0 = heightAt(pylon.x, pylon.y) + pylon.height * basesLook.cable.from, y1 = heightAt(second.x, second.y) + second.height * (offset < 0 ? 1 : basesLook.cable.to);
     const dx = second.x - pylon.x, dz = second.y - pylon.y, flat = Math.hypot(dx, dz);
     const cable = standing('cable', pylon.x, pylon.y, y0, Math.hypot(flat, y1 - y0), pylon.fallAt - basesLook.cable.snap);
@@ -36,10 +36,10 @@ export function createBases(parts: Batches['baseParts'], corpses: Corpses, heigh
     return cable;
   }
   function raise(base: Base) {
-    const { pylons, cables } = layoutOf(base);
-    const pieces = [...pylons.map(pylonPose), ...cables.map((color) => cablePose(base, pylons, color))];
+    const layout = layoutOf(base), { pylons, cables, reach } = layout;
+    const pieces = [...pylons.map(pylonPose), ...cables.map((link) => cablePose(layout, link))];
     return {
-      pieces, bright: looksOf(base).glow, glow: basesLook.glow[base.state as keyof typeof basesLook.glow] ?? 1,
+      pieces, reach, bright: looksOf(base).glow, glow: basesLook.glow[base.state as keyof typeof basesLook.glow] ?? 1,
       over: base.state === 'done' ? Infinity : 0
     }; // over: s since its core died
   }
@@ -58,7 +58,7 @@ export function createBases(parts: Batches['baseParts'], corpses: Corpses, heigh
         const done = base.state === 'done';
         if (done) state.over += dt;
         state.glow += ((done ? basesLook.glow.quiet : basesLook.glow[base.state as keyof typeof basesLook.glow] ?? 1) - state.glow) * approach(basesLook.glow.ease, dt);
-        const seen = sight.sees(base.x, heightAt(base.x, base.y), base.y, base.r + VISUALS.viewMargin);
+        const seen = sight.sees(base.x, heightAt(base.x, base.y), base.y, state.reach + VISUALS.viewMargin);
         for (let index = 0; index < state.pieces.length; index++) {
           const piece = state.pieces[index];
           if (piece.down || state.over === Infinity) continue;

@@ -15,7 +15,10 @@ export async function openGame({ query = '', quality, init, ...viewport } = {}) 
 }
 
 /** Saves a quality preset, and all modes open, before the game reads its settings. */
-export const presetQuality = (page, quality) => page.addInitScript(([key, q]) => localStorage.setItem(key, JSON.stringify({ quality: q, allModes: true })), [SETTINGS.storageKey, quality]);
+export const presetQuality = (page, quality) => page.addInitScript(([key, benchmark, q]) => {
+  localStorage.setItem(key, JSON.stringify({ quality: q, allModes: true }));
+  localStorage.setItem(benchmark, 'true');
+}, [SETTINGS.storageKey, SETTINGS.benchmarkKey, quality]);
 
 /** Waits until the loading screen asks for the click to drop. */
 export async function loaded(page) {

@@ -1,5 +1,6 @@
 import * as swatch from '../../theme/materials.ts';
 import type { Tuning } from '../records.ts';
+import { CACHE_CRATE } from '../economy.ts';
 // Static and dynamic prop looks: buildings, nature, street furniture, vehicles, structures, bridges, destruction,
 // smoke and fire. Colours are sRGB hex; heights and sizes in sim units (~10 cm).
 export const PROPS = {
@@ -77,10 +78,11 @@ export const PROPS = {
     shroud: { flesh: [swatch.brick559, swatch.brick504, swatch.brick607], plates: [swatch.brick671, swatch.brick585, swatch.umber728], glow: 0.6, sac: swatch.orange825 },
   },
   /**
-   * The great dam (render/props/dam.ts). R: radius of the arch, height, foot and lean: how far the face stands out below and at the top; crown: thickness of the road; lengths: pieces
-   * of it, `spill` those from / to so far from the middle that have a mouth (shut: which let nothing through); haze: spray in the light [z, y, size, alpha];
+   * The great dam (render/props/dam.ts). DAM_ARCH sets the curve and span. The foot and lean set how far the face stands out below and at the top.
+   * The crown carries the road across all lengths. Closed spillways lie between the two gatehouses on each side. Outlet offsets count lengths from the middle.
+   * Only the inner pair runs. Its width is a share of one length. Haze is spray in the light [z, y, size, alpha].
    * hall: the turbine hall. light (damlight.ts): lamps along the foot and the crown, `every` so far, their strength, how fast it fades up the face, least light, lift:
-   * height of a pour of concrete, haze: share of the fog that takes its light; shafts of light over the crown [z]. fall: the water, how far out it lands, its width there × a bay's, its pool, its spray.
+   * height of a pour of concrete, haze: share of the fog that takes its light; shafts of light over the crown [z]. The jet widens by the fall.width factors on its way to the pool.
    * burst: how it ends (event damBreaks): cracks run out from `at` [z, y], after `delay` s the hole there grows to `hole` within `open` s, what comes out lands `out` before it within `fill` s,
    * `width` [at the hole, where it lands], and floods the valley; dark: s until its lights are out; look: where one sees that from [beside, up, before it] and what one looks at.
    * clouds: they hang before its upper half [z, y, half as wide, high]. decks: walks with small lamps across the face, one every so far, their lamps `lamp` apart; marks: the metres painted on it, `at` z, numerals so high.
@@ -88,7 +90,8 @@ export const PROPS = {
   dam: {
     light: { off: 34, color: swatch.slate925, every: 226, foot: 0.4, crown: 0.17, fade: 1.9, least: 0.03, lift: 150, haze: 0.55,
       shafts: { at: [-960, -420, 420, 960], width: [22, 190], high: 7000, gain: 0.24 } },
-    fall: { out: 300, width: [0.6, 1.3], speed: 3.2, color: swatch.denim883, pool: 300, lift: 7,
+    outlets: { inner: 6, outer: 8, height: 940, width: 0.66 },
+    fall: { out: 470, width: [0.6, 1.3], speed: 3.2, color: swatch.denim883, pool: 300, lift: 7,
       spray: {
         count: 90, near: 0.6, half: 1150, reach: 420, out: [40, 260, 120], size: [140, 420], life: 9, rise: 1,
         gain: 0.17
@@ -97,7 +100,7 @@ export const PROPS = {
     burst: { at: [0, 1350], hole: 520, open: 1.1, delay: 0.7, out: 1500, width: [420, 1500], sheets: 3, fill: 2.6, flood: { half: 900, from: 500, reach: 3400, speed: 900, lift: 34 }, spray: { half: 1500, high: 2300 },
       dark: 1.6, look: { from: [-620, 760, 3300], at: [0, 1500, 0] } },
     decks: { every: 400, lamp: 58 }, marks: { at: -330, high: 150 },
-    R: 2900, height: 3400, foot: 330, lean: 80, crown: 60, lengths: 31, glow: 1.3, spill: { from: 4, to: 9, height: 150, shut: [8] }, haze: [
+    foot: 330, lean: 80, crown: 60, lengths: 51, glow: 1.3, spill: { from: 4, to: 9, height: 150 }, haze: [
       [0, 420, 2300, 0.2], [-800, 620, 1900, 0.16], [800, 620, 1900, 0.16], [0, 1700, 3000, 0.1]
     ], hall: { length: 940, deep: 170, high: 150, x: 390 },
   },
@@ -112,7 +115,7 @@ export const PROPS = {
   /**
    * The convoy's carriers (render/props/convoy.ts). L, W, H: length, half width and height of the roof; floor: of the body's underside; beam: length and width of a headlight's;
    * sheets [surface, tint]: what was welded on, in `along` places a side and `lots` lots, which come off one after another; shed: how one goes; exhaust: smoke of the
-   * pipes at speed; shudder: units the engine shakes it; sag: how far a lost one leans (radians); driveOut: how far one drives on past the border, into the hall behind the gate (ARRIVAL).
+   * pipes at speed; shudder: units the engine shakes it; sag: how far a lost one leans (radians).
    */
   carrier: {
     L: 98, W: 14, H: 35, floor: 6, headlight: swatch.sand960, beam: [260, 17],
@@ -123,7 +126,7 @@ export const PROPS = {
       ['roofMetal', swatch.umber650]
     ],
     bundles: [swatch.white, swatch.umber746, swatch.denim748], number: swatch.stone903, lots: 3, along: 6, shed: { dur: 0.8, tilt: 0.9 },
-    exhaust: 0.32, shudder: 1.1, sag: 0.13, driveOut: 1400,
+    exhaust: 0.32, shudder: 1.1, sag: 0.13,
   },
   wreck: { fireLight: swatch.flame725, flicker: 9 },
   // What holds fuel (render/props/fuel.ts): the worn red of its body and of its roof, its one white band, and the plate and flame of the sign for fire on it. Nothing else that size is red.
@@ -159,7 +162,7 @@ export const PROPS = {
     neon: [swatch.white, 0, 0, 'neon', 3.2], beacon: [swatch.red648, 0, 0, 'blink', 6], headlight: [swatch.sand960, 0, 0, 'glow', 3],
     tail: [swatch.red646, 0, 0, 'glow', 2.6], medical: [swatch.mint872, 0, 0, 'glow', 2.2], allyGlow: [swatch.sky822, 0, 0, 'glow', 3.2],
     enemyGlow: [swatch.orange725, 0, 0, 'glow', 3.4], traffic: [swatch.white, 0, 0, 'traffic', 4], screen: [swatch.white, 0.3, 0, 'billboard', 1.4],
-    fireGlow: [swatch.orange729, 0, 0, 'glow', 3], cacheGlow: [swatch.cyan859, 0, 0, 'pulse', 3.4],
+    fireGlow: [swatch.orange729, 0, 0, 'glow', 3], cacheGlow: [swatch.white, 0, 0, 'pulse', 2.4],
     hiveGlow: [swatch.lime682, 0, 0, 'glow', 0.32], broodGlow: [swatch.yellow793, 0, 0, 'pulse', 1.1],
   },
   // procedural pattern scales (units): brick course, siding board, rib pitch, panel grid, roof rows, plank width
@@ -261,12 +264,12 @@ export const PROPS = {
   // per renderer quality: lod scales the instance LOD ranges, bump turns on pattern relief, cones the additive lamp cones
   // cards: leaf-card trees and bushes (else the cheaper blob canopies); interior: window interior mapping and recesses
   quality: { low: { lod: 0.6, bump: false, cones: false, cards: false, interior: false },
-    medium: { lod: 0.85, bump: true, cones: true, cards: true, interior: true }, high: { lod: 1, bump: true, cones: true, cards: true, interior: true } },
+    medium: { lod: 0.75, bump: false, cones: true, cards: true, interior: false }, high: { lod: 1, bump: true, cones: true, cards: true, interior: true } },
 
   // ---------- light pool (render/props/lights.ts) ----------
   lightPool: { color: swatch.orange827, intensity: 650, distance: 520, decay: 1.5, retarget: 0.25, range: 1800 },
   // sink: seconds a taken cache takes to go under
-  cache: { colors: { salvage: swatch.amber822, ammo: swatch.gold910, medkit: swatch.mint872, intel: swatch.violet705 }, pulse: 2.2, beam: 70, height: 30, sink: 0.35 },
+  cache: { colors: { salvage: swatch.flame705, ammo: swatch.gold910, medkit: swatch.mint872 }, pulse: 2.2, beam: 70, height: 30 * CACHE_CRATE.scale, sink: 0.35 },
   // foliage: per-instance canopy tints (multiplied over each cluster's own colour) and cluster colours per tree / bush style
   foliage: {
     tints: { broad: [swatch.white, swatch.khaki951, swatch.khaki911, swatch.sand926], birch: [swatch.white, swatch.khaki947, swatch.khaki927, swatch.sand952],

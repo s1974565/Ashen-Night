@@ -3,7 +3,7 @@ import type { Catalog, Tuning } from '../records.ts';
 // night recipes and skirmish options. Every tuning number used by src/sim/worldgen/** lives here.
 // Units are sim units (~10 cm). Fractions (`at`, anchors) are of the arena size. Ranges [a, b] are picked uniformly.
 import { T, worded } from '../../text/index.ts';
-import { CANYON } from '../missions/canyon.ts';
+import { CANYON, canyonAt } from '../missions/canyon.ts';
 import { CONVOY } from '../missions/convoy.ts';
 import { RINGS } from '../missions/finale.ts';
 
@@ -458,7 +458,7 @@ export const SETPIECES = {
 
 /** Supply caches hidden in settlements. */
 export const CACHES = {
-  kinds: { salvage: 4, ammo: 3, medkit: 2, intel: 1 }, perSite: { village: 1, farmstead: 1, town: 2, city: 3, industrial: 2, outpost: 2, mining: 1, ruins: 1 },
+  kinds: { salvage: 4, ammo: 3, medkit: 2 }, perSite: { village: 1, farmstead: 1, town: 2, city: 3, industrial: 2, outpost: 2, mining: 1, ruins: 1 },
   clear: 34, // free radius a cache needs (nav inflate + a little)
   tuck: 110, // ...and it sits within this distance of an obstacle (tucked behind something)
   spacing: 200, tries: 40,
@@ -525,30 +525,34 @@ const nightRecipesData = worded({
     special: { station: true, ward: true }, water: { lakes: 0, rivers: 0 },
   },
   3: { // the canyon the swarm has held for years: ash hangs over it like a lid (special.pall, ASHPALL), and its growth creeps over the hamlets people fled from (special.overrun)
-    biome: 'badlands', place: 'ashvalley', weather: { kind: 'ash', intensity: 0.75 }, time: 'night', country: false,
-    anchors: { player: [0.5, 0.82], rooms: CANYON.rooms, bases: [[0.17, 0.82, 'medium'], [0.86, 0.845, 'small']],
+    biome: 'badlands', place: 'ashvalley', weather: { kind: 'ash', intensity: 0.75 }, time: 'night', country: false, poles: 'outsideClearings' as const,
+    anchors: { player: canyonAt(2500, 5100), rooms: CANYON.rooms,
       nests: [
-        [0.375, 0.462, 'nest'], [0.625, 0.462, 'nest'], [0.142, 0.592, 'nest'], [0.864, 0.602, 'nest'],
-        [0.168, 0.186, 'greatnest'], [0.832, 0.186, 'greatnest'], [0.5, 0.145, 'mothernest']
+        [...canyonAt(1875, 3310), 'nest'], [...canyonAt(3125, 3310), 'nest'], [...canyonAt(710, 3960), 'nest'], [...canyonAt(4320, 4010), 'nest'],
+        [...canyonAt(840, 1930), 'greatnest'], [...canyonAt(4160, 1930), 'greatnest'], [...canyonAt(2500, 1725), 'mothernest']
       ],
-      allies: [[0.47, 0.796], [0.53, 0.796], [0.5, 0.856]] },
+      allies: [canyonAt(2350, 4980), canyonAt(2650, 4980), canyonAt(2500, 5280)] },
     sites: [
-      { type: 'village', at: [0.5, 0.616], r: 290, small: true, main: true, deserted: true, infill: [6, 9] },
-      { type: 'mining', at: [0.272, 0.606], r: 230 },
-      { type: 'mining', at: [0.728, 0.616], r: 230 },
-      { type: 'outpost', at: [0.5, 0.43], r: 230 },
-      { type: 'village', at: [0.16, 0.402], r: 260, small: true, deserted: true, infill: [6, 9] }, // on the way to each of the great nests
-      { type: 'village', at: [0.842, 0.41], r: 260, small: true, deserted: true, infill: [6, 9] },
-      { type: 'village', at: [0.46, 0.294], r: 190, small: true, deserted: true, infill: [5, 7] },
-      { type: 'farmstead', at: [0.79, 0.79], r: 220, small: true, deserted: true },
+      { type: 'village', at: canyonAt(2500, 4080), r: 290, small: true, main: true, deserted: true, infill: [6, 9] },
+      { type: 'mining', at: canyonAt(1360, 4030), r: 230 },
+      { type: 'mining', at: canyonAt(3640, 4080), r: 230 },
+      { type: 'outpost', at: canyonAt(2500, 3150), r: 285 },
+      { type: 'village', at: canyonAt(800, 3010), r: 260, small: true, deserted: true, infill: [6, 9] }, // on the way to each of the great nests
+      { type: 'village', at: canyonAt(4210, 3050), r: 260, small: true, deserted: true, infill: [6, 9] },
+      { type: 'village', at: canyonAt(2300, 2470), r: 190, small: true, deserted: true, infill: [5, 7] },
+      { type: 'farmstead', at: canyonAt(3950, 4950), r: 220, small: true, deserted: true },
     ],
     roads: [
-      { kind: 'dirt', from: [0.5, 0.86], via: [[0.494, 0.714], [0.5, 0.616], [0.508, 0.52], [0.5, 0.43]], to: [0.494, 0.338] },
-      { kind: 'dirt', from: [0.5, 0.616], via: [[0.38, 0.602], [0.266, 0.606], [0.202, 0.504]], to: [0.16, 0.402] },
-      { kind: 'dirt', from: [0.5, 0.616], via: [[0.622, 0.624], [0.734, 0.616], [0.802, 0.512]], to: [0.842, 0.41] },
-      { kind: 'dirt', from: [0.16, 0.402], to: [0.168, 0.3] }, { kind: 'dirt', from: [0.842, 0.41], to: [0.834, 0.302] }],
+      { kind: 'dirt', from: canyonAt(2500, 5300), via: [canyonAt(2500, 5060), canyonAt(2390, 4650), canyonAt(2500, 4080), canyonAt(2610, 3670), canyonAt(2500, 3150)], to: canyonAt(2420, 2680) },
+      { kind: 'dirt', from: canyonAt(2500, 4080), via: [canyonAt(1900, 4010), canyonAt(1330, 4030), canyonAt(1010, 3520)], to: canyonAt(800, 3010) },
+      { kind: 'dirt', from: canyonAt(2500, 4080), via: [canyonAt(3110, 4120), canyonAt(3670, 4080), canyonAt(4010, 3560)], to: canyonAt(4210, 3050) },
+      { kind: 'dirt', from: canyonAt(800, 3010), to: canyonAt(840, 2500) }, { kind: 'dirt', from: canyonAt(4210, 3050), to: canyonAt(4170, 2510) },
+      { kind: 'dirt', from: canyonAt(850, 5100), via: [canyonAt(1460, 5420), canyonAt(1940, 5140), canyonAt(2500, 5060), canyonAt(3000, 4860), canyonAt(3510, 4770)], to: canyonAt(3950, 4950) },
+      { kind: 'dirt', from: canyonAt(850, 5100), via: [canyonAt(880, 4640), canyonAt(1030, 4440)], to: canyonAt(1330, 4030) },
+      { kind: 'dirt', from: canyonAt(3950, 4950), via: [canyonAt(3800, 4580)], to: canyonAt(3670, 4080) },
+    ],
     setpieces: [{ kind: 'convoy', on: 0 }],
-    special: { canyon: CANYON, positions: true, pall: true, signal: true, overrun: { least: 0.17, bases: [760, 0.4] } },
+    special: { canyon: CANYON, positions: true, pall: true, signal: true, overrun: { least: 0.17 } },
     water: { lakes: 0, rivers: 0 },
   },
   5: {

@@ -4,6 +4,8 @@
 /** A furnace that bursts. */
 const IRON_FALLS = [['metalCrash', 0, 0.45, 0.8], ['crunchBig', 0, 0.35, 0.6], ['subThump', 0.02, 0.4, 0.7]] as const;
 
+const LARGE_NEST = { sample: 'nestThrob', level: 0.8, range: 'large', prio: 3, er: 0.5, fade: 1, max: 1 } as const;
+
 import { ARMADA } from '../missions/finale.ts';
 
 export const SOUND = {
@@ -418,7 +420,7 @@ export const SOUND = {
     hums: {
       nest: { sample: 'nestThrob', level: 0.45, range: 'medium', prio: 2, er: 0.4, fade: 0.8, max: 2 },
       greatnest: { sample: 'nestThrob', level: 0.55, range: 'medium', prio: 2, er: 0.4, fade: 0.8, max: 1 },
-      mothernest: { sample: 'nestThrob', level: 0.8, range: 'large', prio: 3, er: 0.5, fade: 1, max: 1 },
+      mothernest: LARGE_NEST, fortnest: LARGE_NEST,
       gland: { sample: 'nestThrob', level: 0.3, range: 'medium', prio: 1, er: 0.3, fade: 0.5, max: 2 },
       furnace: { sample: 'furnaceRoar', level: 0.5, range: 'medium', prio: 2, er: 0.4, fade: 0.5, max: 3 },
       greatfurnace: { sample: 'furnaceRoar', level: 0.7, range: 'large', prio: 3, er: 0.4, fade: 0.5, max: 3 },
@@ -657,7 +659,8 @@ export const SOUND = {
     rateFrom: 1.15, rateK: 0.2, groanLead: 0.35, groan: 0.5, crumble: 0.7, sub: 0.7, glass: 0.45, dust: 0.3,
     dustFrom: 0.5, debrisFrom: 0.7, debris: 0.35, duckFrom: 0.4, fallK: 120, topple: 0.55, swish: 0.4,
     tankHiss: 0.6, chainFire: 0.8, chainSub: 0.8, chainPop: 0.35,
-    maxTrucks: 4, truck: 0.45, revs: [0.62, 1.12], horn: 0.5, cache: 0.35, // revs: pitch of a carrier's engine standing and at full speed
+    maxTrucks: 4, truck: 0.45, revs: [0.62, 1.12], horn: 0.5,
+    cache: { salvage: 0.5, ammo: 0.66, medkit: 0.46 },
   },
   // the chip each material gives off (OBSTACLE_MATERIAL in catalog.ts says what is made of what), and the kinds with a sound beside it
   materials: {

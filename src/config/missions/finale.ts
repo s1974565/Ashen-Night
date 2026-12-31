@@ -3,7 +3,6 @@ import type { Tuning } from '../records.ts';
 // back after all with its fleet (sim/fleet.ts). Places are shares of the arena; the enemy comes from the north, the shelters lie in the south.
 
 const NORTH = [[0.4, 0.28], [0.6, 0.28]];
-const CROWD = { mite: 82, beetle: 3.2, spitter: 1.6, bomber: 2.8, leaper: 4, flyer: 2, charger: 2.4, brood: 0.1, reaver: 0.25 };
 
 const DUG_IN = [{ from: -1.9, to: 1.9, build: ['wall', 'container', 'wall', 'truck'] }];
 
@@ -11,20 +10,20 @@ const DUG_IN = [{ from: -1.9, to: 1.9, build: ['wall', 'container', 'wall', 'tru
  * What the people of the village have dug in behind: one ring around its shelters inside the other, open to the south (sim/worldgen/rings.ts). The outermost closes the
  * hole that the first night left in the town's rampart (RAMPART): it is the line that is held, and the guns farther in fire over it. rally: so far inside it a new mech comes down. A ring of radius `r` has `arcs`, `from` .. `to` rad from north: a stretch of something `long`, then `gap`
  * open, and so on, what a stretch is made of goes by `build`, in turn. Behind the low ones, over which one can fire, stand two guns of DEFENCE.turrets (`guns`, in turn),
- * `back` behind it and `beside` its middle (line by line, so that none stands in front of another), in so many `lines` `deep` apart, with `hp` hull; `stand`: how high
+ * `back` behind it and `beside` its middle (line by line, so that none stands in front of another), in so many `lines` `deep` apart; `stand`: how high
  * their stands are, line by line, put together in a day out of scrap, behind what they could not fire over from the ground. At one gun of the outermost in `manned` a crew [type, dx, dy]. The great guns (DEFENCE.turrets.siege)
  * stand where the place has them (sim/director/mounts.ts). tower: one stretch in so many of those one cannot see over has a watchtower behind it.
  */
 export const RINGS = {
-  middle: [0.5, 0.895], edge: 110, long: 216, gap: 124, tower: 4, back: 66, beside: [58, 100], deep: 104, hp: 500, manned: 3, rally: 350,
+  middle: [0.5, 0.895], edge: 110, long: 216, gap: 124, tower: 4, back: 66, beside: [58, 100], deep: 104, manned: 3, rally: 350,
   crew: [['trooper', -40, 55], ['launcher', 40, 55]],
   rows: [
     { // on the edge of the slope of rubble that is left of the outer wall (RAMPART)
-      r: 2312, guns: ['gun', 'rocket', 'gun', 'gun', 'heavy', 'gun', 'heavy', 'gun'] satisfies ('gun' | 'rocket' | 'heavy')[],
+      r: 2312, guns: ['light', 'rocket', 'gun', 'light', 'gun', 'light', 'gun', 'light'] as const,
       arcs: [{ from: -0.3, to: 0.3, build: ['patch'], gap: 100, lines: 2, stand: [64, 84] }],
     },
-    { r: 1640, guns: ['gun', 'heavy', 'gun', 'rocket'] satisfies ('gun' | 'rocket' | 'heavy')[] }, // up on the inner wall, two on every piece (RAMPART.turrets)
-    { r: 1000, guns: ['gun', 'heavy', 'rocket'] satisfies ('gun' | 'rocket' | 'heavy')[], arcs: DUG_IN },
+    { r: 1640, guns: ['gun', 'light', 'rocket', 'light', 'gun', 'light'] as const }, // up on the inner wall, two on every piece (RAMPART.turrets)
+    { r: 1000, guns: ['light', 'gun', 'light', 'rocket', 'light', 'gun'] as const, arcs: DUG_IN },
   ],
   shelters: { at: [[0.34, 0.92], [0.345, 0.95], [0.66, 0.92], [0.655, 0.95]], clear: 90 }, // where the people are
 } satisfies Tuning;
@@ -32,8 +31,8 @@ export const RINGS = {
 export const FINALE = {
   heads: NORTH, // where the swarm comes from, for whoever asks: shares of the arena
   /**
-   * One stage after another. quiet: s before it begins, t is counted from its end. tide: {rate, arc, mix}: how many set off on the horizon each second meanwhile and from
-   * where (rad off north; sim/tide.ts), who gets nearer comes from nowhere else. events: at `t` s, once `left` bosses or fewer walk: send (a pack of `n` over so
+   * One stage after another. quiet: s before it begins, t is counted from its end. tide: points per second for one formation chosen at stage entry, across
+   * the arc (rad off north; sim/tide.ts). events: at `t` s, once `left` bosses or fewer walk: send (a pack worth `budget` points over so
    * many s, `r` out), walk (`count` bosses from the horizon, in that order of TIDE.giants).
    * ends: how many s it lasts. waits: it counts only from the beacon for the fleet on. press: giants keep walking in, so that the fleet has something to bring down (as `press` below, `as` in TIDE.giants).
    * The tide and the giants of the last one go on by day, as long as the player is there.
@@ -41,12 +40,15 @@ export const FINALE = {
   stages: [
     { // hardly anybody is left after the total war: it is as quiet as they say
       id: 'remnants', quiet: 0,
-      events: [{ t: 3, send: { n: 5, over: 9, r: 4600, arc: [-0.35, 0.35], mix: { mite: 1 } } }, { t: 15, send: { n: 4, over: 6, r: 4600, arc: [-0.5, 0.2], mix: { mite: 1 } } }],
+      events: [
+        { t: 3, send: { budget: 5, formation: 'mites' as const, over: 9, r: 4600, arc: [-0.35, 0.35] } },
+        { t: 15, send: { budget: 4, formation: 'mites' as const, over: 6, r: 4600, arc: [-0.5, 0.2] } },
+      ],
       ends: 30,
     },
     { // the horizon begins to move, and what stood guard behind the base walks in it; the great guns open fire
       id: 'host', quiet: 0,
-      tide: { rate: 650, arc: [-0.8, 0.8], mix: { mite: 92, beetle: 1.6, spitter: 0.4, bomber: 1.6, flyer: 2, leaper: 1.6, charger: 0.7 } },
+      tide: { rate: 1000, formation: 'mixed' as const, arc: [-0.8, 0.8] },
       events: [ // colossi, and nothing larger yet: many at first, then the next as one falls
         { t: 2, walk: 'colossus', count: 4, as: 'van' as const }, { t: 16, walk: 'colossus', count: 2, as: 'herd' as const },
         { t: 42, walk: 'colossus', count: 2, as: 'van' as const, left: 4 },
@@ -55,11 +57,11 @@ export const FINALE = {
     },
     { // everything the planet has, first of all two massifs with colossi around them (GIANT.when), and more and more (`press`): it ends when the fleet is there
       id: 'flood', quiet: 6,
-      tide: { rate: 1600, arc: [-1.15, 1.15], mix: CROWD },
+      tide: { rate: 3800, formation: 2 as const, arc: [-1.15, 1.15] },
     },
     { // the fleet is there: it goes on as before until the beacon is thrown, from which this stage counts, and then the fleet tears it up
       id: 'relief', quiet: 0, waits: true,
-      tide: { rate: 1300, arc: [-1.15, 1.15], mix: CROWD },
+      tide: { rate: 4000, formation: 2 as const, arc: [-1.15, 1.15] },
       press: { // as below; the clock runs from the coming of the fleet on, until day breaks
         atOnce: 26, walk: [{ enemy: 'colossus', from: 0, every: 3, count: [2, 2] }, { enemy: 'massif', from: 2, every: 9, count: [1, 1] }], as: 'late' as const,
       },
@@ -106,11 +108,11 @@ export const FINALE = {
   reserve: 3, // from the flood on a pilot who falls always gets another mech (world.lifeline), so many of them out of the ship's last ones
   /**
    * After the great assault (GIANT.when) they go on coming until the fleet is there, and then as its stage says. walk: these set off again and again, `every` s from `from` s of the flood on, `count` of them [before, once the line is lost], never so
-   * that more than `atOnce` giants are about; pack: with every one of the first of them those who are not many otherwise (as in `send`), `more` each time.
+   * that more than `atOnce` giants are about; pack: an armoured escort for the first row of giants, `more` extra points each time.
    */
   press: {
     atOnce: 9, walk: [{ enemy: 'colossus', from: 30, every: 15, count: [1, 2] }, { enemy: 'massif', from: 135, every: 55, count: [1, 1] }],
-    pack: { n: 24, more: 6, over: 8, r: 6200, arc: [-0.7, 0.7], mix: { charger: 5, beetle: 4, spitter: 3, leaper: 6, bomber: 5, reaver: 0.6 } },
+    pack: { budget: 300, more: 75, formation: 'vanguard' as const, over: 8, r: 6200, arc: [-0.7, 0.7] },
   },
 } satisfies Tuning;
 
@@ -123,8 +125,8 @@ export const ARMADA = {
   lead: 6, arrive: 5, // from the call until the ark jumps in, and from there until all ships are there and ask for the beacon
   ask: { every: 18 }, // until the beacon is thrown they ask for it again and again
   reserve: 3, // mechs it brings along
-  /** Once they are there each of the two ships drops `each` squads as the player calls them, upgraded to `level`, one every `every` s, `at` these places around the player [east, north]. They stay with the player instead of going to the line. */
-  squads: { each: 2, level: 3, every: 0.9, at: [[340, 60], [-340, 60], [170, 330], [-170, 330]] },
+  /** Each escort drops its own guard detail around the player [east, north], independent of the player's call upgrades. */
+  squads: { each: 2, force: { trooper: 22, launcher: 10, walker: 5 }, pods: 4, every: 0.9, at: [[340, 60], [-340, 60], [170, 330], [-170, 330]] },
   /**
    * Who strikes where: so far north of the player, who moves about, the planes near them (`planes`, [near, far edge]) and one now and then small and far off (`beyond`). The shells go where the enemy is (`focus`), and the lanes of the planes keep out of there. town: the line the bands are measured from stays so far north of its middle; forth: and how far it goes from there with a player who goes ahead; follow: how fast that goes with the player.
    */

@@ -11,29 +11,29 @@ import type { Catalog, Tuning } from '../records.ts';
 // role: 'line' stands in the firing line, 'rocket' behind it, 'heavy' abreast of the player and never stepping back.
 // pushed: share of a blow's knock that moves it (all of it without).
 // Movement and handling: aimRate / turnRate (rad/s, weapon and body), accel (units/s²), muzzleZ (shot height above the
-// ground), walkFrac and sprint (× speed; the sprint beats PLAYER.mech.speed, or they never catch up; the tank does so once the others halt),
+// ground), walkFrac and sprint (× speed; a running mech can outrun its escort),
 // reaction ([lo, hi] s before the first shot at a fresh sighting).
 import { HORIZON } from './weapons.ts';
 import { T, worded } from '../../text/index.ts';
 
 const alliesData = worded({
   trooper: {
-    radius: 8, height: 24, hp: 150, speed: 150, range: 700, role: 'line',
+    radius: 8, height: 24, hp: 150, speed: 110, range: 700, role: 'line',
     rate: 12, damage: 2.33, ap: 2, spread: 0.13, bulletSpeed: 1150, knock: 18, pierce: 1, color: pigment.sky806,
     mag: 40, reload: [2.4, 3.2], burst: [10, 18], burstGap: [0.12, 0.35], reaction: [0.1, 0.3],
-    aimRate: 6, turnRate: 6, accel: 700, muzzleZ: 18, walkFrac: 0.5, sprint: 1.75, keeps: 300,
+    aimRate: 6, turnRate: 6, accel: 700, muzzleZ: 18, walkFrac: 0.5, sprint: 1.4, keeps: 300,
   },
   launcher: {
-    radius: 11, height: 28, hp: 240, speed: 130, range: 900, role: 'rocket',
+    radius: 11, height: 28, hp: 240, speed: 95, range: 900, role: 'rocket',
     rate: 1, damage: 200, ap: 5, splash: 80, spread: 0.05, bulletSpeed: 2400, knock: 200, rocket: true, prefers: 3, color: pigment.blue723, // the rocket of the rocket turret, one at a time
     mag: 1, reload: [3.6, 4.4], burst: [1, 1], burstGap: [0, 0], reaction: [0.2, 0.5],
-    aimRate: 4, turnRate: 4, accel: 600, muzzleZ: 26, walkFrac: 0.5, sprint: 2, keeps: 600,
+    aimRate: 4, turnRate: 4, accel: 600, muzzleZ: 26, walkFrac: 0.5, sprint: 1.4, keeps: 600,
   },
   walker: {
-    radius: 15, height: 36, hp: 700, speed: 130, range: 780, role: 'heavy',
+    radius: 15, height: 36, hp: 700, speed: 85, range: 780, role: 'heavy',
     rate: 20, damage: 3.9, ap: 2, spread: 0.05, bulletSpeed: 1200, knock: 30, pierce: 1, color: pigment.mist865,
     mag: 120, reload: [1.8, 2.4], burst: [24, 40], burstGap: [0.2, 0.45], reaction: [0.1, 0.25],
-    aimRate: 2.6, turnRate: 1.6, accel: 300, muzzleZ: 30, walkFrac: 0.5, sprint: 1.9, keeps: 450,
+    aimRate: 2.6, turnRate: 1.6, accel: 300, muzzleZ: 30, walkFrac: 0.5, sprint: 1.4, keeps: 450,
     strafe: 0.35, reverse: 0.7, // share of speed it keeps when moving sideways to its hull, and straight back
   },
   // Comes to every gate of the swarm's that opens (BREACH.tank), one at a time. Its cannon reaches as far as one sees and goes for a giant whenever it can hit one, else
@@ -60,7 +60,7 @@ export const ALLY_AI = {
   overReach: 46, // low cover this close to the muzzle can be fired over
   reacquire: 1.2, // s without a target before the next sighting costs a reaction delay again
   tilt: [-0.5, 1.1], // radians: how far down and up the guns go
-  weakAim: 1 / 3, // share of the bursts that go for a weak point in view, the others for the body
+  weakAim: 1 / 3, // rolled per allied burst or new gatling lock when a weak point is in view
   aimTol: 0.14, // radians: fire only once the weapon is this close to the target
   rateJitter: 0.15, // ± share of the time between shots
   moveSpread: 1.35, // spread multiplier when firing on the move
@@ -101,12 +101,7 @@ export const ALLY_AI = {
       rocket: { deep: 1, wide: 14, gap: 84, rank: 60, ahead: -50 },
       heavy: { deep: 1, wide: 6, gap: 160, rank: 100, ahead: 110 },
     },
-    escort: { // files along both flanks of the column, "ranks" from its head to its tail: rank and ahead are shares of its length here, which is `least` at least
-      least: 300,
-      line: { deep: 6, wide: 6, gap: 48, rank: 0.195, ahead: 0.49, open: 48 },
-      rocket: { deep: 3, wide: 4, gap: 56, rank: 0.33, ahead: 0.33, open: 62 },
-      heavy: { deep: 2, wide: 4, gap: 74, rank: 1.08, ahead: 0.57, open: 40 },
-    },
+    escort: { flank: 82, ahead: 32, gap: 46 },
   },
   hold: { ring: [0.75, 1] }, // posts at this share of the group's spread
   steer: {
@@ -164,11 +159,12 @@ export const ALLY_CALLOUTS = {
 };
 
 const LINE_GUARD = [{ type: 'walker', count: 1, at: 'player', mode: 'follow' as const, spread: 0 }]; // beside the crews of the lines (DEFENCE)
+export const ESCORT_FORCE = { trooper: 2, launcher: 1, walker: 1 } as const;
 
 /**
  * Allied forces per night: few, so that most of the swarm falls to the player; great numbers of machines are for the battles at the swarm's walls and the last night (6, 7, breach) and for the dam (4, defence). Each group: { type, count, at, mode, spread, index? }.
  * at: 'allies' (map.anchors.allies[index]) | 'structure' | 'convoy' | 'player'.
- * mode: 'hold' a post on a ring of radius `spread` around the spot, facing outward, 'follow' the player in formation, or 'escort' the convoy.
+ * mode: 'hold' a post on a ring of radius `spread` around the spot, facing outward, 'follow' the player in formation, or 'escort' the convoy (count per escort team).
  */
 export const MISSION_ALLIES: Record<string, { type: string; count: number; at: string; index?: number; mode: 'follow' | 'hold' | 'escort'; spread: number }[]> = {
   defence: LINE_GUARD,
@@ -182,17 +178,12 @@ export const MISSION_ALLIES: Record<string, { type: string; count: number; at: s
     { type: 'launcher', count: 1, at: 'structure', mode: 'hold', spread: 100 },
     { type: 'walker', count: 1, at: 'allies', index: 0, mode: 'hold', spread: 0 },
   ],
-  3: [
-    { type: 'trooper', count: 6, at: 'player', mode: 'follow', spread: 90 },
-    { type: 'launcher', count: 1, at: 'player', mode: 'follow', spread: 90 },
-    { type: 'walker', count: 1, at: 'player', mode: 'follow', spread: 0 },
-  ],
+  3: [],
   4: LINE_GUARD,
   5: [
-    { type: 'walker', count: 1, at: 'player', mode: 'follow', spread: 0 },
-    { type: 'trooper', count: 8, at: 'convoy', mode: 'escort', spread: 200 },
-    { type: 'launcher', count: 2, at: 'convoy', mode: 'escort', spread: 160 },
-    { type: 'walker', count: 2, at: 'convoy', mode: 'escort', spread: 240 },
+    { type: 'trooper', count: ESCORT_FORCE.trooper, at: 'convoy', mode: 'escort', spread: 200 },
+    { type: 'launcher', count: ESCORT_FORCE.launcher, at: 'convoy', mode: 'escort', spread: 160 },
+    { type: 'walker', count: ESCORT_FORCE.walker, at: 'convoy', mode: 'escort', spread: 240 },
   ],
   6: [],
   7: [], // who came back from the breakthrough and the ship's reserve (FINALE.returned), and what the story kept (STORY_ALLIES)

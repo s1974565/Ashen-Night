@@ -12,18 +12,21 @@ export const HASTY = {
 /**
  * The line around the station, made in a day by people who had nothing to make it of: sandbags, cars pushed across, and what they tore out of the houses beside it (`torn` [x, y, rot]: those stand
  * there half taken apart): doors, panels, beams, the benches of the hall. around: its corners from the middle of the hall, clockwise; open: ways through each side (by its number, shares of its
- * length), `gap` wide, and the sides that stay open for the trains; pieces as in HASTY, with {hh, h} of their own; behind: what props it up; guns [x, y, aim] behind it, on stands `stand` high. It has given way
+ * length), `gap` wide, and the sides that stay open for the trains; pieces as in HASTY, with {hh, h} of their own; behind: what props it up; forecourt gatlings and track guns [x, y, aim] on stands `stand` high. It has given way
  * (sim/director/objectives.ts, sim/ward.ts) once so many of the swarm are within it at once.
  */
 const LINE = {
   around: [[-430, -500], [430, -500], [620, -300], [620, 1240], [430, 1460], [-430, 1460], [-620, 1240], [-620, -300]],
   open: { closed: [4], at: { 0: [0.5], 1: [0.5], 2: [0.24, 0.62], 6: [0.38, 0.76], 7: [0.5] } }, gap: 128,
   pieces: [['wall', 5, 'junk', { hh: [8, 11], h: [20, 34] }], ['sandbag', 3], ['car', 2], ['bus', 0.25]], behind: [['sandbag', 1], ['wall', 1, 'junk', { hh: [7, 9], h: [16, 24] }]],
-  stand: 42, guns: [
-    [-210, -446, -1.7], [210, -446, -1.44], [-480, -330, -2.3], [480, -330, -0.84], [-560, 40, Math.PI],
-    [560, 40, 0], [-560, 420, Math.PI], [560, 420, 0], [-560, 980, Math.PI], [560, 980, 0], [-98, -440, -1.6],
-    [98, -440, -1.54]
-  ],
+  stand: 42,
+  forecourt: [[-160, -446, -1.7], [160, -446, -1.44], [-480, -330, -2.3], [480, -330, -0.84], [-560, 40, Math.PI], [560, 40, 0]],
+  tracks: [[-560, 420, Math.PI], [560, 420, 0], [-560, 980, Math.PI], [560, 980, 0]],
+  // Two wings of stopped traffic outside the barricades, leaving the central road and both side entrances open.
+  roadblocks: {
+    front: [88, 405, -545], sides: [[-245, -20], [160, 555], [755, 960]], flank: 665,
+    pieces: [['car', 5], ['truck', 2], ['bus', 1]],
+  },
   torn: [
     [-560, -620, 0.3], [-330, -690, -0.2], [340, -680, 0.15], [580, -600, -0.35], [-760, -120, 1.4],
     [-790, 330, 1.7], [780, -90, 1.5], [790, 420, 1.75], [-770, 900, 1.6], [770, 980, 1.5]
@@ -79,7 +82,7 @@ export const STATION = {
  * lost: what goes up with it: radius within which nobody lives. A wreck stays where it is, and its line is shut for the night.
  */
 export const TRAIN = {
-  first: -20, stagger: 15.5, run: 9, stand: 34, away: 10, far: 3600, cars: 6, car: 134, seats: 216, hp: 3400, warnAt: [0.6, 0.3],
+  first: -10, stagger: 10.5, run: 9, stand: 21, away: 3, far: 3600, cars: 6, car: 134, seats: 216, hp: 3400, warnAt: [0.6, 0.3],
   half: 17, height: 50, crush: 900, knock: 520, shove: 300, doors: [-0.32, 0.32], lost: 62,
 } satisfies Tuning;
 
@@ -90,7 +93,9 @@ export const TRAIN = {
  */
 export const EXODUS = {
   kin: { yard: 0.3, camp: 0.4, road: 0.3, platform: 0.14, two: 0.25, pram: 0.16 }, // share of the grown-ups with a child, by where they wait; two: of those with two; pram: with a pram
-  gone: 8640, waiting: 3900, present: 1320, flow: 22, forecourt: 280, camp: [18, 28], late: { every: 17, until: 130, n: [4, 8], from: [[-420, -900], [360, -930], [820, -250], [-860, -120]] }, held: 0.4,
+  gone: 8640, waiting: 3900, present: 1320, flow: 48, forecourt: 280, camp: [18, 28], late: { every: 17, until: 130, n: [4, 8], from: [[-420, -900], [360, -930], [820, -250], [-860, -120]] }, held: 0.4,
+  enter: 5, alert: { near: 1150, count: 10, every: 0.25 },
+  boarding: { run: [52, 56], doorsOpen: 0.4, row: 0.38, jitter: 0.3, close: 1.2 },
 } satisfies Tuning;
 
 /** After the night (sim/director/aftermath.ts): so long after the last machine within `near` of the hall, `each` come out every `every` s, `most` in all; child: share with one; look: s beside each. */

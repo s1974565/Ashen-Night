@@ -51,8 +51,8 @@ function comeOut(world: World, exodus: Exodus, station: Pair) {
   point.tag = 'after';
   point.after = { does, rest: 0, aim };
   send(point, [[hx + door, hy - 100], [positionX, positionY]], held ? 34 : rng.range(17, 26));
-  if (rng.chance(AFTERMATH.child)) addChild(world, point, 'hand');
   exodus.hall--;
+  if (exodus.hall && rng.chance(AFTERMATH.child) && addChild(world, point, 'hand')) exodus.hall--;
 }
 
 /** What each does once it is there. */
@@ -80,5 +80,5 @@ export function updateAftermath(world: World, deltaTime: number) {
   for (const resident of residents.list) if (!resident.dead) act(world, station, resident, deltaTime);
   if (first.quiet < AFTERMATH.wait || first.out >= AFTERMATH.most || exodus.hall <= 0 || (first.next -= deltaTime) > 0) return;
   first.next = AFTERMATH.every;
-  for (let slot = 0; slot < AFTERMATH.each; slot++, first.out++) comeOut(world, exodus, station);
+  for (let slot = 0; slot < AFTERMATH.each && exodus.hall > 0; slot++, first.out++) comeOut(world, exodus, station);
 }

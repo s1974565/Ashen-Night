@@ -5,8 +5,9 @@ import type { Builder } from './builder.ts';
 import type { ObstacleShape, DecorShape, InstanceModel } from './place.ts';
 // The open-pit mine (sim/worldgen/pit.ts): the great mouth in its head wall with the shell of growth that shuts it (mouthseal.ts lets it fall), the
 // bucket-wheel excavator that dug it all and the haul trucks. Worn out and left standing for years: rust under faded yellow, most lamps dead.
-import { PROPS } from '../../config/index.ts';
+import { CANYON, PROPS } from '../../config/index.ts';
 import { lerp } from '../../core/math.ts';
+import { ashHeap } from './drifts.ts';
 import { HALF_PI, chance, ladder, lattice, pane, pick, range, truss } from './parts.ts';
 
 const mine = PROPS.mine, SIDES = [-1, 1], TAU = Math.PI * 2;
@@ -286,6 +287,56 @@ export const vine = model('vine', 'tree', (builder, low) => {
   }
   builder.add('resin', pick(builder, builder.U.blobs), -40, 0, 0, 170, 6, 150, { cast: false });
 });
+
+/** The cliff closes the passage. The concrete lining runs back into the hillside. */
+export function gallery(builder: Builder, { H: height, style }: ObstacleShape) {
+  const road = style === 'roadTunnel', spring = 38, radius = 66, segments = 8, angle = Math.PI / segments;
+  const scale = height / CANYON.galleries.height;
+  const lining = road ? 'concrete' : 'metalDark';
+  builder.scaled(scale, () => {
+    const ground = (along: number, across: number) => {
+      const [x, base, z] = builder.toWorld(along, 0, across);
+      return (builder.ctx.heightAt(x, z) - base) / scale;
+    };
+    builder.box('charred', -14, -48, 0, 28, spring + 48, 122, SOOT);
+    builder.add('charred', builder.U.cyl, -15, spring, 0, 122, 30, 122, { rz: -HALF_PI, ...SOOT });
+    for (let index = 0; index < segments; index++) {
+      const turn = (index + 0.5) * angle - HALF_PI;
+      const lift = Math.cos(turn) * radius, offset = Math.sin(turn) * radius;
+      builder.add(lining, builder.U.box, -38, spring + lift, offset, 96, 17, 29, { rx: turn });
+      builder.add('rust', builder.U.box, 11, spring + lift, offset, 4, 9, 27, { rx: turn });
+      builder.add('metalDark', builder.U.box, 1, spring + lift * 0.79, offset * 0.79, 3, 5, 22, { rx: turn });
+    }
+    for (const side of SIDES) {
+      builder.box(lining, -38, -50, side * radius, 96, spring + 50, 18);
+      builder.box('concreteDark', -16, -48, side * 75, 66, 80, 30);
+      builder.box('hazard', 17, 17, side * 75, 1, 11, 25, { tint: swatch.sand691 });
+      builder.beam('rust', 9, -24, side * 55, 8, 59, side * 55, 5);
+      const offset = side * (road ? 59 : 15);
+      for (let along = 26; along < 164; along += 22) {
+        if (along > 70 && chance(builder, 0.33)) continue;
+        const start = ground(along, offset), end = ground(along + 22, offset);
+        if (Math.abs(start - end) > 13) continue;
+        builder.beam(road ? 'concreteDark' : 'rust', along, start - 1, offset, along + 22, end - 1, offset, road ? 8 : 4);
+      }
+    }
+    if (road) {
+      builder.box('corrugated', 2, -16, 0, 3, 57, 113, { rx: -0.06, tint: swatch.stone513 });
+      builder.beam('hazard', 6, 38, -56, 6, 31, 56, 6);
+    } else {
+      builder.beam('timber', 8, 55, -55, 8, 59, 55, 7);
+      builder.beam('timber', 8, 52, -55, 9, 2, 41, 6);
+    }
+    for (let index = -4; index <= 4; index++) {
+      const across = index * 19, along = range(builder, 7, 20);
+      const base = Math.min(ground(along, across), ground(along + 13, across));
+      const height = range(builder, 36, 66) + (index < -1 ? 30 : 0);
+      builder.add('rock', pick(builder, builder.rocks), along, base + height * 0.22, across, 47, height, 52,
+        { ry: range(builder, -0.5, 0.5), tint: swatch.gray648 });
+    }
+    ashHeap(builder, 31, ground(31, 21) - 3, 21, 67, 22);
+  });
+}
 
 export const MINE_DECOR = { floodmast, shroud, vine };
 

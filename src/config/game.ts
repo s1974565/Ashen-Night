@@ -4,7 +4,7 @@ import { T, worded } from '../text/index.ts';
 import { STORED } from './trial.ts';
 
 export const GAME = {
-  version: '1.0.0',
+  version: '1.1.0',
   // where the campaign is stored, and with a suffix all that belongs to it (RECORDS in ui.ts). The number goes up when a stored campaign no longer fits: knots renamed, nights that
   // mean something else, other fields, strikes or upgrades taken out. Nobody converts what lies under the old key: it is not seen, and a new game begins
   saveKey: `${STORED}-save-v3`,
@@ -16,13 +16,13 @@ export const GAME = {
 };
 
 /**
- * enemyHp, enemyDmg, count (of every crowd): ×. A level is harder by its enemies, never by longer waits for the player. mites: the share of the points of every crowd that they get (CROWDS, sim/kinds.ts): the smaller, the more of all others come. reinforce: mechs in reserve at the start of a night, on every
+ * enemyHp, enemyDmg, count (of every crowd): ×. A level is harder by its enemies, never by longer waits for the player. mites: the share of the points of each regular formation that they get (CROWDS, sim/kinds.ts): the smaller, the more of all others come. reinforce: mechs in reserve at the start of a night, on every
  * night alike: each new one takes one of them, called or sent after a pilot who has fallen (sim/mechcall.ts), and who falls on foot without any has lost. mouths: places at once at which the horde climbs out.
  */
 const difficultyData = worded({
-  story: { enemyHp: 0.8, enemyDmg: 0.8, count: 0.8, mites: 0.8, reinforce: 10, mouths: 1 },
-  normal: { enemyHp: 1, enemyDmg: 1, count: 1, mites: 0.7, reinforce: 7, mouths: 2 },
-  hard: { enemyHp: 1.2, enemyDmg: 1.2, count: 1, mites: 0.6, reinforce: 5, mouths: 2 },
+  story: { enemyHp: 0.8, enemyDmg: 0.8, count: 0.8, mites: 0.7, reinforce: 10, mouths: 1 },
+  normal: { enemyHp: 1, enemyDmg: 1, count: 1, mites: 0.6, reinforce: 7, mouths: 2 },
+  hard: { enemyHp: 1.2, enemyDmg: 1.2, count: 1, mites: 0.5, reinforce: 5, mouths: 2 },
 }, () => T.difficulty);
 export const DIFFICULTY = difficultyData as Catalog<typeof difficultyData>;
 
@@ -52,9 +52,8 @@ export const PLAYER = {
     speed: 235,
     accel: 1600,
     hp: 800,
-    // units/s off the ground; gravity on the way up and down (units/s²); air: share of the ground's grip in the air; crush: tier of
-    // obstacle a landing breaks (config/world/maps.ts), and what snaps under it, too thin to stand on. Rises 41, a second in the air: over everything up to 45, not onto a shop
-    jump: { speed: 160, gravity: 300, fall: 420, air: 0.6, crush: 1, snaps: ['tree', 'spire'] },
+    // Air controls steering grip. Crush and snaps determine what breaks on landing.
+    jump: { speed: 222, gravity: 300, fall: 420, air: 0.6, crush: 1, snaps: ['tree', 'spire'] },
     pushed: 0.35, // share of a blow's knock it is moved by
     // a dash through light machines (mass <= shove.maxMass) bowls them over; a heavier body stops the dash dead
     dash: { speed: 760, time: 0.22, cooldown: 2.4, iFrames: 0.3,
@@ -143,7 +142,7 @@ export const STRUCTURES = worded({
   transformer: { radius: 54, hp: 9000 },
   clinic: { radius: 64, hp: 12000 }, train: {},
   relay: { radius: 40 }, // the size the guide tower of the dam is modelled at
-  truck: { radius: 26, hp: 2600 }, // a carrier of the convoy; how it drives: CONVOY
+  truck: { radius: 26, hp: 2500 }, // a carrier of the convoy; how it drives: CONVOY
   refuge: { radius: 80, hp: 22000 }, // of Reedwater, on the first night (RAMPART.refuge)
 }, () => T.structures);
 

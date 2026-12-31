@@ -52,7 +52,7 @@ function attack(S, e, far) {
 function base(S, id, [x, y], state = 'active') {
   const core = S.enemy('nest', [x, y]);
   for (const s of [1, -1]) S.enemy('mortar', [x + Math.cos(s) * 235, y + Math.sin(s) * 235], { facing: SOUTH });
-  const b = { id, name: '북쪽 거점', x, y, r: 260, core, state, raidT: 20 };
+  const b = { id, name: '북쪽 거점', x, y, r: 260, core, state };
   (S.world.bases ??= []).push(b);
   return b;
 }

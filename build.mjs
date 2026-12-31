@@ -1,5 +1,6 @@
 // Build: compile the ink story of every language, bundle src/app/main.ts with esbuild, inline into one HTML file. usage: node build.mjs [--min] [--trial]
 // --trial: the page to try everything on (src/config/trial.ts), dist/trial.html
+// --record: all missions with opt-in local play recording, dist/record.html
 import fs from 'node:fs';
 import { Compiler } from 'inkjs/compiler/Compiler';
 import { bundle, bundleSoundWorker, inline } from './bundle.mjs';
@@ -18,7 +19,10 @@ const generated = (name, make) => ({
 });
 
 const LANGUAGES = Object.keys(TABLES);
-const trial = process.argv.includes('--trial'), define = { TRIAL_PAGE: JSON.stringify(trial ? TRIAL : null) };
+const record = process.argv.includes('--record');
+const edition = record ? { stored: 'ashen-night-record', titles: { ko: '잿빛 밤 · 플레이 기록', en: 'Ashen Night · Play recorder' } }
+  : process.argv.includes('--trial') ? TRIAL : null;
+const define = { TRIAL_PAGE: JSON.stringify(edition), RECORD_PAGE: String(record) };
 
 function compileInk(file) {
   const compiler = new Compiler(fs.readFileSync(file, 'utf8'));
@@ -46,8 +50,8 @@ const js = await bundle('src/app/main.ts', {
   minify: process.argv.includes('--min'), define,
   plugins: [generated('story-json', compileStories), generated('sound-worker', bundleWorker), generated('song-file', packSong)],
 });
-const page = fs.readFileSync('src/ui/page.html', 'utf8'), html = inline(trial ? page.replace(/(?<=<title>).*(?=<\/title>)/, TRIAL.titles.ko) : page, js);
-const file = trial ? 'dist/trial.html' : 'dist/index.html';
+const page = fs.readFileSync('src/ui/page.html', 'utf8'), html = inline(edition ? page.replace(/(?<=<title>).*(?=<\/title>)/, edition.titles.ko) : page, js);
+const file = record ? 'dist/record.html' : edition ? 'dist/trial.html' : 'dist/index.html';
 fs.mkdirSync('dist', { recursive: true });
 fs.writeFileSync(file, html);
 console.log(file, (html.length / 1024).toFixed(1) + ' KB');

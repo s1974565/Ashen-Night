@@ -16,14 +16,12 @@ const FEED = { furnace: { n: 2, ring: [214, 214], arc: 1.86, away: true } };
 const GUNS = (count: number) => ({ mortar: { n: count, ring: [330, 390], arc: 1.6, away: true } });
 const THORNS = (count: number) => ({ thorn: { n: count, ring: [190, 240], arc: 2.6 } });
 const MINES = (count: number) => ({ mine: { n: count, ring: [130, 520], arc: 2 } });
-const CLEAR = { step: 30, reach: 300 }; // what stands far out from a base looks for open ground so near by
-const { gun: GUN, rocket: ROCKET, heavy: HEAVY } = DEFENCE.turrets;
+const { gun: GUN, rocket: ROCKET } = DEFENCE.turrets;
 
 export const BREACH = worded({
   arena: [WIDTH, HEIGHT],
   start: { x: WIDTH / 2, y: START }, // the middle of the first camp; the player starts at its rally point
   gate: DEFENCE.gate,
-  furnace: 20000, // hull of each of the two at a gate
   shield: { r: 235, h: 230, back: 95 }, // over each gate (sim/shields.ts), its middle `back` behind the wall: over the opening and both furnaces, not over what stands guard before it
   /**
    * The vault over the pit (core/world/roof.ts, sim/roof.ts, render/roof.ts), a section for each wall, a panel of it on the furnaces of each gate, with which it comes down: it begins `behind` the wall, so that what guards a
@@ -71,22 +69,10 @@ export const BREACH = worded({
   ],
   base: { x: 2100, y: 1000, size: 'large' },
   baseHeads: [[490, 800], [3710, 800], [2100, 200]], // where the swarm climbs out once every wall is down
-  /**
-   * What the bases here are otherwise than elsewhere (BASES.sizes). tough: × the hull of the core; raids: without limit, the first one `raidAfter` s after their field is reached.
-   * The great furnaces of the large one stand outside its shield, before it and to both sides, and it lives off them: each that goes out takes the share `takes` of its full strength along. What it has lost never comes back (`mends`).
-   */
   sizes: {
-    small: { tough: 12, raid: { size: 70, every: [16, 24] }, reward: { salvage: 4, cooldownCut: 0.1 } },
-    medium: { tough: 12, raid: { size: 110, every: [17, 25] }, reward: { salvage: 8, cooldownCut: 0.15 } },
-    large: {
-      core: { hp: 20 }, shield: { r: 440, h: 400, hp: 1000000, mends: false }, takes: 0.3, raid: { size: 220, every: [12, 18] },
-      defences: {
-        greatfurnace: { n: 3, ring: [590, 640], arc: 3.9, room: CLEAR }, mortar: { n: 5, ring: [250, 330] },
-        thorn: { n: 9, ring: [500, 720], room: CLEAR }, mine: { n: 40, ring: [660, 1080] }
-      },
-    },
+    small: { reward: { salvage: 4, cooldownCut: 0.1 } },
+    medium: { reward: { salvage: 8, cooldownCut: 0.15 } },
   },
-  raidAfter: [4, 12],
   press: [20, 32], // s into the night until the first assault and the first group of big machines (MISSIONS stages)
   /**
    * Squads for the push, dropped at the rally point. They push on by themselves (ALLY_AI.push), only those the player calls follow. atOnce: how many of them there are at most, by the gates that are open: [gates, squads].
@@ -98,10 +84,9 @@ export const BREACH = worded({
     tanks: { keep: [[0, 3], [2, 5]], atOnce: 2, charges: 4, refill: 60 }, atOnce: [[0, 4], [1, 5]],
     squad: { force: { trooper: 16, launcher: 4, walker: 2 }, pods: 4, mode: 'push' as const }
   },
-  guns: { // of the kinds of DEFENCE.turrets, but with barrels that reach the next wall and what comes out before it: they lob their rounds over the edges of the terraces. speed, spread: as in STRIKE_RULES.sentry; fall: units/s²
-    gun: { ...GUN, range: 1950, speed: 2600, fall: 2600, spread: 0.018 },
-    rocket: { ...ROCKET, range: 1950, rocketSpeed: 1100, fall: 1000, spread: 0.018 },
-    heavy: { ...HEAVY, range: 2100, rocketSpeed: 1150, fall: 1050, spread: 0.014 },
+  guns: { // Only here do they lob rounds over the terraces. At full range the arcs rise about 48 and 400 units above a direct shot (fall in units/s²).
+    gun: { ...GUN, fall: 6200 },
+    rocket: { ...ROCKET, fall: 4600 },
   },
   lastRounds: 75, // s of fire that each of them has left once the large base has fallen; until then nobody counts. Empty ones stay, and a supply station fills them (as in POSITIONS)
   /**
@@ -115,20 +100,19 @@ export const BREACH = worded({
       barricades: [[-140, -230, 162], [140, -230, 162]],
     },
     {
-      turrets: [['gun', -130, -180], ['gun', 130, -180], ['rocket', -70, -80], ['rocket', 70, -80]],
+      turrets: [['gun', -130, -180], ['gun', 130, -180], ['rocket', 0, -80]],
       crew: [['trooper', -90, -205], ['trooper', -30, -200], ['trooper', 30, -200], ['trooper', 90, -205], ['launcher', -40, -110], ['launcher', 40, -110], ['walker', 0, -140]],
       barricades: [[-140, -250, 162], [140, -250, 162], [0, -330, 108]],
     },
     {
-      turrets: [['gun', -150, -190], ['gun', -80, -190], ['gun', 80, -190], ['gun', 150, -190], ['rocket', -70, -80], ['rocket', 70, -80], ['heavy', 0, -50]],
+      turrets: [['gun', -150, -190], ['gun', -80, -190], ['gun', 80, -190], ['gun', 150, -190], ['rocket', 0, -50]],
       crew: [['trooper', -120, -215], ['trooper', -50, -210], ['trooper', 0, -205], ['trooper', 50, -210], ['trooper', 120, -215],
         ['launcher', -110, -110], ['launcher', 0, -110], ['launcher', 110, -110], ['walker', -50, -145], ['walker', 50, -145]],
       barricades: [[-140, -250, 162], [140, -250, 162], [0, -340, 162]],
     },
     {
-      turrets: [['gun', -145, -190], ['gun', -75, -195], ['gun', 0, -255], ['gun', 75, -195], ['gun', 145, -190], ['rocket', -150, -95], ['rocket', 150, -95],
-        ['gun', -300, -270], ['gun', 300, -270], ['rocket', -235, -120], ['rocket', 235, -120], // out to both sides, over the way to the base
-        ['heavy', -100, 20], ['heavy', 0, 0], ['heavy', 100, 20]],
+      turrets: [['gun', -145, -190], ['gun', 145, -190], ['gun', -300, -270], ['gun', 300, -270],
+        ['rocket', -150, -95], ['rocket', 150, -95]],
       crew: [['trooper', -120, -215], ['trooper', -80, -215], ['trooper', -40, -210], ['trooper', 40, -210], ['trooper', 80, -215], ['trooper', 120, -215],
         ['launcher', -130, -130], ['launcher', -70, -120], ['launcher', 70, -120], ['launcher', 130, -130], ['walker', -60, -155], ['walker', 60, -155]],
       barricades: [[-140, -250, 162], [140, -250, 162], [0, -340, 162]],
@@ -147,9 +131,8 @@ export const BREACH = worded({
   wane: { after: 240, every: 60, step: 0.1, most: 0.3 },
   reward: { reinforce: 2, cooldownCut: 0.25, salvage: 8 }, // for each line
   scream: { after: 4.2, answer: 16, hold: 12 }, // s after the large base fell until something cries out below and until others answer; s that the last horde waits for it
-  touch: 0.5, // s between two sparks of a screen the player leans on
   score: { line: 1500, base: 5000, dawn: 2000, par: 900, perSecond: 6 }, // perSecond: for each one the base fell before `par`
-} satisfies Tuning, () => T.breach);
+} satisfies Tuning, () => ({ ...T.breach, guns: T.calledTurrets }));
 
 /**
  * The ground of it all: an open-pit mine of the company's (sim/worldgen/pit.ts; its measures are PIT). It goes down from the first camp to the large base,

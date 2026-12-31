@@ -50,13 +50,13 @@ const visualsData = {
   /**
    * Per-quality unit budgets: wreck count and life, shadows, model tessellation (0: low-poly shapes), surface
    * detail (procedural or texture-library micro relief), wet clearcoat on the swarm and the mech's own shadow caster
-   * (effect pools are in config/presentation/fx.ts FX.quality). Swarm units nearer than lodNear use the `tess` models, the rest the
-   * cheap level-0 ones.
+   * (effect pools are in config/presentation/fx.ts FX.quality). Beyond lodNear the cheaper batches use farShadows.
+   * Giants retain their shadows whenever shadows are enabled.
    */
   quality: {
-    low: { shadows: false, corpses: 80, corpseLife: 8, tess: 0, lodNear: 0, detail: false, wet: false, selfShadow: false },
-    medium: { shadows: true, corpses: 200, corpseLife: 14, tess: 1, lodNear: 420, detail: true, wet: true, selfShadow: true },
-    high: { shadows: true, corpses: 360, corpseLife: 22, tess: 2, lodNear: 560, detail: true, wet: true, selfShadow: true },
+    low: { shadows: false, farShadows: false, corpses: 80, corpseLife: 8, tess: 0, lodNear: 0, detail: false, wet: false, selfShadow: false },
+    medium: { shadows: true, farShadows: false, corpses: 150, corpseLife: 12, tess: 1, lodNear: 320, detail: true, wet: true, selfShadow: true },
+    high: { shadows: true, farShadows: true, corpses: 360, corpseLife: 22, tess: 2, lodNear: 560, detail: true, wet: true, selfShadow: true },
   },
 
   /**
@@ -66,7 +66,7 @@ const visualsData = {
    * the cables of a large base (`bases.sizes`: 26), for four of those.
    */
   capacity: {
-    scute: 160, greatnest: 16, mothernest: 16, gland: 16, heap: 16, mite: 2880, unit: 640, ally: 224, few: 16,
+    scute: 192, greatnest: 16, mothernest: 16, fortnest: 16, gland: 16, heap: 16, mite: 2880, unit: 640, ally: 224, few: 16,
     sentry: 72, plate: 512, massif: 16, furnace: 32, greatfurnace: 8, basePart: 112
   },
 
@@ -235,6 +235,9 @@ const visualsData = {
     },
     mothernest: {
       scale: 1, legAmp: 0, maxGait: 1, bob: 0, sway: 0, lean: 0, glow: 1.15, gait: 'static', near: 1500, palette: CHITIN, corpse: { drop: 0.42, tilt: 0.06, breaks: 0.6, collapse: 4, lifeScale: 3 },
+    },
+    fortnest: {
+      scale: 1, legAmp: 0, maxGait: 1, bob: 0, sway: 0, lean: 0, glow: 1.15, gait: 'static', near: 1800, palette: CHITIN, corpse: { drop: 0.42, tilt: 0.06, breaks: 0.6, collapse: 4, lifeScale: 3 },
     },
     gland: {
       scale: 1, legAmp: 0, maxGait: 1, bob: 0, sway: 0, lean: 0, glow: 1.5, gait: 'static', blink: { dim: 0.45, rate: 2.1 }, palette: CHITIN, corpse: { drop: 0.35, tilt: 0.3, breaks: 0.9 },

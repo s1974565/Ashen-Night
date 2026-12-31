@@ -32,17 +32,16 @@ export default {
     rows: {
       place: ['목적지', { generator: '발전 단지', clinic: '새터역' }] as const,
       station: ['새터역', { held: '지킴', lost: '못 지킴' }] as const,
-      gates: ['맨 앞 수문', { held: '지킴', lost: '못 지킴' }] as const,
       trucks: ['호위한 장갑차', {}] as const,
       survivors: ['총공세 생존 아군', { none: '없음', usual: '보통', many: '많음', own: '내 기록' }] as const,
       power: ['발전 단지', { held: '지킴', lost: '못 지킴' }] as const,
     },
   },
-  /** What binds the player besides, as [what, its rule], only where a mission has such a rule: by its id, a list or a function as above. They have to stay as true as the simulation is (test/orders.test.mjs). */
+  /** What binds the player besides, as [what, its rule], only where a mission has such a rule: by its id, a list or a function as above. */
   limits: {
     1: closed('마을, 대피소'),
     2: ({ place }: { place: string }) => closed(place === 'generator' ? '발전 설비, 작업장' : '역 안'),
-    3: [['짙은 재', '시야가 제한됩니다.']],
+    3: [['짙은 재', '신호기를 던진 뒤 지원이 도착하기까지 50% 더 걸립니다.']],
     5: closed('호송 장갑차'),
     6: ROOF,
     breach: ROOF,

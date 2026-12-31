@@ -45,9 +45,9 @@ export const OBSTACLE_RULES = {
   toppleLen: 0.95, // a toppling obstacle falls this share of its height along topple.dir
   rubbleSpread: 1.12, // rubble footprint grows by this factor (debris spills past the walls)
   delayJitter: 0.35, // explosive fuses vary by up to this share (per obstacle id) so chains ripple instead of popping at once
-  sheer: ['cliff', 'dam', 'minemouth'], // where the land ends: beyond it there is no field and no way back, so nobody of the player's side on foot gets over it, however high they fly
+  sheer: ['dam', 'minemouth'],
   steep: ['cliff', 'mesa', 'dam', 'crag', 'floodgate', 'coolingtower', 'icewall'], // what not even a giant walks over
-  brow: 'crag', // unseen circles in slopes that machines keep out of, the swarm's and the allies': the player is stopped by nothing but how steep the ground is (PLAYER.slope), except where `style` says `sheer`
+  brow: 'crag', // The player follows the slope and can clear a steep ridge above its crest.
   crushTier: { charger: 1, colossus: 2, massif: 2 }, // enemy type -> highest OBSTACLE_TUNING.crush tier it walks through
 };
 
@@ -59,6 +59,7 @@ const RAMPART = {
 const HOUSING = { ...RAMPART, own: 0, gnawed: false, seals: false, rubble: 0.1, topple: true }; // of a large gun: it goes with its wall
 const PLANT = { hp: 5000, bullet: 0, blast: 0.12, own: 1, crush: 0, gnawed: true, seals: true, rubble: 0.4, spill: 2 }; // how much a piece of the outer wall takes: WORKS.hp
 const INDESTRUCTIBLE = { hp: Infinity, bullet: 0, blast: 0, crush: 0, rubble: 1 };
+const BARRIER = { hp: 500 };
 
 /**
  * Destruction per obstacle kind (every key of catalog.ts OBSTACLE_SHAPES). Damage taken = amount x factor:
@@ -124,7 +125,8 @@ export const OBSTACLE_TUNING = {
     styles: { tanker: { explode: { radius: 320, damage: 560, delay: 1.3 } }, military: { hp: 400, explode: { radius: 200, damage: 300, delay: 1.1 } }, haul: { hp: 700, explode: null } } },
   // walls and cover
   wall: { hp: 360, bullet: 0.12, blast: 1, crush: 2, rubble: 0.35,
-    styles: { barrier: { hp: 500 }, barricade: { hp: 1600, blast: 0.15, own: 1, gnawed: true }, rampart: RAMPART, gatehouse: RAMPART, bulwark: BULWARK, gatetower: BULWARK, opengate: BULWARK, barbette: HOUSING, cradle: BULWARK, patch: { hp: 160, rubble: 0.2 },
+    styles: { barrier: BARRIER, roadblock: BARRIER, roadTunnel: INDESTRUCTIBLE, mineTunnel: INDESTRUCTIBLE,
+      barricade: { hp: 1600, blast: 0.15, own: 1, gnawed: true }, rampart: RAMPART, gatehouse: RAMPART, bulwark: BULWARK, gatetower: BULWARK, opengate: BULWARK, barbette: HOUSING, cradle: BULWARK, patch: { hp: 160, rubble: 0.2 },
       plant: PLANT, plantgate: PLANT, inner: { ...PLANT, hp: 7000, seals: false }, bank: { ...PLANT, hp: 6000, seals: false, rubble: 0.7 }, rigcrane: { hp: 900, bullet: 0, blast: 0.2 }, solid: INDESTRUCTIBLE, gunstand: INDESTRUCTIBLE, scrapstand: INDESTRUCTIBLE, powerbox: INDESTRUCTIBLE, junk: { hp: 260, blast: 1.2, gnawed: true, rubble: 0.4 } } },
   fence: { hp: 60, bullet: 1.5, blast: 2, crush: 1, rubble: 0.25 },
   sandbag: { hp: 220, bullet: 0.15, blast: 0.9, crush: 1, rubble: 0.6 },

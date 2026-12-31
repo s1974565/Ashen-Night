@@ -31,7 +31,7 @@ import type { Point } from '../core/math.ts';
 
 const AI = ALLY_AI, POSE = AI.pose, PERSONALITY = AI.personality;
 
-/** Allied forces of this night plus whatever the story added (mods.escort, mods.walkers), as many of each as the player's setting makes of them. */
+/** Starting forces and story reinforcements. */
 export function createAllies(world: World) {
   world.allies = [];
   world.squad = null;
@@ -41,10 +41,10 @@ export function createAllies(world: World) {
   if (mods.escort! > 0) groups.push({ ...STORY_ALLIES.escort, count: mods.escort! });
   if (mods.walkers! > 0) groups.push({ ...STORY_ALLIES.walkers, count: mods.walkers! });
   const called = world.mission.pushOn ? 'push' : 'follow'; // in a breakthrough only those the player calls follow
-  for (const formationGroup of groups) spawnGroup(
-    world,
-    { ...formationGroup, count: scaled(formationGroup.count, world.swarm), mode: formationGroup.mode === 'follow' ? called : formationGroup.mode }
-  );
+  for (const group of groups) {
+    const count = group.mode === 'escort' ? group.count * world.convoy!.escorted.length : scaled(group.count, world.swarm);
+    spawnGroup(world, { ...group, count, mode: group.mode === 'follow' ? called : group.mode });
+  }
 }
 
 /** Followers gather loosely around the spot; defenders stand in a ring around it, facing outward. */
@@ -84,7 +84,7 @@ export function spawnAlly(world: World, type: AllyType, pointX: number, pointY: 
   const squad = squadState(world);
   const mode = opts.mode || 'hold';
   const group = opts.group ?? GROUPS[mode](world, pointX, pointY);
-  const id = world.nextId++;
+  const id = opts.restingId ?? world.nextId++;
   const ally: Ally = {
     id, type, x: pointX, y: pointY, vx: 0, vy: 0, facing: 0, aim: 0, radius: def.radius, hp: def.hp, maxHp: def.hp, damage: def.damage,
     dead: false, crew: !!opts.crew, returned: !!opts.returned, guard: !!opts.guard, called: !!opts.called, flash: 0, state: 'idle', pose: 'idle', speed: 0, fireT: Infinity, mode, overcharge: 0,
@@ -147,7 +147,7 @@ export function sendHome(world: World, crew: Ally[], { x: pointX, y: pointY }: P
 }
 
 /** It is off the field, unhurt, and counted as such: nobody aims at it any more, nor it at anyone. */
-export function takeAboard(world: World, ally: Ally) {
+export function leaveField(world: World, ally: Ally) {
   setTarget(squadState(world), ally.ai, null);
   world.allies.splice(world.allies.indexOf(ally), 1);
   world.fetched[ally.type] = (world.fetched[ally.type] ?? 0) + 1;

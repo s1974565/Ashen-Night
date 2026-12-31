@@ -162,6 +162,8 @@ export const themeCss = `:root {${typographyCss}
   --damage-critical-haze: ${oklch(0.51866, 0.207621, 27.219, 0.3)};
   --damage-critical-ring: ${oklch(0.465491, 0.187915, 27.251, 0.82)};
   --hurt: ${oklch(0.692742, 0.198084, 31.154, 0.3)};
+  --immunity-edge: ${oklch(0.74, 0.14, 245, 0.58)};
+  --immunity-haze: ${oklch(0.66, 0.17, 252, 0.32)};
 
   /* Aiming, incoming fire and reload */
   --reticle: ${oklch(...hudPigments.ink, 0.22)};
@@ -232,6 +234,9 @@ export const themeCss = `:root {${typographyCss}
   --notice-warn: ${oklch(0.912311, 0.040999, 81.704)};
   --notice-base: ${oklch(0.915023, 0.031518, 45.273)};
   --notice-cache: ${oklch(0.923805, 0.043216, 94.085)};
+  --cache-parts: ${oklch(0.81, 0.14, 60)};
+  --cache-rocket: ${oklch(0.94, 0.17, 103)};
+  --cache-health: ${oklch(0.93, 0.115, 163)};
   --radio-bg: ${oklch(0.1255, 0.010441, 241.768, 0.62)};
   --radio-history: ${oklch(0.839751, 0.012104, 231.685)};
   --glass-shaded: ${oklch(...glass, 0.6)};

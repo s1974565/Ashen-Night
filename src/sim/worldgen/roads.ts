@@ -365,7 +365,12 @@ export function* roadFurniture(context: Context) {
     let prev = null;
     for (let step = rng.range(0, ROADS.poleStep); step < total; step += ROADS.poleStep) {
       const point = alongPoly(rd.pts, cum, step), positionX = point.x - point.ty * side * off, positionY = point.y + point.tx * side * off;
-      if (!inArena(context, positionX, positionY, -900) || wetAt(context, positionX, positionY) || nearSite(context, positionX, positionY) || (fort && Math.hypot(positionX - fort.x, positionY - fort.y) < fort.r)) { prev = null; continue; }
+      const inClearing = context.recipe.poles === 'outsideClearings' && (context.mask[cellIndex(context, positionX, positionY)] & MASK.KEEP);
+      if (inClearing || !inArena(context, positionX, positionY, -900) || wetAt(context, positionX, positionY) ||
+          nearSite(context, positionX, positionY) || (fort && Math.hypot(positionX - fort.x, positionY - fort.y) < fort.r)) {
+        prev = null;
+        continue;
+      }
       addDecor(context, 'powerpole', positionX, positionY, Math.atan2(point.ty, point.tx));
       if (prev) {
         const len = Math.hypot(positionX - prev[0], positionY - prev[1]);

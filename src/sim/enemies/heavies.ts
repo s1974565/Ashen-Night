@@ -6,7 +6,7 @@ import { ENEMIES, ENEMY_AI as AI, GIANT } from '../../config/index.ts';
 import { besideGate } from '../../core/world/gate.ts';
 import { TAU, angleDiff, dist2 } from '../../core/math.ts';
 import { addHazard, cancelHazards, purseOf } from '../hazards.ts';
-import { drawKind, sharedOut } from '../kinds.ts';
+import { drawKind } from '../kinds.ts';
 import { heightAt } from '../terrain.ts';
 import { lob, ram } from './attacks.ts';
 import { beamLine } from './beams.ts';
@@ -68,10 +68,11 @@ const mayBreed = (world: World) => !world.dawn && roomLeft(world) > 0 && (world.
 export function spawner(world: World, enemy: Enemy, def: EnemyDef<'brood'>, dt: number) {
   if (!def.static) chase(world, enemy, def);
   if (enemy.state === 'spawn' && enemy.st <= 0) setState(enemy, restState(def));
+  if (def.static) return; // director/hives.ts owns both clocks of every rooted nest
   enemy.spawnT -= dt;
   if (enemy.spawnT > 0 || !mayBreed(world)) return;
-  enemy.spawnT = (def.spawnEvery * enemy.breed) / (world.diff.count * world.swarm); // slower on easier difficulties and in a base's core
-  spawnRing(world, enemy, def, def.spawnCount, enemy.brood ?? def.spawnMix, def.spawnType);
+  enemy.spawnT = def.spawnEvery / (world.diff.count * world.swarm);
+  spawnRing(world, enemy, def, def.spawnCount, def.spawnType);
   setState(enemy, 'spawn', AI.pulseAnim);
 }
 
@@ -85,11 +86,11 @@ export function pour(world: World, enemy: Enemy, def: EnemyDef, requested: numbe
   world.events.emit('summon', { x: enemy.x, y: enemy.y, enemy: enemy.type, n: count });
 }
 
-function spawnRing(world: World, enemy: Enemy, def: EnemyDef, requested: number, mix: Mix | undefined, type: EnemyType | null | undefined) {
-  const radius = def.radius + AI.spawnRingGap, count = Math.min(Math.max(1, Math.round(requested * (mix ? sharedOut(world, mix).per : 1))), roomLeft(world));
+function spawnRing(world: World, enemy: Enemy, def: EnemyDef, requested: number, kinds: Mix | EnemyType) {
+  const radius = def.radius + AI.spawnRingGap, count = Math.min(Math.max(1, Math.round(requested)), roomLeft(world));
   for (let index = 0; index < count; index++) {
     const angle = (index / count + world.rng.next() * 0.2) * TAU;
-    spawnBeside(world, mix ? drawKind(world, mix) : type!, enemy.x + Math.cos(angle) * radius, enemy.y + Math.sin(angle) * radius, { march: def.sendsPacks, from: enemy });
+    spawnBeside(world, typeof kinds === 'string' ? kinds : drawKind(world, kinds), enemy.x + Math.cos(angle) * radius, enemy.y + Math.sin(angle) * radius, { from: enemy });
   }
   world.events.emit('summon', { x: enemy.x, y: enemy.y, enemy: enemy.type, n: count });
 }
@@ -193,7 +194,7 @@ const BOSS_ATTACKS: { [Key in AttackId]: BossAttack<NonNullable<EnemyDef[Key]>> 
   summon: {
     may: mayBreed,
     go(world: World, enemy: Enemy, attack, def: EnemyDef) {
-      spawnRing(world, enemy, def, attack.count * world.swarm, attack.mix, null);
+      spawnRing(world, enemy, def, attack.count * world.swarm, attack.mix);
       return attack.cast;
     },
   },
@@ -328,7 +329,7 @@ function reel(world: World, enemy: Enemy, lost: number) {
   cancelHazards(world, enemy);
   setState(enemy, 'stagger', SLABS.stagger);
   world.events.emit('giantHurt', { x: enemy.x, y: enemy.y, enemy: enemy.type, slabs: lost, left: SLABS.at.length - lost });
-  pour(world, enemy, ENEMIES[enemy.type], handful(world, SLABS.pack.n[lost - 1], SLABS.pack.mix), SLABS.pack.mix);
+  pour(world, enemy, ENEMIES[enemy.type], handful(world, SLABS.pack.n[lost - 1]), SLABS.pack.mix);
 }
 
 export function giant(world: World, enemy: Enemy, def: EnemyDef, dt: number) {

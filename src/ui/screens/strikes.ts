@@ -1,73 +1,78 @@
 // Strike cards of the preparation screens, and the picker that sorts them by job.
 import { ALLIES, JOBS, STRIKES, STRIKE_GROWTH, TURRETS } from '../../config/index.ts';
 import { TOP_LEVEL, strikeAt } from '../../core/campaign/arsenal.ts';
-import { laneHalf, salvoCount, salvoSpan } from '../../sim/salvo.ts';
+import { landsAt, laneHalf, salvoCount, salvoSpan } from '../../sim/salvo.ts';
+import type { SalvoDef } from '../../sim/types.ts';
 import { T } from '../../text/index.ts';
 import { codeEl, h } from '../dom.ts';
 import { strikeIcon } from '../icons.ts';
-import { card, pickable, levelPips, pill, pips, remark } from './cards.ts';
-import type { CardOptions, Meter } from './cards.ts';
+import { card, pickable, levelPips, pill, pips, remark, sustainedRate } from './cards.ts';
+import type { CardOptions } from './cards.ts';
 
 type Strike = typeof STRIKES[string];
+const WINDOW = 5;
+const PER_PIP = { damage: 3500, radius: 150, stay: 12 };
 
-/** From which value on a meter shows one more pip. */
-const STEPS = {
-  damage: [1, 400, 1000, 3000, 8000], area: [0, 1e5, 2e5, 4e5, 8e5], stay: [0, 3, 12, 30, 55],
-};
-const WINDOW = 5; // s: what burns or shoots for longer counts with this much of its damage, next to what hits at once
+/** Count each impact and one layer of burning, independent of spread. */
+function salvoWork(def: SalvoDef) {
+  const radius = def.kind === 'strafe' || def.kind === 'airstrike'
+    ? Math.sqrt(def.length * laneHalf(def) * 2 / Math.PI)
+    : def.kind === 'fire' ? def.radius : def.spread;
+  const count = salvoCount(def), span = salvoSpan(def);
+  let rounds = count;
+  if (span >= WINDOW) {
+    rounds = 0;
+    while (rounds < count && landsAt(def, rounds) < WINDOW) rounds++;
+  }
+  const burn = def.kind === 'fire' ? def.dps * Math.min(WINDOW, def.life) : 0;
+  return { radius, damage: (def.blast ?? def.damage) * rounds + burn, stay: def.kind === 'fire' ? def.life : span };
+}
 
-const circle = (radius: number) => Math.PI * radius * radius;
-
-/** What one ally deals out a second, loading included. */
-const firepower = ({ damage, rate, mag, reload: [least, most] }: { damage: number; rate: number; mag: number; reload: readonly number[] }) => (damage * mag) / (mag / rate + (least + most) / 2);
-
-/** How a strike of each kind does its work: {area (square units it covers), hit (what it does to one machine in there), stay (s), ap (where the strike has none of its own)}. */
-function workOf(def: Strike): { hit?: number; area?: number; stay?: number; ap?: number } {
+function workOf(def: Strike): { damage: number; radius: number; stay: number; ap?: number } {
   switch (def.kind) {
     case 'strafe':
     case 'airstrike':
     case 'barrage':
-    case 'carpet': {
-      const area = def.kind === 'strafe' || def.kind === 'airstrike' ? def.length * laneHalf(def) * 2 : circle(def.spread);
-      const hit = ((def.blast ?? def.damage) * salvoCount(def) * circle(def.splash)) / area;
-      return { area, hit, stay: salvoSpan(def) };
-    }
+    case 'carpet':
+    case 'fire':
+      return salvoWork(def);
     case 'sentry': {
-      const guns = def.guns.map((id) => TURRETS[id]);
-      const hit = guns.reduce((sum, { damage, rate }) => sum + damage * rate * WINDOW, 0);
-      return { area: circle(guns[0].range), hit, stay: guns[0].ammo / guns[0].rate };
+      const guns = def.guns.map(id => TURRETS[id]);
+      const damage = guns.reduce((sum, gun) => sum + gun.damage * Math.min(gun.ammo, gun.rate * WINDOW), 0);
+      return { radius: Math.max(...guns.map(gun => gun.range)), damage, stay: Math.max(...guns.map(gun => gun.ammo / gun.rate)) };
     }
-    case 'rail':
-      return { area: 1, hit: def.damage * def.shots, stay: 0 };
+    case 'rail': // All rounds aim at one point. The shell's splash is secondary.
+      return { radius: 1, damage: def.damage * Math.min(def.shots, Math.ceil(WINDOW / def.gap)), stay: (def.shots - 1) * def.gap };
     case 'wing':
-      return { area: circle(def.range), hit: def.damage * def.rate * def.craft * WINDOW, stay: def.life };
-    case 'squad': { // until they are broken; their best gun says what they get through
+      return { radius: def.range, damage: def.damage * def.rate * def.craft * Math.min(WINDOW, def.life), stay: def.life };
+    case 'squad': {
       const units = Object.entries(def.force).map(([type, count]) => ({ count, ...ALLIES[type] }));
-      const hit = units.reduce((sum, unit) => sum + unit.count * firepower(unit) * WINDOW, 0);
-      return { hit, stay: Infinity, ap: Math.max(...units.map((unit) => unit.ap)) };
+      const damage = units.reduce((sum, unit) => {
+        const [min, max] = unit.reload;
+        return sum + unit.count * unit.damage * sustainedRate(unit.rate, unit.mag, (min + max) / 2) * WINDOW;
+      }, 0);
+      return { radius: Math.max(...units.map(unit => unit.range)), damage, stay: Infinity, ap: Math.max(...units.map(unit => unit.ap)) };
     }
     case 'lance':
-    case 'fire':
-      return { area: circle(def.radius), hit: def.dps * Math.min(WINDOW, def.life), stay: def.life };
+      return { radius: def.radius, damage: def.dps * Math.min(WINDOW, def.life), stay: def.life };
     case 'emp':
+      return { radius: def.radius, damage: def.damage, stay: def.life };
     case 'resupply':
-      return { area: circle(def.radius), hit: def.damage, stay: def.life };
+      return { radius: def.radius, damage: 0, stay: def.life };
     case 'armada':
     case 'mechdrop':
-      return {};
+      return { radius: 0, damage: 0, stay: 0 };
   }
 }
 
-/** Only show meters for properties this strike has. */
 function metersOf(def: Strike) {
-  const words = T.screens.cards, { area, hit, stay, ap = def.ap } = workOf(def);
-  const meters: Meter[] = [];
-  if (hit) meters.push({ label: words.damage, pips: pips(hit, STEPS.damage) });
-  if (area) meters.push({ label: words.area, pips: pips(area, STEPS.area) });
-  if (ap) meters.push({ label: words.ap, pips: levelPips(ap) });
-  if (stay) meters.push({ label: words.stay, pips: pips(stay, STEPS.stay) });
-  meters.push({ label: words.wait, text: T.screens.seconds(def.cooldown) });
-  return meters;
+  const words = T.screens.cards, { radius, damage, stay, ap = def.ap ?? 0 } = workOf(def);
+  return [
+    { label: words.damage, pips: pips(damage, PER_PIP.damage) },
+    { label: words.area, pips: pips(radius, PER_PIP.radius) },
+    { label: words.ap, pips: levelPips(ap) },
+    { label: words.stay, pips: pips(stay, PER_PIP.stay) },
+  ];
 }
 
 const jobPill = ({ job }: Strike) => pill(JOBS[job].name, 'job');
@@ -90,8 +95,8 @@ function growthText(trait: string, step: string | readonly string[] | undefined,
   if (trait === 'bombers') return growth.bombers(undefined, level);
   if (typeof step === 'string') {
     switch (trait) {
-      case 'wait':
-      case 'area':
+      case 'strafe':
+        return level === TOP_LEVEL - 1 ? growth.wait(step) : growth.pass;
       case 'life':
       case 'pour':
       case 'power':
@@ -100,7 +105,7 @@ function growthText(trait: string, step: string | readonly string[] | undefined,
     }
   } else if (step) {
     if (trait === 'turrets' && step.every((gun) => gun === 'gun' || gun === 'rocket')) return growth.turrets(step, level);
-    if (trait === 'stay' || trait === 'squad' || trait === 'craft') return growth[trait](step);
+    if (trait === 'cluster' || trait === 'stay' || trait === 'squad' || trait === 'craft') return growth[trait](step);
   }
   throw new Error('Invalid strike upgrade ' + trait);
 }

@@ -8,7 +8,7 @@ import type { MissionMods as Mods } from '../core/campaign/progress.ts';
 import type { StoryReader, Variable } from './story.ts';
 
 export type Facts = Record<string, Variable> & {
-  defended: string; n2_held: boolean; gates_held: number; saved: number; guns_lost: string;
+  defended: string; n2_held: boolean; saved: number; guns_lost: string;
 };
 type ReadFacts = { get(name: string): Variable };
 interface Result {
@@ -30,7 +30,6 @@ const MODS: Record<number, (story: ReadFacts) => Mods> = {
   2: (story) => ({ defendTarget: String(story.get('defended') || 'clinic') }),
   5: (story) => ({
     trucks: heldBuilding(story, 'clinic') ? MISSIONS[5].trucks : STORY_EFFECTS.stationLost.trucks,
-    ...(Number(story.get('gates_held')) >= STORY_EFFECTS.frontGate.held && { frontGate: true, spawnMult: STORY_EFFECTS.frontGate.spawnMult }),
   }),
   6: (story) => ({ escort: salvaged(story) }),
   7: (story) => ({
@@ -46,7 +45,6 @@ export function factsOf(story: ReadFacts): Facts {
   const facts: Facts = {
     defended: String(story.get('defended')),
     n2_held: Boolean(story.get('n2_held')),
-    gates_held: Number(story.get('gates_held')),
     saved: Number(story.get('saved')),
     guns_lost: String(story.get('guns_lost')),
   };
@@ -82,7 +80,6 @@ function deedsOf(mods: Mods, { deeds, gains, returned }: Words, by: number) {
   const deedsById: [string, string, (string | false | 0 | undefined)[]][] = [
     ['survivors', deeds.survivors, machines(mods.returned)],
     ['reserve', deeds.reserve, machines(mods.returned && reserveFor(mods.returned))],
-    ['gates', deeds.frontGate, [mods.frontGate && gains.frontGate]],
     ['trucks', mods.escort === undefined ? '' : deeds.trucks(mods.escort / STORY_EFFECTS.salvagedPerTruck),
       [mods.escort && mods.escort > 0 && gains.escort(scaled(mods.escort, by))]],
     ['power', deeds.power, [mods.walkers && gains.walkers(scaled(mods.walkers, by)), mods.townSentries && gains.townSentries(TOWN_SENTRY.offsets.length)]],

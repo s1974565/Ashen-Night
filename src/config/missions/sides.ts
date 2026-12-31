@@ -1,8 +1,11 @@
 import type { Catalog, Tuning } from '../records.ts';
 // Side objectives: optional jobs on the map with a reward (sim/director/sides.ts).
 import { T, worded } from '../../text/index.ts';
+import { POSITIONS } from './positions.ts';
 
-const position = () => ({ r: 72, limit: 0, near: 'position', score: 150, reward: { kind: 'position' } });
+const position = () => ({ r: 170, limit: 0, near: 'position', score: 150, reward: { kind: 'position' } });
+const switches = Object.fromEntries(Object.keys(POSITIONS.places).map(kind => [kind, position()])) as
+  Record<keyof typeof POSITIONS.places, ReturnType<typeof position>>;
 
 /**
  * Side objectives (world.sides): optional jobs on the map with a reward. `progress` fills while the player stands inside r,
@@ -12,7 +15,7 @@ const position = () => ({ r: 72, limit: 0, near: 'position', score: 150, reward:
  * salvo on the swarm nearby, cooldowns cut), salvage, reinforce. `some`, `none`: its name when only part of it could be given.
  */
 const sidesConfig = worded({
-  outpost: position(), quarryWest: position(), quarryEast: position(),
+  ...switches,
   survivors: {
     r: 80, limit: 150, near: 'building', guard: { mite: 8, leaper: 1 }, score: 150,
     reward: { kind: 'squad', force: { trooper: 12, launcher: 2 }, ring: 64 },
@@ -30,7 +33,7 @@ export const SIDES = sidesConfig as Catalog<typeof sidesConfig>;
 
 /** Where side objectives go and how they resolve (sim/director/sides.ts). */
 export const SIDE_RULES = {
-  hold: 5, // s in the circle until a job is done, of whatever kind; what is done stays done when the player leaves it
+  hold: 4, // seconds inside the circle, retaining progress on leaving
   dist: [550, 1300], // from the player when the job comes up
   edge: 180, // kept this far inside the arena
   clear: 45, // free radius around an open-ground site (an enemy site uses its body radius)

@@ -1,19 +1,17 @@
+import { canyonAt } from './canyon.ts';
 import * as swatch from '../../theme/materials.ts';
-// The distress signal out of the canyon (sim/director/signals.ts): all the voices come from one house in the deserted village before the mother of the nests. While a nest stands their din
-// hides where that is; once the last has fallen the house is marked, and whoever waits at its open front finds what has been calling. Lengths in units, times in s.
+// The swarm masks the distress signal until the canyon is clear. Lengths in world units, times in seconds.
 export const SIGNAL = {
   /** The house (sim/worldgen/setpieces.ts), one side of it open to within: where (shares of the arena), which way that side looks (rad), half its depth and width, height, how much the years have worn it. */
-  house: { at: [0.454, 0.298], facing: 0.5, hw: 48, hh: 44, height: 90, damage: 0.35 },
+  house: { at: canyonAt(2270, 2490), facing: 0.5, hw: 48, hh: 44, height: 90, damage: 0.35 },
   echo: { out: 31, side: -9, up: 14.5 }, // where in it the little one sits: from its middle toward the open side and along that, height over the ground
   spot: { out: 118, r: 74 }, // the circle to stand in, before the open side
   /** The calls: s after the landing, between two, and while the house is looked for. voices: how many it has learned, the last one the child's, which is all that calls in the end; reach: from how far off one hears it, clearer and clearer the nearer. */
   first: 24, every: 31, looked: 8, voices: 3, reach: 4600,
   near: 460, // from here the child's words are plain
-  hold: 6, // s in the circle
-  /** Who is found comes along: `after` s from then on, once it has had its say, it runs to the player for `run` s and climbs onto the machine for `climb` s. Then the night's work is done. */
-  comes: { after: 7.4, run: 1.5, climb: 1.3 },
-  /** Once the last nest has fallen what is left of the swarm falls too, those far from the player first: s until the first and until the last does; reach: what is rooted in the ground goes too, so near the house. */
-  hush: { after: 1, over: 8, reach: 1700 },
+  hold: 4,
+  /** Echo starts running during Sol's final answer in signalFound, then climbs aboard. Times in seconds. */
+  comes: { after: 28, run: 1.5, climb: 1.3 },
 };
 
 /**

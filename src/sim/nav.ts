@@ -26,6 +26,7 @@ export function* buildNav(world: World) {
   let rebuildT = 0;
 
   const toPlayer = createStream(() => [{ x: world.player.x, y: world.player.y }], NAV.interval), toOurs = createStream(() => oursOnFoot(world), NAV.oursInterval);
+  let toColumn: ReturnType<typeof createStream> | undefined;
 
   /** Path distance to the player (straight-line fallback where the field has no value). */
   function distAt(positionX: number, positionY: number) {
@@ -42,13 +43,21 @@ export function* buildNav(world: World) {
         ground.refresh();
         toPlayer.again();
         toOurs.again();
+        toColumn?.again();
       }
       toPlayer.update(deltaTime);
       toOurs.update(deltaTime);
+      if (toColumn && !world.convoy?.over) toColumn.update(deltaTime);
       wide.update(deltaTime);
     },
     /** Unit vector toward the player. */
     dir: (positionX: number, positionY: number) => down(toPlayer.field, world.player, positionX, positionY),
+    /** Only build the shared route once an escort needs a detour. */
+    toConvoy(x: number, y: number) {
+      const convoy = world.convoy!;
+      toColumn ??= createStream(() => [convoy.mid!], NAV.interval);
+      return down(toColumn.field, convoy.mid, x, y);
+    },
     /** Unit vector toward the nearest of the rest of the player's side (quarry.ts), [0, 0] there and where nothing is left. */
     toOurs: (positionX: number, positionY: number) => down(toOurs.field, null, positionX, positionY),
     toward,

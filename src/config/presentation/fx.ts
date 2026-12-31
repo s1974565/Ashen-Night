@@ -21,8 +21,8 @@ const fxData = {
       emitScale: 0.35, detail: false, haze: 0.5, shieldHits: 4,
     },
     medium: {
-      fire: 2600, smoke: 2400, splash: 1500, sparks: 5400, debris: 420, lights: 4, ash: 1100, ripples: 700, birds: 96, burners: 16, motes: 90,
-      emitScale: 0.8, detail: true, haze: 1, shieldHits: 6,
+      fire: 2100, smoke: 1750, splash: 1100, sparks: 3600, debris: 300, lights: 2, ash: 800, ripples: 550, birds: 72, burners: 12, motes: 70,
+      emitScale: 0.55, detail: false, haze: 0.75, shieldHits: 6,
     },
     high: {
       fire: 4000, smoke: 3800, splash: 2400, sparks: 8400, debris: 640, lights: 5, ash: 1800, ripples: 1200, birds: 160, burners: 24,
@@ -239,7 +239,7 @@ const fxData = {
   /** Enemy fluid by type (drops, mist, kill bursts); bugs bleed dark amber, the spitter acid green. */
   ichor: {
     default: pigment.sand458, mite: pigment.sand476, leaper: pigment.umber443, beetle: pigment.sand430, spitter: pigment.yellow551, bomber: pigment.amber534,
-    charger: pigment.umber435, flyer: pigment.khaki448, reaver: pigment.umber392, mortar: pigment.sand417, brood: pigment.sand528, nest: pigment.sand474, greatnest: pigment.brick442, mothernest: pigment.brick442, gland: pigment.flame486, colossus: pigment.sand364,
+    charger: pigment.umber435, flyer: pigment.khaki448, reaver: pigment.umber392, mortar: pigment.sand417, brood: pigment.sand528, nest: pigment.sand474, greatnest: pigment.brick442, mothernest: pigment.brick442, fortnest: pigment.brick442, gland: pigment.flame486, colossus: pigment.sand364,
     massif: pigment.umber411, thorn: pigment.clay429, heap: pigment.clay423, mine: pigment.clay386, furnace: pigment.umber353, greatfurnace: pigment.umber353,
   },
   kill: {
@@ -309,7 +309,7 @@ const fxData = {
       brood: { light: 0.8, column: 0.9, embers: 0.6, lanterns: false }, plated: { light: 1.2, column: 1.4, embers: 1.2, lanterns: false }, // seen from the convoy's road
     },
     lantern: { size: 0.13, gain: 0.45 }, ground: { size: 0.8, gain: 0.09 },
-    screen: { r: 1.28, h: 1.45, color: pigment.orange727, gain: 1.1, floor: 0.35, tear: 1.3, flare: 2.2, sparks: 60, shock: 420, light: 1.4, reach: 700 },
+    screen: { r: 1.60, h: 1.45, color: pigment.orange727, gain: 1.1, floor: 0.35, tear: 1.3, flare: 2.2, sparks: 60, shock: 420, light: 1.4, reach: 700 },
     creep: { rings: 14, spokes: 56, reach: 1.35, lift: 1.2, tile: 420, alpha: 0.93, soil: pigment.gray147, ember: pigment.flame665, heat: 0.85 },
     glow: { active: 1, quiet: 0.35, done: 0, ease: 1.1, hold: 0.25 },
     haze: {
@@ -607,9 +607,8 @@ const fxData = {
 
   telegraph: {
     lift: 1.2, rimPulse: 7, alpha: 0.9, edge: 4, hatch: 14, stripe: 60, piece: 240, look: 24, cliff: 2, // hatch, stripe: sim units between warning stripes; piece: a long strip follows the ground in pieces of this length; cliff: ground that climbs steeper than this, looked for every `look` units, is a wall: no mark climbs it
-    // what flies to its circle: size (at least `least` of the way to the camera, so that it shows from afar), its glow, arc (height ×
-    // the distance flown, within minArc and maxArc), trail: s between two puffs of it; sources: other than these, by hazard source
-    glob: { size: 7, least: 0, gain: 3, arc: 0.35, minArc: 80, maxArc: 1500, trail: 0.02, color: pigment.flame708 },
+    // least: minimum size as a fraction of camera distance. trail: seconds between puffs.
+    glob: { size: 7, least: 0, gain: 3, trail: 0.02, color: pigment.flame708 },
     globs: {
       spore: { size: 9, least: 0.0035, trail: 0.06, color: pigment.flame754 },
       trail: { size: 15, least: 0.0045, trail: 0.045, color: pigment.flame667 },
@@ -1037,6 +1036,13 @@ const fxData = {
    */
   sides: {
     color: pigment.lime822, // the HUD's green
+    // Power switches stand above the gun masts. Keep the perimeter open enough to see through.
+    position: {
+      color: pigment.green881, height: 160, width: 7, glow: 24, gain: 1.25,
+      close: { width: 1.2, gain: 0.14, fade: 1.5 }, // full beam beyond this many switch radii
+      ring: { away: 0.75, inside: 1, width: 4, dashes: 24 },
+      posts: { height: 48, width: 2, empty: 0.36, full: 1.5, away: 0.8 },
+    },
     ring: { away: 0.45, inside: 0.85, edge: 5, dashes: 14 }, // brightness before and while the player stands in it, width of the line
     // gap: units between two posts, within count; height and half width; brightness of the empty and the filled part, and × while the
     // player is outside; near: drawn within this of the player; fade: s they stay when it is done

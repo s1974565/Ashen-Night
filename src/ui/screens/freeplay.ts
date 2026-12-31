@@ -54,7 +54,7 @@ export const createFreePlay = (kit: Kit, prep: ReturnType<typeof createPrep>) =>
       if (!ground || !(await preview.draw(ground)) || cancelled()) return;
       map = ground;
       title.textContent = map.name || words.unnamed;
-      tags.replaceChildren(placeTags(map));
+      tags.replaceChildren(placeTags(map, true));
       next.disabled = false;
     } catch (err) {
       console.error(err);

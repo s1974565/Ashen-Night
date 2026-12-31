@@ -4,12 +4,12 @@ import type { Tuning } from '../records.ts';
 // the river parts round a rock, one at the narrows and one before the dam. When a door breaks its whole line is given up and everybody falls back to the next; behind the
 // last stands the control tower of the dam, which must see the dawn.
 import { T, worded } from '../../text/index.ts';
+import { GATLING_TURRET, ROCKET_TURRET, SIEGE_GUN } from '../turrets.ts';
 
 const PLATES = { n: 4, over: 3, share: 0.5 };
-/** Rad left open before the barrels of a gun between the plates around it (sim/combat/plates.ts), so that they pass at whatever height they aim. */
-export const PLATE_GAP = 0.7;
-export const FRONT = Math.PI / 2; // a gun that stands fast in a fortress sees so far to either side
 const WIDTH = 3600, HEIGHT = 5700; // the enemy comes up the valley from the north (y = 0)
+
+const defenceWords = () => ({ ...T.defence, turrets: { ...T.defence.turrets, ...T.calledTurrets } });
 
 export const DEFENCE = worded({
   arena: [WIDTH, HEIGHT],
@@ -24,19 +24,19 @@ export const DEFENCE = worded({
     {
       hp: 9700,
       gates: [{ x: 1200, y: 1660, half: 160, rot: 0.1, head: [1560, 420] }, { x: 2560, y: 1830, half: 125, rot: -0.3, head: [2330, 560] }],
-      turrets: [['gun', -100, 14], ['gun', 100, 14], ['gun', 0, 14]],
+      turrets: [['gun', -100, 14], ['gun', 100, 14]],
       crew: [['trooper', -60, 14], ['trooper', 60, 14], ['launcher', -30, 60], ['launcher', 30, 60]],
     },
     {
       hp: 17300,
       gates: [{ x: 2230, y: 3190, half: 150, rot: 0.34, head: [1760, 2230] }],
-      turrets: [['gun', -120, 14], ['gun', 120, 14], ['gun', -40, 14], ['gun', 40, 14], ['rocket', 0, 74]],
+      turrets: [['gun', -120, 14], ['gun', 120, 14], ['rocket', 0, 74]],
       crew: [['trooper', -80, 14], ['trooper', 0, 14], ['trooper', 80, 14], ['launcher', -60, 60], ['launcher', 60, 60]],
     },
     {
       hp: 30200,
       gates: [{ x: 1480, y: 4480, half: 175, rot: -0.24, head: [1960, 3640] }],
-      turrets: [['gun', -140, 14], ['gun', 140, 14], ['gun', -70, 14], ['gun', 70, 14], ['heavy', -152, 76], ['heavy', 152, 76], ['heavy', -100, 76], ['heavy', 100, 76]],
+      turrets: [['gun', -105, 14], ['gun', 105, 14], ['rocket', 0, 76]],
       crew: [
         ['trooper', -110, 14], ['trooper', -40, 14], ['trooper', 0, 14], ['trooper', 40, 14], ['trooper', 110, 14],
         ['launcher', -50, 60], ['launcher', 50, 60],
@@ -58,20 +58,9 @@ export const DEFENCE = worded({
   },
   turrets: {
     // spared: the swarm leaves them alone, so their hull only counts against the player's own strikes. plates: what stands around each, `n` over so many rad of its front, with this share of its hull (sim/combat/plates.ts)
-    gun: { gun: 'gun', rate: 12, damage: 8, pierce: 1, ap: 3, range: 560, hp: 1000, spared: true, plates: PLATES },
-    rocket: { gun: 'rocket', rate: 0.6, damage: 60, pierce: 0, ap: 5, range: 720, splash: 90, rocketSpeed: 620, hp: 1000, spared: true, plates: PLATES },
-    heavy: {
-      gun: 'rocket', rate: 0.6, damage: 110, pierce: 0, ap: 6, prefers: 4, range: 1050, splash: 90,
-      rocketSpeed: 800, hp: 1000, spared: true, plates: PLATES
-    }, // for the thick ones: at the last gate, where the giant has to be stopped
-    /**
-     * A great gun on a fortress wall (sim/siegeguns.ts): a shot every `every` s from one of its two barrels by turns, slower with less than `below` of its own hull (`worn`), flying at `speed`, `spread` of the way off, at what is `reach` [least, most] away, no nearer than its own blast would reach it, `clear` of the player's side ([where the crowd is, at a large one: whoever fights that stands near it]; their blast does them no harm), and within
-     * `arc` rad to either side of its front. A large bore with high explosive, slow and heavy, where a tank fires armour-piercing and the ship many small ones: damage, ap: what it lands on takes; blast, apBlast, splash: around that. heavy: from this mass on (ENEMIES) somebody counts as large. favours: a giant goes before everything; of the others each counts by its radius, n within `splash` of each other by `crowd` × √n, × `near` at far[0] and nearer, rising to 1 at far[1] and beyond. They all keep silent until the first of these is within `wake`; rest: s after a shot until it swings to its next mark, last: so long before
-     * the next shot it looks once more where the crowd is, lay: s it has borne on a mark before it fires, turn: how fast it swings and rises (rad/s), pitch: how far it can be lowered and raised. gravity: how fast its shell falls (units/s²): barrel and flight agree
-     * (`laying`). muzzle: of its barrels, `up` over its foot, `ahead` of the pivot and `beside` the middle, as they are drawn (VISUALS.sentries.siege).
-     */
-    siege: { gun: 'siege', every: 6, worn: { below: 0.5, every: 8 }, damage: 1000, ap: 8, blast: 600, apBlast: 5, splash: 300, knock: 500, reach: [390, 8800], arc: FRONT, clear: [520, 200], speed: 3000, gravity: 300, muzzle: { up: 81, ahead: 145.8, beside: 14.04 }, spread: 0.02, heavy: 5, favours: { crowd: 6, far: [500, 1700], near: 0.3 }, rest: 1, last: 1.6, lay: 0.6, turn: 0.5, pitch: [-0.58, 0.6], radius: 82,
-      plates: { n: 8, over: 2 * Math.PI - PLATE_GAP, share: 0.5 } },
+    gun: { ...GATLING_TURRET, spared: true, plates: PLATES },
+    rocket: { ...ROCKET_TURRET, spared: true, plates: PLATES },
+    siege: SIEGE_GUN,
   },
   guard: 0.025, // a gate or the core loses at most this share of its hp a second, however many are at it: its fall can be seen coming
   warnAt: [0.5, 0.25], // shares of a gate's hp at which the player is told
@@ -84,7 +73,7 @@ export const DEFENCE = worded({
   fallBack: { time: [17, 15, 10], inside: 130, shut: 3, half: 0.5, slam: 0.35, patience: 8, leak: 5, under: 60, reinforce: 1, cooldownCut: 0.3 },
   lean: 0.55, // share of all that comes that takes the way to the gate nearest to the player; the rest is spread evenly
   score: { line: 1500, dawn: 3000 }, // for each line never lost, and for seeing the dawn
-} satisfies Tuning, () => T.defence);
+} satisfies Tuning, defenceWords);
 
 const at = (x: number, y: number) => [x / WIDTH, y / HEIGHT];
 
@@ -120,7 +109,7 @@ const DAM_VALLEY = {
     [-30000, -280000, 900]
   ],
   /** The lake that the dam holds: its level, and its middle line [x, y, half its width] from the arch up between the mountains. */
-  lake: { level: 3130, line: [[1800, 6500, 1450], [1760, 7300, 1500], [2050, 8200, 1750], [2500, 9100, 1500], [2300, 10000, 1050], [2700, 10800, 500]] },
+  lake: { level: 3320, line: [[1800, 6370, 2630], [1800, 7250, 2640], [2010, 8150, 2280], [2300, 9450, 1660], [2670, 10800, 1090], [2710, 12200, 480], [2740, 12800, 50]] },
   dam: { x: 1800, y: 6320 }, // the middle of its foot
 } satisfies Tuning;
 
@@ -132,7 +121,7 @@ const CREWS = [
   [...row('trooper', 14, -150, -100, -50, 0, 50, 100, 150), ...row('launcher', 58, -130, -78, -26, 26, 78, 130), ...row('walker', 82, -152, -104, 104, 152)],
 ];
 const unarmed = <Site extends { turrets: unknown }>({ turrets, ...place }: Site) => place;
-const DAM = worded({ ...DEFENCE, guard: 0.0055, core: unarmed(DEFENCE.core), lines: DEFENCE.lines.map((line, index) => ({ ...unarmed(line), crew: CREWS[index] })) }, () => T.defence);
+const DAM = worded({ ...DEFENCE, guard: 0.0055, core: unarmed(DEFENCE.core), lines: DEFENCE.lines.map((line, index) => ({ ...unarmed(line), crew: CREWS[index] })) }, defenceWords);
 
 /** What worldgen builds it from (a recipe like the nights'). */
 export const DEFENCE_RECIPE = worded({

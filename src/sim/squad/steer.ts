@@ -94,7 +94,9 @@ export function steer(world: World, ally: Ally, def: AllyDef, gx: number, gy: nu
     const lost = ally.mode !== 'follow' && ai.detourT > 0 && ai.stuckN > 1 && distance > ALLY_AI.leash;
     const through = wayThrough(world, ally, gy);
     if (!flees && !ai.round && (through || ai.useNav || lost)) {
-      const direction = (through ?? ai.way ?? world.nav).dir(ally.x, ally.y); // a company's own way, or the one to the player
+      const route = through ?? ai.way;
+      const direction = route ? route.dir(ally.x, ally.y)
+        : ally.mode === 'escort' ? world.nav.toConvoy(ally.x, ally.y) : world.nav.dir(ally.x, ally.y);
       if (direction[0] || direction[1]) { ux = direction[0]; uy = direction[1]; }
     }
     if (ai.detourT > 0 && !lost) { // sidestep the jam: a quarter turn toward the current side

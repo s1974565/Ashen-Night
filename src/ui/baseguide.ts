@@ -18,11 +18,11 @@ function baseGlyph(size: keyof typeof MAPVIEW.bases) {
   return cv;
 }
 
-/** Rows for the sizes that `map` has, the small ones first; an empty element without bases. Behind the swarm's walls the furnaces of the large one stand outside its shield (BREACH.sizes). */
+/** Rows for the sizes that `map` has, the small ones first; an empty element without bases. */
 export function createBaseGuide(map: GameMap) {
-  const { anchors } = map, wayTo = (size: keyof typeof MAPVIEW.bases) => (size === 'large' && wallsOf(map)?.hostile ? 'fed' : size);
+  const { anchors } = map;
   const nameOf = (size: keyof typeof MAPVIEW.bases) => (wallsOf(map)?.hostile && (BREACH.sizes as Record<string, { label?: string }>)[size]?.label) || BASES.sizes[size].label;
   const sizes = (Object.keys(BASES.sizes) as (keyof typeof MAPVIEW.bases)[]).filter((size) => anchors.bases.some(([, , baseSize]) => baseSize === size));
   return h('div', { class: `base-guide ${sizes.length ? '' : 'hidden'}` },
-    sizes.map((size) => h('div', {}, baseGlyph(size), h('b', {}, nameOf(size)), h('span', {}, T.hud.baseGuide[wayTo(size)]))));
+    sizes.map((size) => h('div', {}, baseGlyph(size), h('b', {}, nameOf(size)), h('span', {}, T.hud.baseGuide[size]))));
 }

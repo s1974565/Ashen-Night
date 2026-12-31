@@ -97,9 +97,11 @@ Crane: Our guns barely scratch the shell of a Massif. I'll try putting a rock-bo
 -> valley_brief
 
 === valley_brief ===
-Crane: I've found the nests they come from. They're in Red Canyon. There used to be a defense base there, and it looks like they've made their nests in it. # scene:Day four
-Crane: If we hit them there, at least fewer will come.
-Crane: And... right now there's a distress call coming out of it.
+Crane: I've found the nests they come from. They're in Red Canyon. The old checkpoint there used to guard the northern pass into the mining district. # scene:Day four
+Crane: We need to hit them there to thin out the swarm coming our way. But there are seven nests packed into that narrow canyon.
+Crane: We can't win a head-on fight.
+Sol: We don't have to kill them all. I'll use the rocks for cover, hit one nest and get out. Then on to the next.
+Crane: All right. There's something else, though... We're picking up a distress call down there.
 Dara: A distress call? There's nobody out there.
 Sol: Let's hear it.
 Crane: Well... it's a bit...
@@ -130,7 +132,7 @@ Echo: When the ship comes, everybody goes away. We're going to bring everyone in
     Echo: Mina. She told me the most.
     -> ask
 * [How did you know where we were?] Sol: How did you know where we were?
-    Echo: The people we brought told us. Where the lights come from, when the ship comes.
+    Echo: The people we brought told us. Where the lights come from, when the Ark arrives.
     Crane: So that's how they knew where it would hurt.
     -> ask
 * {CHOICE_COUNT() > 0} [No more questions # default] -> decision
@@ -144,8 +146,11 @@ Crane: ...All right. Just talking, then.
 === night5_brief ===
 Crane: There are still people at Downriver who need to get to the Ark. There's no railway, so we have to bring them to Reedwater. # scene:Day five
 {not (defended == "clinic" && n2_held): Dara: The ones who missed the trains at Newfield are there, too. So it's going to be a long line.}
-Dara: I welded plates onto some trucks. They're slow, but they roll.
-Sol: They know when the ship comes. They'll go for this road, too.
+Sol: Can't we send a shuttle?
+Crane: The villages we can't reach by road come first. The shuttles won't get to Downriver until dawn.
+Dara: We can't hold out that long. At least we still have a road.
+Dara: I welded steel plates onto some loaders and trucks. They're slow, but they roll.
+Sol: They know when the Ark arrives. They'll go for this road, too.
 Crane: They will. Echo says nests are going to break out of the ground all along it.
 Anvil: This is the fifth night. We escort the carriers to Reedwater. # mission:5
 -> after5
@@ -170,9 +175,9 @@ Anvil: I worked out the direction. It is the old mine up north, where they first
 Crane: I've already been to look. That's their real base. There are more of them by the hour. Give them one more day, and there'll be ten times as many.
 Sol: Then we strike first. Tonight.
 Crane: I thought about bombing it, but the roof is so thick that nothing gets through. So I went through the old records of the mine.
-Crane: They had power plants at every entrance, and those held up the roof. The furnaces are burning in exactly those spots.
+Crane: They used generators at every entrance to hold up the roof. The generators are still in those exact spots.
 Crane: I don't know how that old equipment is still running. ...I guess they learned that from the people they took, too.
-Sol: So if I destroy the furnaces, the roof comes down?
+Sol: So if I destroy the generators, the roof comes down?
 Crane: Probably. They've been gnawing at it for twelve years. It can't be very strong by now.
 Crane: You're getting every mech we have left, and one tank with a boring cannon. I'll send the others as soon as they're ready.
 {saved > 0: Dara: Take the {saved * 4} light mechs that Downriver fixed, too.}

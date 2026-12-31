@@ -2,7 +2,7 @@
 import { h } from '../dom.ts';
 import type { Content } from '../dom.ts';
 
-export type Meter = { label: string } & ({ pips: number; text?: never } | { text: string; pips?: never });
+type Meter = { label: string; pips: number };
 export type CardOptions = { level?: number; tags?: Content[]; cls?: string; end?: Content } & Partial<ReturnType<typeof pickable>>;
 interface Card extends CardOptions {
   name: string; desc: string; icon?: string | null; color?: string | null; meters?: Meter[] | null; under?: Content;
@@ -10,17 +10,20 @@ interface Card extends CardOptions {
 
 export const MOST = 5; // pips of every meter
 
-/** Pips a value is worth: how many of the rising `steps` it has reached. */
-export const pips = (value: number, steps: readonly number[]) => steps.filter((step) => value >= step).length;
+export const pips = (value: number, perPip: number) => Math.min(MOST, Math.ceil(value / perPip));
+
+/** Reload starts on the last shot, while that shot's firing interval is still running. */
+export const sustainedRate = (rate: number, mag?: number, reload = 0) =>
+  mag ? mag / ((mag - 1) / rate + Math.max(1 / rate, reload)) : rate;
 
 const gauge = (filled: number) => h('span', { class: 'gauge' }, Array.from({ length: MOST }, (_, index) => h('i', { class: index < filled ? 'on' : '' })));
 
 /** Pips for a level of penetration or armour (config/combat/armor.ts): the very level, and all of them for whatever is above. */
-export const levelPips = (level: number) => Math.min(MOST, level);
+export const levelPips = (level: number) => pips(level, 1);
 
-/** A label with a row of pips behind it, or with a `text` in their place. */
-export const meter = ({ label, pips: filled, text }: Meter) => h('span', { class: 'meter', role: 'img', 'aria-label': `${label} ${text ?? `${filled}/${MOST}`}` },
-  h('span', {}, label), text === undefined ? gauge(filled) : h('b', {}, text));
+export const meter = ({ label, pips: filled }: Meter) => h('span', {
+  class: 'meter', role: 'img', 'aria-label': `${label} ${filled}/${MOST}`,
+}, h('span', {}, label), gauge(filled));
 
 export const pill = (text: string, cls = '') => h('span', { class: `pill ${cls}` }, text);
 

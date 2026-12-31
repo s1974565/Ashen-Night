@@ -7,8 +7,8 @@ import type { Catalog, Tuning } from '../records.ts';
 // turnRate? (rad/s; the body moves along its facing, so it can be flanked),
 // facesTarget? (turret-like: the facing tracks the target at turnRate while the body moves freely),
 // armor: level of its shell (config/combat/armor.ts), which every blast and field meets, and every shot that finds no softer part:
-// plate? {arc, band: [lo, hi] (fraction of body height)}: the shell covers only this band within ±arc of the front, the rest is
-// of level `soft`; unaimed shots have no height and meet the shell from anywhere in the arc,
+// plate? {arc, band: [lo, hi]}: front armour within ±arc and this height band. An optional flank extends the band to its own
+// arc at lower armour. The rest is `soft`. Unaimed shots use the angle alone.
 // most? the largest share of the player's full armour that one attack of it takes, all of its hits together (sim/hazards.ts).
 // weak? {band, side 'front'|'back'|'any', armor}: an aimed shot landing in the band, from that side (within
 // ENEMY_AI.weakArc), meets this level instead and does ARMOR.weak times its damage; the model glows there. lit, in place of a band: whatever glows on the model is its weak spot, and nothing else.
@@ -39,6 +39,7 @@ import type { Catalog, Tuning } from '../records.ts';
 import { T, worded } from '../../text/index.ts';
 
 const DEG = Math.PI / 180;
+const nestWeak = { lit: true, side: 'any', armor: 1 } as const;
 
 const enemiesData = worded({
   mite: {
@@ -58,7 +59,7 @@ const enemiesData = worded({
   beetle: {
     radius: 24, height: 32, hp: 180, armor: 4, speed: 80, damage: 18, mass: 3, salvage: 0.18,
     color: pigment.amber818, body: pigment.clay388,
-    turnRate: 1.5, plate: { arc: 105 * DEG, band: [0.25, 1.5] }, soft: 2, // the carapace turns gunfire from everywhere but behind: rockets, its feet or its back
+    turnRate: 1.5, plate: { arc: 75 * DEG, band: [0.25, 1.5] }, flank: { arc: 105 * DEG, armor: 3 }, soft: 2,
     weak: { band: [0.3, 0.9], side: 'back', armor: 0 }, // soft abdomen behind the shell
   },
   spitter: {
@@ -120,25 +121,28 @@ const enemiesData = worded({
     weak: { band: [0.6, 0.95], side: 'any', armor: 1 }, // egg sacs along its back
   },
   nest: {
-    radius: 90, height: 110, hull: [0.92, 0.1], hp: 5000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 10,
-    color: pigment.orange803, body: pigment.clay329, static: true, spawnEvery: 27, spawnCount: 28, sendsPacks: true, // its brood sets off together
-    spawnMix: { mite: 26, beetle: 1, spitter: 1, leaper: 1 },
-    weak: { band: [0.5, 1], side: 'any', armor: 1 }, // the vents and the furnace in its crater
+    radius: 90, height: 110, hull: [0.92, 0.1], hp: 27000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 10,
+    color: pigment.orange803, body: pigment.clay329, static: true,
+    weak: nestWeak,
   },
-  // the higher grades of the canyon's nests (NESTS). scutes: how many plates stand around it, hp and level of each (sim/combat/scutes.ts); under them it is as soft as a nest
+  // Scutes shield the glowing sacs on the three higher grades.
   greatnest: {
-    radius: 130, height: 190, hull: [0.92, 0.1], hp: 9000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 18,
-    color: pigment.orange778, body: pigment.clay327, static: true, spawnEvery: 27, spawnCount: 30, sendsPacks: true,
-    spawnMix: { mite: 24, beetle: 1, spitter: 1, leaper: 2 },
+    radius: 130, height: 190, hull: [0.92, 0.1], hp: 45000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 18,
+    color: pigment.orange778, body: pigment.clay327, static: true,
     scutes: { n: 8, hp: 2600, armor: 2 },
-    weak: { band: [0.12, 0.9], side: 'any', armor: 1 }, // the flesh the scutes covered
+    weak: nestWeak,
   },
   mothernest: {
-    radius: 250, height: 440, hull: [0.94, 0.1], hp: 26000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 45,
-    color: pigment.flame726, body: pigment.rose314, static: true, spawnEvery: 22, spawnCount: 36, sendsPacks: true,
-    spawnMix: { mite: 22, beetle: 1, spitter: 1, leaper: 2, bomber: 1 },
+    radius: 250, height: 440, hull: [0.94, 0.1], hp: 70000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 45,
+    color: pigment.flame726, body: pigment.rose314, static: true,
     scutes: { n: 12, hp: 4800, armor: 2 },
-    weak: { band: [0.08, 0.85], side: 'any', armor: 1 },
+    weak: nestWeak,
+  },
+  fortnest: {
+    radius: 315, height: 540, hull: [0.94, 0.1], hp: 100000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 60,
+    color: pigment.flame726, body: pigment.clay327, static: true,
+    scutes: { n: 16, hp: 6000, armor: 2 },
+    weak: nestWeak,
   },
   gland: { // it feeds the shield over the mother of the nests: a sac on roots, soft all round
     radius: 36, height: 120, hull: [0.9, 0.1], hp: 3800, armor: 2, speed: 0, damage: 0, mass: 999, salvage: 3,
@@ -147,7 +151,7 @@ const enemiesData = worded({
   },
   // what shuts the convoy's road (CONVOY.blocks): wrecks, poles and slabs, held together by what has grown through them. It does nothing but lie there, and every gun gets through it
   heap: {
-    radius: 88, height: 104, hull: [0.94, 0.14], hp: 13000, armor: 2, speed: 0, damage: 0, mass: 999, salvage: 4,
+    radius: 88, height: 104, hull: [0.94, 0.14], hp: 14300, armor: 2, speed: 0, damage: 0, mass: 999, salvage: 4,
     color: pigment.flame616, body: pigment.clay369, static: true,
   },
   // what the swarm grows around its nests (GARRISON): guns that keep the approach under fire, and embers buried in it
@@ -162,7 +166,7 @@ const enemiesData = worded({
   },
   // it burns for a screen that shuts something off (the core of a large base, a gate of the swarm's walls); with the last one the screen goes
   furnace: {
-    radius: 36, height: 150, hull: [1, 0.7], hp: 3000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 2,
+    radius: 36, height: 150, hull: [1, 0.7], hp: 20000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 2,
     color: pigment.orange755, body: pigment.clay318, static: true,
     weak: { band: [0.22, 0.66], side: 'any', armor: 1 }, // the glowing mouths all around its belly, under the chimney
   },
@@ -238,6 +242,7 @@ export const ENEMY_AI = {
   queued: 40, // that many of them come out in one step at most
   maxSpitInAir: 4, // fairness: cap simultaneous spitter globs
   maxShellsInAir: 9, // fairness: cap simultaneous mortar shells
+  lob: { lift: 10, arc: 0.35, minArc: 80, maxArc: 1500 },
   firstAttack: [1, 3], // s before a machine that has just appeared may attack
   bossFirst: { sweep: 7, quake: 13, slam: 3, beam: 6, barrage: 9, summon: 8 }, // the same for each attack of a boss
   bossGap: { sweep: 8, quake: 6, beam: 3, barrage: 6 }, // s between two of these from different bosses: several at once leave a way out

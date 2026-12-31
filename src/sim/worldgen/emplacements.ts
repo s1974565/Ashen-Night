@@ -72,7 +72,8 @@ export function* placeEmplacements(shared: Context) {
   for (const site of context.sites) {
     yield;
     if (site.def.deserted) continue;
-    const count = (EMPLACEMENTS.count[site.def.small ? 'small' : 'main'] as Record<string, number>)[site.type] ?? 0;
+    const limit = (EMPLACEMENTS.count[site.def.small ? 'small' : 'main'] as Record<string, number>)[site.type] ?? 0;
+    const count = site.inner ? limit - context.emplacements.length : limit;
     for (let slot = 0; slot < count; slot++) {
       const spot = findPlace(context, site, slot, count);
       if (!spot) continue;

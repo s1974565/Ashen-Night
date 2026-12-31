@@ -1,26 +1,23 @@
 import type { Mix, World } from '../types.ts';
-// The steady stream of the swarm: saved up and let loose as packs that march in together from world.front. Only a few machines
-// still turn up alone (PACKS.stray).
-import { PACKS } from '../../config/index.ts';
-import { crowding, muster, spawnCrowd } from '../crowd.ts';
+import { PACKS, type Formation } from '../../config/index.ts';
+import { muster } from '../crowd.ts';
+import { planWave } from '../kinds.ts';
+import { roomLeft } from '../enemies.ts';
 import { crowdSpot, headFor, roomToward, spawnPoint } from '../spawn.ts';
 import { turnFront } from './assault.ts';
 
 /**
- * world.packs: {pool: bodies saved up, strays, next: size the next pack leaves at (0: not drawn yet), left: packs before the side
+ * world.packs: {pool: points saved up, next: size the next pack leaves at (0: not drawn yet), left: packs before the side
  * changes, turn: how many have left world.heads}.
  */
-export const newPacks = () => ({ pool: -1, strays: 0, next: 0, left: 0, turn: 0 });
-
-/** A crowd of n around (x, y) that climbs out and marches at the player in step. */
-export function sendPack(world: World, count: number, mix: Mix, positionX: number, positionY: number) {
-  const radius = PACKS.spacing * Math.sqrt(count);
-  muster(world, { n: count, over: PACKS.over, mix, place: () => crowdSpot(world, positionX, positionY, radius), opts: { emerge: PACKS.emerge, march: true } });
-}
+export const newPacks = () => ({ pool: -1, next: 0, left: 0, turn: 0 });
 
 function setOff(world: World, count: number, mix: Mix, positionX: number, positionY: number) {
-  const player = world.player;
-  sendPack(world, count, mix, positionX, positionY);
+  const radius = PACKS.spacing * Math.sqrt(count);
+  const place = (index: number) => Math.floor((index + 1) * PACKS.stray) > Math.floor(index * PACKS.stray)
+    ? spawnPoint(world, 'view') : crowdSpot(world, positionX, positionY, radius);
+  muster(world, { n: count, over: PACKS.over, mix, place, opts: { emerge: PACKS.emerge, march: true } });
+  const { player } = world;
   world.events.emit('pack', { a: Math.atan2(positionY - player.y, positionX - player.x), x: positionX, y: positionY, n: count });
 }
 
@@ -42,19 +39,17 @@ function release(world: World, site: NonNullable<World['packs']>, count: number,
   setOff(world, count, mix, player.x + Math.cos(angle) * distance, player.y + Math.sin(angle) * distance);
 }
 
-/** Save up `rate` machines a second from `mix`; every `size` ([least, most], before difficulty) of them set off as a pack. */
-export function updatePacks(world: World, { rate, mix, size }: {rate: number, mix: Mix, size: readonly number[]}, deltaTime: number) {
-  const packs = world.packs!, many = crowding(world, mix), flow = rate * many * deltaTime;
-  packs.next ||= Math.round(world.rng.range(size[0], size[1]) * many);
+/** Pack cadence is in points. Scale and draw only once, when a pack is ready. */
+export function updatePacks(world: World, { rate, formation, size }: { rate: number; formation: Formation; size: readonly number[] }, deltaTime: number) {
+  // The background stream yields to scheduled waves instead of accruing debt on a full field.
+  if (world.queue.n || !roomLeft(world)) return;
+  const packs = world.packs!;
+  packs.next ||= Math.round(world.rng.range(size[0], size[1]));
   if (packs.pool < 0) packs.pool = packs.next * PACKS.head;
-  packs.pool += flow * (1 - PACKS.stray);
-  packs.strays += flow * PACKS.stray;
-  if (packs.strays >= 1) {
-    packs.strays--;
-    spawnCrowd(world, 1, mix, () => spawnPoint(world, 'view'));
-  }
+  packs.pool += rate * deltaTime;
   if (packs.pool < packs.next) return;
   packs.pool -= packs.next;
-  release(world, packs, packs.next, mix);
+  const wave = planWave(world, packs.next, formation);
+  release(world, packs, wave.n, wave.mix);
   packs.next = 0;
 }

@@ -1,9 +1,9 @@
-import type { Pair, Position, StrikeDef, SalvoDef, FieldDef, Input, Player, ThrownBeacon, Enemy, Call, Delivery, Beacon, Field, Strike, World } from './types.ts';
+import type { Pair, Position, SalvoDef, FieldDef, Input, Player, ThrownBeacon, Enemy, Call, Delivery, Beacon, Field, Strike, World } from './types.ts';
 import type { StrikeByKind } from '../config/index.ts';
 import type { Point } from '../core/math.ts';
 // Called-in support: direction-code entry, thrown beacons, salvos, areas and drop pods (what they bring lives in sentries.ts,
 // supply.ts, wing.ts and allies.ts; where and when the rounds of a salvo land in salvo.ts).
-import { CONTROLS, OWN_FIRE, STRIKES, STRIKE_RULES, PLAYER, ENEMIES, EXPLOSION } from '../config/index.ts';
+import { ASHPALL, CONTROLS, OWN_FIRE, STRIKES, STRIKE_RULES, PLAYER, ENEMIES, EXPLOSION } from '../config/index.ts';
 import { clamp, dist2, lerp, norm } from '../core/math.ts';
 import { blowShell, burnOurs, explode, blastObstacles } from './combat.ts';
 import { hitResidents } from './residents.ts';
@@ -160,12 +160,13 @@ function flyBeacon(world: World, beacon: ThrownBeacon) {
   if (progress >= 1) landBeacon(world, beacon);
 }
 
-/** Seconds that a strike comes later than usual, since the ship has to bear on its place, or to go where the way there is free. */
+/** The countdown includes the wait known at the throw, then any time the ship still needs to bear or move clear. */
 function fromShip(world: World, beacon: Pick<Beacon, 'x' | 'y' | 'dirX' | 'dirY' | 'late'>, def: World['arsenal'][string]) {
-  if (def.jet || def.kind === 'wing' || def.kind === 'armada') return beacon.late ?? 0;
+  const delay = def.delay + (beacon.late ?? 0);
+  if (def.jet || def.kind === 'wing' || def.kind === 'armada') return delay;
   comeClear(world, def, beacon, beacon.dirX, beacon.dirY);
-  if (byGuns(def)) return orderFire(world, def, beacon.x, beacon.y, def.delay);
-  return orderDrop(world, def, beacon.x, beacon.y, def.delay);
+  if (byGuns(def)) return delay + orderFire(world, def, beacon.x, beacon.y, delay);
+  return delay + orderDrop(world, def, beacon.x, beacon.y, delay);
 }
 
 /** A beacon is down and counts from now on; b.delay: the seconds from here to its strike, with those that the ship's guns need to bear on it or its hangar to open. */
@@ -175,7 +176,7 @@ function landBeacon(world: World, beacon: ThrownBeacon | RewardBeacon) {
   const def = world.arsenal[beacon.id];
   beacon.landed = true;
   if (isJet(def)) beacon.top ??= planeTop(world, def, beacon, beacon.dirX, beacon.dirY);
-  const delay = def.delay + fromShip(world, beacon, def);
+  const delay = fromShip(world, beacon, def);
   if (beacon.free) world.beacons.push(Object.assign(beacon, { delay, timer: delay }));
   else beacon.timer = beacon.delay = delay;
   world.events.emit(
@@ -183,9 +184,6 @@ function landBeacon(world: World, beacon: ThrownBeacon | RewardBeacon) {
     { id: beacon.id, x: beacon.x, y: beacon.y, dirX: beacon.dirX, dirY: beacon.dirY, top: beacon.top, delay, flight: beacon.flight ?? 0, ...(beacon.free && { free: true }) }
   );
 }
-
-/** How much later than usual the craft of a strike can set out, thrown now: only from a ship that is there. Planes leave at once, escorts when it begins. */
-const hangarWait = (world: World, def: StrikeDef, flight: number) => (def.jet || def.kind === 'wing' ? untilThere(world, def.jet ? 0 : flight + def.delay) : 0);
 
 function throwBeacon(world: World, ax: number, ay: number) {
   const player = world.player;
@@ -197,9 +195,18 @@ function throwBeacon(world: World, ax: number, ay: number) {
   const way: {
     tx: number; ty: number; flight: number; dirX: number; dirY: number; late?: number; top?: number
   } = { tx, ty, dirX: nx || 1, dirY: ny, flight: Math.max(BEACON.minFlight, distance / BEACON.speed) };
-  if (isJet(def)) way.top = planeTop(world, def, { x: tx, y: ty }, way.dirX, way.dirY);
-  else if (def.kind !== 'armada') comeClear(world, def, { x: tx, y: ty }, way.dirX, way.dirY); // it is on its way while the beacon still flies
-  way.late = hangarWait(world, def, way.flight);
+  const target = { x: tx, y: ty, dirX: way.dirX, dirY: way.dirY };
+  if (isJet(def)) way.top = planeTop(world, def, target, way.dirX, way.dirY);
+  else if (def.kind !== 'armada') comeClear(world, def, target, way.dirX, way.dirY); // it is on its way while the beacon still flies
+  // The ash holds the order, leaving the throw and every pass at normal speed.
+  way.late = 0;
+  if (world.map.pall) {
+    const lead = isJet(def) ? jetRun(target, def).lead : 0; // from the start of the run to the first hit
+    way.late = ASHPALL.callExtra * (way.flight + def.delay + lead);
+  }
+  // Planes need the hangar at launch, escorts only when the countdown ends.
+  if (def.jet) way.late += untilThere(world, way.late);
+  else if (def.kind === 'wing') way.late += untilThere(world, way.late + way.flight + def.delay);
   world.call.ready = null;
   world.call.spentT = STRIKE_RULES.spent;
   world.call.cooldowns[id] = def.cooldown * world.cooldownMult;
@@ -218,7 +225,7 @@ function throwBeacon(world: World, ax: number, ay: number) {
 /**
  * A strike the player did not pay for (a side objective's reward): its beacon is already down at (x, y) and counts down
  * as usual; no cooldown, no code, and it does not hurt the player's side in full (OWN_FIRE). brings: of a squad that is not the
- * player's own {force, pods, mode (how its machines behave), returned, guard (sim/allies.ts), ship: which of the fleet drops it (1, 2)}; of turrets {guns: [which of TURRETS]}: they never run dry and do not count among those called. Emits `beacon` with `free: true`.
+ * player's own {force, pods, mode (how its machines behave), returned, guard (sim/allies.ts), ship: which of the fleet drops it (1, 2)}; of turrets {guns: [which of TURRETS]}: they carry the usual ammunition and do not count among those called. Emits `beacon` with `free: true`.
  */
 export function launchStrike(world: World, id: string, x: number, y: number, dirX = 1, dirY = 0, brings: Delivery | null = null) {
   landBeacon(world, { id, x, y, tx: x, ty: y, dirX, dirY, landed: true, t: 0, free: true, brings });

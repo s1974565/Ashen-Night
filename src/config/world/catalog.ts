@@ -60,7 +60,7 @@ export const OBSTACLE_MATERIAL: { kind: Record<string, string>; style: Record<st
       stone: 'stone', brick: 'brick', plant: 'metal', plantgate: 'metal', inner: 'metal', bank: 'sand',
       rigcrane: 'metal', junk: 'wood'
     }, fence: { chain: 'metal', barbed: 'metal' },
-    bunker: { sandbag: 'sand' }, sandbag: { shield: 'metal' }, crate: { locker: 'metal', shells: 'metal' }, building: { quarters: 'metal', repair: 'metal', tent: 'foliage' },
+    bunker: { sandbag: 'sand' }, sandbag: { shield: 'metal' }, crate: { locker: 'metal', shells: 'metal' }, building: { quarters: 'metal', repair: 'metal', motorpool: 'metal', tent: 'foliage' },
   },
 };
 
@@ -86,7 +86,7 @@ export const STYLES: Record<string, string[]> = {
   shop: ['diner', 'store', 'garage', 'pharmacy', 'bar'],
   apartment: ['panel', 'brick', 'balcony'],
   highrise: ['glass', 'concrete', 'tiered'],
-  building: ['office', 'block', 'hall', 'clinic', 'command', 'quarters', 'mess', 'school', 'laundry', 'repair', 'tent', 'wing'],
+  building: ['office', 'block', 'hall', 'clinic', 'command', 'quarters', 'mess', 'school', 'laundry', 'repair', 'tent', 'wing', 'guardhouse', 'motorpool'],
   ruin: ['brick', 'concrete', 'stone'],
   warehouse: ['metal', 'brick', 'hangar'],
   factory: ['plant', 'refinery', 'smelter', 'turbines'],
@@ -101,12 +101,12 @@ export const STYLES: Record<string, string[]> = {
   wagon: ['box', 'tanker', 'hopper', 'flat'],
   fence: ['wood', 'chain', 'picket', 'barbed'],
   wall: [
-    'concrete', 'stone', 'brick', 'barrier', 'barricade', 'rampart', 'gatehouse', 'bulwark', 'gatetower',
+    'concrete', 'stone', 'brick', 'barrier', 'roadblock', 'barricade', 'roadTunnel', 'mineTunnel', 'rampart', 'gatehouse', 'bulwark', 'gatetower',
     'opengate', 'barbette', 'cradle', 'patch', 'plant', 'plantgate', 'inner', 'bank', 'rigcrane', 'solid',
     'junk', 'gunstand', 'scrapstand', 'powerbox'
   ],
   bunker: ['concrete', 'sandbag', 'shelter'],
-  sandbag: ['bags'],
+  sandbag: ['bags', 'roadblock'],
   floodgate: ['wing', 'spur', 'head', 'back', 'pier'], crag: ['brow', 'sheer'],
   crate: ['stores', 'locker', 'shells'],
   billboard: ['ad', 'warning', 'colony'],
@@ -117,9 +117,9 @@ export const STYLES: Record<string, string[]> = {
 };
 
 /** Styles that stand only where they are asked for by name. */
-const ASKED = ['shelter', 'locker', 'command', 'quarters', 'mess', 'school', 'laundry', 'repair', 'tent', 'shells', 'junk', 'torn', 'gunstand', 'scrapstand', 'powerbox', 'open'];
+const ASKED = ['shelter', 'locker', 'command', 'quarters', 'mess', 'school', 'laundry', 'repair', 'tent', 'shells', 'junk', 'torn', 'gunstand', 'scrapstand', 'powerbox', 'open', 'guardhouse', 'motorpool', 'roadblock', 'roadTunnel', 'mineTunnel'];
 /** The styles to pick from for a thing of this kind that has none of its own, or undefined. */
 export const usualStyles = (kind: string) => STYLES[kind]?.filter((style) => !ASKED.includes(style));
 
 /** Supply caches worldgen hides in settlements (map.caches); the sim grants the reward on touch. */
-export const CACHE_KINDS = ['salvage', 'ammo', 'medkit', 'intel'];
+export const CACHE_KINDS = ['salvage', 'ammo', 'medkit'];

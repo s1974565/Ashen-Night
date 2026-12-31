@@ -156,9 +156,6 @@ export const WORLD_SAMPLES: Recipes = {
     addBurst(samples, sampleRate, 0, { type: 'hp', f: 4000, attack: 0.01, decay: 0.08, gain: 0.4, gen: noise });
     addModes(samples, sampleRate, 0.1, [[1319, 0.4, 0.3], [1976, 0.3, 0.2]]);
   }),
-  cacheIntel: mono(0.8, 2, (samples, sampleRate) => {
-    for (let stepIndex = 0; stepIndex < 6; stepIndex++) addModes(samples, sampleRate, stepIndex * 0.05, [[1800 + 300 * ((stepIndex * 3) % 5), 0.02, 0.3]]);
-  }),
   // a lorry's two-tone air horn, slightly out of tune
   truckHorn: { seconds: 1.5, variants: 2, make([samples], sampleRate, noise) {
     const lp = new Biquad(sampleRate).set('lp', 1700, 0.9), tones = [233, 277, 349].map((frequency) => frequency * noise.range(0.985, 1.015)), phase = tones.map(() => noise.range(0, 1));
@@ -181,7 +178,7 @@ export const WORLD_SAMPLES: Recipes = {
   } },
 };
 
-const CACHES = { salvage: 'cacheSalvage', ammo: 'cacheAmmo', medkit: 'cacheMed', intel: 'cacheIntel' }; // the sound of each kind
+const CACHES = { salvage: 'cacheSalvage', ammo: 'cacheAmmo', medkit: 'cacheMed' }; // the sound of each kind
 
 export function createWorldSounds({ E: engine, S: sound, space }: SoundContext & { space: Space }) {
   const destruction = sound.destruction, materials = sound.materials;
@@ -340,8 +337,8 @@ export function createWorldSounds({ E: engine, S: sound, space }: SoundContext &
     on: {
       obstacleHit, collapse, tankWarn, chainBlast,
       cache(event: EventPayloads['cache']) {
-        const voice = engine.voice({ prio: 5, len: 1.2 });
-        if (voice) engine.sample(voice, CACHES[event.kind as keyof typeof CACHES] || 'cacheSalvage', voice.t, { gain: destruction.cache });
+        const voice = engine.voice({ bus: 'ui', prio: 7, len: 1.2 });
+        if (voice) engine.sample(voice, CACHES[event.kind], voice.t, { gain: destruction.cache[event.kind], gainVary: 0 });
       },
       zoneEnter(event: EventPayloads['zoneEnter']) { space.setZone(event.kind); },
       structureHit(event: EventPayloads['structureHit']) {

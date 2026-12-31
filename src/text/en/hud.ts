@@ -18,7 +18,7 @@ export default {
   threat: { enemies: 'Enemies', levels: ['Quiet', 'Alert', 'Danger', 'Extreme'] },
 
   /** How to take a base, by its size. */
-  baseGuide: { small: 'Shoot the core', medium: 'Hit it from behind', large: 'Break its shield, then its 3 furnaces', fed: 'Put out its 3 outer furnaces first', brood: 'Shoot the core', plated: 'Break its plates first' },
+  baseGuide: { small: 'Shoot the core', medium: 'Break through the plates', large: 'Destroy the 3 outer generators first', brood: 'Shoot the core', plated: 'Break its plates first' },
 
   health: {
     mech: ['Armor damaged', 'Armor low', 'Armor critical'], // by stage
@@ -26,6 +26,8 @@ export default {
   },
 
   status: {
+    rocketBoost: (seconds: number, cut: number) => `Rocket cooldown -${cut}% · ${seconds} s`,
+    invulnerable: (seconds: number, bonus: number) => `Invulnerable · Speed +${bonus}% · ${seconds} s`,
     mode: { mech: 'Mech armor', pilot: 'Pilot', dropping: 'Mech dropping in' },
     served: 'Resupplying', overcharge: (seconds: string | number) => `Overcharge ${seconds} s`, spares: 'Spare mechs', squads: 'Squads', respawn: (seconds: string | number) => `Drop in ${seconds} s`,
     dash: 'Dash', rockets: 'Rockets', rocketKey: 'RMB',
@@ -53,17 +55,16 @@ export default {
     nests: 'Destroy the nests', signal: 'Investigate the distress calls',
     takeLine: (line: string) => `Take position at ${the(line)}`, fallBack: (line: string) => `Fall back to ${the(line)}`,
     roofFalls: 'Roof coming down · get out of the marked area', regroup: 'Regroup at the rally point', breakWall: (wall: string) => `Break through ${the(wall)}`,
-    baseShield: "Break the base's shield", baseFurnaces: "Destroy the base's furnaces", baseCore: 'Destroy the base core',
+    baseShield: "Break the base's shield", baseFurnaces: "Destroy the base's generators", baseCore: 'Destroy the base core',
     trucks: 'Escort the convoy', clearRoad: (place: string) => `Clear the road: ${place}`,
     /** The last night, by stage. */
     finale: { remnants: 'Stop the stragglers heading for Reedwater', host: 'Hold off the Colossi', flood: 'Hold on', relief: 'Sweep the field with the fleet' },
     toWall: 'Get to the wall', lookOut: 'Look around from the wall', tryStrike: (strike: string) => `Try a ${strike} on the marked ones`,
-    southward: 'Fall back south to the rally point',
     holdLanding: 'Hold the landing zone', toLanding: 'Go to the landing zone',
     wave: (count: number) => `Survive wave ${count}`, waveSoon: (count: number) => `Get ready for wave ${count}`,
     liftSoon: 'A carrier will set out soon', liftComing: 'The night is over · a carrier is coming', liftWaits: 'Bring down the giant and the carrier lands', toLift: 'Get under the carrier',
     dawn: "Clear out what's left", dawnBoss: (name: string) => `Bring down ${the(name)}`,
-    bases: 'Destroy enemy bases', caches: 'Find hidden supplies',
+    positions: 'Reactivate outposts', bases: 'Destroy enemy bases', caches: 'Find hidden supplies',
   },
   /** The swarm's walls, a line for each: two columns of numbers, and what one has to do. */
   walls: { gates: 'Gates left', nests: 'Nests left', rule: 'One gate per wall lets you through · nests are optional' },
@@ -82,7 +83,7 @@ export default {
   marks: {
     escape: 'Way out', mech: 'Board mech', respawn: 'Drop point',
     shield: (name: string, percent: number) => `${name} · shield ${percent}%`, dome: (left: number | string, percent: number) => `${left} · shield ${percent}%`, scutes: (name: string, count: number) => `${name} · ${count} scutes`,
-    furnacesLeft: (name: string, count: number) => `${name} · ${count} furnace${count === 1 ? '' : 's'} left`,
+    furnacesLeft: (name: string, count: number) => `${name} · ${count} generator${count === 1 ? '' : 's'} left`,
     firing: (name: string) => `${name} firing`, sweep: 'Beam along the gate', quake: 'Shockwave: jump it', blowing: (name: string) => `${name} blowing`,
     side: 'Side job', straggler: 'Last enemies', stragglers: (count: number) => `${count} enemies`, fallBack: (line: string) => `To ${the(line)}`, rally: 'Rally point', wall: 'The wall', doorWaits: 'Through the gate · now',
     trucks: 'Convoy', landing: 'Landing zone', lift: 'Carrier', boarding: (percent: number) => `Boarding ${percent}%`,
@@ -113,9 +114,11 @@ export default {
   /** Banners and notices. */
   events: {
     parts: (count: number) => `Parts +${count}`, points: (count: string | number) => `${count} pts`,
-    rocketsLoaded: 'Rockets loaded',
-    armor: (count: number) => `Armor +${count}`, health: (count: number) => `Health +${count}`, strikesSooner: (seconds: string | number) => `Strikes ready ${seconds} s sooner`,
-    cache: 'Supplies found', cacheWith: (gain: string) => `Supplies · ${gain}`, medkit: 'Repair kit', intel: 'Intel',
+    rocketBoost: (seconds: number, cut: number) => `Shoulder rocket cooldown -${cut}% · ${seconds} s`,
+    medkit: (seconds: number, bonus: number) => `Full health · Invulnerable and +${bonus}% speed for ${seconds} s`,
+    cacheWith: (gain: string) => `Supplies · ${gain}`,
+    cacheParts: (count: number) => `+${count} Parts`,
+    unbankedParts: (count: number) => `${count} parts · Not saved in this mode`,
     positionLost: (name: string) => `${name} lost`, scuteOff: (name: string, left: number) => `${name}: scute broken · ${left} left`, glandsLeft: (count: number) => `Gland destroyed · ${count} left`,
     squadCancelled: 'Squad not sent', squadsFull: 'You have as many squads as you can call',
     strikeCancelled: 'Strike cancelled', strikeCancelledWhy: 'People are working inside', strikeCancelledStation: 'The station is full of people', strikeCancelledConvoy: 'There are people in every carrier', strikeCancelledRoof: 'The roof is in the way', strikeCancelledLand: 'The slope is in the way', strikeCancelledTied: 'The Lighthouse is busy and has no angle', strikeCancelledHomes: 'No strikes where people live',
@@ -125,8 +128,8 @@ export default {
     squadFill: (left: number) => (left ? `New squad dropping in · ${left} left` : 'Last spare squad dropping in'), squadOut: 'No spare squads · next one getting ready',
     squadReady: (left: number) => (left ? `Squad ready · ${left} left` : 'Squad ready · dropping in'),
     turretEnd: { spent: 'out of ammo', lost: 'destroyed', felled: 'destroyed', replaced: 'replaced', own: 'destroyed by your own fire' },
-    furnacesFirst: 'Destroy the furnaces first', shieldFirst: 'Break the shield first', wallsFirst: 'Break through the walls first', fieldEdge: 'Edge of the field',
-    furnacesLeft: (count: number) => `${count} furnace${count === 1 ? '' : 's'} left`, baseShield: 'Base shield', fedBy: (count: number) => (count === 3 ? 'Three furnaces keep' : count > 1 ? 'The furnaces that are left keep' : 'The last furnace keeps'), shieldLoses: (share: string | number, count: number) => `Shield loses ${share}% · ${count} furnace${count === 1 ? '' : 's'} left`, feedCut: 'All furnaces out · the shield stops mending',
+    furnacesFirst: 'Destroy the generators first', shieldFirst: 'Break the shield first', wallsFirst: 'Break through the walls first', fieldEdge: 'Edge of the field',
+    furnacesLeft: (count: number) => `${count} generator${count === 1 ? '' : 's'} left`, baseShield: 'Base shield', fedBy: (count: number) => (count === 3 ? 'Three generators keep' : count > 1 ? 'The generators that are left keep' : 'The last generator keeps'), shieldLoses: (share: string | number, count: number) => `Shield loses ${share}% · ${count} generator${count === 1 ? '' : 's'} left`, feedCut: 'All generators down · break the remaining shield',
     allGates: 'all gates', manySides: 'several sides',
     destroyed: (name: string) => `${name} destroyed`, collapsed: (name: string) => `${name} fell`, building: 'Building',
     newRecord: 'New record',
@@ -134,7 +137,7 @@ export default {
     eject: 'Pilot ejected', ejectOwn: 'Mech lost to your own fire', ownFire: (whom: string) => `Your own fire hit · ${whom}`, reinforce: 'Mech dropping in', embark: 'Back in the mech',
     bossArrive: (name: string, count: number) => (count > 1 ? `${name} ×${count} on the field` : `The ${name} is here`), bossesLeft: (name: string, count: number) => `${name} ×${count} left`,
     giantHurt: (name: string, count: number, of: number) => `${name}: hull plate ${count}/${of} destroyed`,
-    yardFalls: 'The guns of the outer wall are silent', innerFalls: (place: string, side: string) => `Inner wall given up · to the ${place.toLowerCase()} · ${side}`,
+    yardFalls: 'Multiple breaches in the outer wall', innerFalls: (place: string, side: string) => `Protect the ${place.toLowerCase()} · ${side}`,
     wallCracks: 'The rampart is cracking', wallCut: 'A beam is cutting into the rampart', wallBreaks: (side: string) => `The rampart is down · ${side}`,
     doorFalls: (name: string) => `${name} is closing`, doorWaits: 'The gate is half down. Enemies are slipping in under it', shutOut: "You're outside. The gate can't be opened again",
     lineFall: (line: string) => `Fall back to ${the(line)}`, lineReady: 'The swarm is coming again',
@@ -145,7 +148,7 @@ export default {
     stage: { flood: "They're coming from everywhere" }, fleet: 'The Ark is here', fleetStrike: (name: string) => `${name} available`,
     dawnNear: 'Dawn is breaking', dawn: 'Dawn', nightWon: 'Mission complete',
     wingUp: (name: string) => `${name} here`, wingLeave: (name: string) => `${name} leaving`,
-    convoyWaits: 'Convoy waits until the strike is over', convoyFlees: (count: number) => (count > 1 ? `${count} carriers are getting out of the strike` : 'A carrier is getting out of the strike'), convoyHalt: (place: string) => `Road blocked: ${place}`, heapsLeft: (count: number) => (count > 1 ? `${count} heaps left` : '1 heap left'), legQuiet: 'This stretch has gone quiet', convoyGo: 'The road is clear', convoyLost: 'Convoy lost',
+    convoyWaits: 'Convoy waits until the strike is over', convoyFlees: (count: number) => (count > 1 ? `${count} carriers are getting out of the strike` : 'A carrier is getting out of the strike'), convoyHalt: (place: string) => `Road blocked: ${place}`, heapsLeft: (count: number) => (count > 1 ? `${count} heaps left` : '1 heap left'), legQuiet: 'Local enemy bases destroyed', convoyGo: 'The road is clear', convoyLost: 'Convoy lost',
     supplyEnd: (name: string) => `${name} ended`, domeDown: 'The shield is broken', truckSafe: 'Carrier in', truckLost: 'Carrier lost', reinforceGain: (count: number, left: number) => `Spare mech +${count} · ${left} left`, mechSpent: (left: number) => (left > 1 ? `${left} spare mechs left` : left ? 'One spare mech left' : 'This is your last mech'),
   },
 };

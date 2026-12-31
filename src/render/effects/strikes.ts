@@ -188,7 +188,8 @@ export function* buildStrikes(fx: Toolkit) {
   function drawForerunner(beacon: Beacon, def: StrikeDef) {
     if (wayOf(def) === 'canister') {
       const end = endAt(def, beacon.x, beacon.y);
-      fromShip.drop('canister', 0, end.x, end.y, end.z, beacon.timer, def.delay, colorOf(beacon.id), bendOver(fx.world.map, 'canister', fx.world.ship, beacon.x, beacon.y));
+      const flight = def.delay + (beacon.late ?? 0); // the order's delay before any wait for a ship in transit
+      fromShip.drop('canister', 0, end.x, end.y, end.z, beacon.timer, flight, colorOf(beacon.id), bendOver(fx.world.map, 'canister', fx.world.ship, beacon.x, beacon.y));
     }
     const guideLook = strikeLook.fromShip.guide, share = 1 - beacon.timer / guideLook.lead;
     if (share > 0 && def.kind === 'lance') {

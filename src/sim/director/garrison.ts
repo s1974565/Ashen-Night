@@ -52,8 +52,11 @@ function apart(world: World, core: Point & { dead?: boolean }, members: Enemy[],
 
 /** Who sleeps around a base; no longer asleep if it is awake. */
 export function postGuards(world: World, base: Base) {
-  const { x: positionX, y: positionY, def: { r: radius, guard } } = base, ring = BASES.guardRing.map((share) => share * radius), post = base.state === 'quiet' ? base : null;
+  const { x: positionX, y: positionY, def: { r: radius, guard } } = base, post = base.state === 'quiet' ? base : null;
+  const inner = ENEMIES[base.core.type].radius;
   for (const type in guard) {
+    const clearance = inner + ENEMIES[type].radius;
+    const ring = BASES.guardRing.map(share => Math.max(clearance, share * radius));
     for (let index = Math.round(guard[type as keyof typeof guard] * world.diff.count * world.swarm); index > 0; index--) {
       const [gx, gy] = findSpot(world, positionX, positionY, ring, ENEMIES[type].radius) ?? [positionX, positionY + ring[0]];
       spawnEnemy(world, type, gx, gy, { post });

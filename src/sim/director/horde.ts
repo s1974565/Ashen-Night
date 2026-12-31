@@ -1,7 +1,8 @@
-import type { Mix, Pair, World } from '../types.ts';
+import type { Formation } from '../../config/index.ts';
+import type { Pair, World } from '../types.ts';
 // The horde: the ground gives way at two places side by side (DIFFICULTY.mouths), a thousand climb out at each and march in as one body, and as many as die come after them, out of the next
 // pair of places, until all of it is spent. It is the last thing a night sends before dawn (director/dawn.ts), and what free play sends every few pushes. While it is on (world.horde)
-// nothing else sets off.
+// only the convoy's surviving nests still send new groups.
 import { HORDE } from '../../config/index.ts';
 import { dist2 } from '../../core/math.ts';
 import { quicken } from '../calls.ts';
@@ -23,6 +24,10 @@ export const nightTime = (world: World) => world.time - world.held;
 /** Where wave `turn` of it climbs out, [[x, y]..]: the nearest of the places the mission fixes, the others by turns, or side by side on the front, as far off as the arena goes. */
 function sitesOf(world: World, angle: number, turn: number): Pair[] {
   const { heads, player: player, diff: { mouths } } = world, { ahead, apart, headSpread } = HORDE;
+  if (world.convoy) {
+    const { flanks } = world.convoy;
+    return Array.from({ length: mouths }, (_, index) => flanks[(turn * mouths + index) % flanks.length]);
+  }
   if (heads) {
     const near = [...heads].sort((coordinates, otherCoordinates) => dist2(coordinates[0], coordinates[1], player.x, player.y) - dist2(
       otherCoordinates[0], otherCoordinates[1], player.x, player.y
@@ -48,13 +53,13 @@ function climbOut(world: World) {
 }
 
 /**
- * Announce it: the ship makes every strike ready, for this is what they are for. count: all of it, before difficulty.
+ * Announce it: the ship makes every strike ready, for this is what they are for. budget: points for the entire horde.
  * world.horde: {wave (as many as climb out at one set of places), of, each: how many that is, sent (are out), n (all of it)} while it is on.
  */
-export function callHorde(world: World, { count, mix }: { count: number, mix: Mix }) {
+export function callHorde(world: World, { budget, formation }: { budget: number, formation: Formation }) {
   const home = world.horde = { wave: 1, of: 1, each: HORDE.each * world.diff.mouths, sent: 0, n: 0 };
   quicken(world, 1);
-  startAssault(world, count, mix, HORDE, { sites: (world, assault) => sitesOf(world, assault.a, 0), place: climbOut, most: Math.round(home.each * HORDE.deep) });
+  startAssault(world, budget, formation, HORDE, { sites: (world, assault) => sitesOf(world, assault.a, 0), place: climbOut, most: Math.round(home.each * HORDE.deep) });
   home.n = world.assault!.n;
   home.of = Math.max(1, Math.round(home.n / home.each));
 }

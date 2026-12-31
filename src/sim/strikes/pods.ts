@@ -132,7 +132,7 @@ export function updatePods(world: World, beacon: Beacon, def: MultiDrop, dt: num
     const { x, y, gun, crew } = pod;
     landPod(world, beacon.id, def, x, y);
     if (gun !== undefined) {
-      if (brings) addSentry(world, { ...TURRETS[gun], ammo: undefined }, x, y, { aim, given: true });
+      if (brings) addSentry(world, TURRETS[gun], x, y, { aim, given: true });
       else callSentry(world, TURRETS[gun], x, y, aim);
     } else if (def.kind === 'squad') {
       crew.forEach((type, index) => {

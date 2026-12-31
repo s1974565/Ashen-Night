@@ -7,6 +7,7 @@ import { angleTo, approach } from '../core/math.ts';
 import { fallOf } from '../core/flight/opening.ts';
 import { T } from '../text/index.ts';
 import { steady } from './steady.ts';
+import { offerRecording } from './recorder.ts';
 import type { World, WorldOptions, Input, GameEvent } from '../sim/types.ts';
 import type { MissionResult } from '../sim/director.ts';
 import type { Settings } from '../ui/screens/settings.ts';
@@ -37,13 +38,16 @@ function confirmLeaving(event: BeforeUnloadEvent) {
   event.returnValue = true; // browsers of before 2023 ask only with this
 }
 
-/** Where the player looks at first: at the middle of the places the swarm comes from, where those are set, or from beside the road at the head of a convoy. */
-function firstLook({ heads, trucks, map, player }: World) {
-  return heads ? angleTo(player.x, player.y, ...heads[heads.length >> 1]) : trucks.length ? angleTo(player.x, player.y, ...map.anchors.player) : player.aim;
+function firstLook({ heads, mother, trucks, player }: World) {
+  if (trucks.length) return angleTo(player.x, player.y, trucks[0].x, trucks[0].y);
+  if (heads) return angleTo(player.x, player.y, ...heads[heads.length >> 1]);
+  if (mother) return angleTo(player.x, player.y, mother.x, mother.y);
+  return player.aim;
 }
 
 /** Creates the runner. loop: the app's frame loop state; openSettings() shows the settings and resolves once they are saved. */
 export function createMissionRunner({ loop, renderer, loader, audio, hud, input, screens, perf, settings, openSettings }: MissionServices) {
+  let recording: Awaited<ReturnType<typeof offerRecording>>;
   const listener = { x: 0, y: 0, z: 0, yaw: 0, fall: 0 };
 
   /** Run f and book its time under a section of the performance log. */
@@ -56,13 +60,14 @@ export function createMissionRunner({ loop, renderer, loader, audio, hud, input,
 
   // one event that fails takes nothing else of its step with it
   const show = steady((ev: GameEvent) => renderer.handleEvent(ev)), sound = steady((ev: GameEvent) => audio.play(ev, listener)), report = steady((ev: GameEvent) => hud.handleEvent(ev));
-  function dispatch(world: World, onWon: Won) {
+  function dispatch(world: World, onWon: Won, sample: Input) {
     listener.x = world.player.x;
     listener.y = world.player.y;
     listener.z = world.player.z;
     listener.fall = fallOf(world);
     listener.yaw = input.state.yaw;
     const events = world.events.drain();
+    if (typeof RECORD_PAGE !== 'undefined' && RECORD_PAGE) recording?.step(world, sample, events);
     for (const ev of events) {
       if (ev.type in T.screens.perf.notes) perf.note(ev.type);
       if (ev.type === 'nightWon') onWon(missionResult(world)); // whatever comes now, the night is won
@@ -77,12 +82,17 @@ export function createMissionRunner({ loop, renderer, loader, audio, hud, input,
    * more may come of it. Resolves {status: 'won'|'lost'|'restart'|'title', result}. */
   async function run(missionId: MissionId, options: WorldOptions, load: Load) {
     loop.mode = 'loading';
+    if (typeof RECORD_PAGE !== 'undefined' && RECORD_PAGE) recording = await offerRecording(options, settings);
     screens.setMissionView(true);
     renderer.resize();
     const takeSeat = () => { audio.resume(); input.requestLock(); };
     const world = await loader.enter(missionId, { ...options, swarm: settings.swarm }, { ...load, onDrop: takeSeat });
     const out = world ? await play(world, takeSeat, load.onWon ?? (() => {})) : { status: 'title' as const };
     screens.setMissionView(false);
+    if (typeof RECORD_PAGE !== 'undefined' && RECORD_PAGE) {
+      if (world) await recording?.finish(world, out.status);
+      recording = undefined;
+    }
     loop.mode = 'menu';
     return out;
   }
@@ -93,6 +103,7 @@ export function createMissionRunner({ loop, renderer, loader, audio, hud, input,
     input.state.yaw = firstLook(world);
     input.state.pitch = 0;
     startOpening(world, input.state.yaw);
+    if (typeof RECORD_PAGE !== 'undefined' && RECORD_PAGE) recording?.start(world, input.state.yaw);
     hud.mount(world);
     input.setEnabled(true);
     window.addEventListener('beforeunload', confirmLeaving);
@@ -104,11 +115,12 @@ export function createMissionRunner({ loop, renderer, loader, audio, hud, input,
       acc += dt;
       for (let stepIndex = 0; acc >= GAME.fixedDt && stepIndex < GAME.maxStepsPerFrame; stepIndex++) {
         acc -= GAME.fixedDt;
-        timed('sim', () => {
+        const sample = timed('sim', () => {
           lastInput = input.sample(world.player, renderer.aimPoint());
           stepWorld(world, lastInput, GAME.fixedDt);
+          return lastInput;
         });
-        dispatch(world, onWon);
+        dispatch(world, onWon, sample);
       }
       acc %= GAME.fixedDt;
     }
@@ -166,13 +178,14 @@ export function createMissionRunner({ loop, renderer, loader, audio, hud, input,
 
       const pause = async () => {
         paused = true;
+        if (typeof RECORD_PAGE !== 'undefined' && RECORD_PAGE) recording?.pause(true);
         input.setEnabled(false);
         screens.hideLockPrompt();
         for (;;) {
           const pick = await screens.pause();
           if (pick === 'controls') { await screens.controls(); continue; }
           if (pick === 'settings') { await openSettings(); world.swarm = settings.swarm; }
-          if (['settings', 'resume'].includes(pick) && !renderer.intact(settings.quality)) {
+          if (['settings', 'resume'].includes(pick) && !renderer.intact(settings.quality, world)) {
             if (!(await rebuildScene())) return finish('title');
             continue;
           }
@@ -180,6 +193,7 @@ export function createMissionRunner({ loop, renderer, loader, audio, hud, input,
           screens.clear();
           if (pick !== 'resume') return finish(pick);
           paused = false;
+          if (typeof RECORD_PAGE !== 'undefined' && RECORD_PAGE) recording?.pause(false);
           unseated = 0;
           input.setEnabled(true);
           input.requestLock();

@@ -1,4 +1,4 @@
-import type { Pair, Triple, Enemy, EnemyShot, Dome, World, AttackSource } from './types.ts';
+import type { Triple, Enemy, Dome, World, AttackSource } from './types.ts';
 // The dome over a supply station from orbit (world.domes). Until its hull is spent it stops everything of the swarm that comes from outside: shots, shells, beams and stamps, and whoever walks, leaps, flies or
 // rams into it; they crowd at its foot and wear it down with what they have. Whatever was in it when it closed may stay or walk out, but not come back in. The player's side and its fire pass, both ways.
 // A dome: as in sim/domehull.ts, which wears it and lets it recover, and tellAt. A machine in one has it in `within`; one that is held at its foot has it in `blocked`.
@@ -8,7 +8,6 @@ import { beside, covers, pointOn, pushOut, wayInto } from '../core/battle/dome.t
 import { dist2 } from '../core/math.ts';
 import { domeLeft, makeDome, wearHull } from './domehull.ts';
 import { latchWall } from './grip.ts';
-import { heightAt } from './terrain.ts';
 
 const DOME = STRIKE_RULES.dome;
 
@@ -44,10 +43,8 @@ export function wearDome(world: World, dome: Dome, amount: number, worldX: numbe
 /** The same, met by something around (x, y): on it, or at the nearest point of its foot. */
 export const wearNear = (world: World, dome: Dome, amount: number, worldX: number, worldY: number, by?: string) => wearDome(world, dome, amount, ...pointOn(dome, worldX, worldY), by);
 
-/** Where a blow comes from: from who deals it, from where it was fired, or from where it lands. */
-const originOf = (src: AttackSource): Pair => (src.owner ? [src.owner.x, src.owner.y] : [src.ox ?? src.x, src.oy ?? src.y]);
-/** Does it come from outside of the dome? */
-export const fromOutside = (dome: Dome, src: AttackSource) => !covers(dome, ...originOf(src));
+export const fromOutside = (dome: Dome, src: AttackSource) =>
+  !covers(dome, src.owner?.x ?? src.ox ?? src.x, src.owner?.y ?? src.oy ?? src.y);
 
 /** The kind of machine behind a blow. */
 export const dealtBy = (src: AttackSource) => src.by ?? src.owner?.type;
@@ -65,21 +62,11 @@ export function blastDome(world: World, worldX: number, worldY: number, radius: 
   }
 }
 
-/** A shot s (z over the ground) has moved one step: does it end on a dome? */
-export function shotOnDome(world: World, enemyShot: EnemyShot, dt: number) {
-  for (const dome of world.domes) {
-    const height = heightAt(world.map, enemyShot.x, enemyShot.y) + enemyShot.z;
-    if (!covers(dome, enemyShot.x, enemyShot.y, height) || covers(dome, enemyShot.x - enemyShot.vx * dt, enemyShot.y - enemyShot.vy * dt, height - enemyShot.vz * dt)) continue;
-    wearDome(world, dome, enemyShot.damage, enemyShot.x, enemyShot.y, height);
-    return true;
-  }
-  return false;
-}
-
-/** Where a straight beam from a to b, both [x, y, z], absolute, meets the first dome: {dome, u (share of its way), x, y, z}, or null. */
-export function beamOnDome(world: World, start: Triple, end: Triple) {
+/** First contact along one projectile step or a beam, in absolute coordinates. */
+export function domeOnPath(world: World, start: Triple, end: Triple, source?: AttackSource) {
   let met = null, first = 1;
   for (const dome of world.domes) {
+    if (source && !fromOutside(dome, source)) continue;
     const progress = wayInto(dome, start, end);
     if (progress >= first) continue;
     first = progress;

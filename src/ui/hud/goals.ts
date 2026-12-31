@@ -61,7 +61,7 @@ function preludeGoal(world: World) {
 /** goal(world): what the night asks for (none: to hold out until dawn), until it is done. now(world): what goes before everything else, or null. */
 const GOALS: Record<string, Objective> = {
   rampart: {
-    now: (world) => preludeGoal(world) ?? (world.rampart?.said.has('innerFalls') && isFarFromRally(world) ? { text: T.hud.goals.southward, look: 'alarm' } : null),
+    now: preludeGoal,
     goal: (world, night) => (world.rampart?.broken ? { ...night, text: T.hud.goals.protect(world.structures[0].name) } : night),
   },
   defend: {
@@ -82,6 +82,7 @@ const GOALS: Record<string, Objective> = {
   },
   nests: {
     goal(world) {
+      if (world.signal?.state === 'clearing') return { text: T.hud.goals.dawn, n: world.signal.left };
       if (world.signal && isSearching(world)) return { text: T.hud.goals.signal, share: world.signal.progress };
       const { nests } = world.mission;
       return nests !== undefined && { text: T.hud.goals.nests, n: nests - nestsLeft(world), of: nests };
@@ -150,18 +151,23 @@ export function mainGoal(world: World) {
   return now?.(world) || lastStand(world) || (world.metAt === null && goal?.(world, night)) || night;
 }
 
-const tally = (id: string, text: string, count: number, of: number) => ({ id, text, n: count, of, state: count < of ? 'active' : 'done' });
+function tally<Item>(id: string, text: string, items: readonly Item[], done: (item: Item) => boolean): SideGoal {
+  let count = 0;
+  for (const item of items) if (done(item)) count++;
+  return { id, text, n: count, of: items.length, state: count < items.length ? 'active' : 'done' };
+}
 
-/**
- * What pays beside it: {id, state 'active' | 'done' | 'failed'} besides a goal's own fields. The jobs of the night, the
- * swarm's bases (in a breakthrough the rows of its walls count them, walls.ts), hidden supplies.
- */
-export function sideGoals(world: World) {
-  const jobs = world.sides.map(
-    ({ id, name, state, progress, t: remaining }) => ({ id, text: name, state, share: progress, clock: remaining > 0 ? remaining : undefined })
-  );
+export function sideGoals(world: World): SideGoal[] {
+  const jobs: SideGoal[] = [];
+  for (const { id, name, state, progress, t, reward } of world.sides) {
+    if (reward.kind === 'position') continue;
+    jobs.push({ id, text: name, state, share: progress, clock: t > 0 ? t : undefined });
+  }
+  const { positions, bases, map: { caches } } = world;
+  // A post lost after reactivation still counts. Completed switches leave world.sides.
+  if (positions?.length) jobs.push(tally('positions', T.hud.goals.positions, positions, post => post.state !== 'asleep'));
   if (world.dawn) return jobs;
-  const bases = world.breach ? [] : world.bases, caches = world.map.caches ?? [];
-  return [...jobs, tally('bases', T.hud.goals.bases, bases.filter((baseEntry) => baseEntry.state === 'done').length, bases.length),
-    tally('caches', T.hud.goals.caches, caches.filter((cache) => cache.taken).length, caches.length)];
+  if (!world.breach && bases.length) jobs.push(tally('bases', T.hud.goals.bases, bases, base => base.state === 'done'));
+  if (caches?.length) jobs.push(tally('caches', T.hud.goals.caches, caches, cache => cache.taken));
+  return jobs;
 }

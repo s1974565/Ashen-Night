@@ -3,7 +3,7 @@
 import stories from 'story-json';
 import workerCode from 'sound-worker';
 import song from 'song-file';
-import { GAME, STRIKES, DIFFICULTY, LOADING, MISSIONS, SCREENS } from '../config/index.ts';
+import { GAME, STRIKES, DIFFICULTY, LOADING, MISSIONS, SCREENS, SETTINGS } from '../config/index.ts';
 import { fillSlots, fitLevels, kitFor, newCampaign, refundClosed, unlockStrike, nthOf } from '../core/campaign/progress.ts';
 import { createPerf } from '../core/perf.ts';
 import { forget, load, store } from '../core/storage.ts';
@@ -29,6 +29,7 @@ import { shareCode } from '../ui/skirmish.ts';
 import { createInput } from './input.ts';
 import { rememberedLanguage, speak } from './language.ts';
 import { createLoader } from './loading.ts';
+import { runBenchmark } from './benchmark.ts';
 import { createMissionRunner } from './mission.ts';
 import { newerRelease } from './release.ts';
 import { keepNight, nightAgain } from './replays.ts';
@@ -44,6 +45,7 @@ import type { GameMap } from '../sim/terrain.ts';
 import type { Replay } from '../ui/screens/menus.ts';
 import type { FreePlay } from '../ui/screens/freeplay.ts';
 import type { Mods } from '../sim/types.ts';
+import type { Settings } from '../ui/screens/settings.ts';
 
 type Night = Pick<Load, 'onWon'> & { keep(): void; begun(): void; replay?: boolean };
 type FreeSetup = Pick<FreePlay, 'skirmish' | 'code' | 'weapon' | 'name'> & Partial<Pick<FreePlay, 'map'>> &
@@ -98,6 +100,7 @@ const draw = steady((now: number, dt: number) => {
     perf.frame(now);
     loop.onFrame?.(dt);
   } else if (loop.mode === 'menu') backdrop(dt, loop.mood);
+  else if (loop.world) audio.hold();
 });
 function frame(now: number) {
   requestAnimationFrame(frame); // first: whatever goes wrong in this one, there is a next
@@ -252,12 +255,31 @@ function playFreely(setup: FreeSetup, map: GameMap | undefined) {
   return missions.run(id, { ...kit, skirmish: setup.skirmish, map }, { info: { eyebrow: MISSIONS[id].title, title: setup.name ?? landOf(id), ...ordersOf(id) } });
 }
 
-/**
- * Settings, with the difficulty of the story `run` if there is one, and the language outside a mission, whose HUD has its words already.
- * A new quality preset is the caller's to apply.
- */
+async function autoSet(preferences: Omit<Settings, 'language'>, first = false) {
+  const start = await screens.benchmarkOffer(first);
+  store(SETTINGS.benchmarkKey, true);
+  if (!start) return;
+  loop.mode = 'loading';
+  try {
+    const preset = await runBenchmark({ renderer, screens, audio }, loader, preferences);
+    if (preset) input.applySettings(preset);
+    return preset;
+  } finally {
+    // A paused mission needs its own scene rebuilt before the frame loop can draw it again.
+    if (!loop.world) loop.mode = 'menu';
+  }
+}
+
+/** The caller applies quality changes and restores a paused scene after a benchmark. */
 async function openSettings(run = campaign) {
-  const { difficulty, language: spoken, ...preferences } = await screens.settings({ ...settings, difficulty: run?.difficulty, language: loop.world ? null : language });
+  const { difficulty, language: spoken, ...preferences } = await screens.settings({
+    ...settings, difficulty: run?.difficulty, language: loop.world ? null : language,
+  }, autoSet);
+  if (loop.world) {
+    screens.setMissionView(true);
+    loop.mode = 'mission';
+    perf.resume();
+  }
   if (spoken) speak(spoken);
   input.applySettings({ ...preferences, language });
   audio.setVolume(preferences);
@@ -284,6 +306,10 @@ async function runShortcut(params: URLSearchParams) {
   if (night) return jumpTo(night);
   const setup = skirmishOf(params);
   if (setup) await runFreePlay({ ...setup, code: shareCode(setup.skirmish, setup.seed) });
+  else if (!load(SETTINGS.benchmarkKey)) {
+    await autoSet(settings, true);
+    if (!renderer.intact(settings.quality)) await loader.setQuality(settings.quality);
+  }
   return boot();
 }
 

@@ -12,7 +12,7 @@ export function placeEvents({ world, radio, targets }: EventParts): Handlers {
   /** Of each kind of ground that is good for something the radio speaks once per mission. No place is named: the whole field has one name, and the loading screen tells it. */
   const spokenOf = new Set<string>();
   function zoneEnter(ev: GameEvent<'zoneEnter'>) {
-    if (ev.place && world.sentries.some((site) => site.place === ev.place)) radio.once('townGuns');
+    if (!world.convoy && ev.place && world.sentries.some((site) => site.place === ev.place)) radio.once('townGuns');
     if (!spokenOf.has(ev.kind) && radio.react(
       'zone', ev,
       { lines: T.radio.react.zone[ev.kind as keyof typeof T.radio.react.zone], lesson: lessonAt(`react.zone.${ev.kind}`) }

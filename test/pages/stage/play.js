@@ -1,7 +1,7 @@
 // Scenarios that show a world as it is, or play it.
 import { sendCarrier } from '../../../src/sim/carriers.ts';
 import { killEnemy } from '../../../src/sim/combat.ts';
-import { BREACH, ENEMIES, STRIKES, STRUCTURES, WEAPONS, TURRETS } from '../../../src/config/index.ts';
+import { BREACH, CONVOY, ENEMIES, STRIKES, STRUCTURES, WEAPONS, TURRETS } from '../../../src/config/index.ts';
 import { fillMagazine } from '../../../src/sim/player/guns.ts';
 import { query, number } from '../../lib/scene.js';
 import { NORTH, SOUTH } from './director.js';
@@ -156,7 +156,8 @@ export const PLAY = {
       });
       for (let n = 0; n < 3; n++) {
         const [x, y] = ahead(220, (n - 1) * 130);
-        world.trucks.push({ kind: 'truck', x, y, radius: STRUCTURES.truck.radius, hp: 800, maxHp: 800, state: n === 2 ? 'lost' : 'driving', heading: NORTH, v: 0, flash: 0, n });
+        const hull = n < CONVOY.armored.count ? CONVOY.armored.hull : CONVOY.hull;
+        world.trucks.push({ kind: 'truck', x, y, hull, radius: STRUCTURES.truck.radius, hp: 800, maxHp: 800, state: n === 2 ? 'lost' : 'driving', heading: NORTH, v: 0, flash: 0, n });
       }
       const [x, y] = ahead(200, 330);
       world.wreck = { x, y, t: 1 };

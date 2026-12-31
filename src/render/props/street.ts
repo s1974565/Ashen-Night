@@ -7,7 +7,7 @@ import type { DecorShape, DecorItem } from './place.ts';
 // Street furniture and clutter (decor): lamps with light cones, traffic lights that cycle, benches, hydrants, mailboxes,
 // bins, cones, tyres, barrels, signs, puddles, neon boards, power poles with sagging cables, debris, skeletons; supply
 // caches; power cables between pylons and poles. Repeated small kinds are instanced templates with LOD.
-import { PROPS } from '../../config/index.ts';
+import { CACHE_CRATE, PROPS } from '../../config/index.ts';
 import { lerp, dist2 } from '../../core/math.ts';
 import { HALF_PI, pick, range, chance, neonBoard } from './parts.ts';
 import { pylonArms } from './industry.ts';
@@ -242,17 +242,20 @@ export function powerpole(builder: Builder, { s: scale }: DecorShape) {
 
 /** Supply cache: crate with glowing kind-coloured seams, a pulsing beacon on a short mast, halo and light. */
 export function cacheModel(builder: Builder, inputCache: Cache) {
-  const color = PROPS.cache.colors[inputCache.kind as keyof typeof PROPS.cache.colors] ?? swatch.cyan859;
-  builder.box('metalDark', 0, 0, 0, 16, 11, 12, { tint: swatch.moss423 });
-  builder.box('metalDark', 0, 11, 0, 17, 1.6, 13);
-  for (const posY of [2.5, 8]) builder.box('cacheGlow', 0, posY, 0, 16.4, 0.8, 12.4, { tint: color, cast: false });
-  builder.box('cacheGlow', 8.4, 3, 0, 0.4, 5, 5, { tint: color, cast: false });
-  builder.beam('metalDark', -6, 12, -4, -6, 26, -4, 0.6);
-  builder.add('cacheGlow', builder.U.ball6, -6, 27, -4, 2.4, 2.4, 2.4, { tint: color, cast: false });
-  builder.halo(-6, 27, -4, 18, color, 0.6);
-  builder.halo(0, 6, 0, 24, color, 0.2);
-  builder.light(0, 14, 0, color, 0.5, 0.5);
-  builder.coneTo(-6, 27, -4, -6, 27 + PROPS.cache.beam, -4, 2.5);
+  const color = PROPS.cache.colors[inputCache.kind];
+  const { scale, bodyHeight, lidHeight } = CACHE_CRATE;
+  builder.scaled(scale, () => {
+    builder.box('metalDark', 0, 0, 0, 16, bodyHeight, 12, { tint: swatch.moss423 });
+    builder.box('metalDark', 0, bodyHeight, 0, 17, lidHeight, 13);
+    for (const posY of [2.5, 8]) builder.box('cacheGlow', 0, posY, 0, 16.4, 1.2, 12.4, { tint: color, cast: false });
+    builder.box('cacheGlow', 8.4, 3, 0, 0.4, 5, 5, { tint: color, cast: false });
+    builder.beam('metalDark', -6, 12, -4, -6, 26, -4, 0.6);
+    builder.add('cacheGlow', builder.U.ball6, -6, 27, -4, 2.4, 2.4, 2.4, { tint: color, cast: false });
+    builder.halo(-6, 27, -4, 18 * scale, color, 0.6);
+    builder.halo(0, 6, 0, 24 * scale, color, 0.2);
+    builder.light(0, 14, 0, color, 0.5, 0.5);
+    builder.coneTo(-6, 27, -4, -6, 27 + PROPS.cache.beam, -4, 2.5, color);
+  });
 }
 
 /** Sagging cables from each pylon / power pole to its nearest neighbour. */

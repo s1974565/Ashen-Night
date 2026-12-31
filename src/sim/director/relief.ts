@@ -17,10 +17,13 @@ export const createRelief = (most = RESERVES.charges, every = RESERVES.refill) =
 const gathering = ({ rally, player }: World): Pair => rally ?? [player.x, player.y];
 
 /** A squad {force: {type: n}, pods, mode} comes down at [x, y], as strong as it is at the player's setting. */
-export function sendSquad(world: World, squad: SquadDef, [positionX, positionY]: Pair = gathering(world)): Pair {
-  const { force, pods, mode } = squadNow(world, squad);
-  launchStrike(world, 'squad', positionX, positionY, 0, -1, { force, pods, mode });
-  return [positionX, positionY];
+export function sendSquad(world: World, squad: SquadDef, at: Pair = gathering(world)): Pair {
+  return dropSquad(world, squadNow(world, squad), at);
+}
+
+function dropSquad(world: World, { force, pods, mode }: SquadDef, [x, y]: Pair): Pair {
+  launchStrike(world, 'squad', x, y, 0, -1, { force, pods, mode });
+  return [x, y];
 }
 
 /** The next one is built and mended meanwhile; true as the first is ready after none was. */
@@ -35,15 +38,15 @@ export function refill(region: NonNullable<World['relief']>, deltaTime: number) 
 export function updateRelief(world: World, deltaTime: number, squad: SquadDef, short: number, where: (world: World) => Pair = gathering) {
   const { events, relief } = world;
   if (!relief) return null;
-  const size = strengthOf(squadNow(world, squad).force);
+  const current = squadNow(world, squad), count = strengthOf(current.force);
   const again = refill(relief, deltaTime);
   relief.wait -= deltaTime;
-  const owed = relief.wait <= 0 && short >= size, at = owed && relief.charges > 0 ? where(world) : null;
+  const owed = relief.wait <= 0 && short >= count, at = owed && relief.charges > 0 ? where(world) : null;
   if (at) {
     relief.charges--;
-    relief.paid += size;
+    relief.paid += count;
     relief.wait = RESERVES.gap;
-    sendSquad(world, squad, at);
+    dropSquad(world, current, at);
     if (!again) events.emit('squadFill', { left: relief.charges, x: at[0], y: at[1] });
   }
   if (again) events.emit('squadReady', { left: relief.charges });

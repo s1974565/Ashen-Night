@@ -1,18 +1,19 @@
 import type { RenderContext } from '../types.ts';
 import type { GameMap, Obstacle } from '../../sim/terrain.ts';
-// The light and the water of the great dam (dam.ts), one mesh that moves: the floodlights over its whole face, what falls out of its spillways, foams and stands as spray at its foot, and shafts of
+// The light and the water of the great dam (dam.ts), one mesh that moves: the floodlights over its whole face, jets from the low outlets, foam and spray at its foot, and shafts of
 // light that stand over its crown, to be seen over the ridges from the far end of the valley.
-import { PROPS } from '../../config/index.ts';
+import { DAM_ARCH, PROPS } from '../../config/index.ts';
 import { PREMUL } from '../effects/glsl.ts';
 import { glslFloat } from './commonglsl.ts';
-import { arch, bulge, fallAt, openBays } from './dam.ts';
+import { arch, bulge, fallAt, openOutlets } from './dam.ts';
 
-type GridPoint = (along: number, across: number) => [number[], number[]];
+type Triple = [number, number, number];
+type GridPoint = (along: number, across: number) => [Triple, Triple];
 
 const dam = PROPS.dam, light = dam.light, fall = dam.fall, burst = dam.burst, PART = { face: 0, water: 1, foam: 2, shaft: 3, cloud: 4, burst: 5, flood: 6, spray: 7, puff: 8 };
 
 /** Geometry of all of it for dam `o`: aAt is what the shader reads, [across, along or up, how far it goes, part]. */
-function geometry({ THREE, heightAt }: RenderContext, obstacle: Obstacle & { shape: 'box' }) {
+function geometry({ THREE, heightAt }: RenderContext, obstacle: Obstacle) {
   const position: number[] = [], at: number[] = [], index: number[] = [], cos = Math.cos(-obstacle.rot), sin = Math.sin(-obstacle.rot), base = heightAt(obstacle.x, obstacle.y), top = obstacle.height - dam.crown;
   const grid = (columns: number, rows: number, part: number, point: GridPoint) => {
     const first = position.length / 3;
@@ -26,24 +27,26 @@ function geometry({ THREE, heightAt }: RenderContext, obstacle: Obstacle & { sha
     }
   };
   grid(48, 16, PART.face, (along, progress) => {
-    const posZ = (along * 2 - 1) * obstacle.hh;
+    const posZ = (along * 2 - 1) * DAM_ARCH.halfSpan;
     return [arch(posZ, bulge(progress) + light.off, top * progress), [posZ, progress, top]];
   });
-  for (const { z: posZ, w: width } of openBays(obstacle.hh)) {
+  const [foot] = fallAt(1, obstacle.height);
+  for (const { z: posZ, width } of openOutlets) {
     grid(4, 20, PART.water, (along, progress) => {
       const [out, posY] = fallAt(progress, obstacle.height), side = (along - 0.5) * width * (fall.width[0] + (fall.width[1] - fall.width[0]) * progress);
       return [arch(posZ + side, out, posY), [side + posZ, progress, along * 2 - 1]];
     });
     grid(8, 8, PART.foam, (along, across) => {
-      const [posX, , at] = arch(posZ + (along - 0.5) * 2 * fall.pool, fallAt(1, obstacle.height)[0] + (across - 0.4) * 2 * fall.pool, 0);
+      const [posX, , at] = arch(posZ + (along - 0.5) * 2 * fall.pool, foot + (across - 0.4) * 2 * fall.pool, 0);
       const ground = heightAt(obstacle.x + posX * cos + at * sin, obstacle.y - posX * sin + at * cos) - base;
       return [[posX, ground + fall.lift, at], [(along - 0.5) * 2, (across - 0.4) * 2, posZ]];
     });
   }
-  const spray = fall.spray, foot = fallAt(1, obstacle.height)[0];
+  const spray = fall.spray;
   for (let column = 0; column < spray.count; column++) { // spray over the basin: soft balls of it, thickest where the water comes down, that rise, drift off and thin out
-    const at = (columns: number) => { const sine = Math.sin((column + 1) * 127.1 + columns * 311.7) * 43758.5453; return sine - Math.floor(sine); }, bays = openBays(obstacle.hh), bay = bays[column % bays.length], near = at(1) < spray.near;
-    const posZ = near ? bay.z + (at(2) - 0.5) * bay.w * 3 : (at(2) * 2 - 1) * spray.half, out = near ? spray.out[0] + at(3) * spray.out[1] : spray.out[2] + at(3) * spray.reach, size = spray.size[0] + (spray.size[1] - spray.size[0]) * at(4);
+    const at = (columns: number) => { const sine = Math.sin((column + 1) * 127.1 + columns * 311.7) * 43758.5453; return sine - Math.floor(sine); };
+    const outlet = openOutlets[column % openOutlets.length], near = at(1) < spray.near;
+    const posZ = near ? outlet.z + (at(2) - 0.5) * outlet.width * 3 : (at(2) * 2 - 1) * spray.half, out = near ? spray.out[0] + at(3) * spray.out[1] : spray.out[2] + at(3) * spray.reach, size = spray.size[0] + (spray.size[1] - spray.size[0]) * at(4);
     const [posX, , side] = arch(posZ, foot + out, 0), ground = heightAt(obstacle.x + posX * cos + side * sin, obstacle.y - posX * sin + side * cos) - base;
     grid(1, 1, PART.puff, (along, across) => [[posX, ground + size * 0.3, side], [(along * 2 - 1) * size, (across * 2 - 1) * size, column + size / 10000]]);
   }
@@ -196,7 +199,7 @@ export function damLight(ctx: RenderContext, map: GameMap) {
     },
     vertexShader: VERT, fragmentShader: FRAG, fog: true, side: THREE.DoubleSide, ...PREMUL,
   }));
-  const mesh = new THREE.Mesh(geometry(ctx, localDam as Obstacle & { shape: 'box' }), mat);
+  const mesh = new THREE.Mesh(geometry(ctx, localDam), mat);
   mesh.name = 'damLight';
   mesh.frustumCulled = false; // its shafts reach far over its box
   mesh.matrixAutoUpdate = false;

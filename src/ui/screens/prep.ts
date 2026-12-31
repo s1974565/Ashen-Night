@@ -44,7 +44,12 @@ function armorSection(night: number | null) {
   return met.length ? [sectionHead(T.screens.cards.armor),
     h(
       'div', { class: 'foes' },
-      met.map((foe) => h('div', { class: 'foe' }, h('span', { class: 'ic', html: foeIcon(foe) }), meter({ label: ENEMIES[foe].name, pips: levelPips(ENEMIES[foe].armor) })))
+      met.flatMap((foe) => {
+        const rows = foe === 'nest' ? [ENEMIES.nest, ENEMIES.greatnest, ENEMIES.mothernest, ENEMIES.fortnest] : [ENEMIES[foe]];
+        return rows.map((enemy) => h('div', { class: 'foe' },
+          h('span', { class: 'ic', html: foeIcon(foe) }),
+          meter({ label: enemy.name, pips: levelPips(enemy.armor) })));
+      })
     )] : [];
 }
 
@@ -66,8 +71,8 @@ const ask = (
     const ground = (await wanted)!;
     if (wanted !== map) return;
     place.textContent = ground.name || '';
-    tags.replaceChildren(placeTags(ground));
-    await preview!.draw(ground, asTold(ground, replay));
+    tags.replaceChildren(placeTags(ground, missionId === 'skirmish'));
+    await preview!.draw(asTold(ground, replay));
   }
 
   const shopButtons = () => [...shop.querySelectorAll<HTMLButtonElement>('.btn')];

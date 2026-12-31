@@ -1,6 +1,7 @@
 // The gauge of a place that fills while the player stands in it: a side objective, the house that the distress signal comes from, the dropship at the landing zone, or the carrier home. It stands over the
 // crosshair for as long as it matters: what fills and how many seconds are left, or that one has to go back in.
 import { ENDLESS, HOLD_UI, PICKUP, SIDE_RULES, SIGNAL } from '../../config/index.ts';
+import { isSearching } from '../../sim/director.ts';
 import { T } from '../../text/index.ts';
 import { h, createDiff } from '../dom.ts';
 import type { World } from '../../sim/types.ts';
@@ -14,12 +15,13 @@ const lookOf = ({ state, holding }: { state: string; holding?: boolean }) => (st
 const isOver = ({ look }: Place) => look === 'done' || look === 'failed';
 
 /** Every place that fills, as {id, kind, name, look, share 0..1, left (s)}. */
-function placesOf({ sides, signal, extract, lift, player }: World) {
+function placesOf(world: World) {
+  const { sides, signal, extract, lift, player } = world;
   if (player.mode === 'dropping') return []; // on the way back into the battle: nowhere
   const places: Place[] = sides.map((side) => ({
     id: side.id, kind: 'side', name: side.name, look: lookOf(side), share: side.progress, left: (1 - side.progress) * SIDE_RULES.hold,
   }));
-  if (signal && signal.state !== 'calls') {
+  if (signal && isSearching(world)) {
     const { state, progress, holding } = signal;
     places.push({
       id: 'signal', kind: 'side', name: T.hud.goals.signal,

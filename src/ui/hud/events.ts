@@ -33,10 +33,6 @@ export type EventParts = {
 };
 export type Handlers = { [Name in EventName]?: (event: GameEvent<Name>) => void };
 
-/**
- * Handlers by event type. parts: {world, banner(text, kind) and notice(text, kind), which show a line, and the HUD's parts: radio, title,
- * targets, approaches, arcs, reticle, picks, health, weakSpots}.
- */
 export const createEventHandlers = (parts: EventParts): Handlers => ({
   ...playerEvents(parts), ...swarmEvents(parts), ...goalEvents(parts), ...supportEvents(parts), ...placeEvents(parts), ...wardEvents(parts),
 });

@@ -26,7 +26,6 @@ const ROWS: Record<number, Record<string, Row>> = {
   } },
   5: {
     station: { options: { held: STATION, lost: COMPLEX }, needs: { held: 'clinic' }, of: held('clinic') },
-    gates: { options: { held: { gates_held: STORY_EFFECTS.frontGate.held }, lost: { gates_held: 0 } }, of: (facts) => (facts.gates_held >= STORY_EFFECTS.frontGate.held ? 'held' : 'lost') },
   },
   6: { trucks: { options: Object.fromEntries(STORY_EFFECTS.again.trucks.map((saved) => [saved, { saved }])), of: (facts) => String(facts.saved) } },
   7: {

@@ -18,10 +18,11 @@ function nearestObstacle(context: Context, positionX: number, positionY: number,
   return best;
 }
 
-/** How many caches a settlement hides (a city that fills the arena: by its area). */
+/** An embedded district draws from the same citywide supply as the surrounding blocks. */
 function cachesOf(context: Context, site: Settlement) {
   const count = CACHES.perSite[site.type as keyof typeof CACHES.perSite] ?? 1;
-  return site.metro ? perArea(context, count) : count;
+  if (!site.metro) return count;
+  return perArea(context, count) - (site.inner ? context.caches.length : 0);
 }
 
 /** Hide caches in every settlement (ctx.caches), unless the recipe says that it `hidesNothing`. */

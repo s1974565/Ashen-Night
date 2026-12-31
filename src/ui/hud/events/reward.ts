@@ -1,4 +1,5 @@
 // What the player got, in words.
+import { CACHE_REWARDS } from '../../../config/index.ts';
 import { T } from '../../../text/index.ts';
 import { keepsParts } from '../util.ts';
 import type { World } from '../../../sim/types.ts';
@@ -19,8 +20,7 @@ export const baseReward = (ev: { score?: number; salvage?: Parameters<typeof rew
 
 /** What a supply cache gave, by its kind: the amount of the cache event with its unit. */
 export const CACHE_GAIN = {
-  salvage: (count: number, world: World) => (keepsParts(world) ? rewardText(count) : ''),
-  ammo: () => T.hud.events.rocketsLoaded,
-  medkit: (count: number, world: World) => (world.player.mode === 'mech' ? T.hud.events.armor(count) : T.hud.events.health(count)),
-  intel: (count: number) => T.hud.events.strikesSooner(count), // of all strikes together
+  salvage: (count: number, world: World) => keepsParts(world) ? T.hud.events.cacheParts(count) : T.hud.events.unbankedParts(count),
+  ammo: (seconds: number) => T.hud.events.rocketBoost(seconds, CACHE_REWARDS.ammo.cooldownCut),
+  medkit: (seconds: number) => T.hud.events.medkit(seconds, CACHE_REWARDS.medkit.speedBonus),
 };
