@@ -241,12 +241,6 @@ function stir(world: World, giant: Giant, time: number) {
 export const isOwed = ({ giant, missionId }: World) => !!giant && giant.state !== 'gone' && !!GIANT.when[missionId]?.owed;
 /** What the night was about has fallen: nobody new sets off. */
 export const isPaid = ({ giant, missionId }: World) => giant?.state === 'gone' && !!GIANT.when[missionId]?.owed;
-/** Share of the night's stream that still sets off while it is out there. */
-export function escortOf({ giant, missionId, difficulty }: World) {
-  if (!giant?.enemy || giant.enemy.dead) return 1;
-  const escort: Record<string, number> | undefined = GIANT.when[missionId]?.escort;
-  return escort?.[difficulty] ?? 1;
-}
 
 /** Every step of the night. calm: a line is being given up, and nothing is lobbed at those who run. */
 export function updateGiant(world: World, deltaTime: number, calm: boolean) {

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { Compiler } from 'inkjs/compiler/Compiler';
 import { skipTo } from '../../../src/app/shortcuts.ts';
 import { BASES, CONVOY, FIRST_WEAPON, FREE_PARTS, GAME, HORDE, MISSIONS, NIGHT_ORDER, PROJECT, SETTINGS as OPTIONS, STRIKES, STRIKE_LEVELS } from '../../../src/config/index.ts';
-import { LOADOUT_STRIKES, newCampaign, partsSpent, slotsOn, takenTo, unlockStrike } from '../../../src/core/campaign/progress.ts';
+import { LOADOUT_STRIKES, newCampaign, partsSpent, picksLeft, slotsOn, takenTo, unlockStrike } from '../../../src/core/campaign/progress.ts';
 import { launchStrike } from '../../../src/sim/calls.ts';
 import { createStory } from '../../../src/story/story.ts';
 import { T, language, setLanguage } from '../../../src/text/index.ts';
@@ -343,7 +343,7 @@ export const SCENARIOS = {
         await g.until('the shop', () => g.button(T.screens.drop));
         const { campaign: mech } = g.app();
         check(g.all('.stock b')[1].textContent === `${takenTo(n, mech).length}/${slotsOn(n)}`, `the strikes of night ${n} and how many it lets in, not ${g.all('.stock b')[1].textContent}`);
-        check(n !== NIGHT_ORDER.at(-1) || takenTo(n, mech).length === 5, 'five for the last night');
+        check(picksLeft(n, mech) === 0, `all available strikes equipped up to the slot limit on night ${n}`);
         check(!partsSpent(mech) && !mech.abilities.length && mech.weapons.join() === FIRST_WEAPON, `nothing bought before night ${n}`);
         if (n === NIGHT_ORDER[0]) {
           const { salvage } = mech, bought = buyEverything(g);

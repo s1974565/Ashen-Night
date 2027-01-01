@@ -26,7 +26,7 @@ For the crowd scenario, set `PAGE` to a built HTML file, `REPLAY_SEED=37` and `C
 
 ## Numbers, without a browser
 
-- `dev-balance.mjs nights human`: a bot plays the nights, the walled battles or free play and prints who won and what killed what; `WARY=1` makes the bot mind its own side before it throws.
+- `dev-balance.mjs nights human` runs the bot with paced aiming, trigger holds, movement, jumps and support codes. Set `WARY=1` to check friendly fire before throwing. The timings approximate one recorded convoy run. The bot still uses simulation state to pick threats and navigate. Compare the same seeds and kits when testing a change. Use `perfect` for instant aiming.
 - `dev-radio.mjs`: a bot plays the nights one after the other and counts what the radio says, by kind; `LINES=1` prints it all.
 - `dev-giant.mjs strikes`, `dev-giant.mjs night 4`: what each strike takes off the giant, and when it shows, comes in and falls.
 - `dev-firepower.mjs`: what each weapon, strike and ally does to the same crowd and the same boss.

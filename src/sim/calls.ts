@@ -10,11 +10,11 @@ import { hitResidents } from './residents.ts';
 import { isDeadly } from './marks.ts';
 import { setPlatform } from './platforms.ts';
 import { addStation } from './supply.ts';
-import { isJet, isSalvo, jetRun, landsAt, passStarts, planSalvo, salvoSpan } from './salvo.ts';
+import { isJet, isSalvo, jetLead, jetRun, landsAt, passStarts, planSalvo, salvoSpan } from './salvo.ts';
 import { hullTop } from './hull.ts';
 import { clearOfShields, shieldEntry, shieldOver, shieldTop, wearShields } from './shields.ts';
 import { callWing } from './wing.ts';
-import { bombard } from './fleet.ts';
+import { bombard, untilFirstShell } from './fleet.ts';
 import { planeTop } from './planes.ts';
 import { aimsFrom, barrier } from './places.ts';
 import { covered, forEnemiesIn, preyOf, seeksPrey, stillPrey } from './strikes/prey.ts';
@@ -199,11 +199,7 @@ function throwBeacon(world: World, ax: number, ay: number) {
   if (isJet(def)) way.top = planeTop(world, def, target, way.dirX, way.dirY);
   else if (def.kind !== 'armada') comeClear(world, def, target, way.dirX, way.dirY); // it is on its way while the beacon still flies
   // The ash holds the order, leaving the throw and every pass at normal speed.
-  way.late = 0;
-  if (world.map.pall) {
-    const lead = isJet(def) ? jetRun(target, def).lead : 0; // from the start of the run to the first hit
-    way.late = ASHPALL.callExtra * (way.flight + def.delay + lead);
-  }
+  way.late = world.map.pall ? ASHPALL.callExtra * (way.flight + def.delay) : 0;
   // Planes need the hangar at launch, escorts only when the countdown ends.
   if (def.jet) way.late += untilThere(world, way.late);
   else if (def.kind === 'wing') way.late += untilThere(world, way.late + way.flight + def.delay);
@@ -242,20 +238,25 @@ export function updateBeacons(world: World, dt: number) {
       keep.push(beacon);
       continue;
     }
-    const def = world.arsenal[beacon.id];
+    const def = world.arsenal[beacon.id], remaining = beacon.timer - dt;
+    beacon.timer = Math.abs(remaining) < 1e-9 ? 0 : remaining;
     if (def.kind === 'sentry' || def.kind === 'squad') {
-      if (updatePods(world, beacon, def, dt)) keep.push(beacon);
+      if (updatePods(world, beacon, def)) keep.push(beacon);
       continue;
     }
     if (isSalvo(def)) {
-      const points = beacon.points ??= spareAll(world, planSalvo(world.rng, beacon, def));
-      beacon.timer -= dt;
-      if (beacon.timer > 0) keep.push(beacon);
-      else startSalvo(world, beacon, def, points);
+      const salvo = beacon.salvo ??= prepareSalvo(world, beacon, def);
+      salvo.t = -beacon.timer;
+      if (beacon.timer > 0) {
+        sendJets(world, salvo);
+        keep.push(beacon);
+      } else {
+        if (def.kind === 'fire') salvo.pools = startField(world, beacon, def).pools = [];
+        world.strikes.push(salvo);
+      }
       continue;
     }
     if (seeksPrey(def)) lookOut(world, beacon, def, aimsFrom(world, def, beacon));
-    beacon.timer -= dt;
     if (beacon.timer > 0 || beginStrike(world, beacon, def)) keep.push(beacon);
   }
   world.beacons = keep;
@@ -279,19 +280,14 @@ function stoppedOnWay(world: World, beacon: Beacon, def: StrikeByKind['emp']) {
   return stopped;
 }
 
-/** pools: the places [x, y] that each round sets alight as it lands, where the strike leaves fires. */
-function startSalvo(world: World, beacon: Beacon, def: SalvoDef, points: number[][]) {
-  let pools: Pair[] | null = null;
-  if (def.kind === 'fire') {
-    pools = [];
-    startField(world, beacon, def).pools = pools;
-  }
-  const elapsed = isJet(def) ? -jetRun(beacon, def).lead : 0; // drops start when the first plane is overhead
-  world.strikes.push({
+/** A single timeline relative to first impact. The beacon hands it to updateStrikes on the impact tick. */
+function prepareSalvo(world: World, beacon: Beacon, def: SalvoDef): Strike {
+  const points = spareAll(world, planSalvo(world.rng, beacon, def));
+  const passes = isJet(def) ? passStarts(def).map(after => after - jetLead(def)) : [];
+  return {
     id: beacon.id, own: beacon.own, def, x: beacon.x, y: beacon.y, dirX: beacon.dirX, dirY: beacon.dirY,
-    top: beacon.top, points, pools, t: elapsed, n: 0, jets: 0,
-    passes: passStarts(def).map((after) => elapsed + after),
-  });
+    top: beacon.top, points, t: 0, n: 0, jets: 0, passes,
+  };
 }
 
 function startField(world: World, beacon: Pick<Beacon, 'id' | 'own' | 'x' | 'y'>, def: FieldDef) {
@@ -322,7 +318,7 @@ function beginStrike(world: World, beacon: Beacon, def: InstantStrike) {
       world.events.emit('emp', { id: beacon.id, x: beacon.x, y: beacon.y, r: def.radius });
       return;
     case 'wing':
-      callWing(world, def);
+      callWing(world, def, beacon);
       return;
     case 'resupply':
       addStation(world, def, ...dropPod(world, beacon, def));
@@ -366,13 +362,31 @@ function sendJets(world: World, strike: Strike) {
   }
 }
 
-/** What the player's calls are doing: [{id, def, x, y, left (s), coming (it has not begun yet)}], the drops of others left out. */
+/** Time to the first arrival, then time left in a staggered drop or volley. */
+function beaconTime(beacon: Beacon, def: World['arsenal'][string]) {
+  const { timer } = beacon;
+  if (def.kind === 'wing') return timer + STRIKE_RULES.wing.arrive;
+  if (def.kind === 'armada') return timer + untilFirstShell();
+  if (timer > 0) return timer;
+  if (def.kind === 'rail') return timer + (def.shots - 1) * def.gap;
+  return timer + (beacon.pods?.at(-1)?.after ?? 0);
+}
+
 export function callsUnderWay(world: World) {
   const list = [];
-  for (const beacon of world.beacons) if (beacon.landed && !beacon.brings) list.push({
-    id: beacon.id, def: world.arsenal[beacon.id], x: beacon.x, y: beacon.y, left: Math.max(0, beacon.timer),
-    coming: true
-  });
+  for (const beacon of world.beacons) if (beacon.landed && !beacon.brings) {
+    const { id, x, y } = beacon, def = world.arsenal[id];
+    list.push({ id, def, x, y, left: beaconTime(beacon, def), coming: beacon.timer > 0 });
+  }
+  for (const wing of world.wings) if (!wing.up && !wing.gone) {
+    const left = STRIKE_RULES.wing.arrive - wing.craft[0].t;
+    list.push({ id: 'wing', def: wing.def, ...wing.beacon, left, coming: true });
+  }
+  const call = world.fleet?.call;
+  if (call) {
+    const left = untilFirstShell(call);
+    if (left > 0) list.push({ id: 'armada', def: world.arsenal.armada, x: call.x, y: call.y, left, coming: true });
+  }
   for (const { id, def, x, y, dirX, dirY, t: elapsed, pools } of world.strikes) {
     if (pools) continue; // its field stands for it
     const half = (def.length ?? 0) / 2; // the middle of what it covers
@@ -387,8 +401,8 @@ export function updateStrikes(world: World, dt: number) {
   const keep = [];
   for (const strike of world.strikes) {
     const { def, points } = strike;
+    if (strike.n > 0) strike.t += dt; // the beacon advanced the impact tick
     sendJets(world, strike);
-    strike.t += dt;
     while (strike.n < points.length && strike.t >= landsAt(def, strike.n)) {
       const [px, py] = points[strike.n], { x, y, lift, stopped } = roundEnd(world, strike, px, py);
       strike.n++;

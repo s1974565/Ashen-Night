@@ -90,9 +90,10 @@ function roadYard(context: Context, { at: [cx, cy], r, ring: [far], guns }: Post
   let best, lowest = Infinity;
   const step = POSITIONS.parked.apart;
   const bases = baseGround(context.anchors);
+  const battery = far + POSITIONS.screen.at;
   for (const [x, y] of around(cx, cy, step / 2, 0, r + step * 4)) {
     if (!free(context, x, y, POSITIONS.parked.room, POSITIONS.box.clear[1])) continue;
-    if (bases.some(base => dist2(x, y, base.x, base.y) < (r + base.r + POSITIONS.road.nest) ** 2)) continue;
+    if (bases.some(base => dist2(x, y, base.x, base.y) < (battery + base.r + POSITIONS.road.nest) ** 2)) continue;
     const [rx, ry] = roadAccess(context, x, y);
     const distance = Math.hypot(rx - x, ry - y);
     if (distance < r + POSITIONS.screen.lane || distance > POSITIONS.guns.gun.range) continue;
@@ -144,8 +145,8 @@ function boxPlace(context: Context, plan: PostPlan) {
 }
 
 /** Fill the shoulders of the road first, keeping the switch and its approaches clear. */
-function parkingPlaces(context: Context, centre: Point, capacity: number, face: number, reserved: Point[]) {
-  const { room, shoulder, apart, step, from, most } = POSITIONS.parked;
+function parkingPlaces(context: Context, centre: Point, capacity: number, face: number, reserved: Point[], most: number) {
+  const { room, shoulder, apart, step, from } = POSITIONS.parked;
   const out: (Point & { face: number })[] = [];
   const spaces = [...around(centre.x, centre.y, step, from, most)];
   for (const againstCover of [true, false]) for (const [x, y] of spaces) {
@@ -412,7 +413,8 @@ export function placePositions(shared: Context) {
   sites.forEach(({ def, box, ways }, index) => {
     const capacity = Object.values(def.crew).reduce((total, count) => total + count, 0);
     const centre = 'switchAt' in def ? posts[index] : box;
-    posts[index].parking = parkingPlaces(context, centre, capacity * 3, ways[0] ?? NORTH, reserved);
+    const extent = road ? def.r - POSITIONS.screen.lane : POSITIONS.parked.most;
+    posts[index].parking = parkingPlaces(context, centre, capacity * 3, ways[0] ?? NORTH, reserved, extent);
   });
   shared.anchors.positions = posts;
 }

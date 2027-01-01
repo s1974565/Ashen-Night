@@ -50,7 +50,9 @@ export function rollOn(world: World, fleet: Fleet, dt: number) {
   for (; wave.n < wave.points.length && wave.points[wave.n].at <= wave.t; wave.n++) {
     const { ship, ...point } = wave.points[wave.n], { x: worldX, y: worldY } = giantNear(world, point) ?? point;
     if (isOurs(world, worldX, worldY, FLIGHT)) continue;
-    fleet.rounds.push({ x: worldX, y: worldY, t: FLIGHT, kind: 'shell' });
+    const shell = { x: worldX, y: worldY, t: FLIGHT, kind: 'shell' as const };
+    fleet.call!.firstShell ??= shell;
+    fleet.rounds.push(shell);
     world.events.emit('fleetSalvo', { ship, x: worldX, y: worldY, kind: 'shell', delay: FLIGHT, lift: fallsOn(world, worldX, worldY) });
   }
 }

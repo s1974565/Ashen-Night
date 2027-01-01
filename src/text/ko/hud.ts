@@ -35,7 +35,7 @@ export default {
 
   support: {
     ammo: (percent: number) => `탄약 ${percent}%`, hull: (percent: number) => `장갑 ${percent}%`, armor: (percent: number) => ` · 장갑 ${percent}%`,
-    kills: (count: number) => `처치 ${count}`, several: (name: string, count: number) => `${name} ${count}기`, allies: (count: number) => `아군 기갑 ${count}대`, onTheWay: '오는 중',
+    kills: (count: number) => `처치 ${count}`, several: (name: string, count: number) => `${name} ${count}기`, allies: (count: number) => `아군 기갑 ${count}대`,
     comingIn: (seconds: string | number) => `${seconds}초 뒤 도착`, timeLeft: (seconds: string | number) => `${seconds}초 남음`,
   },
 

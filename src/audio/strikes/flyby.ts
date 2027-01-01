@@ -3,7 +3,7 @@ import type { EventPayloads, JetDef, World } from '../../sim/types.ts';
 import type { StrikeSounds } from '../strikes.ts';
 import { planFlight } from '../../core/flight/sortie.ts';
 import { clamp, lerp } from '../../core/math.ts';
-import { isJet, jetRun } from '../../sim/salvo.ts';
+import { isJet, jetApproach, jetRun } from '../../sim/salvo.ts';
 import { heightAt } from '../../sim/terrain.ts';
 import { GUN_RUN } from './samples.ts';
 
@@ -82,13 +82,13 @@ export function createFlyby({ E: engine, S: sound, at, ship, incoming, defOf }: 
     /** Only jet beacons carry the altitude of the incoming planes. */
     comeIn(event: EventPayloads['beacon'], definition: JetDef, wait: number) {
       if (event.top === undefined) return;
-      engines(event.id, jetRun(event, definition), event.top, event.flight + definition.delay, -wait, 0);
+      engines(event.id, jetRun(event, definition), event.top, jetApproach(definition, event.flight), -wait, 0);
     },
     /** A pass has begun. */
     cross(event: EventPayloads['jet']) {
       const definition = defOf(event.id);
       if (!definition || !isJet(definition)) return;
-      engines(event.id, event, event.top, definition.delay, 0, event.dur + flyby.after);
+      engines(event.id, event, event.top, jetApproach(definition), 0, event.dur + flyby.after);
       fire(event, definition);
     },
   };

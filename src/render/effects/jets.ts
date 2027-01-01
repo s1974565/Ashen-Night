@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { FX, SHIP } from '../../config/index.ts';
 import { planFlight } from '../../core/flight/sortie.ts';
 import { approach, clamp, dist2, lerp, smoothstep } from '../../core/math.ts';
-import { jetRun, passStarts, rowRuns } from '../../sim/salvo.ts';
+import { jetApproach, jetRun, passStarts, rowRuns } from '../../sim/salvo.ts';
 import { buildBomberModel, buildFighterModel } from '../models.ts';
 import { craftMaterials } from './craftmaterial.ts';
 import { newTrail } from './trails.ts';
@@ -139,12 +139,11 @@ export function* buildJets(fx: Toolkit, fromShip: FromShip) {
   }
 
   return {
-    /** A strike with planes is called at the beacon {id, x, y, dirX, dirY, top (how high they fly)}: its first pass begins in `wait` s, `out` s after its planes have left the ship. */
-    launch(beacon: Target, def: JetDef, out: number, wait = out) {
+    launch(beacon: Target, def: JetDef, flight = 0, late = 0) {
       const { top } = beacon;
       if (top === undefined) return;
-      const mid = jetRun(beacon, def);
-      passStarts(def).forEach((after, pass) => launchPass(beacon.id, def, mid, top, pass, out, wait + after));
+      const mid = jetRun(beacon, def), out = jetApproach(def, flight);
+      passStarts(def).forEach((after, pass) => launchPass(beacon.id, def, mid, top, pass, out, late + out + after));
     },
     /** A pass begins now: its planes fall in with it, whatever the frames in between did. */
     begin(run: Run, def: JetDef) {
@@ -157,7 +156,7 @@ export function* buildJets(fx: Toolkit, fromShip: FromShip) {
           found = true;
         }
       }
-      if (!found) launchPass(run.id, def, run, run.top, run.pass, def.delay, 0);
+      if (!found) launchPass(run.id, def, run, run.top, run.pass, jetApproach(def), 0);
     },
     /** The plane of the kind `craft` on a pass that is nearest to (x, y), or null. */
     nearest(posX: number, posY: number, craft: Craft) {

@@ -29,7 +29,7 @@ export type MissionId = number | 'skirmish' | 'breach' | 'defence';
 // nobody is left. Without it the night ends with the last of them. liftAfter: s from there until it sets out, for a look around.
 // trucks: how many carriers are in the convoy (CONVOY).
 // recipe: what the map is built from, where it is not the night's own (NIGHT_RECIPES).
-import { packRate } from '../combat/swarm.ts';
+import { packRate } from '../game.ts';
 import { BREACH, BREACH_RECIPE } from './breach.ts';
 import { CONVOY } from './convoy.ts';
 import { DAM_RECIPE, DEFENCE, DEFENCE_RECIPE } from './defence.ts';

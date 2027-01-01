@@ -9,7 +9,7 @@ import type { Fleet, World } from './types.ts';
 // The ship that is there every night takes no part in it: it goes on with what the player calls.
 // Events: fleetCall {t}, fleetSeen, fleetArrive, fleetWaits {n}, bombard {x, y, dirX, dirY}, launch {n}, wingRun and planeRun (fleet/planes.ts), fleetWave and fleetSalvo (fleet/guns.ts),
 // arkShot (fleet/ark.ts).
-import { ARMADA } from '../config/index.ts';
+import { ARMADA, SHIP } from '../config/index.ts';
 import { fireArk, landArk, markNext, runFronts } from './fleet/ark.ts';
 import { followPlayer, frontOf } from './fleet/bands.ts';
 import { fireRails, landShell, rollOn } from './fleet/guns.ts';
@@ -19,6 +19,10 @@ import { stillComing } from './tide.ts';
 
 const { ark: { first: FIRST }, rail: RAIL, ask: ASK, pass: PASS } = ARMADA;
 const LAND = { shell: landShell, bomb: landBomb, ark: landArk };
+
+/** The fleet skips shots near allies. Once it fires, follow the first shell all the way down. */
+export const untilFirstShell = (call?: Fleet['call']) => call?.firstShell?.t ??
+  Math.max(0, ARMADA.shells.first - (call?.t ?? 0)) + SHIP.falls.shell.flight;
 
 export function callFleet(world: World) {
   world.fleet = {

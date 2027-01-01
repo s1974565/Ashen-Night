@@ -96,6 +96,7 @@ export interface Enemy extends CombatUnit<EnemyType> {
   through: Point | null; batters: Pair | null; atWall: boolean; told: Hazard | true | null; st: number;
   stT: number; cd: number; atkCd: number; spawnT: number; target: Target | null; tk: TargetKind;
   grip: Target | null; gripAt: number; wall: WallTarget | null; sees: boolean; retarget: number; dirX: number;
+  retaliationUntil: number;
   dirY: number; tx: number; ty: number; sx: number; sy: number; airT: number; shots: number; orbit: number;
   wob: number; hits: Target[] | null; cds: Mix | null; worth: number; lure: import('./director.ts').PositionState | null; grudge: number;
   flank: number; emerge: number; march: boolean; post: { alarm: boolean; spared?: boolean } | null;
@@ -249,6 +250,7 @@ export interface Bullet {
 }
 
 export interface Wing {
+  beacon: Point;
   id: number; def: StrikeByKind['wing']; life: number; maxLife: number; up: boolean; gone: boolean; yaw: number; x: number;
   y: number; z: number; eye: number; vx: number; vy: number; kills: number; craft: Craft[];
 }
@@ -304,7 +306,7 @@ export type Pod = Point & { after: number; landed?: boolean } & (
 interface BeaconState extends Aimed {
   id: string; tx: number; ty: number; t: number; timer: number; delay: number;
   own?: boolean; late?: number; top?: number; brings?: Delivery | null; pods?: Pod[];
-  points?: number[][]; prey?: GunTarget | null; spot?: Point & { h: number; r: number }; fired?: number;
+  salvo?: Strike; prey?: GunTarget | null; spot?: Point & { h: number; r: number }; fired?: number;
   h?: number; r?: number;
 }
 export interface ThrownBeacon extends BeaconState {
@@ -346,7 +348,7 @@ export interface GunShip extends JumpShip {
 export interface Timed extends Point { t: number }
 export interface Fleet {
   t0: number; arrive: number; seen: boolean; firing: boolean; ships: number; called: boolean;
-  waits: number; waitT: number; t: number; line: number; focus: Point | null; call: Timed | null;
+  waits: number; waitT: number; t: number; line: number; focus: Point | null; call: (Timed & { firstShell?: Timed }) | null;
   ark: { t: number; shots: number; mark: Point | null; was: Point | null };
   wave: { points: (Point & { at: number; ship: number })[]; t: number; n: number } | null;
   fronts: (Timed & { met?: Set<Enemy> })[]; squads: number; squadT: number; passT: number; beyondT: number;
@@ -398,7 +400,7 @@ export interface World extends DirectorState {
   remains: (Point & { type: EnemyType; id: number; r: number; since: number; until: number })[];
   perks: Mix; events: EventQueue<EventPayloads>; grid: SpatialGrid<Enemy>; stats: Stats; weapon: Weapon;
   abilities: Set<string>; mechMaxHp: number; cannonMult: number; rocketCooldown: number; cooldownMult: number;
-  spawnMult: number; swarm: number; critMult: number; cannonRateMult: number; speedMult: number;
+  swarm: number; critMult: number; cannonRateMult: number; speedMult: number;
   dashCdMult: number; squadBonus: number; rocketCount: number;
   inArena(x: number, y: number, margin?: number): boolean;
   forEnemiesNear(x: number, y: number, radius: number, visit: (enemy: Enemy) => void): void;

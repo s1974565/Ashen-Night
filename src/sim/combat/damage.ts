@@ -1,10 +1,9 @@
 import type { EnemyType, Owner, Player, Site, Enemy, Ally, Sentry, Wing, World, HitOptions } from '../types.ts';
 import type { Point } from '../../core/math.ts';
 // Who loses how much: enemies, the player (with the fairness caps), allies and structures, and what their end sets off.
-import { ALLIES, BOSS_FOE, ENEMIES, EXPLOSION, FAIRNESS, GIANT, KILL_PAY, OWN_FIRE, PLAYER, STRIKES, STRIKE_RULES } from '../../config/index.ts';
+import { ALLIES, BOSS_FOE, ENEMIES, ENEMY_AI, EXPLOSION, FAIRNESS, GIANT, KILL_PAY, OWN_FIRE, PLAYER, STRIKES, STRIKE_RULES } from '../../config/index.ts';
 import { fading } from '../../core/battle/falloff.ts';
 import { dist2, norm } from '../../core/math.ts';
-import { provoke } from '../grudge.ts';
 import { landingGround } from '../clearsky.ts';
 import { comeClear } from '../gunnery.ts';
 import { giveUpMech, hasSpare, spendMech } from '../mechcall.ts';
@@ -17,11 +16,32 @@ import { armorOf, levelOf, penetration } from './armor.ts';
 import { meetPlates } from './plates.ts';
 import { blowScutes } from './scutes.ts';
 
-/** The player goes for `e` with a weapon of theirs or a strike, whether it gets through or not. Fire that burns on by itself does not count. */
+function alertToPlayer(enemy: Enemy, now: number) {
+  const { time, look } = ENEMY_AI.retaliation;
+  if (!enemy.grip && now >= enemy.retaliationUntil) enemy.retarget = Math.min(enemy.retarget, look);
+  enemy.retaliationUntil = now + time;
+}
+
 export function engage(world: World, enemy: Enemy, owner: Owner = 'strike') {
-  if (owner === 'player' || owner === 'strike') provoke(world, enemy);
-  if (owner === 'player' || (owner === 'strike' && ENEMIES[enemy.type].static)) enemy.foughtAt = world.time;
+  const def = ENEMIES[enemy.type];
+  if (owner === 'player' || (owner === 'strike' && def.static)) enemy.foughtAt = world.time;
   else if (owner === 'strike') enemy.foughtAt = Math.max(enemy.foughtAt, world.time - BOSS_FOE.strike);
+
+  if (enemy.dead || def.static || world.time < enemy.grudge) return;
+  if (def.boss) {
+    if (owner === 'player' || owner === 'strike') enemy.grudge = world.time + ENEMY_AI.bossTarget.grudge;
+    return;
+  }
+  if (owner !== 'player') return;
+  const { radius } = ENEMY_AI.retaliation;
+  const { x, y } = enemy, now = world.time;
+  alertToPlayer(enemy, now);
+  world.forEnemiesNear(x, y, radius, other => {
+    if (other === enemy || other.dead || other.post || other.grip || now < other.grudge) return;
+    if (dist2(x, y, other.x, other.y) > radius * radius) return;
+    const kind = ENEMIES[other.type];
+    if (!kind.static && !kind.boss) alertToPlayer(other, now);
+  });
 }
 
 interface BlastHit { from?: Sentry | Wing; torn?: boolean; weak: number; playerRound?: boolean }

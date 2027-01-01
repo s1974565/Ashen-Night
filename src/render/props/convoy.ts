@@ -211,18 +211,26 @@ function loaderSheets(builder: Builder, lot: number) {
         sheet(builder, -17, 15, side, 17, 18, 20.5);
         builder.box('metal', -28, 30, side * 14, 37, 2, 11, { ry: side * 0.04, tint: swatch.stone811 });
         builder.box('metalLight', -32, 17, side * 20, 22, 2.3, 1.3, { rz: -0.09 });
+        builder.box('metal', -45, 11, side * 16.4, 10, 17, 2.4, { ry: -side * 0.62, tint: swatch.stone811 });
+        builder.box('steel', -34, 24, side * 20, 24, 2.2, 1.4, { rz: 0.08 });
         builder.box('hazard', -18, 26, side * 21.4, 13, 3, 0.6);
         break;
       case 1:
         sheet(builder, -1, 19, side, 24, 10, 13);
         builder.box('metal', -1, 31, side * 12.2, 26, 5, 1.5, { tint: swatch.stone811 });
         builder.box('rust', -1, 34, side * 10, 28, 3, 7);
+        builder.box('metalDark', -1, 36, side * 10, 22, 5, 2, { rx: -side * 0.32, closed: true });
+        builder.box('steel', -1, 40.5, side * 9.3, 22, 1, 2.4, { tint: swatch.stone811 });
         sheet(builder, 19, 15, side, 19, 15, 19.4);
         sheet(builder, 33, 12, side, 14, 16, 20.7);
         builder.box('metal', 24, 28, side * 14, 30, 2, 12, { tint: swatch.gray833 });
         builder.box('metalLight', 31, 19, side * 21.7, 14, 2, 1, { rz: 0.22 });
         break;
       case 2:
+        builder.box('metal', -1, 18, side * 17.6, 19, 11, 2, { rx: -side * 0.48, tint: swatch.stone811, closed: true });
+        for (const x of [-7, 5]) builder.box('rust', x, 18.8, side * 18.8, 1.6, 9.5, 1, { rx: -side * 0.48 });
+        builder.box('metalDark', 20, 24, side * 9, 21, 6, 2.2, { rz: -0.16, closed: true });
+        builder.box('hazard', 23, 26, side * 10.2, 12, 2.6, 0.5, { rz: -0.16, cast: false });
         sheet(builder, length / 2, 3, side, 18, 14, 19.5);
         builder.box('metalLight', length / 2 + 1, 14, side * 20.5, 16, 2, 1.2, { rz: -0.13 });
         builder.sub(0, 0, 0, HALF_PI, () => {

@@ -15,7 +15,7 @@ import { endOf, roundEnd, wayOf } from '../../sim/reach.ts';
 import { roofTop } from '../../sim/roof.ts';
 import { byGuns } from '../../sim/gunnery.ts';
 import { bombAt } from '../../sim/planes.ts';
-import { isJet, isPacked, isSalvo, laneHalf, landsAt, offsetOf, opensAt, packedWith, passSpeed, passStarts, salvoSpan } from '../../sim/salvo.ts';
+import { isJet, isPacked, laneHalf, landsAt, offsetOf, opensAt, packedWith, passSpeed, passStarts, salvoSpan } from '../../sim/salvo.ts';
 import { shieldTop } from '../../sim/shields.ts';
 import { obstaclesNear } from '../../sim/terrain.ts';
 import { oursUnder } from '../../sim/underfire.ts';
@@ -269,6 +269,12 @@ export function* buildStrikes(fx: Toolkit) {
     layGuns(world.arsenal[id], spot.x, spot.y);
   }
 
+  function drawSalvo(strike: Strike, color: Color) {
+    const { def, top } = strike;
+    if (def.kind === 'airstrike' && top !== undefined) drawBombs(strike, def, top);
+    else if (!def.jet) drawShells(strike.id, def, strike.points, strike.n, strike.t, color, strike.x, strike.y);
+  }
+
   function drawBeacons(world: World) {
     for (const beacon of world.beacons) {
       const def = world.arsenal[beacon.id], color = colorOf(beacon.id);
@@ -278,7 +284,7 @@ export function* buildStrikes(fx: Toolkit) {
         layGuns(def, beacon.tx, beacon.ty);
         continue;
       }
-      if (beacon.points && isSalvo(def) && !isJet(def)) drawShells(beacon.id, def, beacon.points, 0, -beacon.timer, color, beacon.x, beacon.y);
+      if (beacon.salvo) drawSalvo(beacon.salvo, color);
       if (def.kind === 'rail') drawRail(beacon, def, color);
       drawForerunner(beacon, def);
     }
@@ -287,8 +293,7 @@ export function* buildStrikes(fx: Toolkit) {
     for (const strike of world.strikes) {
       const def = strike.def, color = colorOf(strike.id);
       strikeArea(def, strike.x, strike.y, strike.dirX, strike.dirY, color, areaLook.alpha);
-      if (def.kind === 'airstrike' && strike.top !== undefined) drawBombs(strike, def, strike.top);
-      else if (!def.jet) drawShells(strike.id, def, strike.points, strike.n, strike.t, color, strike.x, strike.y);
+      drawSalvo(strike, color);
     }
   }
 
@@ -496,11 +501,11 @@ export function* buildStrikes(fx: Toolkit) {
     beacon: (ev: Ev<'beacon'>) => {
       const def = fx.world.arsenal[ev.id];
       beacons.land(ev, def, colorOf(ev.id));
-      if (isJet(def) && ev.free) jets.launch(ev, def, def.delay);
+      if (isJet(def) && ev.free) jets.launch(ev, def);
     },
     throw({ id, tx, ty, dirX, dirY, flight, late, top }: Ev<'throw'>) {
-      const def = fx.world.arsenal[id], out = flight + def.delay;
-      if (isJet(def) && late !== undefined) jets.launch({ id, x: tx, y: ty, dirX, dirY, top }, def, out, out + late);
+      const def = fx.world.arsenal[id];
+      if (isJet(def)) jets.launch({ id, x: tx, y: ty, dirX, dirY, top }, def, flight, late);
     },
     jet(ev: Ev<'jet'>) {
       const def = fx.world.arsenal[ev.id];

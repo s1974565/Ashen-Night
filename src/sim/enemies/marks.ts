@@ -5,7 +5,7 @@ import type { Rng } from '../../core/rng.ts';
 // stands in reach and before it. The walls of the last night are none: they are broken open already. Its feet go on after whom it goes for (senses.ts); while it fires it turns to its mark.
 import { ENEMIES, ENEMY_AI as AI } from '../../config/index.ts';
 import { angleDiff, dist2 } from '../../core/math.ts';
-import { breakable, footOf } from '../sentries.ts';
+import { breakable, footOf, hasRounds } from '../sentries.ts';
 import { standing } from '../sites.ts';
 import { coverOn, heightAt } from '../terrain.ts';
 import { heightOver } from './attacks.ts';
@@ -20,7 +20,7 @@ export const topOf = (world: World, enemy: Enemy) => heightAt(world.map, enemy.x
 /** Everything of each kind that may be in reach. A gun it has to look up to by more than its height is none. */
 const FIND = {
   player: ({ player }: World) => (player.mode === 'dropping' ? [] : [player]),
-  gun: (world: World, enemy: Enemy) => { const top = topOf(world, enemy); return world.sentries.filter((sentry) => sentry.kind === 'siege' && breakable(sentry) && footOf(world, sentry) < top); },
+  gun: (world: World, enemy: Enemy) => { const top = topOf(world, enemy); return world.sentries.filter((sentry) => sentry.kind === 'siege' && hasRounds(sentry) && breakable(sentry) && footOf(world, sentry) < top); },
   site: ({ structures }: World) => structures.filter(standing),
   ally: ({ allies }: World) => allies.filter((ally) => !ally.dead),
   wall: ({ map }: World) => (map.anchors.refit ? [] : map.obstacles.filter((obstacle) => WALLS.has(obstacle.style!))),

@@ -1,9 +1,10 @@
 import * as pigment from '../../theme/effects.ts';
+import { cm } from '../game.ts';
 import type { Catalog, Tuning } from '../records.ts';
 // The swarm '잿떼': feral self-replicating mining machines. Enemy types and swarm AI tuning.
 // Shared keys: name, radius, height (3D size), hp, speed, damage (contact), mass, salvage (parts, added up over the night), color (emissive accent),
 // body (hull colour), flying?, static? (what cannot walk sees as far as it reaches), flat? (nothing is pushed aside by it),
-// sight? (ENEMY_AI.sight for this type), boss?, strides? (tall enough to step over cover: ignores obstacles and the flow field),
+// sight? (within this distance the player takes priority), boss?, strides? (tall enough to step over cover: ignores obstacles and the flow field),
 // turnRate? (rad/s; the body moves along its facing, so it can be flanked),
 // facesTarget? (turret-like: the facing tracks the target at turnRate while the body moves freely),
 // armor: level of its shell (config/combat/armor.ts), which every blast and field meets, and every shot that finds no softer part:
@@ -110,7 +111,7 @@ const enemiesData = worded({
   mortar: {
     radius: 42, height: 60, hull: [0.78, 0.4], hp: 1000, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 3,
     color: pigment.orange725, body: pigment.clay356, static: true,
-    facesTarget: true, turnRate: 1.2, sight: 1500, range: [450, 1500], reload: 6.5, vary: [0.85, 1.15], shells: 3, scatter: 85, flight: 1.8, stagger: 0.25,
+    facesTarget: true, turnRate: 1.2, sight: cm(15_000), range: [cm(4500), cm(15_000)], reload: 6.5, vary: [0.85, 1.15], shells: 3, scatter: 85, flight: 1.8, stagger: 0.25,
     lead: 260, leads: [0.35, 0.9, 1.15], // one shell short, one on the way they walk and one past it: × the flight of each, at no more than `lead` units a second
     splash: 88, shotDamage: 70, fireAnim: 0.5,
     weak: { band: [0.55, 1], side: 'back', armor: 1 }, // shell magazine behind the barrel: flank it
@@ -158,7 +159,7 @@ const enemiesData = worded({
   thorn: {
     radius: 26, height: 78, hull: [0.9, 0.1], hp: 420, armor: 4, speed: 0, damage: 0, mass: 999, salvage: 1.5,
     color: pigment.pink687, body: pigment.mauve327, static: true,
-    facesTarget: true, turnRate: 1.7, sight: 860, rangeMax: 860, cooldown: [1.5, 2.4],
+    facesTarget: true, turnRate: 1.7, sight: cm(8600), rangeMax: cm(8600), cooldown: [1.5, 2.4],
     aim: 0.8, // the bulb swells and lights up before every burst
     // lead: it aims at where they walk to, at no more than this many units a second, so a dash or a turn gets out of its way
     burst: { count: 7, gap: 0.13, speed: 900, lead: 260, damage: 14, radius: 7, spread: 0.026, life: 1.3, muzzle: 0.86, knock: 60 },
@@ -178,7 +179,7 @@ const enemiesData = worded({
   },
   mine: {
     radius: 12, height: 8, hp: 14, armor: 0, speed: 0, damage: 0, mass: 999, salvage: 0.1,
-    color: pigment.pink687, body: pigment.mauve291, static: true, flat: true, sight: 120,
+    color: pigment.pink687, body: pigment.mauve291, static: true, flat: true, sight: cm(1200),
     fuseRange: 40, clears: 12, fuse: 0.8, // feet this near set it off, unless they pass higher than `clears`; the blast circle shows for the whole fuse
     ap: 3,
     blast: { r: 120, damage: 60, enemyDamage: 160, knock: 460 },
@@ -186,7 +187,7 @@ const enemiesData = worded({
   },
   colossus: {
     radius: 145, height: 370, hull: [0.82, 0.57], hp: 20000, most: 0.33, armor: 5, speed: 46, damage: 35, mass: 999, salvage: 40,
-    color: pigment.amber878, body: pigment.stone416, boss: true, strides: true, turnRate: 0.9, sight: 2000,
+    color: pigment.amber878, body: pigment.stone416, boss: true, strides: true, turnRate: 0.9, sight: cm(20_000),
     hold: 270, siege: { ahead: 200, near: 40, aim: 0.25 },
     slam: {
       range: 310, radius: 315, windup: 1.5, rears: 0.32, damage: 120, cooldown: 6, batter: 400
@@ -208,7 +209,7 @@ const enemiesData = worded({
   // player carries has all that hull to get through. When it comes, its strikes and how it falls apart: config/combat/giant.ts
   massif: {
     radius: 330, height: 1350, hull: [0.94, 0.69], hp: 170000, most: 0.4, armor: 5, speed: 48, damage: 0, mass: 9999, salvage: 60,
-    color: pigment.orange777, body: pigment.stone394, boss: true, strides: true, turnRate: 0.35, sight: 10000, lobFrom: 0.8, // its launchers sit at this share of its height
+    color: pigment.orange777, body: pigment.stone394, boss: true, strides: true, turnRate: 0.35, sight: cm(100_000), lobFrom: 0.8, // its launchers sit at this share of its height
     hold: 540, siege: { along: -150, ahead: 340, near: 60, aim: 0.15 },
     /** Its beam runs once along the whole gate it stands before and the bridge on it, or across where its target stands (`across` long), from the end that lies farther from the player. step: how far behind the front of the gate its middle runs: whoever steps down behind the bridge is out of it. */
     sweep: { range: 2600, across: 900, over: 110, step: 14, width: 120, windup: 2.4, time: 3.4, dps: 260, cooldown: 24, batter: 3600, maul: 3000 },
@@ -257,22 +258,14 @@ export const ENEMY_AI = {
   steerRate: 6, // velocity smoothing toward the wanted heading
   bounds: 200, // how far outside the arena enemies may wander (the grid is offset by this)
   retarget: [1.5, 3], // s between target choices
-  // the one rule of who goes for whom: the player, once this near, unless somebody else of the player's side is within `near` of the machine and closer than the player; beyond it whatever of
-  // the player's side is nearest (sim/quarry.ts). A type with a `sight` of its own, the giants and what is rooted, goes for the player within that and never minds who is nearer
-  sight: 2800,
-  near: 500,
-  swap: 0.5, // × the distance of whom it goes for: only somebody that much nearer makes it change its mind
-  sightKeep: 1.15, // × sight: past that it loses the player again
-  grudge: { near: 220, time: 8 }, // whoever the player shoots at, and those within `near` of it, go for the player for `time` s, whoever else is around (sim/grudge.ts)
-  /**
-   * Whoever has bitten or shot at something of the player's side stays with it (sim/grip.ts), until it is gone, `idle` s have passed without another bite or shot, or the player comes within
-   * `pull` of it (`pulls`: farther for those who strike from farther off); where a wall that `seals` lies between, they may stand as near as they like. The same goes for the player: a machine that has struck them, or that they have pulled off something
-   * else, lets go of them only beyond `letGo`. behind: those within so much of one that bites at a wall push there with it, `rank` at most by each bite. look: s between two looks at that.
-   */
-  grip: { pull: 200, pulls: { spitter: 300, reaver: 300, charger: 300 }, letGo: 600, idle: 8, behind: 70, look: [0.4, 0.8] },
-  inTheWay: { gap: 8, reach: 45 }, // whoever of the player's side it all but touches (`gap` between them; reach: how far around them one looks) it takes on first
-  armed: 420, // whoever has nobody that can fight back this near goes for people and trains as well (sim/quarry.ts)
-  straight: 120, // this near to a target other than the player it leaves the flow field and goes straight at it
+  sightKeep: 1.15, // only enemies with their own sight range
+  // Giants remember a direct hit for grudge seconds. Out of sight, a new target must be this much closer to replace the current one.
+  bossTarget: { grudge: 8, swap: 0.5, pull: cm(2000) },
+  retaliation: { time: 8, distanceScale: 0.6, radius: cm(2200), look: 0.4 },
+  grip: { letGo: cm(6000), idle: 8, behind: cm(700), look: [0.4, 0.8] },
+  inTheWay: { gap: cm(80), reach: cm(450) },
+  armed: cm(4200), // Outside this radius, unguarded civilians and trains become targets.
+  straight: cm(1200), // Switch from the flow field to the target's direction.
   allyRadius: 6, // fallback when a target has no radius
   playerHitScale: 0.7, // area attacks and bolts use a slightly smaller player circle: near misses stay misses
   siteFrac: 0.6, // area damage share dealt to structures and trucks
@@ -303,7 +296,7 @@ export const ENEMY_AI = {
    * at it stand `apart` from each other. One keeps `gap` between its body and that of another that is before it (inWay: cosine of how far off its way still counts). turning: share of its speed at which it walks while
    * it turns. Whoever has made less than `least` of its way in `patience` s `rests` for so long: it stands and strikes. leans: s for which it leaves alone what has stopped it.
    */
-  stands: { near: 650, far: 1500, grudge: 6, minds: 5, apart: 380, gap: 60, inWay: 0.55, turning: 0.15, patience: 2, least: 0.3, rests: 5, leans: 2 },
+  stands: { near: cm(6500), far: cm(15_000), grudge: 6, minds: 5, apart: cm(3800), gap: cm(600), inWay: 0.55, turning: 0.15, patience: 2, least: 0.3, rests: 5, leans: 2 },
   areaKnock: 260,
   // A giant's beam (enemies/beams.ts): its line begins where one from the mouth at whom it is for is no higher than beamBurns above the ground. beamTick: s between two harms to what it lies on; beamPass: whoever its foot
   // goes over loses so many s of its dps at once; beamRun: share of its time after which the foot has come to what has a hull, and rests there; beamTrail: radii between two scorches of the trail that it leaves.

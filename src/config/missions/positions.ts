@@ -1,6 +1,7 @@
 import type { Tuning } from '../records.ts';
 // Each switch powers the entire post, including its guns on the surrounding slopes.
 import { T, worded } from '../../text/index.ts';
+import { cm } from '../game.ts';
 import { CANYON } from './canyon.ts';
 import { GATLING_TURRET, ROCKET_TURRET } from '../turrets.ts';
 import { EMPLACEMENTS } from './emplacements.ts';
@@ -33,9 +34,9 @@ const northPost = {
   ...hillPost, guns: ['rocket', ...battery] satisfies PostGun[], up: 44, overlook: CANYON.rooms[3][0],
 };
 const roadPost = {
-  road: true, r: 390, ridge: false,
+  road: true, r: 480, ridge: false,
   guns: ['gun', 'rocket', 'gun', 'gun', 'rocket', 'gun'] satisfies PostGun[],
-  ring: [255, 110], up: 44, lots: [guardhouse], crew: { walker: 4, launcher: 4, trooper: 8 },
+  ring: [315, 135], up: 44, lots: [guardhouse], crew: { walker: 6, launcher: 6, trooper: 12 },
 };
 const site = ([at, r]: typeof checkpoint) => ({ at, r });
 
@@ -82,6 +83,6 @@ export const POSITIONS = worded({
     pieces: [['sandbag', 3, 'roadblock'], ['wall', 3, 'roadblock'], ['container', 0.7], ['truck', 0.8]],
   },
   wake: { first: 0.5, each: 0.25 },
-  /** Of the machines that turn up within `reach` of an awake position so large a `share` goes for it, but for whom the player comes nearer than `near`, or shoots at. */
-  lure: { share: 0.34, reach: 1500, near: 260 },
+  /** A share of nearby enemies pursue the defenders. Within `near` of the player they choose targets normally. */
+  lure: { share: 0.34, reach: cm(15_000), near: cm(2600) },
 } satisfies Tuning, () => ({ guns: { light: T.townGun, gun: T.calledTurrets.gun, rocket: T.calledTurrets.rocket }, places: T.positions }));

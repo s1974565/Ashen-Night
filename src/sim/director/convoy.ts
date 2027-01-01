@@ -35,6 +35,7 @@ import { press } from './press.ts';
 import { callHorde } from './horde.ts';
 
 export { convoyStage };
+export { nearestOn } from './convoy/road.ts';
 
 const DRIVE = CONVOY.drive;
 
@@ -75,7 +76,6 @@ export function setupConvoy(world: World, mods: Mods) {
     assaultT: CONVOY.assaultEvery - CONVOY.first, bigT: 0, bigs: 0
   };
   world.convoy.blocks = layBlocks(world, road);
-  world.spawnMult = CONVOY.many[world.difficulty as keyof typeof CONVOY.many];
   const def = STRUCTURES.truck;
   for (let count = 0; count < total; count++) {
     const armored = armoredCarrier(count, total);

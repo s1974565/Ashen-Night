@@ -1,7 +1,7 @@
 // A simple scripted player used by tests: kites in a circle, shoots the nearest enemy, calls strikes,
 // grabs caches, works side objectives in quiet moments, takes perk offers and, with opts.extractAt,
-// calls the dropship from that wave and boards it; once a night is won it goes home as soon as it is quiet, or after opts.stays s. It aims perfectly; opts.human makes it look again only every `look` s, aim `err` rad
-// off (its own error each time) and hold fire for part of the time, as a person does. opts.wary (and always at a line of doors): it calls no strike where that
+// calls the dropship from that wave and boards it; once a night is won it goes home as soon as it is quiet, or after opts.stays s. opts.human models keyboard and mouse timing.
+// opts.wary (and always at a line of doors): it calls no strike where that
 // would hit itself, a turret or what it holds (sim/underfire.ts), and as few allies as it can, and walks out of what it has called; without that it aims at the nearest machine, whoever stands there.
 // Three ways to play a night, as opts: GOOD, CARELESS (throws strikes at what is nearest, whoever of ours stands by, and looks out for blows, beams and rings only half of the time) and IDLE (does nothing at all).
 import { markOn, spotFrom } from '../src/sim/combat.ts';
@@ -10,8 +10,9 @@ import { CANYON, DEFENCE, GAME, STRIKES, ENEMIES, PLAYER, RAMPART } from '../src
 import { NAV } from '../src/config/world/maps.ts';
 import { alongGate, behindGate, besideGate } from '../src/core/world/gate.ts';
 import { DEFENCE_RECIPE } from '../src/config/missions/defence.ts';
-import { footing, heightAt, reachable } from '../src/sim/terrain.ts';
+import { footing, heightAt, lineOfSight, reachable } from '../src/sim/terrain.ts';
 import { wallOf } from '../src/sim/director.ts';
+import { nearestOn, onRoad } from '../src/sim/director/convoy/road.ts';
 import { availableStrikes, mechWanted, strikeCooldown } from '../src/sim/calls.ts';
 import { wayOut } from '../src/core/world/roof.ts';
 import { fallOver, underRoof } from '../src/sim/roof.ts';
@@ -21,20 +22,20 @@ import { judge } from '../src/sim/ward.ts';
 import { inFlight } from '../src/sim/player.ts';
 import { SIDES } from '../src/config/index.ts';
 
-/** A person of middling skill. */
-export const HUMAN = { look: 0.4, err: 0.07, fire: 0.8 };
-export const GOOD = { human: HUMAN }, CARELESS = { human: { look: 0.5, err: 0.09, fire: 0.75 }, careless: true }, IDLE = { idle: true };
+export const HUMAN = { look: 0.25, err: 0.035, pause: 1 };
+export const GOOD = { human: HUMAN }, CARELESS = { human: { look: 0.5, err: 0.09, pause: 1.4 }, careless: true }, IDLE = { idle: true };
 const HEED = 6; // s after which a careless player makes up their mind again whether to look out
 
 const OUT = [0, 0];
 
 export function createBot(opts = {}) {
-  const H = opts.human, seen = { t: -1, e: null, dx: 0, fire: true };
+  const H = opts.human;
   let n = 0;
   const wobble = () => { n++; const v = Math.sin(n * 12.9898) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; };
   let codeQueue = [];
-  let holding = false, waited = 0;
-  const last = { x: 0, y: 0 }, mind = { until: 0, heeds: true };
+  let holding = false, waited = 0, nextKey = 0, throwAt = 0;
+  const pilot = H && humanPilot(H, wobble, opts.initialYaw);
+  const last = { x: 0, y: 0, wakes: opts.wakes !== false }, mind = { until: 0, heeds: true };
   return (world) => {
     const inp = emptyInput();
     if (opts.idle) return inp;
@@ -59,14 +60,14 @@ export function createBot(opts = {}) {
     if (canyon?.at) [gx, gy] = canyon.at;
     if (world.breach) [gx, gy] = siegeSpot(world, nest);
     if (world.exodus && !world.dawn) [gx, gy] = beforeStation(world);
-    if (world.convoy && !world.dawn) [gx, gy] = besideConvoy(world, nest);
+    if (world.convoy && !world.dawn) [gx, gy] = besideConvoy(world, nest, H && last);
     if (world.boss && !world.boss.dead && !world.defence && !world.breach && !world.rampart && !(canyon && Math.hypot(world.boss.x - p.x, world.boss.y - p.y) > 500)) { gx = world.boss.x + (p.x - world.boss.x) * 1.5; gy = world.boss.y + (p.y - world.boss.y) * 1.5; }
     // a quiet moment: go and grab a nearby supply cache
     const cache = !world.convoy && bd > 300 * 300 && world.map.caches?.find((c) => !c.taken && (c.x - p.x) ** 2 + (c.y - p.y) ** 2 < 500 * 500);
     if (cache && !world.works) { gx = cache.x; gy = cache.y; }
     const side = !world.convoy && !world.boss && !nest && !canyon?.at && world.sides.find((s) => s.state === 'active' && (bd > 220 * 220 || Math.hypot(s.x - p.x, s.y - p.y) < s.r + 200)); // so near to one it stays, whoever comes
     if (side && !world.works) { gx = side.x; gy = side.y; }
-    const asleep = canyon && world.signal?.state === 'calls' && opts.wakes !== false && toWake(world, last);
+    const asleep = canyon && world.signal?.state === 'calls' && last.wakes && toWake(world, last, H);
     if (asleep) [gx, gy] = asleep;
     const x = world.extract;
     if (x && (x.state === 'inbound' || x.state === 'boarding')) { gx = x.x; gy = x.y; }
@@ -104,25 +105,32 @@ export function createBot(opts = {}) {
     else if (fallOver(world, p.x + (mx / step) * 90, p.y + (my / step) * 90)) mx = my = 0;
     if (world.defence && !world.dawn) [mx, my] = notOver(world, p, mx, my);
     inp.mx = mx; inp.my = my;
-    if (world.boss && !world.boss.dead && (world.boss.x - p.x) ** 2 + (world.boss.y - p.y) ** 2 < (world.defence ? 1600 : 650) ** 2 && bd > 120 * 120) { best = world.boss; bd = 0; }
-    if (nest && (nest.x - p.x) ** 2 + (nest.y - p.y) ** 2 < 600 * 600 && !(canyon && bd < 130 * 130)) { best = nest; bd = 0; }
-    let mark = best && aimedAt(p, best);
-    if (best) { inp.ax = mark.x; inp.ay = mark.y; inp.fire = true; inp.alt = bd < 400 * 400 && !(wary && world.trucks.some((o) => o.state !== 'lost' && Math.hypot(o.x - best.x, o.y - best.y) < 200)); } else { inp.ax = p.x + 100; inp.ay = p.y; }
-    if (H && best) { // its eyes stay on one spot between looks
-      if (world.time > seen.t || seen.e.dead) Object.assign(seen, { t: world.time + H.look, e: best, dx: wobble() * H.err, dy: wobble() * H.err * 0.4, fire: wobble() < H.fire * 2 - 1 });
-      best = seen.e;
-      mark = aimedAt(p, best);
-      const a = Math.atan2(mark.y - p.y, mark.x - p.x) + seen.dx, d = Math.hypot(mark.x - p.x, mark.y - p.y);
-      inp.ax = p.x + Math.cos(a) * d; inp.ay = p.y + Math.sin(a) * d; inp.fire = seen.fire;
-    }
+    const boss = world.boss;
+    if (boss && !boss.dead && (boss.x - p.x) ** 2 + (boss.y - p.y) ** 2 < (world.defence ? 1600 : 650) ** 2 && bd > 120 * 120) best = boss;
+    if (nest && (nest.x - p.x) ** 2 + (nest.y - p.y) ** 2 < 600 * 600 && !(canyon && (bd < 130 * 130 || best === boss))) best = nest;
+    const priority = best && (best === nest || best === boss);
+    if (pilot) pilot.aim(world, inp, best, priority);
+    else if (best) {
+      const mark = aimedAt(p, best);
+      inp.ax = mark.x; inp.ay = mark.y; inp.pitch = pitchAt(world, p, best, mark);
+      inp.fire = true;
+      inp.alt = (priority || bd < 400 * 400) && !(wary && world.trucks.some((o) => o.state !== 'lost' && Math.hypot(o.x - best.x, o.y - best.y) < 200));
+    } else { inp.ax = p.x + 100; inp.ay = p.y; }
     if (world.picks) inp.pick = Math.floor(world.time) % world.picks.options.length;
     if (opts.extractAt && world.canExtract && world.endless.wave >= opts.extractAt) inp.extract = true;
     if (world.objectiveTarget) { inp.ax = world.objectiveTarget.x; inp.ay = world.objectiveTarget.y; }
-    if (best) inp.pitch = pitchAt(world, p, best, mark) + (H ? seen.dy : 0);
+    if (pilot || !world.call.ready) {
+      inp.dash = p.dashCd <= 0 && (bd < 60 * 60 || (!pilot && priority) || (running && !inFlight(p)));
+      inp.jump = inFlight(p) ? p.vz < 60 : stoppedByLow(world, p, inp, last) || (!!world.defence && mind.heeds && ringComes(world, p));
+      if (pilot) pilot.move(world, inp, running || aside || over);
+      Object.assign(last, { x: p.x, y: p.y });
+    }
     // strike usage
     if (world.call.ready) {
       holding = false;
-      if (world.call.ready === 'mechdrop' || (world.call.ready === 'resupply' && best)) return Object.assign(inp, atFeet(p, inp), { fire: false, throwPressed: true });
+      if (pilot) inp.fire = inp.alt = false;
+      if (t < throwAt) return inp;
+      if (world.call.ready === 'mechdrop' || world.call.ready === 'armada' || (world.call.ready === 'resupply' && best)) return Object.assign(inp, atFeet(p, inp), { fire: false, throwPressed: true });
       if (wary) return throwWary(world, inp, best, (waited += GAME.fixedDt));
       const far = Math.min(1, 900 / Math.max(1, Math.hypot(inp.ax - p.x, inp.ay - p.y))), d = Math.hypot(inp.ax - p.x, inp.ay - p.y) || 1, more = world.works && !world.ward.broken ? 260 : 0;
       if (more && best) { inp.ax += ((inp.ax - p.x) / d) * more; inp.ay += ((inp.ay - p.y) / d) * more; } // over the wall, not onto it
@@ -132,22 +140,109 @@ export function createBot(opts = {}) {
       return inp;
     }
     const lost = mechWanted(world);
-    if (!holding && (lost || (best && bd < 500 * 500 && !underRoof(world, best.x, best.y)))) {
+    const fleet = world.fleet?.firing && !world.fleet.called;
+    if (!holding && (lost || fleet || (best && (priority || bd < 500 * 500) && !underRoof(world, best.x, best.y)))) {
       const id = lost ? 'mechdrop' : availableStrikes(world).find((s) => strikeCooldown(world, s) <= 0);
-      if (id) { codeQueue = [...STRIKES[id].code]; holding = true; }
+      if (id) { codeQueue = [...STRIKES[id].code]; holding = true; nextKey = t + (H ? 0.38 + wobble() * 0.18 : 0); }
     }
     if (holding) {
       inp.fire = false;
-      if (codeQueue.length) inp.codes = [codeQueue.shift()];
-      else holding = false;
+      if (!codeQueue.length) holding = false;
+      else if (t >= nextKey) {
+        inp.codes = [codeQueue.shift()];
+        if (H) {
+          nextKey = t + 0.095 + wobble() * 0.045;
+          if (!codeQueue.length) throwAt = t + 0.85 + wobble() * 0.45;
+        }
+      }
     }
     if (!world.call.ready) waited = 0;
-    if (bd < 60 * 60 && p.dashCd <= 0) inp.dash = true;
-    inp.jump = inFlight(p) ? p.vz < 60 : stoppedByLow(world, p, inp, last) || (!!world.defence && mind.heeds && ringComes(world, p));
-    if (running && p.dashCd <= 0 && !inFlight(p)) inp.dash = true;
-    Object.assign(last, { x: p.x, y: p.y });
     return inp;
   };
+}
+
+// Equal-frequency bins of trigger holds and ordinary gaps (s) from one recorded convoy game.
+const BURSTS = [0.22, 0.48, 1.01, 2.03, 3.5, 5.23, 8.69, 14.87];
+const GAPS = [0.11, 0.14, 0.19, 0.37, 0.57, 0.97, 1.49, 4.43];
+const turnBy = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+function humanPilot(skill, wobble, yaw) {
+  let pitch = 0, target = null, look = 0, dx = 0, dy = 0, firing = false, trigger = 0;
+  let direction = 0, walk = 0, idle = false, jump = 0, boost = Infinity;
+  const sample = (times) => times[Math.floor((wobble() + 1) * times.length / 2)];
+
+  function aim(world, input, nearest, priority) {
+    const { time, player: p } = world;
+    yaw ??= p.aim;
+    if (time >= look) {
+      look = time + skill.look * (1 + 0.35 * wobble());
+      target = nearest;
+      const nest = world.convoy && !priority && p.mode === 'mech' && roadsideNest(world);
+      if (nest) target = nest;
+      else if (!priority && nearest) {
+        const x = Math.cos(yaw), y = Math.sin(yaw);
+        let best = Infinity;
+        for (const e of world.enemies) {
+          if (e.dead || e.abroad || e.emerge > 0 || e.asleep) continue;
+          const u = e.x - p.x, v = e.y - p.y, d = Math.hypot(u, v);
+          const cost = d + 680 * (1 - (x * u + y * v) / Math.max(1, d));
+          if (cost < best) { best = cost; target = e; }
+        }
+      }
+      dx = skill.err * wobble(); dy = skill.err * wobble();
+    }
+    if (time >= trigger) {
+      firing = !firing;
+      trigger = time + (firing ? sample(BURSTS) : sample(GAPS) * (skill.pause ?? 1));
+    }
+    const mark = target && aimedAt(p, target);
+    const angle = mark ? Math.atan2(mark.y - p.y, mark.x - p.x) + dx : Math.atan2(input.my, input.mx);
+    const tilt = mark ? pitchAt(world, p, target, mark) + dy : 0;
+    const a = turnBy(angle - yaw), b = tilt - pitch, gap = Math.hypot(a, b);
+    const step = Math.min(12, 10 / Math.max(0.01, gap)) * GAME.fixedDt;
+    yaw += a * step; pitch += b * step;
+    const distance = mark ? Math.hypot(mark.x - p.x, mark.y - p.y) : 100;
+    input.yaw = yaw; input.pitch = pitch;
+    input.ax = p.x + Math.cos(yaw) * distance; input.ay = p.y + Math.sin(yaw) * distance;
+    input.fire = firing && !!target && gap < 0.6;
+    input.alt = input.fire && gap < 0.18 && distance < PLAYER.mech.rockets.range;
+  }
+
+  function move({ player: p, time, abilities }, input, urgent) {
+    if (p.mode === 'dropping') return;
+    if (p.mode === 'mech' && !urgent && (input.mx || input.my)) {
+      if (!p.air && (input.jump || time >= jump)) {
+        input.jump = true;
+        jump = time + 2.85 + wobble() * 1.4;
+        boost = abilities.has('airJump') && wobble() < 0.68 ? time + 0.4 + wobble() * 0.12 : Infinity;
+      } else if (time >= boost) {
+        input.jump = p.air;
+        boost = Infinity;
+      }
+    }
+    if (urgent || input.dash || !(input.mx || input.my)) return;
+    if (time >= walk) {
+      idle = !idle && wobble() < -0.65;
+      walk = time + (idle ? 0.16 : 0.25) * (1 + 0.6 * wobble());
+      const key = Math.PI / 4;
+      direction = Math.round((Math.atan2(input.my, input.mx) - yaw) / key) * key;
+    }
+    input.mx = idle ? 0 : Math.cos(yaw + direction);
+    input.my = idle ? 0 : Math.sin(yaw + direction);
+  }
+  return { aim, move };
+}
+
+function roadsideNest({ player: p, bases, map, convoy, weapon }) {
+  let best, range = Math.min(weapon.range, 1350);
+  for (const { core } of bases) {
+    if (core.dead || core.screened || nearestOn(convoy.road, core.x, core.y) < convoy.lead - 650) continue;
+    const distance = Math.hypot(core.x - p.x, core.y - p.y);
+    if (distance >= range || !lineOfSight(map, p.x, p.y, core.x, core.y, p.z + PLAYER.eye.mech)) continue;
+    best = core;
+    range = distance;
+  }
+  return best;
 }
 
 /** A step ahead of the player, the way they look. */
@@ -234,10 +329,20 @@ function wayTo(p, x, y) {
 }
 
 /** In the canyon: the nest with the shortest way to it, the mother last; of hers the glands first. It keeps to the ways, and before what it shoots at it circles. */
-function toWake(world, last) {
+function toWake(world, last, human) {
   const p = world.player, from = ROOMS.near(p.x, p.y), way = (s) => ROOMS.far[from][ROOMS.near(s.x, s.y)] + Math.hypot(s.x - p.x, s.y - p.y) * 0.1 - (s === last.wake ? 300 : 0);
-  const side = last.wake = world.sides.filter((s) => s.state === 'active' && SIDES[s.kind].near === 'position').sort((a, b) => way(a) - way(b))[0];
+  const side = world.sides.filter((s) => s.state === 'active' && SIDES[s.kind].near === 'position' && !last.skipped?.has(s)).sort((a, b) => way(a) - way(b))[0];
   if (!side) return null;
+  if (human) {
+    const d = Math.hypot(side.x - p.x, side.y - p.y);
+    if (d > 1200 && last.wake !== side) return null;
+    if (last.wake !== side || d < last.distance - 60) { last.distance = d; last.until = world.time + 12; }
+    if (world.time > last.until) {
+      (last.skipped ??= new Set()).add(side);
+      return null;
+    }
+  }
+  last.wake = side;
   if (from !== ROOMS.near(side.x, side.y)) return wayTo(p, side.x, side.y);
   return [p.x + (side.x - p.x) * 5, p.y + (side.y - p.y) * 5]; // it stays there, whoever comes
 }
@@ -337,15 +442,64 @@ function beforeStation(world) {
 }
 
 /** On the convoy's night: ahead of the column, before the heap that shuts the road, as long as there is a strike for it; else back beside a carrier once the swarm is all over them. */
-function besideConvoy(world, heap) {
+function besideConvoy(world, heap, last) {
   const { convoy: { mid, road }, trucks, time, player: p, enemies } = world, armed = availableStrikes(world).some((s) => STRIKES[s].damage && strikeCooldown(world, s) <= 0);
   const left = trucks.filter((t) => t.state === 'driving'), lead = left[0] ?? mid, t = time * 0.4, side = Math.cos(t) * 150;
   const press = (c) => enemies.reduce((n, e) => n + (Math.abs(e.x - c.x) < 170 && Math.abs(e.y - c.y) < 170 ? 1 : 0), 0) * (1.6 - c.hp / c.maxHp);
   const worst = left.reduce((a, b) => (a && a.n >= press(b) ? a : { c: b, n: press(b) }), null), there = Math.hypot(p.x - lead.x, p.y - lead.y) < 700;
-  if (heap && armed && heap.s - lead.s < 1300) return [heap.x - mid.hx * 820 - mid.hy * side, heap.y - mid.hy * 820 + mid.hx * side];
+  if (last?.wakes && !world.convoy.over) {
+    const goal = roadPost(world, last, heap, worst?.n > 32);
+    if (goal) return goal;
+  }
+  if (heap && armed && heap.s - lead.s < 1300 && (!last || worst?.n < 14)) return [heap.x - mid.hx * 820 - mid.hy * side, heap.y - mid.hy * 820 + mid.hx * side];
   if (worst && worst.n > (there ? 14 : 32)) return [worst.c.x + mid.hx * 90 - mid.hy * side, worst.c.y + mid.hy * 90 + mid.hx * side];
+  if (last) {
+    const ahead = onRoad(road, Math.min((lead.s ?? 0) + (heap ? 1000 : 0), heap ? heap.s - 400 : road.end), side);
+    return [ahead.x, ahead.y];
+  }
   const s = Math.min((lead.s ?? 0) + 1500, heap ? heap.s - 430 : Infinity), k = Math.max(1, road.cum.findIndex((c) => c >= s)), [x, y] = road.pts[s >= road.end ? road.pts.length - 1 : k];
   return [x - mid.hy * side * 0.6, y + mid.hx * side * 0.6];
+}
+
+/** Take a nearby marked switch once on the way past, then get back on the road ahead of the column. */
+function roadPost({ player: p, convoy: { road, lead }, sides, nav, time }, last, heap, crowded) {
+  if (!last.post && !crowded && p.mode === 'mech' && time >= (last.lookPost ?? 0)) {
+    last.lookPost = time + HUMAN.look;
+    last.tried ??= new Set();
+    for (const side of sides) {
+      if (side.state !== 'active' || SIDES[side.kind].near !== 'position' || last.tried.has(side)) continue;
+      const distance = Math.hypot(side.x - p.x, side.y - p.y);
+      if (distance > 1200) continue;
+      const at = nearestOn(road, side.x, side.y);
+      if (at < lead - 150 || at > lead + 1550 || at < nearestOn(road, p.x, p.y) - 300) continue;
+      last.tried.add(side);
+      const way = nav.toward(side);
+      if (way.leads(p.x, p.y)) last.post = { side, at, way, best: distance, until: time + 9, limit: time + 25 };
+      break;
+    }
+  }
+  const trip = last.post;
+  if (!trip) return null;
+  const { side } = trip;
+  if (!trip.back) {
+    const distance = Math.hypot(side.x - p.x, side.y - p.y);
+    // Allow a slow approach through a fight, but leave a blocked switch behind.
+    if (distance < trip.best - 80) { trip.best = distance; trip.until = Math.min(time + 9, trip.limit); }
+    if (side.state !== 'active' || time > trip.until || lead > trip.at + 350 || (crowded && distance > side.r) || p.mode !== 'mech') {
+      trip.at = Math.min(lead + 550, heap ? heap.s - 400 : Infinity);
+      trip.back = onRoad(road, trip.at);
+      trip.way = nav.toward(trip.back);
+      trip.until = time + 8;
+    }
+  }
+  const { x, y } = trip.back ?? side, d = Math.hypot(x - p.x, y - p.y);
+  if (trip.back && (d < 180 || time > trip.until || lead > trip.at)) {
+    last.post = null;
+    return null;
+  }
+  if (d < side.r) return [p.x + (x - p.x) * 5, p.y + (y - p.y) * 5];
+  const [dx, dy] = trip.way.dir(p.x, p.y);
+  return [p.x + dx * 800, p.y + dy * 800];
 }
 
 /** In a breakthrough: the core of the nearest base before the wall, then the gate that has the least left, its shield and its furnaces; at the end those of the large base and its core. */

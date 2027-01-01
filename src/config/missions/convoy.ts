@@ -5,13 +5,11 @@ import type { Tuning } from '../records.ts';
 // stands. When the bases along a stretch fall, the swarm comes from the sides instead.
 // Units: 10 cm, s. In the code a carrier is a `truck` (saves and the story know it by that name; `carriers` are the ship's transports).
 import { T, worded } from '../../text/index.ts';
-import { packRate } from '../combat/swarm.ts';
+import { packRate } from '../game.ts';
 import { GATLING, LIGHT_MG } from '../turrets.ts';
 
 const WIDTH = 12400, HEIGHT = 3600;
 
-/** Points per second and per pack. Along the road the column faces larger packs and heavier assaults. */
-const stream = (progress: number, size: [number, number]) => ({ rate: packRate(progress), formation: 'mixed' as const, size });
 const assaultEvery = 30;
 export const armoredCarrier = (index: number, total: number) => index === 0 || index === total - 1;
 
@@ -23,8 +21,7 @@ export const CONVOY = worded({
   bridgeX: 0.44,
   start: 0.16, // the player lands beside the first bend, ahead of the column coming from the west
   entry: { setback: 48, escort: 300 }, // first carrier outside the west edge, escort waiting inside
-  joinAfter: 300, // distance along the road from the post to the last carrier
-  many: { story: 1, normal: 1, hard: 0.8 }, // × what comes, by difficulty: over so long a road the crowds of a hard night pile up
+  join: { quiet: 2, forceAfter: 100 },
   first: 6, // s after release before the radio call and the first packs
 
   /**
@@ -96,7 +93,7 @@ export const CONVOY = worded({
   plough: { from: 30, ahead: 40, reach: 20, maxMass: 1.5, damage: 40, ap: 2, knock: 260 },
   /** One that is lost rolls out of the column, slowing down, `off` the middle of the road, and burns there. */
   wreck: { off: 86, brake: 34, shift: 60 },
-  armored: { hp: 3500, hull: { half: 66, wide: 27, top: 48 }, gun: { ...GATLING, radius: 0 } },
+  armored: { hp: 5500, hull: { half: 66, wide: 27, top: 48 }, gun: { ...GATLING, radius: 0 } },
   /** The roof guns share the carrier's hull and never run dry. */
   gunUp: 24,
   gun: { ...LIGHT_MG, radius: 0 },
@@ -109,26 +106,15 @@ export const CONVOY = worded({
   horde: { budget: 9000, formation: 2 as const, along: 900, off: 1400, edge: 300 },
   /** One flank assault clock runs through both movement and stops. */
   stages: [
-    {
-      drive: stream(0, [150, 200]),
-      budget: 1600, halt: { ...stream(0.25, [190, 250]), big: null },
-    },
-    {
-      drive: stream(0.25, [190, 250]),
-      budget: 1600, halt: { ...stream(0.5, [230, 300]), big: { every: 24, groups: [['reaver', 1], ['charger', 3]] } },
-    },
-    {
-      drive: stream(0.5, [200, 260]),
-      budget: 2000, halt: { ...stream(0.75, [250, 310]), big: { every: 22, groups: [['brood', 1], ['reaver', 2], ['charger', 3]] } },
-    },
-    {
-      drive: stream(0.75, [220, 280]),
-      budget: 2000, halt: { ...stream(1, [260, 340]), big: { every: 20, groups: [['charger', 5], ['reaver', 2], ['brood', 1]] } },
-    },
-    { drive: stream(1, [220, 300]), budget: 2000, halt: { ...stream(1, [220, 300]), big: null } },
-  ].map(({ drive, halt, budget }) => {
+    { budget: 1600, drive: [150, 200], halt: [190, 250], big: null },
+    { budget: 1600, drive: [190, 250], halt: [230, 300], big: { every: 24, groups: [['reaver', 1], ['charger', 3]] } },
+    { budget: 2000, drive: [200, 260], halt: [250, 310], big: { every: 22, groups: [['brood', 1], ['reaver', 2], ['charger', 3]] } },
+    { budget: 2000, drive: [220, 280], halt: [260, 340], big: { every: 20, groups: [['charger', 5], ['reaver', 2], ['brood', 1]] } },
+    { budget: 2000, drive: [220, 300], halt: [220, 300], big: null },
+  ].map(({ budget, drive, halt, big }, index, stages) => {
     const assault = { every: assaultEvery, budget, formation: 2 as const };
-    return { drive: { ...drive, assault }, halt: { ...halt, assault } };
+    const stream = { rate: packRate(index / (stages.length - 1)), formation: 'mixed' as const, assault };
+    return { drive: { ...stream, size: drive }, halt: { ...stream, size: halt, big } };
   }),
 } satisfies Tuning, () => ({ blocks: T.convoyBlocks }));
 

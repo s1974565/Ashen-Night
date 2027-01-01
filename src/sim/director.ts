@@ -18,7 +18,7 @@ import { isEbbing, isRegrouping, stageOf, updateBreach } from './director/breach
 import { breakDawn, isLastFallen, updateDawn, updateLastHorde } from './director/dawn.ts';
 import { isLull } from './director/defence.ts';
 import { endlessStream, updateEndless, updateExtract, updatePicks } from './director/endless.ts';
-import { escortOf, isOwed, isPaid, setupGiant, updateGiant } from './director/giant.ts';
+import { isOwed, isPaid, setupGiant, updateGiant } from './director/giant.ts';
 import { updateLift } from './director/lift.ts';
 import { createLullaby, isListening, updateLullaby } from './director/lullaby.ts';
 import { dawnAt, leadOf } from './director/horde.ts';
@@ -85,7 +85,7 @@ function stream(world: World) {
     if (ebb === undefined) throw new Error('Missing ebb for nest mission');
     rate *= lerp(ebb, 1, nestsLeft(world) / nests);
   }
-  return { rate: escortOf(world) * rate, formation: phase.formation, size: pack };
+  return { rate, formation: phase.formation, size: pack };
 }
 
 /** An event of a script comes true. */

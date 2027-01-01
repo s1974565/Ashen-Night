@@ -2,7 +2,7 @@ import type { World } from '../types.ts';
 import type { Position } from '../terrain.ts';
 import type { PositionState, RestingGun, RestingMachine } from './types.ts';
 // Crews wait outside or inside a workshop. Once active they hold the position and draw nearby enemies.
-import { ALLIES, CONVOY, ENEMIES, NAV, POSITIONS } from '../../config/index.ts';
+import { ALLIES, ENEMIES, NAV, POSITIONS } from '../../config/index.ts';
 import { scaledForce } from '../../core/battle/heads.ts';
 import { dist2 } from '../../core/math.ts';
 import { spawnAlly } from '../allies.ts';
@@ -11,7 +11,7 @@ import { addSentry } from '../sentries.ts';
 import { addGroup } from '../squad/state.ts';
 import { overlapsObstacle } from '../terrain.ts';
 import { vehiclesOf, seenFrom, pushOff } from '../vehicles.ts';
-import { nearestOn } from './convoy/road.ts';
+import { nearestOn } from './convoy.ts';
 
 /** The swarm's navigation grid alone would take the player through the mother's shield. */
 export function switchRoute(world: World, box: Position['box']) {
@@ -79,7 +79,7 @@ export function setupPositions(world: World) {
     const left = site.door ? types.map((type, i) => ({ type, x: spots[i].x, y: spots[i].y })) : [];
     return {
       ...site, name, state: 'asleep', t: 0, left, members: [], holds: false, way: null,
-      joinAt: world.convoy ? nearestOn(world.convoy.road, site.x, site.y) + CONVOY.joinAfter : undefined,
+      joinAt: world.convoy ? nearestOn(world.convoy.road, site.x, site.y) : undefined,
       guns: guns.map(gun => ({ ...gun, awake: false, gun: null })),
       crew: site.door ? [] : spots.slice(0, types.length).map(({ x, y, face }, i) => restingMachine(world, types[i], x, y, face)),
     };

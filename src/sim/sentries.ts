@@ -47,6 +47,8 @@ export function callSentry(world: World, def: SentryDef, x: number, y: number, a
 /** Can one walk right up to it? Not where it stands up on a wall. */
 export const onFoot = (sentry: Sentry) => !sentry.up || sentry.stand;
 
+export const hasRounds = (sentry: Sentry) => !sentry.empty && sentry.ammo >= 1;
+
 /** Can the swarm get at it from the ground at (x, y)? Not at one on a wall from the foot of it. */
 export const reachable = (world: World, sentry: Sentry, x: number, y: number) => breakable(sentry) && footOf(world, sentry) - heightAt(world.map, x, y) < SENTRY.climb;
 

@@ -76,11 +76,11 @@ export const BREACH = worded({
   press: [20, 32], // s into the night until the first assault and the first group of big machines (MISSIONS stages)
   /**
    * Squads for the push, dropped at the rally point. They push on by themselves (ALLY_AI.push), only those the player calls follow. atOnce: how many of them there are at most, by the gates that are open: [gates, squads].
-   * The first ones come down `first` s into the night; from then on the next follows from the reserve each time as many machines of theirs are missing as one holds; that holds `charges` here, by level, and another is ready every `refill` s (elsewhere RESERVES). tanks: fewer of the player's tanks than `keep` ([walls broken, tanks]) stand: a squad from the reserve brings along those that are missing, `atOnce` at most, out of a stock of their own that holds `charges`, one more every `refill` s. What is in one has nothing to do with
-   * the player's upgrades.
+   * Opening squads arrive after `first` seconds. Each full squad lost draws one of `charges` reserves, replenished every `refill` seconds.
+   * When tank numbers fall below `keep` ([walls broken, tanks]), a replacement squad brings up to `atOnce` tanks from a separate reserve.
    */
   squads: {
-    first: 6, charges: { story: 7, normal: 7, hard: 5 }, refill: 30,
+    first: 6, charges: 7, refill: 30,
     tanks: { keep: [[0, 3], [2, 5]], atOnce: 2, charges: 4, refill: 60 }, atOnce: [[0, 4], [1, 5]],
     squad: { force: { trooper: 16, launcher: 4, walker: 2 }, pods: 4, mode: 'push' as const }
   },

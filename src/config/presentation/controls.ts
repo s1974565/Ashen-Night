@@ -1,5 +1,6 @@
 // Input bindings, mouse feel, player settings, HUD layout.
 import { STORED } from '../trial.ts';
+import { cm } from '../game.ts';
 
 /** Key codes (KeyboardEvent.code) for each action. Arrows only enter strike codes; they never move. */
 export const CONTROLS = {
@@ -55,7 +56,7 @@ export const HUD = {
   noticeLife: 4.5,
   noticeMax: 3,
   feedFade: 0.8, // s of fading at the end of a radio line's or notice's life (CSS .fade)
-  unitsPerMetre: 10, // sim units ≈ 10 cm
+  unitsPerMetre: cm(100),
   coarse: { from: 100, step: 10 }, // distances from 100 m on are shown to the next 10 m
   compass: { width: 460, height: 38, fov: 2.2, step: 15 }, // fov: radians of heading shown across the strip; step: tick degrees
   // held-map size: fraction of the smaller screen side, sim margin, cap (CSS px); ms per frame spent on redrawing it after a resize

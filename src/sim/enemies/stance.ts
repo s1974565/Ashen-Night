@@ -123,7 +123,7 @@ export function stepStance(stance: Stance, enemy: Enemy, map: GameMap, dt: numbe
   stance.lift = lift;
   const up = risen(enemy), low = sunkOf(enemy) * stance.sy * mh;
   if (up < 1) stance.pitch -= Math.sin(up * Math.PI) * ANIM.rise.tip;
-  stance.under = hover || vis.walksIn || enemy.walked ? 0 : (1 - clamp(stance.age / ANIM.spawnRise, 0, 1)) * stance.sy * mh;
+  stance.under = def.static || hover || vis.walksIn || enemy.walked ? 0 : (1 - clamp(stance.age / ANIM.spawnRise, 0, 1)) * stance.sy * mh;
   const ground = heightAt(map, enemy.x, enemy.y), flying = hover || (enemy.z || 0) > 1;
   stance.x = enemy.x;
   stance.z = enemy.y;

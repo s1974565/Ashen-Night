@@ -1,4 +1,4 @@
-import type { Mix, Enemy, Dome, World } from './types.ts';
+import type { Enemy, Dome, World } from './types.ts';
 import type { Obstacle } from './terrain.ts';
 // Whoever has begun to attack something stays with it (ENEMY_AI.grip). e.grip: what it is at, and whom it goes for: one of the player's side, a wall that bars its way (e.wall), the player, or null while it
 // is on its way and takes whoever enemies/senses.ts picks. The giants and what is rooted have a mind of their own, and people who run are no hold.
@@ -56,22 +56,25 @@ export function latchWall(world: World, enemy: Enemy, obstacle: Obstacle | Dome)
   });
 }
 
-/** Is the player near enough to turn it from what it is at? Not through a wall that still stands, nor through the gate it is at. */
+/** The player can draw a giant away from its target only on the same side of the gate and clear of walls. */
 function pulled(world: World, enemy: Enemy, d2: number) {
-  if (d2 >= ((GRIP.pulls as Mix)[enemy.type] ?? GRIP.pull) ** 2 || (enemy.grip!.half && behindGate(enemy.grip!, enemy.x, enemy.y) > 0 !== behindGate(enemy.grip!, world.player.x, world.player.y) > 0)) return false;
+  if (d2 >= AI.bossTarget.pull ** 2) return false;
+  const gate = enemy.grip!;
+  if (gate.half && (behindGate(gate, enemy.x, enemy.y) > 0) !== (behindGate(gate, world.player.x, world.player.y) > 0)) return false;
   return !walledOff(world.map, enemy.x, enemy.y, world.player.x, world.player.y);
 }
 
 /** Does it go on with what it is at? d2: how far off the player is, squared (Infinity: not there). */
 export function keeps(world: World, enemy: Enemy, d2: number) {
+  const def = ENEMIES[enemy.type], recent = world.time - enemy.gripAt < GRIP.idle;
   if (enemy.grip === world.player) {
-    if (d2 < GRIP.letGo ** 2) {
+    if (d2 < GRIP.letGo ** 2 && (recent || def.boss || def.static)) {
       enemy.target = null;
       enemy.tk = 'player';
       return true;
     }
-  } else if (enemy.grip === enemy.target && world.time - enemy.gripAt < GRIP.idle && !(enemy.grip!.seals && world.holes)) {
-    if (!pulled(world, enemy, d2)) return true;
+  } else if (enemy.grip === enemy.target && recent && !(enemy.grip!.seals && world.holes)) {
+    if (!def.boss || !pulled(world, enemy, d2)) return true;
     enemy.grip = world.player;
     enemy.target = null;
     enemy.tk = 'player';

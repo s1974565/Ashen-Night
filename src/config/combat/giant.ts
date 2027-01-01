@@ -18,12 +18,12 @@ const giantConfig = {
    * close: the first of them gets up out of the ground right behind the innermost base (`beside`), the others set off from afar as it does.
    * On a night of the tide (config/missions/tide.ts) it does not wait for a field without bosses.
    * owed: the night is about it. It comes at its time whoever else is on the field, there is no dawn before it has fallen (then after `dawn` s), and once it has nobody new sets off. stir: s before it gets up in which the ground trembles.
-   * walk: s from its bed to the border, at an even pace, but for as long as it stands and fires on its way down. escort: share of the night's stream that sets off while it is out there, by level.
+   * walk: s from its bed to the border, at an even pace, but for as long as it stands and fires on its way down.
    * A `chance` of 0 takes it out of a night altogether: dawn comes by the clock then.
    * The night at the dam (4) is where the story brings it in: nobody there has seen one before (`first`).
    */
   when: {
-    4: { chance: 1, at: [235, 245], owed: true, stir: 6, lies: true, rises: 4, walk: 20, escort: { story: 0.25, normal: 0.25, hard: 1 } },
+    4: { chance: 1, at: [235, 245], owed: true, stir: 6, lies: true, rises: 4, walk: 20 },
     6: { chance: 1, walls: 3, at: [10, 10], rises: 5, count: 2, close: true },
     7: { chance: 1, stage: 'flood', at: [1, 1], count: 2, around: 5 },
     defence: { chance: 0.85, at: [105, 130], lies: true, rises: 8, again: { chance: 0.6, rest: 75 } },

@@ -90,7 +90,7 @@ export function setupBreach(world: World) {
   const lines = BREACH.lines.map(({ name, y: positionY, gates, shield, bases }, line) => ({
     name, y: positionY, gates: gates.map((group) => raiseGate(world, group, { y: positionY, line, shield })), bases: outposts.splice(0, bases.length),
   }));
-  const { tanks } = BREACH.squads;
+  const { tanks, charges, refill: refillTime } = BREACH.squads;
   const breakthrough: Breakthrough = {
     lines, index: 0, lull: 0, base,
     assaultT: BREACH.press[0], bigT: BREACH.press[1], dropT: BREACH.squads.first,
@@ -102,8 +102,7 @@ export function setupBreach(world: World) {
   world.breach = breakthrough;
   for (const enemy of base.furnaces) enemy.screened = true;
   if (base.shield) base.shield.locked = true;
-  const charges: Record<string, number> = BREACH.squads.charges;
-  world.relief = createRelief(charges[world.difficulty], BREACH.squads.refill);
+  world.relief = createRelief(charges, refillTime);
   breakthrough.aims = aims(breakthrough);
   stowCamps(world.map);
   raiseRoof(world);

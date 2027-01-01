@@ -1,4 +1,5 @@
 import type { Player, Enemy, GunTarget, Wing, Craft, World } from './types.ts';
+import type { Point } from '../core/math.ts';
 // Flying escorts: a few craft that come from the ship, hover around the player for a while with their guns on whatever comes near, and fly back.
 // Nothing on the field targets or hits them; time is their only limit. The simulation doesn't know where the ship is: a craft on its way in
 // already moves with its slot, one on its way out stays where it left, and render/ draws the way between there and the hangar from `t`.
@@ -22,11 +23,11 @@ const WING = STRIKE_RULES.wing, GUN = WING.gun, FLANK = WING.flank;
 const eyeOf = (player: Player) => PLAYER.eye[player.mode === 'dropping' ? 'mech' : player.mode];
 
 /** Sends a wing to the player; one still around turns for home. */
-export function callWing(world: World, def: Wing['def']) {
+export function callWing(world: World, def: Wing['def'], { x, y }: Point) {
   const player = world.player;
   for (const otherWing of world.wings) otherWing.life = Math.min(otherWing.life, 0);
   const wing: Wing = {
-    id: world.nextId++, def, life: def.life, maxLife: def.life, up: false, gone: false, yaw: player.aim, x: player.x, y: player.y, z: player.z || 0,
+    id: world.nextId++, def, beacon: { x, y }, life: def.life, maxLife: def.life, up: false, gone: false, yaw: player.aim, x: player.x, y: player.y, z: player.z || 0,
     eye: eyeOf(player), vx: 0, vy: 0, kills: 0, craft: [],
   };
   for (let index = 0; index < def.craft; index++) {

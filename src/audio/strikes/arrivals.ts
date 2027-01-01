@@ -6,7 +6,7 @@ import type { StrikeSounds, ScheduledSounds } from '../strikes.ts';
 import { PLAYER, STRIKE_RULES } from '../../config/index.ts';
 import { flightTime } from '../../core/flight/ship.ts';
 import { wayOf } from '../../sim/reach.ts';
-import { isJet, isPacked, opensAt, packedWith, passStarts, salvoCount, salvoSpan } from '../../sim/salvo.ts';
+import { isJet, isPacked, jetApproach, jetLead, opensAt, packedWith, passStarts, salvoCount, salvoSpan } from '../../sim/salvo.ts';
 import { motifOf } from '../motifs.ts';
 import { playScore } from '../playback.ts';
 
@@ -102,8 +102,12 @@ export function createArrivals({ E: engine, S: sound, at, ship, flyby, incoming,
     if (!definition) return;
     const delay = event.delay, now = engine.ac.currentTime;
     if (isJet(definition)) {
-      ship.takeOff(delay * 0.5);
-      passStarts(definition).forEach((after) => later(now + after, () => flyby.comeIn(event, definition, delay)));
+      const out = jetApproach(definition, event.flight), wait = delay - jetLead(definition);
+      const start = now + Math.max(0, wait - out), duration = Math.min(wait, out);
+      later(start, () => ship.takeOff(duration * 0.5));
+      for (const after of passStarts(definition)) later(start + after, late => {
+        if (late < duration) flyby.comeIn(event, definition, duration - late);
+      });
       return;
     }
     if (wayOf(definition) === 'canister') later(now + delay - flightTime('canister', delay), () => ship.thump(strikeSettings.ship.release, 1.5));

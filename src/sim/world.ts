@@ -164,7 +164,6 @@ export function* buildWorld(missionId: MissionId, opts: WorldOptions = {}): Step
     cannonMult: 1 + UPGRADES.cannon.per * lvl(up, 'cannon'),
     rocketCooldown: rocketReload(lvl(up, 'rockets')),
     cooldownMult: 1 - UPGRADES.uplink.per * lvl(up, 'uplink'),
-    spawnMult: 1,
     swarm: opts.swarm ?? 1, // the player may change it in the middle of a fight
     // free-play perks (sim/perks.ts applyPerk) change these
     critMult: 1, cannonRateMult: 1, speedMult: 1, dashCdMult: 1, squadBonus: 0, rocketCount: PLAYER.mech.rockets.count,

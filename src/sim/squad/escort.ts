@@ -15,15 +15,16 @@ export function escortGroup(world: World) {
 const { flank, ahead, gap } = ALLY_AI.ranks.escort, { edge } = ALLY_AI.steer;
 const waitingRows = Math.max(1, Math.floor(2 * CONVOY.entry.escort / CONVOY.drive.gap));
 
-/** A whole post leaves together, once its crew is clear of combat and the tail has passed. */
+/** The crew can wait for a lull only while the tail is still near the post. */
 function joinColumn(world: World, squad: Squad, crew: Ally[], formation: ReturnType<typeof teamFiles>) {
-  const convoy = world.convoy!, tail = convoy.lead - convoy.length;
+  const convoy = world.convoy!;
+  const tail = formation.driving.reduce((last, truck) => Math.min(last, truck.s), Infinity);
   for (const post of world.positions ?? []) {
-    if (post.joinAt === undefined || post.state !== 'awake' || post.group === undefined) continue;
+    if (post.joinAt === undefined || post.group === undefined) continue;
     const group = squad.groups.get(post.group)!;
-    if (group.engaged) continue;
     if (post.members.some(({ t }) => 'ai' in t && !t.dead && t.flash > 0)) group.calmT = 0;
-    if (tail < post.joinAt || !isCalm(group)) continue;
+    if (post.state !== 'awake' || tail < post.joinAt) continue;
+    if (tail < post.joinAt + CONVOY.join.forceAfter && (group.engaged || group.calmT < CONVOY.join.quiet)) continue;
     const joining: Ally[] = [];
     for (const { t } of post.members) if ('ai' in t && !t.dead && t.hp > 0) joining.push(t);
     if (joining.length) {

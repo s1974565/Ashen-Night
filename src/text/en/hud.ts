@@ -38,7 +38,7 @@ export default {
 
   support: {
     ammo: (percent: number) => `Ammo ${percent}%`, armor: (percent: number) => ` · Armor ${percent}%`, hull: (percent: number) => `Armor ${percent}%`,
-    kills: (count: number) => `Kills ${count}`, several: (name: string, count: number) => `${name} ×${count}`, allies: (count: number) => (count === 1 ? '1 ally mech' : `${count} ally mechs`), onTheWay: 'On the way',
+    kills: (count: number) => `Kills ${count}`, several: (name: string, count: number) => `${name} ×${count}`, allies: (count: number) => (count === 1 ? '1 ally mech' : `${count} ally mechs`),
     comingIn: (seconds: string | number) => `In ${seconds} s`, timeLeft: (seconds: string | number) => `${seconds} s left`,
   },
 

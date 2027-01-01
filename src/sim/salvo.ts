@@ -98,6 +98,10 @@ export function laneHalf(def: SalvoDef) {
 /** Speed over the ground of the planes that drop a salvo along their lane. */
 export const passSpeed = (def: JetDef) => def.length / steps(def) / def.interval;
 
+/** Time on the straight run before the first impact, already included in the beacon countdown. */
+export const jetLead = (def: JetDef) => def.jet.lead / passSpeed(def);
+export const jetApproach = (def: JetDef, flight = 0) => flight + def.delay - jetLead(def);
+
 /** The way of the planes' middle over a beacon, the same on every pass: { x0, y0, x1, y1, dur, lead (s before its first impact) }. */
 export function jetRun({ x, y, dirX, dirY }: Aimed, def: JetDef) {
   const speed = passSpeed(def), { lead, past } = def.jet, on = def.length + past;

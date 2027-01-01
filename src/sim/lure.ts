@@ -3,6 +3,7 @@ import type { PositionState } from './director.ts';
 // Old positions that are awake (world.positions, director/positions.ts) draw a share of the swarm away from the player: whoever is lured (e.lure) goes there as long as anybody there can fight.
 import { POSITIONS } from '../config/index.ts';
 import { dist2 } from '../core/math.ts';
+import { hasRounds } from './sentries.ts';
 
 const LURE = POSITIONS.lure;
 
@@ -17,12 +18,12 @@ export function lureOf(world: World, worldX: number, worldY: number) {
 }
 
 export const canDefend = ({ t: member }: PositionState['members'][number]) =>
-  !member.dead && member.hp > 0 && !('empty' in member && member.empty) && !('ai' in member && member.ai.back);
+  !member.dead && member.hp > 0 && ('empty' in member ? hasRounds(member) : !member.ai.back);
 
 export function luredBy(enemy: Enemy, distance: number) {
   const post = enemy.lure;
   if (!post?.holds) { enemy.lure = null; return null; }
-  if (enemy.sees && distance < LURE.near) return null;
+  if (distance < LURE.near) return null;
   let best = null, nearest = Infinity;
   for (const mark of post.members) {
     if (!canDefend(mark)) continue;

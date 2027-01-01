@@ -71,6 +71,7 @@ export function spawnEnemy(
     worth: def.static || type === GIANT.enemy ? 1 : def.boss ? 1 / world.swarm : (worth ?? worthNow(world)) * pay,
     lure: def.static || def.boss || post || grudge ? null : lureOf(world, worldX, worldY), // the old position that draws it (sim/lure.ts)
     grudge: world.time + grudge, // until then it goes for the player and nobody else
+    retaliationUntil: 0,
     // A furnace screen protects a core. An area shield can protect any unit.
     flank, emerge, march, post, screened: false, sheltered: false,
     within: domeOver(world, worldX, worldY), // the player's dome it is in (sim/domes.ts)

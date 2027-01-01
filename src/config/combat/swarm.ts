@@ -30,9 +30,6 @@ export const CROWDS = {
 
 export type Formation = FormationPool | keyof typeof CROWDS.special;
 
-/** Campaign pack budget in points per second, from the first stage (0) to the last (1). */
-export const packRate = (progress: number) => 50 + (200 - 50) * progress;
-
 /**
  * Packs (sim/director/packs.ts): the night's steady stream (`rate` of the phases) is saved up and let loose as a crowd that
  * marches in together from the side the swarm leans on.

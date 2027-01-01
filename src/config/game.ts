@@ -3,8 +3,11 @@ import type { Catalog } from './records.ts';
 import { T, worded } from '../text/index.ts';
 import { STORED } from './trial.ts';
 
+/** Convert centimetres to simulation units when loading the configuration. */
+export const cm = (centimetres: number) => centimetres / 10;
+
 export const GAME = {
-  version: '1.1.0',
+  version: '1.2.0',
   // where the campaign is stored, and with a suffix all that belongs to it (RECORDS in ui.ts). The number goes up when a stored campaign no longer fits: knots renamed, nights that
   // mean something else, other fields, strikes or upgrades taken out. Nobody converts what lies under the old key: it is not seen, and a new game begins
   saveKey: `${STORED}-save-v3`,
@@ -25,6 +28,9 @@ const difficultyData = worded({
   hard: { enemyHp: 1.2, enemyDmg: 1.2, count: 1, mites: 0.5, reinforce: 5, mouths: 2 },
 }, () => T.difficulty);
 export const DIFFICULTY = difficultyData as Catalog<typeof difficultyData>;
+
+/** Campaign pack budget in points per second, from the first stage (0) to the last (1). */
+export const packRate = (progress: number) => 50 + (150 - 50) * progress;
 
 /** Fair-death rules: no single hit takes more than a share of max HP. */
 export const FAIRNESS = {

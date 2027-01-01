@@ -6,7 +6,7 @@ const levelOne = Object.values(CROWDS.regular[1]);
 const levelTwo = Object.values(CROWDS.regular[2]);
 const pools: Record<FormationPool, readonly Mix[]> = { 1: levelOne, 2: levelTwo, mixed: [...levelOne, ...levelTwo] };
 
-export const crowding = (world: World) => world.diff.count * world.spawnMult * world.swarm;
+export const crowding = (world: World) => world.diff.count * world.swarm;
 
 function available(world: World, type: string) {
   if (!world.endless) return true;

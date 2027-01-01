@@ -121,9 +121,8 @@ function planPods(world: World, beacon: Beacon, def: MultiDrop): Pod[] {
 }
 
 /** Drop each pod on its own beat. Keep the beacon until the last one lands. */
-export function updatePods(world: World, beacon: Beacon, def: MultiDrop, dt: number) {
+export function updatePods(world: World, beacon: Beacon, def: MultiDrop) {
   const pods = beacon.pods ??= planPods(world, beacon, def);
-  beacon.timer -= dt;
   if (beacon.timer > 0) return true;
   const { brings } = beacon, aim = Math.atan2(beacon.dirY, beacon.dirX);
   for (const pod of pods) {

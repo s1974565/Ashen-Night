@@ -11,7 +11,7 @@ import type { Catalog, Tuning } from '../records.ts';
 // Salvo kinds (barrage, carpet, strafe, airstrike, fire; planned in sim/salvo.ts) drop `count` impacts, one every `interval` s. Two sorts:
 // - All that falls from the ship covers the circle `spread` around the beacon.
 // - What aircraft fly in to deliver (`jet`) runs from the beacon ahead along the throw, `length` far. jet: { lead: from how far before the beacon
-//   they fly straight, past: how far beyond the lane they still do, craft: which plane (FX.strike.jet.craft) }. Their `delay` is most of the way in from the ship. formation: { waves, gap, lag, follow }: the planes that
+//   they fly straight, past: how far beyond the lane they still do, craft: which plane (FX.strike.jet.craft) }. All salvos count `delay` up to first impact. formation: { waves, gap, lag, follow }: the planes that
 //   come, in waves one after another over the same lane, a new one every `follow` s, once the one before has dropped all; of each wave where its planes fly, in gaps of `gap` units to the right of the middle, from there
 //   outward. Each drops `count` in a row of its own; every rank out from the middle comes `lag` s later (all ranks within one `interval`). width: how far a plane scatters to the sides.
 // stray: how far an impact strays from its place along the lane (steps); in a circle without it they fall anywhere, with it from the middle outward.

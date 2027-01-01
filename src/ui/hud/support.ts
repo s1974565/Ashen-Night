@@ -14,7 +14,7 @@ function hurtText(sentry: Sentry) {
 }
 
 /** How long a call takes to come down, or still goes on. */
-export const callTime = (left: number, coming: boolean) => T.hud.support[coming ? 'comingIn' : 'timeLeft'](Math.ceil(left));
+export const callTime = (left: number, coming: boolean) => T.hud.support[coming ? 'comingIn' : 'timeLeft'](Math.max(1, Math.ceil(left - 1e-9)));
 
 function createRow(name: string) {
   const set = createDiff();
@@ -79,11 +79,11 @@ export function createSupport() {
 
   /** The wing that is with the player; true while there is one. */
   function updateEscort(world: World) {
-    const wing = world.wings.find((group) => !group.gone);
+    const wing = world.wings.find((group) => group.up && !group.gone);
     set('escort', !!wing, (value) => escort.el.classList.toggle('hidden', !value));
     if (!wing) return false;
     escort.name(wing.def.name);
-    escort.state(wing.up ? `${T.hud.seconds(Math.ceil(wing.life))} · ${T.hud.support.kills(wing.kills)}` : T.hud.support.onTheWay);
+    escort.state(`${T.hud.seconds(Math.ceil(wing.life))} · ${T.hud.support.kills(wing.kills)}`);
     escort.lit(wing.craft.some((craft) => craft.firing), 'firing');
     escort.lit(wing.life < SUPPORT_UI.ending.escort, 'ending');
     return true;
