@@ -51,7 +51,7 @@ export function createRadio(world: World) {
       if (lesson) setTaught(lesson);
       last = now;
       lately.push(now);
-      free = now + least + letter * (text.length + (text.match(/[가-힣]/g)?.length ?? 0));
+      free = now + least + letter * (text.length + (text.match(/[가-힣ぁ-ヿ一-鿿]/g)?.length ?? 0));
       feed.push(h('div', { class: 'msg', style: `--c:${SPEAKERS[who]}` }, h('b', {}, name, role ? h('i', { class: 'role' }, ` · ${role}`) : null), text), now);
     }
   }

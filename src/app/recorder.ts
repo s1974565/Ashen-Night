@@ -7,7 +7,7 @@ import { language } from '../text/index.ts';
 import { h } from '../ui/dom.ts';
 import type { Settings } from '../ui/screens/settings.ts';
 
-const words = (ko: string, en: string) => language === 'ko' ? ko : en;
+const words = (ko: string, en: string, ja: string) => ({ ko, en, ja })[language];
 const flags = ['fire', 'alt', 'dash', 'jump', 'firePressed', 'altPressed', 'throwPressed', 'cancel', 'extract', 'mapHeld'] as const;
 const actions = new Set<GameEvent['type']>([
   'dropFree', 'dropLand', 'dash', 'jump', 'land', 'eject', 'embark', 'rocketSalvo', 'reload', 'reloaded',
@@ -88,16 +88,18 @@ export async function offerRecording({ map: _map, ...options }: WorldOptions, se
   const canvas = document.querySelector<HTMLCanvasElement>('canvas#game');
   const mime = canvas && typeof canvas.captureStream === 'function' && typeof MediaRecorder !== 'undefined'
     && ['video/webm;codecs=vp8', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type));
-  const ask = dialog(words('플레이 기록', 'Record this mission?'), words(
+  const ask = dialog(words('플레이 기록', 'Record this mission?', 'この任務を記録しますか？'), words(
     '조준, 이동, 사격과 지원 호출을 이 기기에서만 기록합니다. 전투 종료 후 파일을 저장하세요.',
-    'Record aim, movement, fire and support calls locally. Save the file after the battle.'));
-  ask.button(words('기록 시작 · JSON', 'Record · JSON'), 'log', 'primary');
+    'Record aim, movement, fire and support calls locally. Save the file after the battle.',
+    '照準、移動、射撃、支援要請をこの端末だけに記録します。戦闘が終わったらファイルを保存してください。'));
+  ask.button(words('기록 시작 · JSON', 'Record · JSON', '記録を開始 · JSON'), 'log', 'primary');
   if (mime) {
-    ask.button(words('기록 + 영상 · JSON + WebM', 'Record with video · JSON + WebM'), 'film');
+    ask.button(words('기록 + 영상 · JSON + WebM', 'Record with video · JSON + WebM', '記録＋映像 · JSON + WebM'), 'film');
     ask.box.append(h('small', { class: 'muted' }, words('영상은 HUD와 소리 없이 3D 화면만 담습니다. 성능에 영향을 줄 수 있어요.',
-      'Video captures the 3D view only, without HUD or sound. It can affect performance.')));
+      'Video captures the 3D view only, without HUD or sound. It can affect performance.',
+      '映像に入るのは3D画面だけで、HUDと音は入りません。動作が重くなることがあります。')));
   }
-  ask.button(words('기록 없이 플레이', 'Play without recording'), 'skip', 'quiet');
+  ask.button(words('기록 없이 플레이', 'Play without recording', '記録せずにプレイ'), 'skip', 'quiet');
   const choice = await ask.show();
   if (choice !== 'log' && choice !== 'film') return;
   const badge = h('div', { style: 'position:fixed;top:1%;right:1%;z-index:100;pointer-events:none;color:var(--amber);background:var(--panel-top);padding:3px 8px;font-size:12px' });
@@ -177,11 +179,12 @@ export async function offerRecording({ map: _map, ...options }: WorldOptions, se
       };
       const accuracy = hits + ' / ' + fired + (fired ? ' (' + Math.round(100 * hits / fired) + '%)' : '');
       let details = words(seconds + '초 · 지원 호출 ' + calls + '회\n총탄 적중 ' + accuracy + ' · 장갑 명중 포함',
-        seconds + 's · ' + calls + ' support calls\nShots on target ' + accuracy + ' · includes armour');
+        seconds + 's · ' + calls + ' support calls\nShots on target ' + accuracy + ' · includes armour',
+        seconds + '秒 · 支援要請 ' + calls + '回\n命中 ' + accuracy + ' · 装甲への命中を含む');
       if (choice === 'film' && (!movie?.blob.size || movie.partial)) {
-        details += words('\n영상이 중단됐습니다. JSON은 끝까지 기록했습니다.', '\nVideo stopped early. The JSON log is complete.');
+        details += words('\n영상이 중단됐습니다. JSON은 끝까지 기록했습니다.', '\nVideo stopped early. The JSON log is complete.', '\n映像は途中で止まりました。JSON は最後まで記録されています。');
       }
-      const save = dialog(words('플레이 기록 저장', 'Save recording'), details);
+      const save = dialog(words('플레이 기록 저장', 'Save recording', 'プレイ記録を保存'), details);
       const urls: string[] = [];
       const name = 'ashen-night-' + world.missionId + '-' + new Date().toISOString().replace(/[:.]/g, '-');
       const link = (file: Blob, ext: string, label: string, style = '') => {
@@ -190,10 +193,10 @@ export async function offerRecording({ map: _map, ...options }: WorldOptions, se
         save.box.append(h('a', { href, download: name + ext, class: 'btn ' + style,
           style: 'text-decoration:none;color:var(' + (style === 'primary' ? '--primary' : '--text') + ')' }, label));
       };
-      link(new Blob([JSON.stringify(log)], { type: 'application/json' }), '.json', words('분석 기록 저장 · JSON', 'Save play log · JSON'), 'primary');
-      if (movie?.blob.size) link(movie.blob, '.webm', words('영상 저장 · WebM', 'Save video · WebM'));
-      save.box.append(h('small', { class: 'muted' }, words('계속하면 저장하지 않은 기록은 사라집니다.', 'Unsaved recordings are discarded when you continue.')));
-      save.button(words('계속', 'Continue'), 'continue', 'quiet');
+      link(new Blob([JSON.stringify(log)], { type: 'application/json' }), '.json', words('분석 기록 저장 · JSON', 'Save play log · JSON', '分析用の記録を保存 · JSON'), 'primary');
+      if (movie?.blob.size) link(movie.blob, '.webm', words('영상 저장 · WebM', 'Save video · WebM', '映像を保存 · WebM'));
+      save.box.append(h('small', { class: 'muted' }, words('계속하면 저장하지 않은 기록은 사라집니다.', 'Unsaved recordings are discarded when you continue.', '次へ進むと、保存していない記録は消えます。')));
+      save.button(words('계속', 'Continue', '次へ'), 'continue', 'quiet');
       save.box.oncancel = e => e.preventDefault();
       await save.show();
       setTimeout(() => urls.forEach(url => URL.revokeObjectURL(url)), 30_000);

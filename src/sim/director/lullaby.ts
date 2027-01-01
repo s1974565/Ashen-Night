@@ -6,13 +6,13 @@ import type { World } from '../types.ts';
 //   'waking'   they come to one by one
 //   'beaten'   nothing has changed: they come on as before
 // world.lullaby {state, t: s in this state, charged: the radio has called for everything, stirred: that they wake, warned: that more come} or null. Events: plea, lullaby {x, y, t: s until the sound sets out, hush: from there until
-// the first note, song: s that it is sung, seconds: from when it sets out until the first of them comes to}, lullabyCharge, lullabyEnd (most of those near the player walk again), stillComing (a while after all are awake), gunLost {left}: a gun falls after that.
+// the first note, song: s that it is sung, seconds: from when it sets out until the first of them comes to}, lullabyCharge, lullabyEnd (most of those near the player walk again), stillComing (a while after all are awake), gunLost {left}: a gun has fallen since, told from a while after that until the fleet is called, as long as a mech is left.
 import { LULLABY } from '../../config/index.ts';
 import { dist2 } from '../../core/math.ts';
 import { quicken } from '../calls.ts';
 import { entrance, isWaking } from '../enemies.ts';
 
-const { plea: PLEA, lead: LEAD, hush: HUSH, song: SONG, charge: CHARGE, dazed: DAZED, beaten: BEATEN, awake: AWAKE, after: AFTER } = LULLABY, SECONDS = HUSH + SONG + DAZED;
+const { plea: PLEA, lead: LEAD, hush: HUSH, song: SONG, charge: CHARGE, dazed: DAZED, beaten: BEATEN, awake: AWAKE, after: AFTER, count: COUNT } = LULLABY, SECONDS = HUSH + SONG + DAZED;
 
 export const createLullaby = (): { state: string, t: number, charged: boolean, stirred: boolean, warned: boolean, guns?: number } => ({ state: 'waiting', t: 0, charged: false, stirred: false, warned: false });
 
@@ -78,12 +78,14 @@ const STEPS = {
     line.guns = gunsOf(world);
   },
   beaten(world: World, line: NonNullable<World['lullaby']>) {
+    if (!line.warned && line.t >= AFTER) {
+      line.warned = true;
+      world.events.emit('stillComing', {});
+    }
+    if (line.t < COUNT || world.fleet || !world.reinforce) return; // without a mech left the radio has only just time for `lastStand` and `fleetCall`
     const guns = gunsOf(world);
     if (guns < line.guns!) world.events.emit('gunLost', { left: guns });
     line.guns = guns;
-    if (line.warned || line.t < AFTER) return;
-    line.warned = true;
-    world.events.emit('stillComing', {});
   },
 };
 

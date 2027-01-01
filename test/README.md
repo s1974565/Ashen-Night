@@ -56,7 +56,7 @@ From the source:
 - `dev-map.mjs 3 metro`: generated maps seen from above.
 - `dev-ui.mjs hudmap settings`: pictures of the menus and the HUD.
 - `dev-audio.mjs events shot`: renders the sounds offline and measures loudness, clipping and voices.
-- `layout.mjs` opens menus and HUD scenes at seven sizes by default. Set `GAME_LANGUAGE` to `ko` or `en` and `SIZES` to `800x900,1024x768,1280x720,1366x768,1536x864,1920x1080,2560x1080,2560x1440,3840x2160` to repeat the release layout check.
+- `layout.mjs` opens menus and HUD scenes at seven sizes by default. Set `GAME_LANGUAGE` to `ko`, `en` or `ja` and `SIZES` to `800x900,1024x768,1280x720,1366x768,1536x864,1920x1080,2560x1080,2560x1440,3840x2160` to repeat the release layout check.
 
 From the built game (`node build.mjs` first):
 

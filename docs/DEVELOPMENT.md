@@ -98,20 +98,21 @@ Edit the relevant values in `src/theme/` and rebuild. Lightness is a fraction, c
 | `materials.ts` | Packed colors for lights, props, surfaces and sky |
 | `effects.ts` | Hex colors for units, strikes and VFX, plus backdrop and texture colors |
 
-The shared bundle step inlines CSS at `/*THEME*/`. Only CSS consumes `oklch()` strings directly. Palette modules export plain data so the browser bundle can use precomputed constants. Keep dynamic opacity and lighting calculations in their consumers. Run `node --test test/theme.test.mjs test/font.test.mjs` after editing and use the layout check for both languages.
+The shared bundle step inlines CSS at `/*THEME*/`. Only CSS consumes `oklch()` strings directly. Palette modules export plain data so the browser bundle can use precomputed constants. Keep dynamic opacity and lighting calculations in their consumers. Run `node --test test/theme.test.mjs test/font.test.mjs` after editing and use the layout check for every language.
 
 ## Changing or adding text
 
-Everything the player reads is in `src/text/ko/` and `src/text/en/`: `world.ts` (names of things), `hud.ts`, `screens.ts`, `orders.ts` (what the loading screen tells of a mission), `radio.ts` and `story.ink`.
+Everything the player reads is in `src/text/ko/`, `src/text/en/` and `src/text/ja/`: `world.ts` (names of things), `hud.ts`, `screens.ts`, `orders.ts` (what the loading screen tells of a mission), `radio.ts` and `story.ink`.
 
-1. Add the same key to both languages. A text with a value in it is a function in both: `wave: (n) => ...`.
+1. Add the same key to every language. A text with a value in it is a function in all of them: `wave: (n) => ...`.
 2. Read it where it is shown, as `T.hud.events.wave(3)`, with `T` from `src/text/index.ts`. Not at the top of a file: the language can change later.
 3. A new enemy, strike or weapon gets its name and `desc` in `world.ts` under its id. The config finds them there, so `STRIKES.napalm.name` works.
-4. In `story.ink`, lines, choices, knots and tags stay in the same order in both languages, or saves would not fit.
+4. In `story.ink`, lines, choices, knots and tags stay in the same order in every language, or saves would not fit.
+5. Japanese has fixed voices, names and terms: [JAPANESE.md](JAPANESE.md).
 
-The page carries its own fonts (`src/ui/fonts/`): a part of Pretendard for everything, and the letters of the title from Noto Serif KR for the title on the start screen. When a text needs a character that is in neither, `test/font.test.mjs` names it and `src/ui/fonts/subset.py` makes them anew.
+The page carries its own fonts (`src/ui/fonts/`): a part of Pretendard for everything, and the letters of the title from Noto Serif KR for the title on the start screen. When a text needs a character that is in neither, `test/font.test.mjs` names it and `src/ui/fonts/subset.py` makes them anew. Kana and kanji stand in two files of their own, parts of Pretendard JP and Noto Serif JP, with only the characters in use: a new kanji nearly always needs `subset.py --ja`.
 
-The build stops and names the text when one language lacks something. Keep texts short: they have to fit the HUD in both languages. Never save a text or use one as a key.
+The build stops and names the text when one language lacks something. Keep texts short: they have to fit the HUD in every language. Never save a text or use one as a key.
 
 Try a language without a browser: `GAME_LANGUAGE=en node test/dev-headless.mjs night1`.
 

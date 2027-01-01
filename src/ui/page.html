@@ -30,21 +30,28 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 Its fonts are parts of Pretendard (Copyright (c) 2021, Kil Hyung-jin, https://github.com/orioncactus/pretendard, with Reserved Font Name Pretendard)
-and of Noto Serif KR (Copyright (c) 2017-2024 Adobe, http://www.adobe.com/) under other names, both licensed under the SIL Open Font License, Version 1.1:
+and Pretendard JP (the same), of Noto Serif KR and of Noto Serif JP (Copyright (c) 2017-2024 Adobe, http://www.adobe.com/) under other names, both licensed under the SIL Open Font License, Version 1.1:
 
 /*FONT_LICENSE*/
 -->
 <style>
 @font-face { font-family: "Ashen Sans"; font-weight: 400 800; src: url(fonts/sans.woff2) format("woff2"); } /* the build puts the files in their places */
 @font-face { font-family: "Ashen Serif"; font-weight: 600; src: url(fonts/title.woff2) format("woff2"); } /* the letters of the title of the game, no others */
+@font-face { font-family: "Ashen Sans JP"; font-weight: 400 800; src: url(fonts/sansja.woff2) format("woff2"); } /* kana, kanji and their punctuation */
+@font-face { font-family: "Ashen Serif JP"; font-weight: 600; src: url(fonts/titleja.woff2) format("woff2"); }
 /*THEME*/
 :root {
   --track: 1; /* how much of the wide letter spacing a language takes: syllable blocks carry more of it than Latin letters */
+  --wrap: keep-all; /* Korean breaks between words */
 }
 :root:lang(en) { --track: 0.35; }
+/* Japanese has no spaces to break at: between any two letters that may part, and between phrases where the browser can tell them */
+:root:lang(ja) { --track: 0.6; --wrap: normal; --sans: var(--sans-ja); line-break: strict; }
+@supports (word-break: auto-phrase) { :root:lang(ja) { --wrap: auto-phrase; } }
+:root:lang(ja) :is(kbd, .chip, .spares, .seg .btn, .btn.quiet, .pill) { white-space: nowrap; } /* short labels that Korean keeps whole by itself */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); overflow: hidden;
-  word-break: keep-all; overflow-wrap: break-word; } /* Korean breaks between words */
+  word-break: var(--wrap); overflow-wrap: break-word; }
 canvas#bg, canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 canvas#game:focus { outline: none; }
 body:not(.in-mission) canvas#game, body.in-mission canvas#bg { visibility: hidden; }
@@ -169,13 +176,13 @@ h2 { font-size: var(--fs-screen); font-weight: var(--fw-bold); line-height: 1.25
   background: var(--code-bg); font-size: var(--fs-small); }
 .code span.on { background: var(--amber); color: var(--code-on); }
 /* what a mission asks, what limits the player there and what helps: headings and lines alike */
-.briefing { --brief-heading: var(--fs-group); --brief-text: var(--fs-item); word-break: keep-all; }
+.briefing { --brief-heading: var(--fs-group); --brief-text: var(--fs-item); word-break: var(--wrap); }
 .briefing h3 { margin: 18px 0 8px; font-size: var(--brief-heading); font-weight: var(--fw-bold); line-height: 1.3; color: var(--amber); }
 .briefing ol, .briefing ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: line; font-size: var(--brief-text); font-weight: var(--fw-medium); line-height: 1.45; color: var(--briefing); }
 .briefing li { counter-increment: line; display: grid; grid-template-columns: 1.4em minmax(0, 1fr); align-items: baseline; }
 .briefing li::before { content: '•'; color: var(--amber); }
 /* how the nights before went, to pick for a night from the menu: as the lines of the briefing, in columns, with quiet buttons in them */
-.outcomes { word-break: keep-all; }
+.outcomes { word-break: var(--wrap); }
 .outcomes h3 { display: flex; align-items: center; gap: 12px; min-height: 30px; margin: 12px 0 4px; font-size: var(--fs-group); font-weight: var(--fw-bold); color: var(--amber); }
 .outcomes h3 .btn, .outcomes .mark { width: auto; margin: 0; padding: 4px 8px; font-size: var(--fs-text); font-weight: var(--fw-medium); color: var(--muted); }
 .outcomes h3 .btn { border-color: var(--line); }
@@ -601,7 +608,7 @@ body.perf-on .hud-obj { margin-top: 168px; }
 
 /* top-left: what to do now on a dark plate, the side goals under it (ui/hud/goals.js, goalpanel.js), then kills and score, the extraction
    prompt and notices. --c: the colour of a goal or row */
-.hud-obj { position: absolute; top: 20px; left: 26px; width: clamp(300px, 19vw, 420px); word-break: keep-all; transform-origin: 0 0;
+.hud-obj { position: absolute; top: 20px; left: 26px; width: clamp(300px, 19vw, 420px); word-break: var(--wrap); transform-origin: 0 0;
   transition: transform .8s cubic-bezier(.3, 0, .2, 1); }
 .hud-obj.intro { transform: scale(1.24); }
 .hud-obj .lbl { font-size: var(--fs-caption); font-weight: var(--fw-semibold); line-height: 1.4; letter-spacing: calc(0.1em * var(--track)); color: var(--c); }
@@ -724,7 +731,7 @@ body.perf-on .hud-obj { margin-top: 168px; }
 .hud-radio { display: flex; flex-direction: column; align-items: center; gap: 0.5vh; width: max-content; max-width: min(104vh, 62vw); }
 .hud-radio:has(~ .hud-picks.hidden) { margin-bottom: max(0px, 19vh - 112px); }
 .hud-radio .msg { --c: var(--ally); padding: 3px 14px 5px; border-radius: 3px; background: var(--radio-bg); animation: fadein .15s forwards; opacity: 0;
-  text-align: center; text-wrap: balance; word-break: keep-all; line-height: 1.4; font-size: var(--fs-radio); font-weight: var(--fw-medium); color: var(--white);
+  text-align: center; text-wrap: balance; word-break: var(--wrap); line-height: 1.4; font-size: var(--fs-radio); font-weight: var(--fw-medium); color: var(--white);
   text-shadow: 0 1px 3px var(--black); }
 .role { font-style: normal; font-weight: var(--fw-regular); opacity: .72; }
 .hud-radio .msg b { margin-right: 0.6em; color: var(--c); font-weight: var(--fw-bold); }
@@ -796,8 +803,8 @@ body.perf-on .hud-obj { margin-top: 168px; }
 .strike.ready { background: linear-gradient(180deg in srgb, color-mix(in srgb, var(--c) 22%, var(--glass-dense)), var(--glass-shaded)); }
 .strike.ready .ic::after { content: ''; position: absolute; inset: 0; background: var(--c); opacity: 0; animation: armed 0.9s ease-in-out infinite alternate; }
 .strike.ready .st { color: var(--c); font-weight: var(--fw-semibold); }
-/* Latin names are longer: where the row would reach the armour readout, a strike shows its state under its name */
-@media (max-width: 1500px) { :root:lang(en) .strike :is(.nm, .st) { grid-column: span 2; text-align: left; } :root:lang(en) .strike .ic { grid-row: span 2; } }
+/* Latin and Japanese names are longer: where the row would reach the armour readout, a strike shows its state under its name */
+@media (max-width: 1500px) { :root:is(:lang(en), :lang(ja)) .strike :is(.nm, .st) { grid-column: span 2; text-align: left; } :root:is(:lang(en), :lang(ja)) .strike .ic { grid-row: span 2; } }
 /* a night with more strikes than usual, and the fleet's beside them: the row is in the middle as long as there is room, then it moves aside for the armour readout, and only then goes on in a second one,
    above which the radio moves up */
 .hud-tray.many::before, .hud-tray.many::after { content: ''; flex: 1 0 0; min-width: calc(min(290px, 30vw) + 34px); }

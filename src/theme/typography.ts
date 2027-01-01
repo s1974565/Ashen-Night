@@ -1,5 +1,5 @@
 // The canvas uses the same embedded face as the page, with its shorter fallback list.
-export const CANVAS_FONT = '"Ashen Sans", "Noto Sans KR", sans-serif';
+export const CANVAS_FONT = '"Ashen Sans", "Ashen Sans JP", "Noto Sans KR", sans-serif';
 
 const weight = { regular: 400, medium: 500, semibold: 600, bold: 700, heavy: 800 };
 const size = { minor: '10px', small: '11px', label: '13px', body: '14px', large: '25px', display: '30px' };
@@ -10,10 +10,11 @@ export const canvasFonts = {
   label: `${weight.semibold} ${size.label} ${CANVAS_FONT}`,
 };
 
-// Ashen Serif contains only the letters of the game title in the two languages.
+// Ashen Serif and Ashen Serif JP contain only the letters of the game title. The faces with JP hold kana and kanji alone; in Japanese theirs comes first for the sake of its punctuation.
 export const typographyCss = `
-  --sans: "Ashen Sans", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
-  --title-face: "Ashen Serif", serif;
+  --sans: "Ashen Sans", "Ashen Sans JP", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --sans-ja: "Ashen Sans JP", "Ashen Sans", "Hiragino Sans", "Yu Gothic", Meiryo, "Noto Sans JP", system-ui, sans-serif;
+  --title-face: "Ashen Serif", "Ashen Serif JP", serif;
   --fw-regular: ${weight.regular};
   --fw-medium: ${weight.medium};
   --fw-semibold: ${weight.semibold};

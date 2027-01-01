@@ -324,6 +324,9 @@ export default {
     lullabyEnd: [
       ['dara', "They're waking up! Echo, can't you sing any more?"],
       ['echo', "I can't. My throat turned blue."],
+      ['dara', 'Turned blue? What does that even mean?!'],
+      ['crane', 'Is there no way to put them back to sleep? Just once more?'],
+      ['echo', "No. I told you. It's blue."],
     ],
     stillComing: ['moru', 'They keep coming from behind. I cannot see the end of it.'],
     gunLost: ['dara', "We're losing the guns! We can't hold like this!"],

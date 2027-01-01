@@ -229,11 +229,11 @@ export const TUTORIAL_LOOK = 0.6;
 export const RADIO_RATE = {
   gap: 12, // min s between any two reactive lines
   most: 6, // lines within a minute, of whatever kind, after which a reactive one is left out
-  // a line has the radio for itself for `least` s and `letter` s for each of its letters (a syllable of 한글 is two); the next one waits, and what
+  // a line has the radio for itself for `least` s and `letter` s for each of its letters (a syllable of 한글, a kana or a kanji is two); the next one waits, and what
   // is not of the story is given up after `patience` s, to be said at the next occasion
   read: { least: 2, letter: 0.055, patience: 16 },
   atOnce: [
-    'plea', 'lullaby', 'lullabyCharge', 'lullabyEnd', 'gunLost', 'tryStrafing', 'massSeen', 'manGuns', 'roofCracks',
+    'plea', 'lullaby', 'lullabyCharge', 'lullabyEnd', 'tryStrafing', 'massSeen', 'manGuns', 'roofCracks',
     'structureDown', 'coreDown', 'convoyLost', 'signalMasked', 'signalLeft', 'signalFound'
   ], // lines of the story that wait for nobody
   tankWarn: { cooldown: 45, near: 700 },

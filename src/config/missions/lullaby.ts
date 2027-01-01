@@ -16,6 +16,7 @@ export const LULLABY = {
   charge: 4.5, // into the song: the radio calls for everything at once
   dazed: 0.6, // from the last note until the first of them comes to
   awake: { near: 1600, rapt: 0.1, share: 0.75 }, // so large a share of those so near to the player has to be no further gone than that before anybody says that they wake
-  after: 7, // from when all of them are awake until somebody sees how many more come
+  after: 12, // from when all of them are awake until somebody sees how many more come; the radio still speaks of the song for up to 20 s in the longest language, and a line waits for 16 at most (RADIO_RATE.read)
+  count: 17, // from there until somebody sees that guns have fallen
   beaten: 14, // from when all of them are awake until the line counts as lost at the earliest: the song changes nothing
 };

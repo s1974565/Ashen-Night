@@ -17,7 +17,7 @@ I made this because I wanted to take on a truly ridiculous number of enemies and
 - Free play on generated maps, plus a mode to hold the line and one to break through it
 - Everything in one HTML file, no server needed
 
-Playable in Korean and English.
+Playable in Korean, English and Japanese.
 
 ## Build it
 

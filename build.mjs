@@ -20,7 +20,7 @@ const generated = (name, make) => ({
 
 const LANGUAGES = Object.keys(TABLES);
 const record = process.argv.includes('--record');
-const edition = record ? { stored: 'ashen-night-record', titles: { ko: '잿빛 밤 · 플레이 기록', en: 'Ashen Night · Play recorder' } }
+const edition = record ? { stored: 'ashen-night-record', titles: { ko: '잿빛 밤 · 플레이 기록', en: 'Ashen Night · Play recorder', ja: '灰の夜 · プレイ記録' } }
   : process.argv.includes('--trial') ? TRIAL : null;
 const define = { TRIAL_PAGE: JSON.stringify(edition), RECORD_PAGE: String(record) };
 

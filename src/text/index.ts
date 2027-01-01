@@ -1,10 +1,11 @@
-// Every word the game shows, a folder per language: ko/ and en/ hold the same tables (names of things, HUD, screens, radio) and the
+// Every word the game shows, a folder per language: ko/, en/ and ja/ hold the same tables (names of things, HUD, screens, radio) and the
 // story. The rest of the source reads them from T while it draws, so that a switch needs no reload. A new language: its folder,
 // and a line in TABLES. build.mjs refuses to build when one lacks a word that another has.
 import ko from './ko/index.ts';
 import en from './en/index.ts';
+import ja from './ja/index.ts';
 
-export const TABLES = { ko, en };
+export const TABLES = { ko, en, ja };
 export type Language = keyof typeof TABLES;
 const known = (id: string): id is Language => Object.hasOwn(TABLES, id);
 

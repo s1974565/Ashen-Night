@@ -1,6 +1,6 @@
 # Third-party notices
 
-The built game contains three.js, inkjs, parts of two fonts and one recording. esbuild is used to build it and is not part of the result. three.js, inkjs and esbuild are under the MIT License, the fonts under the SIL Open Font License.
+The built game contains three.js, inkjs, parts of four fonts and one recording. esbuild is used to build it and is not part of the result. three.js, inkjs and esbuild are under the MIT License, the fonts under the SIL Open Font License.
 
 ## three.js
 
@@ -91,7 +91,9 @@ SOFTWARE.
 
 `src/ui/fonts/sans.woff2` is a part of Pretendard, https://github.com/orioncactus/pretendard, under the name Ashen Sans.
 `src/ui/fonts/title.woff2` is a part of Noto Serif KR, https://github.com/notofonts/noto-cjk, under the name Ashen Serif.
-Both hold only the characters that the game needs (`src/ui/fonts/subset.py`) and stay under the license of the fonts they come from. The built page carries this text too.
+`src/ui/fonts/sansja.woff2` is a part of Pretendard JP, https://github.com/orioncactus/pretendard, under the name Ashen Sans JP.
+`src/ui/fonts/titleja.woff2` is a part of Noto Serif JP, https://github.com/notofonts/noto-cjk, under the name Ashen Serif JP.
+All hold only the characters that the game needs (`src/ui/fonts/subset.py`) and stay under the license of the fonts they come from. The built page carries this text too.
 
 ```
 Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard),
