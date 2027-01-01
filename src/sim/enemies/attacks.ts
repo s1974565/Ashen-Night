@@ -1,4 +1,4 @@
-import type { Triple, Mix, EnemyDef, Site, Target, TargetKind, Enemy, Ally, Sentry, Resident, Person, Purse, Hazard, World, AttackSource, AttackShape, HitOptions } from '../types.ts';
+import type { Triple, Mix, EnemyDef, Site, Target, TargetKind, Enemy, Ally, Sentry, Resident, Person, Hazard, World, AttackSource, AttackShape, HitOptions } from '../types.ts';
 import type { Structure, Train } from '../director.ts';
 import type { Point } from '../../core/math.ts';
 // Where the swarm's attacks go: who stands in the way of a hit, what it does to them, and the bolts and telegraphed areas that
@@ -17,7 +17,7 @@ import { coverOn, feetAt, heightAt, landsAt, shotBlocked } from '../terrain.ts';
 import { radiusOf } from './body.ts';
 import { seen } from './senses.ts';
 
-const SHAPE: AttackShape = { kind: 'circle', x: 0, y: 0, r: 0, top: undefined, purse: undefined, from: undefined, low: false }; // scratch hit circle
+const SHAPE: AttackShape = { kind: 'circle', x: 0, y: 0, r: 0, top: undefined, from: undefined, low: false }; // scratch hit circle
 const NOTHING: Partial<AttackShape> = {}, VICTIMS: Target[] = [], VKINDS: TargetKind[] = [];
 
 function overlaps(shape: AttackShape, worldX: number, worldY: number, radius: number) {
@@ -86,14 +86,6 @@ function collectVictims(world: World, shape: AttackShape, firstOnly: boolean, re
   return count;
 }
 
-/** Hurt the player by no more than the attack it is part of has left for them (hazards.ts purseOf). */
-function hurtWithin(world: World, purse: Purse | 0 | undefined, damage: number, opts?: HitOptions) {
-  if (!purse) return hurtPlayer(world, damage, opts);
-  const { maxHp } = world.player, dealt = hurtPlayer(world, Math.min(damage, Math.min(purse.left, purse.pace) * maxHp), opts);
-  purse.left = Math.max(0, purse.left - dealt / maxHp);
-  return dealt;
-}
-
 /** How high over the ground somebody is met by what strikes straight at them. */
 export function heightOver(world: World, target: Target, kind: TargetKind) {
   if (kind === 'wall') return 0;
@@ -108,21 +100,25 @@ const isCovered = (world: World, target: Target, kind: TargetKind, { from, low }
 /** The gates that it touches and that can be broken. */
 export const gatesUnder = (world: World, shape: AttackShape) => world.structures.filter((structure) => structure.half && structure.hp > 0 && !structure.sealed && touchesSite(shape, structure));
 
-/** The great guns that it touches, that stand no higher than it reaches (shape.top) and that nothing covers. */
-export const gunsUnder = (world: World, shape: AttackShape) => world.sentries.filter((sentry) => sentry.kind === 'siege' && breakable(sentry) && footOf(world, sentry) < shape.top! && overlaps(shape, sentry.x, sentry.y, sentry.radius) && !isCovered(world, sentry, 'sentry', shape));
-
-/** Hurt one player-side target, unless a dome stands between (over the part of a site that is met) or, of anybody but a site, something else does (isCovered). src: {x, y} knock origin, optional {ox, oy} attacker position for the HUD, {purse, from, low}. */
-export function strike(world: World, target: Target, kind: TargetKind, amount: number, src: AttackSource, knock: number, contact = false) {
+export function sheltered(world: World, target: Target, kind: TargetKind, src: AttackSource) {
   const at = kind === 'site' ? nearestOn(target, src.x, src.y) : target;
-  if (domeAgainst(world, at.x, at.y, src) || (kind !== 'site' && isCovered(world, target, kind, src))) return;
+  return domeAgainst(world, at.x, at.y, src) || (kind !== 'site' && isCovered(world, target, kind, src));
+}
+
+export function strike(world: World, target: Target, kind: TargetKind, amount: number, src: AttackSource, knock: number, contact = false) {
+  if (!sheltered(world, target, kind, src)) applyStrike(world, target, kind, amount, src, knock, contact);
+}
+
+export function applyStrike(world: World, target: Target, kind: TargetKind, amount: number, src: AttackSource, knock: number, contact = false, beam?: HitOptions['beam']) {
   if (kind === 'person') return killPerson(world, target as Person, src);
   if (kind === 'resident') return killResident(world, target as Resident);
-  if (kind === 'site') return damageStructure(world, target as Site, amount * world.diff.enemyDmg);
-  const dmg = amount * world.diff.enemyDmg;
+  const { enemyDmg } = world.diff;
+  const dmg = amount * (kind === 'player' ? enemyDmg.player : enemyDmg.allies);
+  if (kind === 'site') return damageStructure(world, target as Site, dmg);
   if (kind === 'sentry') return damageSentry(world, target as Sentry, dmg, false, { x: src.ox ?? src.owner?.x ?? src.x, y: src.oy ?? src.owner?.y ?? src.y });
   const [nx, ny] = norm(target.x - src.x, target.y - src.y);
-  const opts = { kx: nx * knock, ky: ny * knock, fromX: src.ox ?? src.x, fromY: src.oy ?? src.y, contact };
-  if (kind === 'player') hurtWithin(world, src.purse, dmg, opts);
+  const opts = { kx: nx * knock, ky: ny * knock, fromX: src.ox ?? src.x, fromY: src.oy ?? src.y, contact, beam };
+  if (kind === 'player') hurtPlayer(world, dmg, opts);
   else damageAlly(world, target as Ally, dmg, opts);
 }
 
@@ -165,10 +161,9 @@ export function impactAt(world: World, shape: AttackShape, damage: number, knock
   if ((AI.wreck as Mix)[source]) blastObstacles(world, worldX, worldY, radius, damage * (AI.wreck as Mix)[source], source);
 }
 
-/** of: the attack it belongs to, {top, purse, from}, if that has any. */
-export function circleAt(worldX: number, worldY: number, radius: number, { top, purse, from } = NOTHING) {
+/** of: the attack it belongs to, {top, from}, if that has any. */
+export function circleAt(worldX: number, worldY: number, radius: number, { top, from } = NOTHING) {
   SHAPE.top = top;
-  SHAPE.purse = purse;
   SHAPE.from = from;
   SHAPE.kind = 'circle';
   SHAPE.x = worldX;
@@ -188,7 +183,7 @@ export function ram(world: World, enemy: Enemy, def: EnemyDef, damage: number, k
   }
 }
 
-/** A lobbed shot: the landing circle is the telegraph, the hazard deals the damage. What a giant throws may come down before (tx, ty), on a ridge or roof. after: what it leaves behind {active, dps, brood} (landings.ts), and the purse it shares with the others of its salvo. */
+/** A lobbed shot: the landing circle is the telegraph, the hazard deals the damage. What a giant throws may come down before (tx, ty), on a ridge or roof. after: what it leaves behind {active, dps, brood} (landings.ts). */
 export function lob(world: World, enemy: Enemy, tx: number, ty: number, radius: number, flight: number, damage: number, source: string, after?: Partial<Hazard>) {
   const { height, lobFrom = 0, boss } = ENEMIES[enemy.type], [worldX, worldY] = boss ? landsAt(world.map, enemy.x, enemy.y, tx, ty) : [tx, ty];
   addHazard(world, { kind: 'circle', x: worldX, y: worldY, r: radius, t: flight, damage, ox: enemy.x, oy: enemy.y, oz: height * lobFrom, by: enemy.type, source, ...after });
@@ -258,7 +253,7 @@ export function updateEnemyShots(world: World, dt: number) {
       boltEnd[2] = heightAt(world.map, enemyShot.x, enemyShot.y) + enemyShot.z;
       const hit = domeOnPath(world, boltStart, boltEnd, enemyShot);
       if (hit) {
-        wearDome(world, hit.dome, enemyShot.damage, hit.x, hit.y, hit.z, enemyShot.enemy);
+        wearDome(world, hit.dome, enemyShot.damage, hit.x, hit.y, hit.z);
         continue;
       }
     }

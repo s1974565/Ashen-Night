@@ -17,7 +17,7 @@ import { approach, clamp, lerp } from '../../core/math.ts';
 import { deckOf } from '../../sim/terrain.ts';
 import { createFalter, lagOf } from '../screens.ts';
 import { createBuilder, meshesFrom } from './builder.ts';
-import { bridge, hoist, leaf, stump, truss } from './doors.ts';
+import { bridge, hoist, leaf, sluices, stump, truss } from './doors.ts';
 import { doorClocks } from './doorclock.ts';
 import { gateGauges } from './gategauge.ts';
 import { createHalos } from './lights.ts';
@@ -31,6 +31,7 @@ type Gauges = ReturnType<typeof gateGauges> extends Generator<unknown, infer Res
 type Stand = ReturnType<typeof pylon>;
 type Spike = ReturnType<typeof spike>;
 type DoorParts = ReturnType<typeof between>;
+type Panel = { mesh: Three.Mesh; lower: boolean };
 
 const props = PROPS, gate = props.gate, sceneDoor = gate.door, SIDES = [-1, 1], LAMPS = gate.hostile.lamps, SLOTS_PER_GATE = 8;
 
@@ -56,11 +57,14 @@ export function* buildGates({ ctx, shading, slots, parent, map }: ModelEnv, site
     spikes.set(localSide, spikesOf(map, gates, localSide).map((obstacle) => spike(builder, ctx, slots, obstacle)));
     yield;
   }
-  const leaves = new Map<GateSite, Three.Mesh[]>(); // site -> the meshes of its leaf, which goes up and down
+  const leaves = new Map<GateSite, Panel[]>();
   for (const mesh of meshesFrom(ctx, shading, yield* builder.buildGeometries())) {
     parent.add(mesh);
-    const index = /^props:leaf(\d+):/.exec(mesh.name)?.[1];
-    if (index) leaves.set(gates[Number(index)], [...leaves.get(gates[Number(index)]) ?? [], mesh]);
+    const panel = /^props:(leaf|sluices)(\d+):/.exec(mesh.name);
+    if (panel) {
+      const site = gates[Number(panel[2])];
+      leaves.set(site, [...leaves.get(site) ?? [], { mesh, lower: panel[1] === 'sluices' }]);
+    }
   }
   const clocks = doorClocks(ctx, gates.filter((inputGate) => inputGate.door), (side) => sillOf(map, side));
   if (clocks) parent.add(clocks.mesh);
@@ -106,7 +110,9 @@ function pylon(builder: Builder, ctx: RenderContext, slots: Slots, map: GameMap,
 const sillOf = (map: GameMap, inputGate: GateSite) => deckOf(map, inputGate)!.top - DEFENCE.barrage.over;
 
 /** How far the leaf of a door is drawn up: all the way, down, or on its way, faster and faster. */
-const liftOf = (inputGate: GateSite) => (inputGate.open ? 1 - (inputGate.shut ?? 0) ** 1.6 : 0) * sceneDoor.leaf.lift;
+const liftAt = (shut: number) => (1 - shut ** 1.6) * sceneDoor.leaf.lift;
+const liftOf = (inputGate: GateSite) => inputGate.open ? liftAt(inputGate.shut ?? 0) : 0;
+const waitingLift = liftAt(DEFENCE.fallBack.half);
 
 /** The end of a flood door's truss at one side of the opening, and what is left there of its bridge later. */
 function doorEnd(builder: Builder, ctx: RenderContext, slots: Slots, map: GameMap, inputGate: GateSite, side: number) {
@@ -128,6 +134,7 @@ function between(builder: Builder, slots: Slots, map: GameMap, inputGate: GateSi
   };
   const frame = (pid: number, chunk: string = 'gates') => builder.begin(inputGate.x, base, inputGate.y, -frontOf(inputGate), { pid, chunk, cast: true, seed: pid + 3 });
   leaf(frame(parts.leaf, `leaf${index}`), inputGate.half, inputGate.line + 1);
+  sluices(frame(parts.leaf, `sluices${index}`), inputGate.half);
   bridge(frame(parts.bridge), inputGate.half);
   truss(frame(parts.truss), inputGate.half);
   return parts;
@@ -136,7 +143,7 @@ function between(builder: Builder, slots: Slots, map: GameMap, inputGate: GateSi
 /** Follows one gate: wear, blows, the wait for its line, and its end. */
 function createView(
   ctx: RenderContext, slots: Slots, gauges: Gauges, inputGate: GateSite, index: number, pylons: Stand[],
-  spikes: Spike[], door: DoorParts | undefined, leaves: Three.Mesh[]
+  spikes: Spike[], door: DoorParts | undefined, leaves: Panel[]
 ) {
   const look = gauges.states[index], falter = createFalter(index);
   const light = { x: inputGate.x, y: ctx.heightAt(inputGate.x, inputGate.y) + gate.light.height, z: inputGate.y, color: look.color, intensity: 0, distance: gate.light.distance };
@@ -215,10 +222,12 @@ function createView(
     jolt = Math.max(0, jolt - dt / struck.time);
     const back = (1 - share) * struck.bent + struck.swing * jolt ** 2 * Math.cos((1 - jolt) * struck.beats * Math.PI * 2); // what is struck in stays in
     const [posX, posY] = besideGate({ x: 0, y: 0, rot: inputGate.rot }, 0, back);
-    for (const material of leaves) {
-      material.position.set(posX, to, posY);
-      material.updateMatrix();
-      material.updateMatrixWorld(true);
+    // Fully extended by the halfway wait, so the clearance for stragglers stays the same.
+    const nested = Math.max(0, (to - waitingLift) / (sceneDoor.leaf.lift - waitingLift));
+    for (const { mesh, lower } of leaves) {
+      mesh.position.set(posX, to + (lower ? nested * (sceneDoor.leaf.split - sceneDoor.bed) : 0), posY);
+      mesh.updateMatrix();
+      mesh.updateMatrixWorld(true);
     }
   }
 

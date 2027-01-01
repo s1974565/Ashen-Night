@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMIES, GAME, PLAYER } from '../src/config/index.ts';
+import { ENEMIES, GAME } from '../src/config/index.ts';
 import { besideGate } from '../src/core/world/gate.ts';
 import { spawnEnemy } from '../src/sim/enemies.ts';
 import { beamLine } from '../src/sim/enemies/beams.ts';
@@ -26,16 +26,20 @@ function takes(w, e, at, attack) {
     Object.assign(p, { x: at[0], y: at[1], z: 0, mode: 'mech', hp: p.maxHp, iframes: 0 });
     Object.assign(e, { state: 'recover', st: 9 });
     stepWorld(w, emptyInput(), GAME.fixedDt);
-    for (const ev of w.events.drain()) if (ev.type === 'hurt') lost += ev.amount;
+    lost += p.maxHp - p.hp;
+    w.events.drain();
   }
   return lost;
 }
-const beamAt = (e, [x, y], w) => ({ ...beamLine(e, x, y, 'player', 100, ENEMIES[e.type].beam.mouth), w: 72, active: 1.4, dps: 140, runs: true, once: true, source: 'beam', ...w });
+function beamAt(e, [x, y]) {
+  const { mouth, width, time, dps } = ENEMIES[e.type].beam;
+  return { ...beamLine(e, x, y, 'player', 100, mouth), w: width, active: time, dps, source: 'beam' };
+}
 
 test('a gate intercepts a giant’s beam and protects the player behind it', () => {
   const front = dam(), at = besideGate(front.gate, 0, 25), lost = takes(front.w, front.e, at, beamAt(front.e, at));
-  assert.ok(lost > 0 && lost <= PLAYER.mech.hp * ENEMIES.colossus.most + 1, `${lost}`);
+  assert.ok(lost > ENEMIES.colossus.beam.impact, `${lost}`);
   const back = dam(), foot = besideGate(back.gate, 0, 230), was = back.gate.hp;
-  assert.equal(takes(back.w, back.e, foot, beamAt(back.e, foot, { batter: 500 })), 0);
+  assert.equal(takes(back.w, back.e, foot, beamAt(back.e, foot)), 0);
   assert.ok(back.w.hazards.length === 0 && back.gate.hp < was, 'the gate is no cover for itself');
 });

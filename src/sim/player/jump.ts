@@ -19,8 +19,6 @@ export const reach = (player: Player) => player.z + JUMP.step;
 export const topAt = (
   map: GameMap, surface: { height: number; crest?: number }, worldX: number, worldY: number
 ) => (surface.crest === undefined ? surface.height : surface.crest - heightAt(map, worldX, worldY));
-/** Is this such an obstacle, and its top no higher than `feet`? */
-export const underFeet = (feet: number) => (obstacle: Obstacle) => obstacle.crest !== undefined && obstacle.crest <= feet;
 
 /** Whether a dash still meets light machines and obstacles. */
 export const isLow = (player: Player) => player.z < JUMP.low;

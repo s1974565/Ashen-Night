@@ -18,7 +18,7 @@ export default {
   threat: { enemies: 'Enemies', levels: ['Quiet', 'Alert', 'Danger', 'Extreme'] },
 
   /** How to take a base, by its size. */
-  baseGuide: { small: 'Shoot the core', medium: 'Break through the plates', large: 'Destroy the 3 outer generators first', brood: 'Shoot the core', plated: 'Break its plates first' },
+  baseGuide: { small: 'Shoot the core', medium: 'Break through the plates', mother: 'Break through the thick plates', large: 'Destroy the 3 outer generators first', brood: 'Shoot the core', plated: 'Break its plates first' },
 
   health: {
     mech: ['Armor damaged', 'Armor low', 'Armor critical'], // by stage
@@ -29,7 +29,7 @@ export default {
     rocketBoost: (seconds: number, cut: number) => `Rocket cooldown -${cut}% · ${seconds} s`,
     invulnerable: (seconds: number, bonus: number) => `Invulnerable · Speed +${bonus}% · ${seconds} s`,
     mode: { mech: 'Mech armor', pilot: 'Pilot', dropping: 'Mech dropping in' },
-    served: 'Resupplying', overcharge: (seconds: string | number) => `Overcharge ${seconds} s`, spares: 'Spare mechs', squads: 'Squads', respawn: (seconds: string | number) => `Drop in ${seconds} s`,
+    served: 'Resupplying', overcharge: (seconds: string | number) => `Fast reload ${seconds} s`, spares: 'Spare mechs', squads: 'Squads', respawn: (seconds: string | number) => `Drop in ${seconds} s`,
     dash: 'Dash', rockets: 'Rockets', rocketKey: 'RMB',
   },
 
@@ -55,7 +55,7 @@ export default {
     nests: 'Destroy the nests', signal: 'Investigate the distress calls',
     takeLine: (line: string) => `Take position at ${the(line)}`, fallBack: (line: string) => `Fall back to ${the(line)}`,
     roofFalls: 'Roof coming down · get out of the marked area', regroup: 'Regroup at the rally point', breakWall: (wall: string) => `Break through ${the(wall)}`,
-    baseShield: "Break the base's shield", baseFurnaces: "Destroy the base's generators", baseCore: 'Destroy the base core',
+    baseShield: "Break the base's shield", baseFurnaces: "Destroy the base's generators", baseCore: 'Destroy the base core', clearFlanks: 'Destroy the remaining flank nests',
     trucks: 'Escort the convoy', clearRoad: (place: string) => `Clear the road: ${place}`,
     /** The last night, by stage. */
     finale: { remnants: 'Stop the stragglers heading for Reedwater', host: 'Hold off the Colossi', flood: 'Hold on', relief: 'Sweep the field with the fleet' },
@@ -67,7 +67,7 @@ export default {
     positions: 'Reactivate outposts', bases: 'Destroy enemy bases', caches: 'Find hidden supplies',
   },
   /** The swarm's walls, a line for each: two columns of numbers, and what one has to do. */
-  walls: { gates: 'Gates left', nests: 'Nests left', rule: 'One gate per wall lets you through · nests are optional' },
+  walls: { gates: 'Gates left', nests: 'Nests left', inner: 'Inner pit', rule: 'Open one gate per wall · clear every nest beyond the last wall' },
   panel: {
     lost: (count: number) => `Dead ${count}`,
     waiting: 'Still at the station', people: (count: number | string) => `${count}`, dead: (count: number | string) => `${count} dead`,

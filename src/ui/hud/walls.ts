@@ -1,6 +1,5 @@
-// The swarm's walls on the panel (world.breach): a line for each from the outside in, always all of them, with how many of its gates and of the nests in the field before it are left, and the large base
-// behind them. One gate is the way through; its other gates and the nests are the player's choice, and so says the line under them.
-import { BASES, BREACH } from '../../config/index.ts';
+// One open gate clears each line. The final row tracks all three required nests.
+import { BREACH } from '../../config/index.ts';
 import { breachDone } from '../../sim/director.ts';
 import { T } from '../../text/index.ts';
 import { createDiff, h } from '../dom.ts';
@@ -12,16 +11,16 @@ const alive = (bases: { state: string }[]) => bases.filter((baseEntry) => baseEn
 /** How it stands with place `i` of them, the large base being the last: 'past', 'now' or 'next'. */
 const stateOf = (current: number, index: number) => (index < current ? 'past' : index === current ? 'now' : 'next');
 
-/** What the lines say: [{name, state, gates: [left, of], nests: [left, of]}], and the large base with neither. */
+/** What the lines say: [{name, state, gates: [left, of], nests: [left, of]}], and the final field with nests only. */
 export function wallLines(world: World): {name: string; state: string; gates?: number[]; nests?: number[]}[] {
   if (!world.breach) return [];
-  const { lines, index: current } = world.breach;
+  const { lines, index: current, finalBases } = world.breach;
   return [
     ...lines.map(({ gates, bases }, index) => ({
       name: BREACH.lines[index].short, state: stateOf(current, index), gates: [standing(gates), gates.length],
       nests: [alive(bases), bases.length]
     })),
-    { name: BASES.sizes.large.label, state: breachDone(world) ? 'past' : stateOf(current, lines.length) },
+    { name: T.hud.walls.inner, state: breachDone(world) ? 'past' : stateOf(current, lines.length), nests: [alive(finalBases), finalBases.length] },
   ];
 }
 

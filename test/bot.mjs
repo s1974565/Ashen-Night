@@ -508,7 +508,7 @@ function siegeTarget(world) {
   const least = (list, by) => list.reduce((a, b) => (a && by(a) <= by(b) ? a : b), null);
   const away = (o) => Math.hypot(o.x - p.x, o.y - p.y);
   if (world.breach.lull || world.dawn) return null;
-  const outposts = (wall?.bases ?? []).filter((b) => b.state !== 'done');
+  const outposts = (wall?.bases ?? world.breach.finalBases).filter((b) => b !== base && b.state !== 'done');
   if (outposts.length) return least(outposts, away).core;
   if (wall) return least(least(wall.gates, (g) => g.hp / g.maxHp + (g.shield ? g.shield.hp / g.shield.maxHp : 0) + away(g) / 1e5).furnaces.filter((f) => !f.dead), away);
   if (base.state === 'done') return null;
@@ -518,7 +518,7 @@ function siegeTarget(world) {
 /** Where it stands for that: in front of the target, or on the far side of a furnace of the base from its shield, through the gates of the walls that are open. */
 function siegeSpot(world, target) {
   const p = world.player, wall = wallOf(world), t = world.time * 0.4, [rx, ry] = world.rally ?? world.map.anchors.player;
-  const { base } = world.breach, out = target && !wall && target !== base.core && !target.sheltered && Math.hypot(target.x - base.x, target.y - base.y);
+  const { base } = world.breach, out = target && !wall && base.furnaces.includes(target) && !target.sheltered && Math.hypot(target.x - base.x, target.y - base.y);
   let [x, y] = out ? [target.x + ((target.x - base.x) / out) * 330, target.y + ((target.y - base.y) / out) * 330 + Math.cos(t) * 120] : target ? [target.x + Math.cos(t) * 120, target.y + 330] : [rx + Math.cos(t) * 150, ry + 150];
   if (wall && target?.y < wall.y) [x, y] = [wall.gates.reduce((a, b) => (Math.abs(b.x - target.x) < Math.abs(a.x - target.x) ? b : a)).x, wall.y + 200];
   const between = world.breach.lines.find((l) => l.y > y && l.y < p.y - 20);

@@ -61,9 +61,9 @@ export default {
     railgun: { name: 'Railgun', desc: 'Aims at the largest enemy by itself and fires several shots.' },
     sunlance: { name: 'Sunlance', desc: 'A powerful beam follows large enemies. It has a long cooldown.' },
     emp: { name: 'EMP', desc: 'Slows the enemies in range and lowers their armor by one level. It does almost no damage.' },
-    resupply: { name: 'Supply station', desc: 'Raises a shield, repairs allies and rearms turrets. You and your allies deal more damage and reload faster within range.' },
+    resupply: { name: 'Supply station', desc: 'Raises a shield, repairs allies and rearms turrets. You and your allies reload faster within range. Weapons without magazines fire faster.' },
     squad: { name: 'Mech squad', desc: 'Light and heavy mechs join and fight beside you. They stay until destroyed. Up to 3 called squads stay with you at once.' },
-    wing: { name: 'Flying escort', desc: 'A flight of drones follows you for a while and shoots nearby enemies in their weak spots, from behind if need be.' },
+    wing: { name: 'Flying escort', desc: 'A flight of drones follows you for a while and targets nearby enemies’ weak spots. Its rounds can’t pierce heavy armour.' },
     armada: { name: 'Fleet barrage', desc: 'The Ark, its planes and the two Lighthouses that came with it strike until nothing moves. Thrown once.' },
     mechdrop: { name: 'Mech drop', desc: 'You can call it as soon as your mech is destroyed. It uses one of your spare mechs.' },
   },
@@ -72,7 +72,7 @@ export default {
     pass: 'One more strafing pass',
     wait: (step: string) => `Cooldown ${step}`, bombers: (_: undefined, level: number) => ['3 abreast', '1 more behind', '2 more behind'][level], life: (step: string) => `Duration ${step}`, pour: (step: string) => `Duration ${step} s`, power: (step: string) => `Power ${step}`, turrets: (guns: readonly ('gun' | 'rocket')[], level: number) => ({ gun: 'One more gatling turret', rocket: 'One more rocket turret' })[guns[level]],
     cluster: ([bomblets, area]: readonly string[]) => `Bomblets ${bomblets}, area ${area}`,
-    radius: (step: string) => `Radius ${step}`, stay: ([radius, hull, life]: readonly string[]) => `Radius ${radius}, shield ${hull}, stays ${life} s`, squad: ([light, gun, heavy]: readonly string[]) => `Light mechs ${light}, gun mechs ${gun}, heavy mechs ${heavy}`, craft: ([craft, life]: readonly string[]) => `Drones ${craft}, stay ${life} s`,
+    radius: (step: string) => `Radius ${step}`, stay: ([radius, life]: readonly string[]) => `Radius ${radius}, stays ${life} s`, squad: ([light, gun, heavy]: readonly string[]) => `Light mechs ${light}, gun mechs ${gun}, heavy mechs ${heavy}`, craft: ([craft, life]: readonly string[]) => `Drones ${craft}, stay ${life} s`,
   },
 
   structures: {
@@ -97,7 +97,7 @@ export default {
     sizes: { small: { label: 'Small nest' }, medium: { label: 'Medium nest' } },
   },
   bases: {
-    small: { label: 'Small base' }, medium: { label: 'Medium base' }, large: { label: 'Large base' },
+    small: { label: 'Small base' }, medium: { label: 'Medium base' }, mother: { label: 'Mother nest' }, large: { label: 'Large base' },
     brood: { label: 'Small nesting' }, plated: { label: 'Large nesting' }, // beside the convoy's road
   },
   /** Where the swarm has shut the convoy's road (CONVOY.blocks). */
@@ -117,7 +117,7 @@ export default {
     7: { title: 'Final night · Ashen dawn' },
     skirmish: { title: 'Free play · Endless night', brief: 'Hold out until you run out of spare mechs.' },
     defence: { title: 'Hold the lines', brief: 'Protect the guide tower until dawn. If a floodgate falls, fall back to the next line.' },
-    breach: { title: 'Break the walls', brief: 'Break the shield over a gate, then destroy the two generators inside to open it. One gate per wall is enough. Fewer enemies come once the nests in front of it are gone. The large base lies behind the third wall.' },
+    breach: { title: 'Break the walls', brief: 'Break the shield over a gate, then destroy the two generators inside to open it. One gate per wall is enough. Fewer enemies come once the nests in front of it are gone. Destroy all bases beyond the last wall.' },
   },
   difficulty: { story: { label: 'Easy' }, normal: { label: 'Normal' }, hard: { label: 'Hard' } },
   positions: {

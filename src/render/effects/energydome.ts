@@ -49,8 +49,7 @@ export function createEnergyDome(fx: Toolkit, tint: Three.ColorRepresentation, w
       const strength = (energyDomeLook.alpha * lerp(energyDomeLook.weak, 1, left) + (flares.get(id) ?? 0)) * (1 - dip) * (0.5 + 0.5 * up) * gain;
       domes.add(
         dome.x, dome.ground, dome.y, dome.r, dome.h * (0.2 + 0.8 * up), colorAt(left),
-        strength * fx.through(dome.x, dome.ground + dome.h, dome.y, energyDomeLook.floor), DOME.SHIELD, dome.x,
-        torn
+        strength, DOME.SHIELD, dome.x, torn, energyDomeLook.floor
       );
     },
     fade(dt: number) {

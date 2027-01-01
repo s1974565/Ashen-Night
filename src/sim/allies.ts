@@ -24,6 +24,7 @@ import { companyAt, joinCompany, updatePush } from './squad/push.ts';
 import { escortGroup, updateEscort } from './squad/escort.ts';
 import { hasRoom } from './squad/room.ts';
 import { freeSlot, takePlace } from './squad/ranks.ts';
+import { manBridges } from './squad/bridge.ts';
 import { leadTarget, updateSecond, updateWeapon } from './squad/weapon.ts';
 import { callout, nearestListener } from './squad/callouts.ts';
 import type { Pair, AllyType, AllyDef, AllyMind, AllyOptions, Ally, Group, Squad, World, AllyGroup } from './types.ts';
@@ -38,12 +39,10 @@ export function createAllies(world: World) {
   squadState(world);
   const mods = world.mods || {};
   const groups = [...(MISSION_ALLIES[world.missionId] || [])];
-  if (mods.escort! > 0) groups.push({ ...STORY_ALLIES.escort, count: mods.escort! });
   if (mods.walkers! > 0) groups.push({ ...STORY_ALLIES.walkers, count: mods.walkers! });
-  const called = world.mission.pushOn ? 'push' : 'follow'; // in a breakthrough only those the player calls follow
   for (const group of groups) {
     const count = group.mode === 'escort' ? group.count * world.convoy!.escorted.length : scaled(group.count, world.swarm);
-    spawnGroup(world, { ...group, count, mode: group.mode === 'follow' ? called : group.mode });
+    spawnGroup(world, { ...group, count });
   }
 }
 
@@ -169,7 +168,8 @@ export function updateAllies(world: World, dt: number) {
   updatePush(world, squad, list, dt);
   updateEscort(world, squad, list, dt);
   const calm = isCalm(squad.groups.get(FOLLOW)!);
-  for (const ally of list) if (ally.mode === 'follow') takePlace(world, ally, squad.form, AI.ranks.follow, calm, dt);
+  if (world.defence) manBridges(world, world.defence);
+  for (const ally of list) if (ally.mode === 'follow' && !ally.ai.bridge && !ally.ai.back) takePlace(world, ally, squad.form, AI.ranks.follow, calm, dt);
   collectDanger(world);
   for (const ally of list) updateAlly(world, ally, ALLIES[ally.type], squad.groups.get(ally.ai.group)!, dt);
   resolveContacts(world, list, dt);

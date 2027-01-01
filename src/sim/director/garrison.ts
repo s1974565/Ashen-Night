@@ -18,9 +18,13 @@ const LOOSE = [0, 40]; // how far a mine lies from the spot looked at
  * Returns the machines.
  */
 interface Guard { n: number; ring?: number[]; gap?: number; arc?: number; away?: boolean; room?: { step: number, reach: number } }
-export function digIn(world: World, core: Point & { dead?: boolean }, force: Record<string, Guard>, { face = 0, post = null }: { face?: number, post?: Base | null } = {}) {
+export function digIn(world: World, core: Point & { dead?: boolean }, force: Record<string, Guard | { offsets: [number, number][] }>, { face = 0, post = null }: { face?: number, post?: Base | null } = {}) {
   const members: Enemy[] = [], turn = world.rng.next() * TAU;
   Object.entries(force).forEach(([type, wish], index) => {
+    if ('offsets' in wish) {
+      for (const [dx, dy] of wish.offsets) members.push(spawnEnemy(world, type, core.x + dx, core.y + dy, { post }));
+      return;
+    }
     const def = { ...GARRISON[type], ...wish }, { n: count, arc, away } = def, middle = face + (away ? Math.PI : 0);
     for (let otherIndex = 0; otherIndex < count; otherIndex++) {
       const angle = arc ? middle + ((otherIndex + 0.5) / count - 0.5) * arc : turn + ((otherIndex + index / 2) / count) * TAU;

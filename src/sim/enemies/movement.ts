@@ -103,7 +103,7 @@ function gnaw(world: World, enemy: Enemy, def: EnemyDef) {
   if ((obstacle.x - enemy.x) * (target.x - enemy.x) + (obstacle.y - enemy.y) * (target.y - enemy.y) <= 0) return; // behind it
   enemy.atkCd = AI.contactRate;
   latchWall(world, enemy, obstacle);
-  hitObstacle(world, obstacle, def.damage * world.diff.enemyDmg, enemy.type, enemy.x, enemy.y, 'raw');
+  hitObstacle(world, obstacle, def.damage * world.diff.enemyDmg.allies, enemy.type, enemy.x, enemy.y, 'raw');
 }
 
 /** A closed gate in its way: whatever it was after, it takes that gate on first. */

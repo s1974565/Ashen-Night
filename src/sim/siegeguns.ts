@@ -11,7 +11,7 @@ import { angleDiff, clamp, dist2, lerp, norm, smoothstep } from '../core/math.ts
 import { damageEnemy, explode, heavyOne, hitFactor, hitScute, markOn, meetAt, scuteToward, spotFrom, thickest, weakBlast } from './combat.ts';
 import { covers, footOf } from './front.ts';
 import { fallsOn } from './hull.ts';
-import { boostOf, loadOf } from './overcharge.ts';
+import { loadOf } from './overcharge.ts';
 import { feetAt, heightAt } from './terrain.ts';
 
 const LOOKS = 12; // at how many of the crowd it looks
@@ -153,10 +153,10 @@ function struckPart(world: World, gun: SiegeGun, enemy: Enemy, x: number, y: num
   return hit.at <= distance && hit.scute < 0 ? hit.part : 'shell';
 }
 
-function burst(world: World, gun: SiegeGun, { x, y, high, boost }: Shell) {
+function burst(world: World, gun: SiegeGun, { x, y, high }: Shell) {
   const { splash, damage, ap, blast, apBlast, knock } = gun.def, enemy = under(world, x, y), lift = high || fallsOn(world, x, y);
   const plate = enemy?.scutes ? scuteToward(enemy, x - enemy.x, y - enemy.y) : -1;
-  if (enemy && plate >= 0) hitScute(world, enemy, plate, ap, damage * boost, true);
+  if (enemy && plate >= 0) hitScute(world, enemy, plate, ap, damage, true);
   else if (enemy) {
     const [nx, ny] = norm(enemy.x - gun.x, enemy.y - gun.y);
     const z = heightAt(world.map, x, y) + lift;
@@ -166,10 +166,10 @@ function burst(world: World, gun: SiegeGun, { x, y, high, boost }: Shell) {
       x, y, z, radius: splash, damage: blast, ap: apBlast, fade
     });
     const amount = Math.max(impact, nearby);
-    if (amount) damageEnemy(world, enemy, amount * boost, nx, ny, knock, 'sentry', false, gun);
+    if (amount) damageEnemy(world, enemy, amount, nx, ny, knock, 'sentry', false, gun);
     if (ENEMIES[enemy.type].boss) jar(world, enemy, { x, y, lift, weak: amount > 0 && (part === 'weak' || nearby > impact) });
   }
-  explode(world, x, y, splash, blast * boost, { ap: apBlast, knock, friendly: true, noSelf: true, source: 'siege', owner: 'sentry', from: gun, struck: enemy, lift });
+  explode(world, x, y, splash, blast, { ap: apBlast, knock, friendly: true, noSelf: true, source: 'siege', owner: 'sentry', from: gun, struck: enemy, lift });
 }
 
 /** How far the barrel on this `side` (-1 left, 1 right) is with its loading, 0 as it fires .. 1 as it fires again: it has the time of two shots for that, for they take turns. */
@@ -191,7 +191,7 @@ function landShells(world: World, gun: SiegeGun, dt: number) {
 
 function fire(world: World, gun: SiegeGun, { x, y, high }: Point & { high: number }) {
   const { def } = gun, distance = Math.hypot(x - gun.x, y - gun.y), delay = distance / def.speed, off = def.spread * distance, tx = x + world.rng.range(-off, off), ty = y + world.rng.range(-off, off);
-  (gun.shells ??= []).push({ x: tx, y: ty, high, t: delay, boost: boostOf(gun) });
+  (gun.shells ??= []).push({ x: tx, y: ty, high, t: delay });
   gun.side = -gun.side;
   world.events.emit(
     'sentryShot',

@@ -54,6 +54,7 @@ export const MAPVIEW = {
   bases: {
     small: { color: hudColors.base, shape: 'pod', blip: 4.5 },
     medium: { color: hudColors.base, shape: 'hive', blip: 6.5 },
+    mother: { color: mapColors.fortress, shape: 'hive', blip: 8 },
     large: { color: mapColors.fortress, shape: 'fortress', blip: 9 },
     brood: { color: hudColors.base, shape: 'pod', blip: 5 }, plated: { color: mapColors.fortress, shape: 'hive', blip: 7 },
   },
@@ -232,7 +233,7 @@ export const RADIO_RATE = {
   // is not of the story is given up after `patience` s, to be said at the next occasion
   read: { least: 2, letter: 0.055, patience: 16 },
   atOnce: [
-    'plea', 'lullaby', 'lullabyCharge', 'lullabyEnd', 'gunLost', 'massSeen', 'manGuns', 'roofCracks',
+    'plea', 'lullaby', 'lullabyCharge', 'lullabyEnd', 'gunLost', 'tryStrafing', 'massSeen', 'manGuns', 'roofCracks',
     'structureDown', 'coreDown', 'convoyLost', 'signalMasked', 'signalLeft', 'signalFound'
   ], // lines of the story that wait for nobody
   tankWarn: { cooldown: 45, near: 700 },

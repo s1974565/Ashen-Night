@@ -2,7 +2,7 @@
 import { h } from '../dom.ts';
 import type { Content } from '../dom.ts';
 
-type Meter = { label: string; pips: number };
+type Meter = { label: string } & ({ pips: number; text?: never } | { text: string; pips?: never });
 export type CardOptions = { level?: number; tags?: Content[]; cls?: string; end?: Content } & Partial<ReturnType<typeof pickable>>;
 interface Card extends CardOptions {
   name: string; desc: string; icon?: string | null; color?: string | null; meters?: Meter[] | null; under?: Content;
@@ -21,9 +21,9 @@ const gauge = (filled: number) => h('span', { class: 'gauge' }, Array.from({ len
 /** Pips for a level of penetration or armour (config/combat/armor.ts): the very level, and all of them for whatever is above. */
 export const levelPips = (level: number) => pips(level, 1);
 
-export const meter = ({ label, pips: filled }: Meter) => h('span', {
-  class: 'meter', role: 'img', 'aria-label': `${label} ${filled}/${MOST}`,
-}, h('span', {}, label), gauge(filled));
+export const meter = ({ label, pips: filled, text }: Meter) => h('span', {
+  class: 'meter', role: 'img', 'aria-label': `${label} ${text ?? `${filled}/${MOST}`}`,
+}, h('span', {}, label), text === undefined ? gauge(filled) : h('b', {}, text));
 
 export const pill = (text: string, cls = '') => h('span', { class: `pill ${cls}` }, text);
 

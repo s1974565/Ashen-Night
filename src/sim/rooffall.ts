@@ -17,18 +17,17 @@ function crack(world: World, index: number, worldX: number, worldY: number) {
   world.events.emit('roofCrack', { panel: index, x: worldX, y: worldY, t: FALL.cracks + FALL.lands });
 }
 
-/** It gives way: nothing keeps strikes off there any more, and what stands under it is stunned. */
+/** The panel no longer blocks strikes once it gives way. */
 function fell(world: World, { panel, x: worldX, y: worldY }: World['falls'][number]) {
   const { roof } = world;
   roof!.up[panel] = false;
-  for (const enemy of world.enemies) if (!enemy.dead && !ROOF.bursts.includes(enemy.type) && panelAt(enemy.x, enemy.y) === panel) enemy.stun = Math.max(enemy.stun, ROOF.stun);
   const left = standing(world);
   if (left.length) roof!.south = Math.max(...left.map((otherPanel) => otherPanel.from));
   else world.roof = null;
   world.events.emit('roofFall', { panel, x: worldX, y: worldY });
 }
 
-/** Its pieces hit the ground along a front that runs out from where it broke: whoever that meets under this panel is crushed, once. What is dug in stays as it is. */
+/** The debris front hits each target once, on the panel above its centre. */
 function crush(world: World, fall: World['falls'][number], was: number) {
   const { panel, met } = fall, from = reach(was) - CRUSH.early, to = reach(fall.t), { player } = world;
   if (to < 0) return;
@@ -40,11 +39,16 @@ function crush(world: World, fall: World['falls'][number], was: number) {
   };
   if (meets(player)) hurtPlayer(world, player.mode === 'mech' ? player.maxHp * CRUSH.mech : player.maxHp, { crushed: true });
   for (const ally of world.allies) if (!ally.dead && meets(ally)) damageAlly(world, ally, ally.maxHp * CRUSH.ally);
+  for (const { nest } of world.hives) {
+    if (!nest.dead && nest !== world.breach?.base.core && meets(nest)) damageEnemy(world, nest, nest.maxHp * CRUSH.nest, 0, 0, 0, 'env');
+  }
   for (const enemy of world.enemies) {
     const { static: rooted, boss, radius } = ENEMIES[enemy.type];
     if (enemy.dead || rooted || ROOF.bursts.includes(enemy.type) || !meets(enemy)) continue;
-    if (boss || radius >= ENEMY_AI.bigRadius) damageEnemy(world, enemy, enemy.maxHp * CRUSH.large, 0, 0, 0, 'env');
-    else killEnemy(world, enemy, 'env');
+    if (boss || radius >= ENEMY_AI.bigRadius) {
+      damageEnemy(world, enemy, enemy.maxHp * CRUSH.large, 0, 0, 0, 'env');
+      if (!enemy.dead) enemy.stun = Math.max(enemy.stun, ROOF.stun);
+    } else killEnemy(world, enemy, 'env');
   }
 }
 

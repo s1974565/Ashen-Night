@@ -8,7 +8,7 @@ import { TAU } from '../../core/math.ts';
 import { isPeopled, isRoofed, landingGround } from '../clearsky.ts';
 import { underRoof, underSky } from '../roof.ts';
 import { clearOfShields } from '../shields.ts';
-import { heightAt, lineOfSight, overlapsObstacle, unevenness, wallBetween, walledOff, wallsAround } from '../terrain.ts';
+import { clearSurface, heightAt, lineOfSight, unevenness, wallBetween, walledOff, wallsAround } from '../terrain.ts';
 
 import { explode } from '../combat.ts';
 import { calledForce } from '../squad/room.ts';
@@ -31,7 +31,7 @@ function bearings({ heads, front }: World, { x: worldX, y: worldY, dirX, dirY }:
 function stands(world: World, beacon: Aimed, worldX: number, worldY: number) {
   const { map, arena: { w: width, h: height }, frontier } = world, margin = STRIKE_RULES.edgeMargin;
   const [cx, cy] = clearOfShields(world, worldX, worldY);
-  return worldX > margin && worldX < width - margin && worldY > Math.max(margin, (frontier ?? 0) + margin) && worldY < height - margin && cx === worldX && cy === worldY && !overlapsObstacle(map, worldX, worldY, SITES.room)
+  return worldX > margin && worldX < width - margin && worldY > Math.max(margin, (frontier ?? 0) + margin) && worldY < height - margin && cx === worldX && cy === worldY && clearSurface(map, worldX, worldY, SITES.room)
     && unevenness(map, worldX, worldY, SITES.room) < SITES.level && Math.abs(heightAt(map, worldX, worldY) - heightAt(map, beacon.x, beacon.y)) < SITES.off
     && !walledOff(map, beacon.x, beacon.y, worldX, worldY) && !isRoofed(map, worldX, worldY, SITES.sky) && !isPeopled(world, worldX, worldY, SITES.sky) && !underRoof(world, worldX, worldY);
 }
@@ -101,9 +101,11 @@ type MultiDrop = StrikeByKind['sentry' | 'squad'];
 function planPods(world: World, beacon: Beacon, def: MultiDrop): Pod[] {
   const { brings } = beacon;
   if (def.kind === 'sentry') {
-    const guns = brings?.guns ?? def.guns;
-    const sites = brings ? [podSite(world, beacon.x, beacon.y)] : turretSites(world, beacon, guns.length);
-    return sites.map(([x, y], index) => ({ x, y, after: index * def.podGap, gun: guns[index] }));
+    if (brings?.turret) {
+      const [x, y] = podSite(world, beacon.x, beacon.y);
+      return [{ x, y, after: 0, gun: brings.turret }];
+    }
+    return turretSites(world, beacon, def.guns.length).map(([x, y], index) => ({ x, y, after: index * def.podGap, gun: TURRETS[def.guns[index]] }));
   }
 
   const force = brings?.force ?? calledForce(world), podCount = brings?.pods ?? def.pods;
@@ -131,8 +133,8 @@ export function updatePods(world: World, beacon: Beacon, def: MultiDrop) {
     const { x, y, gun, crew } = pod;
     landPod(world, beacon.id, def, x, y);
     if (gun !== undefined) {
-      if (brings) addSentry(world, TURRETS[gun], x, y, { aim, given: true });
-      else callSentry(world, TURRETS[gun], x, y, aim);
+      if (brings?.turret) addSentry(world, gun, x, y, { aim, town: brings.town, given: !brings.town });
+      else callSentry(world, gun, x, y, aim);
     } else if (def.kind === 'squad') {
       crew.forEach((type, index) => {
         const angle = (index / crew.length) * TAU;

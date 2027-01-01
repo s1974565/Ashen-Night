@@ -1,21 +1,12 @@
 import type { Point } from '../../core/math.ts';
-import type { Ally, Pair, Sentry, World } from '../types.ts';
+import type { Pair, Sentry, World } from '../types.ts';
 import type { Breakthrough, Gate, Wave } from './types.ts';
-// The breakthrough (config/missions/breach.ts): the swarm holds three walls, the player breaks through one after another to the large base behind them.
-// Over a gate of theirs (world.barriers) and its furnaces stands a shield (sim/shields.ts) that keeps out the player's side and all its fire until it is shot down; it alone, the other gates
-// have their own. Then the squads advance to the next wall (world.frontier), and with its last furnace that gate opens. The first of a wall to open breaks the line; the others
-// hold until their own furnaces are out. A roof that strikes burst on (world.roof, sim/roof.ts) begins well before
-// the first wall, over the shields of its gates, and some way behind each of the others; with each gate a panel of it falls, soon after.
-// Every gate that opens becomes a camp of the player's: guns, a crew, supplies and a tank or two by carrier. Two more come down beside the player at the start and go with them.
-// The field before each wall has bases of its own, and what comes grows with every wall (the mission's `stages`); squads for the
-// player's side drop at the camps of the foremost line that is held (camps.ts), more of them at once with the gates (BREACH.squads), and push on toward world.breach.aims by themselves (sim/squad/push.ts).
-// world.breach: {lines [{name, y, gates, bases}], index (the line that stands; past the last: the base lies open), lull (s without anything
-// new after one fell, nothing wears the next shields yet; then they can be shot down and an assault answers), base (the large one, of world.bases),
-// assaultT, bigT, dropT, tankT (s to the next assault and group of big machines, to the next of the first squads and until the carriers with the player's own tanks set out), tanks (how many of the night's have set out), spare (those in reserve, counted like the squads: relief.ts), opening (how many of the first squads are still to come), due [{gate, first}] (open gates that have no camp yet), camps, lookT (s to the next look at them; camps.ts), bigs (how many big groups came), colossusT (s to the next colossi; it stands still while a massif is about), colossi (how many turns of them were taken), ebbT (s for which a swarm that has spent itself still holds back, at most: press.ts), fieldT (s of fighting before the same wall or base), doneT (s since the large base fell), aims (what the push goes for)}.
-// Events: lineBreak {index, name, next, x, y, left (gates of it still shut), last}, gateOpen {name, x, y} (a further gate of a broken wall), allyDrop {x, y, n} (the first squads), allyTank {x, y}, campUp {ids (of its barricades)}, scream {x, y}, screamAnswer {x, y}, and those of furnaces and bases.
+// The first gate to open breaks a line. Each cleared gate becomes a rally point once the roof above it falls.
+// The last field is won when the fortress and both flanking nests have fallen.
 import { isSpent } from './horde.ts';
-import { BREACH, GIANT, RESERVES, campAt } from '../../config/index.ts';
-import { nextShare, scaled } from '../../core/battle/heads.ts';
+import { BREACH, DEFENCE, RESERVES, campAt } from '../../config/index.ts';
+import { nextShare, scaled, taken } from '../../core/battle/heads.ts';
+import { spawnAlly } from '../allies.ts';
 import { quicken } from '../calls.ts';
 import { sendCarrier } from '../carriers.ts';
 import { callOff } from '../crowd.ts';
@@ -29,35 +20,33 @@ import { dropShield, raiseShield } from '../shields.ts';
 import { hasWay } from '../sites.ts';
 import { giveStation } from '../supply.ts';
 import { raiseCamp, stowCamps } from '../terrain.ts';
-import { bringBosses } from './bosses.ts';
 import { addCamp, landingPlace, watchCamps } from './camps.ts';
 import { burning, furnacesOf, tendFurnaces } from './furnaces.ts';
 import { digIn, postGuards } from './garrison.ts';
-import { giantsAbout, rouseGiant } from './giant.ts';
-import { manPosts, mountGuns } from './posts.ts';
-import { press, sendColossi, surge } from './press.ts';
+import { rouseGiant } from './giant.ts';
+import { mountGuns } from './posts.ts';
+import { press, sendColossi } from './press.ts';
 
 const SOUTH = Math.PI / 2;
+const approaches = BREACH.baseHeads.map(([x, y]) => ({ kind: 'approach' as const, x, y }));
 
 const currentWall = ({ lines, index }: Breakthrough) => lines[index];
-const basesAt = (breach: Breakthrough) => currentWall(breach)?.bases ?? [breach.base];
+const basesAt = (breach: Breakthrough, index = breach.index) => breach.lines[index]?.bases ?? breach.finalBases;
 
 /** The line that stands in the way, or undefined once all are broken. */
 export const wallOf = ({ breach }: World) => breach ? currentWall(breach) : undefined;
 /** Nothing new sets off right after a line has fallen. */
 export const isRegrouping = (world: World) => (world.breach?.lull ?? 0) > 0;
 
-/** What comes while the wall stands. The final stage is the large base behind the walls. */
+/** What comes while the wall stands. The last field holds the central base and its flanks. */
 export function stageOf({ mission }: World, { index }: Breakthrough): Wave {
   const stage = mission.stages?.[index];
   if (!stage) throw new Error(`Missing breakthrough stage ${index}`);
   return stage;
 }
 
-/** The swarm has spent itself and draws breath (press.ts): no stream either. */
-export const isEbbing = (world: World) => (world.breach?.ebbT ?? 0) > 0;
 export const fieldBases = ({ breach }: World) => breach ? basesAt(breach) : [];
-export const breachDone = ({ breach }: World) => breach?.base.state === 'done';
+export const breachDone = ({ breach }: World) => !!breach && breach.finalBases.every((base) => base.state === 'done');
 
 /** Score for each line, for the base and how soon it fell, and for the dawn. */
 export function breachBonus(world: World, breach: Breakthrough) {
@@ -84,7 +73,7 @@ function raiseGate(world: World, { name, x: positionX, force }: typeof BREACH.li
   return gate;
 }
 
-/** After the bases (BREACH_RECIPE lists them in this order): the large one is what all of this is about. Each keeps its raids to itself until its field is reached. */
+/** After the bases (BREACH_RECIPE lists them in this order): the large one is what all of this is about. */
 export function setupBreach(world: World) {
   const [base, ...outposts] = world.bases;
   const lines = BREACH.lines.map(({ name, y: positionY, gates, shield, bases }, line) => ({
@@ -92,12 +81,12 @@ export function setupBreach(world: World) {
   }));
   const { tanks, charges, refill: refillTime } = BREACH.squads;
   const breakthrough: Breakthrough = {
-    lines, index: 0, lull: 0, base,
+    lines, index: 0, lull: 0, base, finalBases: [base, ...outposts],
     assaultT: BREACH.press[0], bigT: BREACH.press[1], dropT: BREACH.squads.first,
-    opening: squadsAt(0), tankT: BREACH.tankAtStart.after, tanks: 0,
+    opening: squadsAt(0), tankT: BREACH.tankAtStart.after, tankGrants: 0,
     spare: createRelief(scaled(tanks.charges, world.swarm), tanks.refill),
     bigs: 0, due: [], camps: [], lookT: 0, colossusT: BREACH.colossi.begin,
-    colossi: 0, escorted: false, last: null, ebbT: 0, fieldT: 0, doneT: 0,
+    colossi: 0, late: false, last: null, fieldT: 0, doneT: 0,
   };
   world.breach = breakthrough;
   for (const enemy of base.furnaces) enemy.screened = true;
@@ -124,12 +113,15 @@ function faceWall(world: World, breakthrough: Breakthrough) {
   setFrontier(world, breakthrough);
 }
 
-/** The bases of this field put out their guards and send raids from now on. */
+/** Guards join on their own line. Nests start raiding one line ahead and stay active. */
 function openField(world: World, breakthrough: Breakthrough) {
   for (const base of basesAt(breakthrough)) {
     if (base.state === 'done') continue;
-    postGuards(world, base);
     base.canRaid = true;
+    postGuards(world, base);
+  }
+  if (currentWall(breakthrough)) {
+    for (const base of basesAt(breakthrough, breakthrough.index + 1)) base.canRaid = base.state !== 'done';
   }
 }
 
@@ -155,13 +147,14 @@ function countRounds(guns: Sentry[]) {
   }
 }
 
-/** The place around {x, y} is the player's: barricades come up, guns and a crew hold it. kit: of BREACH.camps; veterans: who of the crews so far moves up to it. */
-function pitchCamp(world: World, { x: positionX, y: positionY }: Point, { turrets, crew }: typeof BREACH.camps[number], veterans?: Ally[]) {
-  const up = raiseCamp(world.map, campAt(positionX, positionY));
-  const guns = mountGuns(world, { x: positionX, y: positionY }, turrets, BREACH.guns);
+function pitchCamp(world: World, site: Point, { turrets, crew }: typeof BREACH.camps[number]) {
+  const { x, y } = site;
+  const up = raiseCamp(world.map, campAt(x, y));
+  const guns = mountGuns(world, site, turrets, BREACH.guns);
   if (breachDone(world)) countRounds(guns);
-  manPosts(world, { sites: [{ x: positionX, y: positionY }], crew, rally: rallyOf(world, { x: positionX, y: positionY }), veterans });
-  world.events.emit('campUp', { x: positionX, y: positionY, ids: up.map((obstacle) => obstacle.id) });
+  const force = taken<readonly [string, number, number]>(crew, world.swarm, ([type]) => type, ([type, dx, dy]) => [type, dx, dy + DEFENCE.rank]);
+  for (const [type, dx, dy] of force) spawnAlly(world, type, x + dx, y + dy, { mode: 'push', face: -SOUTH });
+  world.events.emit('campUp', { x, y, ids: up.map((obstacle) => obstacle.id) });
 }
 
 /** The camp the push sets out from, once the world has its allies. */
@@ -170,10 +163,10 @@ export function pitchFirstCamp(world: World) {
   addCamp(world, BREACH.start, -1, rallyOf(world, BREACH.start));
 }
 
-/** What the machines on the push go for next: the bases of the field, then the gates of the wall, then the large base. */
+/** Squads clear each field, breach its gates, then defend the approaches to the last field. */
 function aims(breakthrough: Breakthrough) {
   const near = basesAt(breakthrough).filter((base) => base.state !== 'done');
-  return near.length ? near : currentWall(breakthrough)?.gates ?? [];
+  return near.length ? near : currentWall(breakthrough)?.gates ?? approaches;
 }
 
 /** `gate` lies open: what guarded it dies (garrison.ts), and the player's side sets up a camp there as soon as nothing more comes down on it (settle). The first of the wall that stands breaks the line. */
@@ -184,23 +177,19 @@ function openGate(world: World, breakthrough: Breakthrough, gate: Gate) {
   openRoof(world, gate.line, breakthrough.lines[gate.line].gates.indexOf(gate), gate.x);
   if (first) breakLine(world, breakthrough, gate);
   else world.events.emit('gateOpen', { name: gate.name, x: gate.x, y: gate.y });
-  breakthrough.due.push({ gate, first });
+  breakthrough.due.push(gate);
 }
 
-/** The camps of open gates whose sky is clear: each of its line, with supplies and a tank or two, which come down further back while the swarm fills it. The crews move up to the first gate of a wall; at a further one a crew of its own comes. */
+const grantTanks = (world: World, breach: Breakthrough) => nextShare(breach.tankGrants++, 1, world.swarm);
+
 function settle(world: World, breakthrough: Breakthrough) {
-  breakthrough.due = breakthrough.due.filter(({ gate, first }) => {
+  breakthrough.due = breakthrough.due.filter((gate) => {
     if (!isClear(world, gate.x, gate.y)) return true;
-    const rally = rallyOf(world, gate), kit = BREACH.camps[gate.line + 1];
-    pitchCamp(world, gate, kit, first ? undefined : []);
+    const rally = rallyOf(world, gate);
+    pitchCamp(world, gate, BREACH.camps[gate.line + 1]);
     giveStation(world, BREACH.station, ...rally);
-    const { lost } = addCamp(world, gate, gate.line, rally), place = lost ? landingPlace(world) : rally;
-    const count = ('tanks' in kit ? kit.tanks : undefined) ?? 1;
-    let sent = false;
-    for (let slot = 0; slot < count; slot++) {
-      if (sendTank(world, breakthrough, ...place, 'push')) sent = true;
-    }
-    if (sent) world.events.emit('allyTank', { x: place[0], y: place[1] });
+    const { lost } = addCamp(world, gate, gate.line, rally);
+    sendTanks(world, lost ? landingPlace(world) : rally, grantTanks(world, breakthrough));
     return false;
   });
 }
@@ -208,13 +197,12 @@ function settle(world: World, breakthrough: Breakthrough) {
 /** The way through the wall is free at `gate`: the fight moves on, and whatever was on its way is thrown into confusion. */
 function breakLine(world: World, breakthrough: Breakthrough, gate: Gate) {
   const wall = breakthrough.lines[gate.line], REWARD = BREACH.reward;
-  for (const base of wall.bases) base.canRaid = false; // the fight has moved on
   breakthrough.index++;
   breakthrough.lull = BREACH.lull;
   breakthrough.fieldT = 0;
   if (!world.horde) { // the last wave before dawn comes, whatever falls
     world.assault = null;
-    callOff(world);
+    callOff(world, { keepNests: true });
   }
   faceWall(world, breakthrough);
   openField(world, breakthrough);
@@ -223,6 +211,7 @@ function breakLine(world: World, breakthrough: Breakthrough, gate: Gate) {
   gainReinforcement(world, REWARD.reinforce);
   quicken(world, REWARD.cooldownCut);
   earn(world, 'bases', REWARD.salvage);
+  breakthrough.assaultN = 0;
   breakthrough.assaultT = breakthrough.bigT = 0; // what answers it, as soon as the lull is over
   world.events.emit('lineBreak', { index: breakthrough.index, name: wall.name, next: currentWall(breakthrough)?.name ?? breakthrough.base.name, x: gate.x, y: gate.y,
     left: wall.gates.filter((gate) => !gate.dead).length, last: !currentWall(breakthrough) });
@@ -241,23 +230,21 @@ const tanks = ({ allies, toBring, carriers }: World) => [
   ...carriers.filter((carrier) => carrier.job === 'bring' && !carrier.down)
 ].filter(({ type }) => type === BREACH.tank).length;
 
-/** The tanks that come along with a squad from the reserve while too few stand. */
-function sendSpare(world: World, breakthrough: Breakthrough, [positionX, positionY]: Pair) {
-  const { spare, index } = breakthrough;
-  const { keep, atOnce } = BREACH.squads.tanks;
-  const wanted = scaled(limitAt(keep, index), world.swarm);
-  const count = Math.min(wanted - tanks(world), atOnce, spare.charges);
+function sendTanks(world: World, [x, y]: Pair, count: number) {
   if (count <= 0) return;
-  spare.charges -= count;
-  for (let index = 0; index < count; index++) sendCarrier(world, BREACH.tank, positionX, positionY, -SOUTH, 'push');
-  world.events.emit('allyTank', { x: positionX, y: positionY });
+  for (let i = 0; i < count; i++) sendCarrier(world, BREACH.tank, x, y, -SOUTH, 'push');
+  world.events.emit('allyTank', { x, y });
 }
 
-/** The next tank of the night sets out, or as many as the player's setting makes of it by now: it may be none, or two. True if any does. */
-function sendTank(world: World, breakthrough: Breakthrough, positionX: number, positionY: number, mode: 'push' | 'follow') {
-  const count = nextShare(breakthrough.tanks++, 1, world.swarm);
-  for (let index = 0; index < count; index++) sendCarrier(world, BREACH.tank, positionX, positionY, -SOUTH, mode);
-  return count > 0;
+function sendSpare(world: World, { spare, tankGrants }: Breakthrough, place: Pair) {
+  const { keep, atOnce } = BREACH.squads.tanks;
+  const target = keep.findLast((count) => tankGrants >= count);
+  if (!target || !spare.charges) return;
+  const short = scaled(target, world.swarm) - tanks(world);
+  if (short <= 0) return;
+  const count = Math.min(short, atOnce, spare.charges);
+  spare.charges -= count;
+  sendTanks(world, place, count);
 }
 
 /** The squads that the night begins with, one after the other; no reserve pays for them. */
@@ -268,14 +255,7 @@ function sendFirst(world: World, breakthrough: Breakthrough) {
 }
 
 /** How many squads are on the push at most while so many gates are open. */
-const squadsAt = (open: number) => limitAt(BREACH.squads.atOnce, open);
-
-function limitAt(limits: readonly (readonly number[])[], open: number) {
-  // Both progressions start at zero.
-  let limit = limits[0][1];
-  for (const [threshold, count] of limits) if (open >= threshold) limit = count;
-  return limit;
-}
+const squadsAt = (open: number) => BREACH.squads.atOnce.findLast(([threshold]) => open >= threshold)![1];
 
 /** Machines that the squads on the push are short of, not counting those that are on their way. */
 function missing(world: World, breakthrough: Breakthrough) {
@@ -288,8 +268,11 @@ function missing(world: World, breakthrough: Breakthrough) {
 function reinforce(world: World, breakthrough: Breakthrough, deltaTime: number) {
   const { player } = world;
   if (breakthrough.tankT > 0 && (breakthrough.tankT -= deltaTime) <= 0) {
-    // Only later arrivals announce allyTank.
-    for (const beside of BREACH.tankAtStart.beside) sendTank(world, breakthrough, player.x + beside, player.y, 'follow');
+    const count = grantTanks(world, breakthrough);
+    for (let i = 0; i < count; i++) {
+      const offset = (i % 2 ? -1 : 1) * BREACH.tankAtStart.beside;
+      sendCarrier(world, BREACH.tank, player.x + offset, player.y, -SOUTH, 'follow');
+    }
   }
   if (breakthrough.dropT > 0 && (breakthrough.dropT -= deltaTime) <= 0) sendFirst(world, breakthrough);
   refill(breakthrough.spare, deltaTime);
@@ -297,7 +280,7 @@ function reinforce(world: World, breakthrough: Breakthrough, deltaTime: number) 
   if (place) sendSpare(world, breakthrough, place);
 }
 
-/** The large base has fallen: what lay under it cries out, and from beyond the horizon others answer. */
+/** The last nest has fallen. The mine cries out and others answer. */
 function outcry(world: World, breakthrough: Breakthrough, deltaTime: number) {
   const { after, answer, hold } = BREACH.scream, before = breakthrough.doneT;
   if (!breachDone(world)) return;
@@ -318,13 +301,6 @@ function strengthLeft(time: number) {
   return time < after ? 1 : 1 - Math.min(most, step * (1 + Math.floor((time - after) / every)));
 }
 
-/** As the massifs come so do so many colossi beside them, once, unless one still walks. */
-function escort(world: World, breakthrough: Breakthrough) {
-  if (breakthrough.escorted || !world.bigEnemies.some((enemy) => enemy.type === GIANT.enemy && !enemy.dead)) return;
-  breakthrough.escorted = true;
-  if (!world.bigEnemies.some((enemy) => enemy.type === 'colossus' && !enemy.dead)) bringBosses(world, 'colossus', BREACH.colossi.escort);
-}
-
 /** The last assault brings colossi of its own, until all of it is out. */
 function withHorde(world: World, breakthrough: Breakthrough, deltaTime: number) {
   if (!breakthrough.last) breakthrough.last = { colossusT: BREACH.colossi.last.begin, colossi: 0 };
@@ -342,18 +318,17 @@ export function updateBreach(world: World, breakthrough: Breakthrough, deltaTime
   if (breakthrough.lull > 0) {
     breakthrough.lull = Math.max(0, breakthrough.lull - deltaTime);
     if (!breakthrough.lull) unseal(breakthrough);
-  } else if (!world.horde) {
-    const left = strengthLeft(breakthrough.fieldT += deltaTime);
-    const stage = stageOf(world, breakthrough);
-    if (surge(world, breakthrough, stage, deltaTime, left) && !breachDone(world)) {
-      press(world, breakthrough, stage, deltaTime, left);
-    }
+  } else if (!world.horde && !breachDone(world)) {
+    breakthrough.fieldT += deltaTime;
+    press(world, breakthrough, stageOf(world, breakthrough), deltaTime, strengthLeft(breakthrough.fieldT));
   }
-  if (giantsAbout(world)) {
-    Object.assign(breakthrough, { colossusT: BREACH.colossi.late.begin, colossi: 0 }); // none while a massif is about, and then the clock starts anew
-    escort(world, breakthrough);
-  } else if (world.horde) withHorde(world, breakthrough, deltaTime);
-  else if (!breachDone(world)) sendColossi(world, breakthrough, breakthrough.escorted ? BREACH.colossi.late : BREACH.colossi, deltaTime);
+  if (world.horde) withHorde(world, breakthrough, deltaTime);
+  else if (!breachDone(world)) {
+    if (!breakthrough.late && world.giant?.state === 'gone') {
+      Object.assign(breakthrough, { late: true, colossusT: BREACH.colossi.late.begin, colossi: 0 });
+    }
+    sendColossi(world, breakthrough, breakthrough.late ? BREACH.colossi.late : BREACH.colossi, deltaTime);
+  }
   for (const gate of world.barriers) {
     if (gate.dead || gate.sealed) continue;
     tendGate(world, gate);

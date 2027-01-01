@@ -7,7 +7,7 @@ import { STORED } from './trial.ts';
 export const cm = (centimetres: number) => centimetres / 10;
 
 export const GAME = {
-  version: '1.2.0',
+  version: '1.3.0',
   // where the campaign is stored, and with a suffix all that belongs to it (RECORDS in ui.ts). The number goes up when a stored campaign no longer fits: knots renamed, nights that
   // mean something else, other fields, strikes or upgrades taken out. Nobody converts what lies under the old key: it is not seen, and a new game begins
   saveKey: `${STORED}-save-v3`,
@@ -19,23 +19,21 @@ export const GAME = {
 };
 
 /**
- * enemyHp, enemyDmg, count (of every crowd): ×. A level is harder by its enemies, never by longer waits for the player. mites: the share of the points of each regular formation that they get (CROWDS, sim/kinds.ts): the smaller, the more of all others come. reinforce: mechs in reserve at the start of a night, on every
- * night alike: each new one takes one of them, called or sent after a pilot who has fallen (sim/mechcall.ts), and who falls on foot without any has lost. mouths: places at once at which the horde climbs out.
+ * enemyDmg scales incoming attacks by target. Allies include vehicles, defensive positions and shields.
+ * count scales the spawn budget. mites sets the share spent on mites in regular formations.
+ * reinforce sets the player's starting reserve. mouths sets how many horde sites open at once.
  */
 const difficultyData = worded({
-  story: { enemyHp: 0.8, enemyDmg: 0.8, count: 0.8, mites: 0.7, reinforce: 10, mouths: 1 },
-  normal: { enemyHp: 1, enemyDmg: 1, count: 1, mites: 0.6, reinforce: 7, mouths: 2 },
-  hard: { enemyHp: 1.2, enemyDmg: 1.2, count: 1, mites: 0.5, reinforce: 5, mouths: 2 },
+  story: { enemyHp: 0.8, enemyDmg: { player: 0.8, allies: 0.9 }, count: 0.8, mites: 0.7, reinforce: 10, mouths: 1 },
+  normal: { enemyHp: 1, enemyDmg: { player: 1, allies: 1 }, count: 1, mites: 0.6, reinforce: 7, mouths: 2 },
+  hard: { enemyHp: 1.2, enemyDmg: { player: 1.2, allies: 1.1 }, count: 1, mites: 0.5, reinforce: 5, mouths: 2 },
 }, () => T.difficulty);
 export const DIFFICULTY = difficultyData as Catalog<typeof difficultyData>;
 
 /** Campaign pack budget in points per second, from the first stage (0) to the last (1). */
 export const packRate = (progress: number) => 50 + (150 - 50) * progress;
 
-/** Fair-death rules: no single hit takes more than a share of max HP. */
 export const FAIRNESS = {
-  maxHitFracMech: 0.28,
-  maxHitFracPilot: 0.4,
   contactIFrames: 0.3, // seconds of immunity after taking contact damage
   hitIFrames: 0.12, // and after any other hit
   ejectIFrames: 2.2,
@@ -146,10 +144,10 @@ export const STRUCTURES = worded({
   generator: { radius: 70, hp: 12000 },
   turbine: { radius: 58, hp: 9000 }, // with the control building, what keeps the power complex running (WORKS.core)
   transformer: { radius: 54, hp: 9000 },
-  clinic: { radius: 64, hp: 12000 }, train: {},
+  clinic: { radius: 64, hp: 18000 }, train: {},
   relay: { radius: 40 }, // the size the guide tower of the dam is modelled at
   truck: { radius: 26, hp: 2500 }, // a carrier of the convoy; how it drives: CONVOY
-  refuge: { radius: 80, hp: 22000 }, // of Reedwater, on the first night (RAMPART.refuge)
+  refuge: { radius: 80, hp: 20000 }, // of Reedwater, on the first night (RAMPART.refuge)
 }, () => T.structures);
 
 /** Work between two yields of the simulation's step generators (core/tasks.ts), about a millisecond each. */

@@ -2,33 +2,20 @@ import type { Mother } from './types.ts';
 import type { Enemy, World } from '../types.ts';
 // The nests of the canyon (config/missions/nests.ts): some lie open, two wear scutes, and the mother of them all stands under a shield that her glands feed in the middle of a
 // carpet of growth. How she falls is up to the player: from afar, under strikes and guns, or by going in for the glands.
-// Colossi come one at a time (PROWLER). The first crosses the valley far off before it has seen anybody (e.prowl: the way it takes).
+// Colossi come one at a time (PROWLER) and immediately pursue the player.
 // world.mother: {nest, name, x, y, shield (sim/shields.ts), glands}, world.creep: the carpet while she lives (core/world/growth.ts),
 // world.told: the night's events so far, world.prizes: the nests that still have a mech for whoever breaks them, world.headsAt: when the places the swarm comes from are looked up again.
 // world.prowler: {e (latest colossus), sent (including it), next (earliest replacement time after it falls)}.
 // Events, each once a night but for those marked *: nestPlates {x, y} (near the first with scutes), motherSeen {x, y}, motherShield {x, y}, glandDown* {x, y, left},
-// giantInAsh {x, y}, giantNear {x, y}, giantMore* {x, y}.
-import { ENEMIES, GARRISON, NESTS, NEST_HEADS, NEST_TOLD, PROWLER } from '../../config/index.ts';
+// giantNear {x, y}, giantMore* {x, y}.
+import { ENEMIES, ENEMY_AI, GARRISON, NESTS, NEST_HEADS, NEST_TOLD, PROWLER } from '../../config/index.ts';
 import { scaled } from '../../core/battle/heads.ts';
 import { dist } from '../../core/math.ts';
 import { spawnEnemy } from '../enemies.ts';
-import { gentleWay, topNear } from '../nav.ts';
 import { raiseShield, takeShare } from '../shields.ts';
 import { gainReinforcement } from '../perks.ts';
 import { digIn } from './garrison.ts';
 import { isSearching } from './signals.ts';
-import { launchStrike } from '../calls.ts';
-import { squadNow } from '../squad/room.ts';
-
-/** Once, a moment after the player has set foot on the ground. */
-function land(world: World) {
-  const { mission: { landing }, player: { x, y } } = world;
-  if (!landing || world.landed || world.time < landing.after) return;
-  world.landed = true;
-  launchStrike(world, 'squad', x, y, 0, -1, squadNow(world, landing.squad));
-  for (const [beside, ahead] of landing.guns) launchStrike(world, 'sentry', x + beside, y - ahead, 0, -1, { guns: ['gun'] });
-  world.events.emit('squadSent', { x, y });
-}
 
 /** How many of the night's nests still stand. */
 export const nestsLeft = (world: World) => world.enemies.reduce((count, enemy) => count + (enemy.objective && !enemy.dead ? 1 : 0), 0);
@@ -57,7 +44,7 @@ function crown(world: World, def: Mother['def'], nest: Enemy, glands: Enemy[]) {
   raiseShield(world, world.mother);
 }
 
-function tell(world: World, key: 'nestPlates' | 'motherSeen' | 'motherShield' | 'giantInAsh' | 'giantNear', positionX: number, positionY: number) {
+function tell(world: World, key: 'nestPlates' | 'motherSeen' | 'motherShield' | 'giantNear', positionX: number, positionY: number) {
   const { told } = world;
   if (!told || told.has(key)) return;
   told.add(key);
@@ -72,14 +59,10 @@ export function updateNests(world: World, deltaTime: number) {
     const distance = dist(player.x, player.y, enemy.x, enemy.y);
     if (distance < NEST_TOLD[enemy.type]) tell(world, enemy.type === 'greatnest' ? 'nestPlates' : 'motherSeen', enemy.x, enemy.y);
   }
-  land(world);
   if (prizes) reward(world, prizes);
   if (world.mother) tendMother(world, world.mother);
   tendHeads(world);
-  if (!world.dawn && !isSearching(world)) {
-    tendProwler(world);
-    sendMore(world);
-  }
+  if (!world.dawn && !isSearching(world)) tendProwler(world);
 }
 
 /** The ship sends a mech into reserve for each of the great ones that falls. */
@@ -120,39 +103,22 @@ function tendHeads(world: World) {
     .map(({ x, y }) => [x, y]);
 }
 
-/** The one that walks by up on the rock, until it is hit, meets somebody or has come to the end of its way. */
-function tendProwler(world: World) {
-  const { time, player, arena: { w: width, h: height } } = world;
-  if (!world.prowler) {
-    if (time < PROWLER.at || !nestsLeft(world)) return;
-    const [from, along, down] = PROWLER.way.map(([offsetX, offsetY]): [number, number] => [offsetX * width, offsetY * height]), [first, top] = [from, along].map((at) => topNear(world, at, PROWLER.top));
-    const way = [first, ...gentleWay(world, first, top), ...gentleWay(world, top, down)], enemy = spawnEnemy(world, PROWLER.enemy, ...first, { walked: true });
-    enemy.prowl = { way: way.slice(1), pace: PROWLER.pace };
-    enemy.facing = Math.atan2(way[1][1] - way[0][1], way[1][0] - way[0][0]);
-    world.prowler = { e: enemy, sent: 1, next: null };
-    return;
-  }
-  const { e: enemy } = world.prowler;
-  if (!enemy.prowl) return;
-  if (time > PROWLER.at + PROWLER.seen) tell(world, 'giantInAsh', enemy.x, enemy.y);
-  if (!enemy.dead && enemy.prowl.way.length && enemy.foughtAt < 0 && dist(player.x, player.y, enemy.x, enemy.y) > PROWLER.wakes) return;
-  enemy.prowl = null;
-  if (!enemy.dead) world.events.emit('bossArrive', { x: enemy.x, y: enemy.y, enemy: enemy.type, spots: [[enemy.x, enemy.y]] });
-  tell(world, 'giantNear', enemy.x, enemy.y);
-}
-
 /** A fall starts the wait for the next colossus. The swarm setting can change during that wait. */
-function sendMore(world: World) {
+function tendProwler(world: World) {
   const { time, player, prowler, arena: { w: width, h: height }, swarm } = world;
-  if (!prowler?.e.dead) return;
-  prowler.next ??= time + PROWLER.after;
-  if (time < prowler.next || prowler.sent >= scaled(PROWLER.all, swarm) || !nestsLeft(world)) return;
+  if (prowler) {
+    if (!prowler.e.dead) return;
+    prowler.next ??= time + PROWLER.after;
+    if (time < prowler.next || prowler.sent >= scaled(PROWLER.all, swarm)) return;
+  } else if (time < PROWLER.at) return;
+  if (!nestsLeft(world)) return;
   const [spot] = PROWLER.from.map(([x, y]): [number, number] => [x * width, y * height])
     .sort((start, end) => dist(player.x, player.y, ...end) - dist(player.x, player.y, ...start));
-  prowler.e = spawnEnemy(world, PROWLER.enemy, ...spot, { walked: true });
-  prowler.sent++;
-  prowler.next = null;
   const [x, y] = spot;
-  world.events.emit('bossArrive', { x, y, enemy: PROWLER.enemy, spots: [spot] });
-  world.events.emit('giantMore', { x, y });
+  const enemy = spawnEnemy(world, PROWLER.enemy, x, y, { walked: true, grudge: ENEMY_AI.bossTarget.grudge });
+  enemy.facing = Math.atan2(player.y - y, player.x - x);
+  world.prowler = { e: enemy, sent: (prowler?.sent ?? 0) + 1, next: null };
+  world.events.emit('bossArrive', { x, y, enemy: enemy.type, spots: [spot] });
+  if (prowler) world.events.emit('giantMore', { x, y });
+  else tell(world, 'giantNear', x, y);
 }

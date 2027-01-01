@@ -11,6 +11,7 @@ import { perceive } from './perceive.ts';
 import { callout } from './callouts.ts';
 import { squadState, roll } from './state.ts';
 import { startReload } from './weapon.ts';
+import { approachBridge } from './bridge.ts';
 import type { AllyDef, AllyMind, Ally, Group, World } from '../types.ts';
 
 const AI = ALLY_AI, FORMATION = AI.formation, KITE = AI.kite, IDLE = AI.idle, STEER = AI.steer;
@@ -45,7 +46,8 @@ export function think(world: World, ally: Ally, def: AllyDef, group: Group) {
   }
   const off = dist(ally.x, ally.y, ai.postX, ai.postY);
   if (ai.back) { // a run for the next line (sim/director/defence.ts): nothing else counts, and it knows the way
-    ai.far = ai.useNav = true;
+    ai.far = true;
+    ai.useNav = !!ai.way;
     ai.tactic = 'move';
     return goTo(ai, ai.postX, ai.postY);
   }
@@ -56,6 +58,11 @@ export function think(world: World, ally: Ally, def: AllyDef, group: Group) {
     return goTo(ai, ai.postX, ai.postY);
   }
   ai.far = roams && off > FORMATION.catchUp;
+  if (ai.bridge) {
+    ai.useNav = false;
+    ai.tactic = ai.engaged ? 'fight' : 'move';
+    return goTo(ai, ...approachBridge(ally, ai.bridge));
+  }
   // whoever is stuck goes by the way there: a line that is free to the eye may be too narrow for its hull, beside a gate
   ai.useNav = roams && off > FORMATION.navUse[ally.mode] && (ally.mode === 'stand' ? !ai.nears : ai.stuckN > 0 || !clearApproach(world.map, ally, ai.gx, ai.gy));
   if (!ai.engaged) return calm(world, ally);
@@ -98,13 +105,13 @@ export function act(world: World, ally: Ally, def: AllyDef, dt: number) {
   ai.kiteT -= dt;
   ai.restT -= dt;
   const calmNow = ai.tactic === 'idle' || ai.tactic === 'move';
-  if (calmNow) keepStation(ally, def);
+  if (calmNow && !ai.bridge) keepStation(ally, def);
   const distance = dist(ally.x, ally.y, ai.gx, ai.gy);
   ai.pace = ai.far ? def.sprint : ai.tactic === 'kite' ? KITE.pace : distance > FORMATION.runDist ? 1 : def.walkFrac;
   if (!calmNow) { ai.lookA = null; return; }
   ai.tactic = distance > STEER.arrive * 2 || ai.queued ? 'move' : 'idle';
   if (ai.mag < def.mag * AI.topUp) startReload(world, ally, def, false);
-  if (ai.tactic === 'idle') idle(world, ally, dt); else ai.lookA = null;
+  if (ai.tactic === 'idle' && !ai.bridge && !(ai.back && ally.mode === 'follow')) idle(world, ally, dt); else ai.lookA = null;
 }
 
 /**

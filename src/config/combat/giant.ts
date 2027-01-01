@@ -8,14 +8,11 @@ export const SIGHT = { share: 0.25, every: 0.25, gap: 5, other: 8, near: 480, st
 
 const giantConfig = {
   enemy: 'massif' as const,
-  // So large that no strike fells it at once, and that the player's side does not bring it down while they look on: whatever comes down on it and all that others fire at it take at most `burst` of its hull in one go, and then `rate`
-  // of it a second; the share grows back at that pace. The player's own guns and rockets are free of it, and so is everybody once the fleet is called.
-  guard: { burst: 0.16, rate: 0.003 },
   first: 4,
   /**
    * By night or mode: chance that it comes (the campaign's seed decides), s into the night when it shows on the horizon (`at`), or, with
    * `walls`, s after so many of the swarm's have fallen, with `stage`, after that one of the last night has begun (FINALE), and again {chance, rest}: another one, `rest` s after the first has fallen. count: how many come together, each through a valley of its own as far as there are any (GIANT.way), on a night of the tide side by side with so many colossi `around` them, one if left out. rises: it lay out there like one of the dead machines and takes so many s to get up before it walks. lies: from the first minute it lies in plain view on the heights over the mouth of the valley (`lair`), as one of the mountains.
-   * close: the first of them gets up out of the ground right behind the innermost base (`beside`), the others set off from afar as it does.
+   * close: the first of them gets up out of the ground right behind the innermost base (`beside`), a second enters from the left, a third from the right after the first loss.
    * On a night of the tide (config/missions/tide.ts) it does not wait for a field without bosses.
    * owed: the night is about it. It comes at its time whoever else is on the field, there is no dawn before it has fallen (then after `dawn` s), and once it has nobody new sets off. stir: s before it gets up in which the ground trembles.
    * walk: s from its bed to the border, at an even pace, but for as long as it stands and fires on its way down.
@@ -27,7 +24,7 @@ const giantConfig = {
     6: { chance: 1, walls: 3, at: [10, 10], rises: 5, count: 2, close: true },
     7: { chance: 1, stage: 'flood', at: [1, 1], count: 2, around: 5 },
     defence: { chance: 0.85, at: [105, 130], lies: true, rises: 8, again: { chance: 0.6, rest: 75 } },
-    breach: { chance: 1, walls: 3, at: [10, 10], rises: 5, count: 2, close: true, again: { chance: 0.5, rest: 120 } },
+    breach: { chance: 1, walls: 3, at: [10, 10], rises: 5, count: 2, close: true },
   },
   called: { chance: 0, at: [55, 80] }, // a night it is only sent into (buildWorld's `giant` option)
   free: { first: 210, every: 40, chance: 0.3, step: 0.2, rest: 240 }, // free play rolls for it: each no makes the next one likelier
@@ -41,11 +38,8 @@ const giantConfig = {
    * rises: s in which one breaks out of the plain, so far ahead of its place among those who walk in that it is where it would be once it stands.
    */
   way: { seen: 6600, out: [1500, 5200], minDist: 1500, pace: 1.6, apart: 620, behind: 390, later: 3.5, rises: 8 },
-  /**
-   * Where one that comes `close` gets up: behind the base as one comes to it from the wall before, so far from its middle [least, most], as straight behind as can be, no more than `rough` between the highest and the lowest ground under it, and where few of the player's
-   * side stand within `clear`. They have the `stir` s to walk off in which the ground trembles before it shows.
-   */
-  beside: { base: [820, 1100], rough: 260, clear: 460, stir: 6 },
+  // Time to clear the marked spot before the nearby massif rises.
+  beside: { base: [820, 1100], rough: 260, clear: 460, stir: 6, afterLoss: 30 },
   /**
    * Where one that `lies` does so (sim/worldgen/lair.ts), `shows` of its height out of the ground, until it climbs down to the floor of the valley `down` before the border: beyond the border to the north, beside
    * its valley by `beside` [least, most] and `out` [least, most] beyond, looked at every `step`, on a back of the mountains `foot` [least, most] high that is even out to back[0] around it and falls to the land as

@@ -26,10 +26,9 @@ export const giveStation = (world: World, spec: { radius: number; life: number }
 /** One step of the player inside a station. */
 function servePlayer(world: World, station: Station, dt: number) {
   const player = world.player;
-  if (player.overcharge < STATION.afterglow.own / 2) world.events.emit('resupplied', { x: station.x, y: station.y }); // not again for a step over the rim
+  if (!player.overcharge) world.events.emit('resupplied', { x: station.x, y: station.y }); // not again for a step over the rim
   player.atStation = true;
   serve(player, 'own', dt);
-  if (player.mode === 'mech') player.rocketCd = Math.max(0, player.rocketCd - (STATION.load - 1) * dt);
 }
 
 /** Returns false once the station's supplies are gone. */

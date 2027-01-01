@@ -1,6 +1,6 @@
 // What one has to do, for the screens before a mission (ui/orders.ts): two or three short lines each, in the order they are done. A list, or a function of
 // {place, trucks, walls, leaveFrom}: numbers come from there, never from here. Only what the story has told by then: no surprise of the night, no way it may go wrong, no weapon.
-const WALLS = ({ walls }: { walls: number }) => [`Break through ${walls} walls`, 'Destroy the large base'];
+const WALLS = ({ walls }: { walls: number }) => [`Break through ${walls} walls`, 'Destroy all bases beyond the last wall'];
 const ROOF = [['Thick roof', 'It stops strikes until it comes down.']];
 const closed = (where: string) => [['No strikes', where]];
 const GATES = ['Stop the swarm at the floodgates', 'Hold the guide tower until dawn'];

@@ -328,7 +328,7 @@ const fxData = {
    * of a dome that bursts: s from the top to the foot, s they scatter by, s each one flies, s until the last is gone.
    */
   shield: {
-    max: 2, cells: 11, under: 0.12, color: pigment.flame704, hot: pigment.amber870, floor: 0.4, hits: [12, 5],
+    max: 4, cells: 11, under: 0.12, color: pigment.flame704, hot: pigment.amber870, floor: 0.4, hits: [12, 5],
     look: { body: 0.035, rim: 0.7, seam: 0.05, seamGain: 0.42, foot: 34, footGain: 0.22, behind: 0.45, dead: 0.85, crack: 1.1 },
     hit: { life: 0.6, reach: 95, gain: 1.1 }, force: { at: 150, range: [0.45, 3.2] },
     falter: { from: 0.45, rate: 11, depth: 0.7 }, blow: { from: 0.1, flash: 420, wave: 1.7, sparks: 180, speed: 520, light: 2.6 }, // blow: a loss of so large a share of its strength at once shows on all of it
@@ -361,7 +361,7 @@ const fxData = {
     embers: { rate: 5, up: [50, 120], life: [1.6, 3], width: 1.5, gain: 2 },
     feed: { width: 2.2, gain: 0.5, bead: 9, beadGain: 1.3, beads: 0.8 },
     stream: {
-      floor: 0.5, core: { width: 9, gain: 1.1 }, glow: { width: 34, gain: 0.32 }, run: { beads: 5, bead: 34, beadGain: 1, pace: 0.5 },
+      range: 3200, floor: 0.5, core: { width: 9, gain: 1.1 }, glow: { width: 34, gain: 0.32 }, run: { beads: 5, bead: 34, beadGain: 1, pace: 0.5 },
       crown: { size: 130, gain: 0.7 }, tears: 0.9, sparks: 90,
     },
     down: { blast: 105, lift: 55, fountain: 70, speed: 460, life: 2.4, flash: 150, shock: 330, light: 1.6, reach: 760, lightLife: 0.9, scorch: 80,
@@ -395,14 +395,13 @@ const fxData = {
       wound: { size: 120, gain: 0.12, color: pigment.flame533, rate: 2.2, up: [40, 90], size0: 60, size1: [150, 260], life: [5, 8] },
     },
     // what shows how large it is, places in model units: haze about its waist (off: from its middle); ash and snow that slide off its back at every step, nearer than `within`
-    // (out: how far from its middle, at the least and the greatest height); the ship's searchlight that wanders up it (pace: rad/s; width: at the lamp and on it)
+    // out: how far from its middle at the least and the greatest height
     mist: { rate: 1.1, off: [1.6, 3.4], up: [2.7, 4.4], size: [300, 520], drift: 14, life: [8, 12], color: pigment.denim580, opacity: 0.2 },
     rise: { shed: 1.6, slides: 5, walls: 2.6, breaks: 0.4, whole: 4, dust: [420, 900], puffs: 14, // while it gets up: × the rubble of its fall, sheets of earth and walls of dust a second, how far those reach; breaks: share of the time in which the ground over one that lay out of sight bursts (`heave`), whole: × the walls of dust around it, for it comes up out of flat ground in plain sight
       heave: {
         dust: 16, clods: 60, wide: 240, size: [180, 280, 400], up: 420
       } }, // before that, over its bed, at the end of it: walls of dust and clods a second, how far from the middle, how large, how fast the clods fly up
     slide: { within: 5200, places: 3, puffs: 7, up: [5.6, 8.4], out: [2.3, 0.9], wide: 0.35, size: [50, 130], speed: 90, fall: 130, life: [2.2, 3.8], color: pigment.slate801, opacity: 0.55 },
-    search: { from: 5200, pace: 0.23, up: [1.2, 9.5], parts: 5, width: [10, 80], color: pigment.denim908, gain: 0.05, pool: 190, poolGain: 0.16, light: 1.5, reach: 620 },
     slagWithin: 2600, // from the camera: farther off its slag is too small to be seen
     // On the horizon the sky glows behind it, smoke stands over it and lit dust leaps up at every step. away: camera distances over which
     // all this comes in; behind: how far beyond it the glow stands; show: s until it is all there; jump: s a leap takes to settle

@@ -260,7 +260,7 @@ function holdWall(world: World, { pieces }: Works, deltaTime: number) {
     { reach: PRESS.reach, visit: (angle: number, mass: number) => { load[at(angle)] += Math.min(PRESS.most, mass); } }
   );
   pieces.forEach(({ o: obstacle }, index) => { if (load[index] && !obstacle.dead) hitObstacle(
-    world, obstacle, load[index] * (1 + load[index] / PRESS.pack) * PRESS.push * deltaTime, 'press', obstacle.x,
+    world, obstacle, load[index] * (1 + load[index] / PRESS.pack) * PRESS.push * deltaTime * world.diff.enemyDmg.allies, 'press', obstacle.x,
     obstacle.y, 'raw'
   ); });
 }

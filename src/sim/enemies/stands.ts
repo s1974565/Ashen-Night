@@ -7,7 +7,7 @@ import type { Point } from '../../core/math.ts';
 // def.siege: {ahead: how far in front of the gate it stands, along: where beside its middle, near: within so much of that place, aim: rad off facing it}. hold: so near to whom it goes for it stops.
 // On e: after ('player' | 'gate' | null: whom it goes for) until it thinks again (minds), row (its place in the rows), headway {x, y, t}, rests (it stands until then), leant (when something last held it).
 import { ENEMIES, ENEMY_AI as AI } from '../../config/index.ts';
-import { alongGate, behindGate, besideGate } from '../../core/world/gate.ts';
+import { alongGate, besideGate, outsideGate } from '../../core/world/gate.ts';
 import { angleDiff, clamp, dist } from '../../core/math.ts';
 import { radiusOf } from './body.ts';
 import { lookAt } from './marks.ts';
@@ -106,16 +106,16 @@ export function goFor(world: World, enemy: Enemy, def: EnemyDef) {
   if (enemy.after === 'player') lookAt(world, enemy, { t: player, kind: 'player' });
   else if (gate) lookAt(world, enemy, { t: gate, kind: 'site' });
   else enemy.site = null;
-  const { x: worldX, y: worldY, d: distance } = seen, beyond = gate && (enemy.after === 'gate' || behindGate(gate, player.x, player.y) > -gate.radius); // whom it cannot get at but through the gate
+  const { x: worldX, y: worldY, d: distance } = seen, beyond = gate && (enemy.after === 'gate' || !outsideGate(gate, player.x, player.y, gate.radius)); // whom it cannot get at but through the gate
   if (world.time < enemy.rests) return void standAt(enemy, worldX, worldY);
   if (!beyond) {
     if (enemy.site) enemy.site = enemy.row = null;
     if (distance < def.hold!) return void standAt(enemy, worldX, worldY);
-    return void walk(world, enemy, def, seen.kind === 'player' ? nav.wide.toPlayer(enemy.x, enemy.y) : nav.wide.toOurs(enemy.x, enemy.y), seen);
+    return void walk(world, enemy, def, nav.wide.pursue(enemy, seen.kind === 'player'), seen);
   }
   takePlace(world, enemy, gate);
   const [px, py] = placeOf(world, enemy, gate, def.siege!), far = dist(px, py, enemy.x, enemy.y);
-  if (far > def.siege!.near) return void walk(world, enemy, def, nav.wide.to({ x: px, y: py }, enemy.x, enemy.y), seen);
+  if (far > def.siege!.near) return void walk(world, enemy, def, nav.wide.to({ x: px, y: py }, enemy), seen);
   if (enemy.row) return void standAt(enemy, worldX, worldY);
   const progress = clamp(alongGate(gate, enemy.x, enemy.y), -gate.half, gate.half), [gx, gy] = besideGate(gate, progress);
   standAt(enemy, gx, gy);

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
 import { explode } from '../src/sim/combat.ts';
+import { shieldOver } from '../src/sim/shields.ts';
 
 const DT = 1 / 60, SKIRMISH = { biome: 'ashplain', size: 'large', settlement: 'outpost' };
 
@@ -31,8 +32,14 @@ test('shots and blasts wear the shield of a large base, and nothing in it is hur
   assert.ok(shot < shield.maxHp, 'worn by the main gun');
   explode(world, core.x, core.y, 200, 5000, { friendly: true });
   assert.ok(shield.hp < shot && whole(), 'worn by strikes, all in it whole');
-  explode(world, furnaces[0].x, furnaces[0].y, 200, 5000, { friendly: true });
-  assert.ok(furnaces[0].hp < furnaces[0].maxHp && core.hp === core.maxHp, 'the external furnaces are exposed');
+  const generator = furnaces[0], dome = shieldOver(world, generator.x, generator.y).shield;
+  const hitGenerator = () => explode(world, generator.x, generator.y, 200, 5000, { friendly: true });
+  hitGenerator();
+  assert.ok(dome.hp < dome.maxHp && whole(), 'the generator has its own shield');
+  dome.hp = 1;
+  hitGenerator();
+  hitGenerator();
+  assert.ok(generator.hp < generator.maxHp && core.hp === core.maxHp, 'the main shield covers only the base');
   shield.locked = true;
   const { hp } = shield;
   run(1, { fire: true });
@@ -41,7 +48,7 @@ test('shots and blasts wear the shield of a large base, and nothing in it is hur
   explode(world, core.x, core.y, 200, 5000, { friendly: true });
   run(DT, { fire: false });
   assert.equal(base.shield, null);
-  assert.equal(events.filter(({ type }) => type === 'shieldDown').length, 1);
+  assert.equal(events.filter(({ type, id }) => type === 'shieldDown' && id === base.id).length, 1);
   assert.ok(!core.sheltered && core.screened, 'the furnace screen still covers the core');
 });
 

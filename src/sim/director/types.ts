@@ -1,6 +1,6 @@
 import type { Variant } from '../../config/records.ts';
 import type { Point } from '../../core/math.ts';
-import type { Ally, Carrier, Enemy, Hull, Muster, Person, Player, Rider, Sentry, Shield, World } from '../types.ts';
+import type { Ally, Carrier, CompanyGoal, Enemy, Hull, Muster, Person, Player, Rider, Sentry, Shield, World } from '../types.ts';
 import type { Aim, Capital, Circle, Creep, GameMap, Job, Obstacle, Pair, Position, WallPiece } from '../terrain.ts';
 import type { Route } from '../nav.ts';
 import type { ASSAULT, BASES, BREACH, FINALE, Formation as SpawnFormation, HIVES, HORDE, MissionConfig, NESTS, SIDES } from '../../config/index.ts';
@@ -23,10 +23,10 @@ export type Mission = Omit<Row, 'events' | 'sides' | 'arena' | 'horde'> & {
   capital: Capital | null; arena: Pair; events: ScriptEvent[]; sides: { t: number; kind: string; done?: boolean }[];
 };
 export type MissionResult = ReturnType<typeof missionResult>;
-export type Care = { guard?: number; warnAt: readonly number[] };
+export type Care = { warnAt: readonly number[] };
 interface Target extends Point {
   kind: string; name: string; radius: number; hp: number; maxHp: number; calm: number; warned: number;
-  care?: Care; guard?: number; dead?: boolean; sealed?: boolean; flash?: number;
+  care?: Care; dead?: boolean; sealed?: boolean; flash?: number;
 }
 export interface Structure extends Target {
   half: number; rot: number; line: number; flash: number; sealed: boolean; door?: boolean; open?: boolean;
@@ -50,13 +50,13 @@ export interface Truck extends Drive, Target {
 }
 export interface Road { pts: Pair[]; cum: number[]; end: number }
 export interface Block { name: string; index: number; heaps: (Enemy & { s: number })[]; wrecks: (Obstacle[] | null)[]; at: number; state: string }
-export interface Push { every: number; budget: number; formation: SpawnFormation }
+export interface Push { every: number; budget: number; formation: SpawnFormation; special?: { wave: number; formation: SpawnFormation } }
 export interface Wave {
   rate: number; size: readonly number[]; formation: SpawnFormation;
-  surge?: { high: number, low: number, rest: number }; assault?: Push | null;
+  assault?: Push | null;
   big?: { every: number, groups: readonly (readonly (number | string)[])[] } | null
 }
-export interface Pressure { assaultT: number; bigT: number; bigs: number }
+export interface Pressure { assaultT: number; assaultN?: number; bigT: number; bigs: number }
 export interface Convoy extends Pressure {
   exit?: { way: Route; through: Ally[]; closingAt?: number };
   road: Road; total: number; escorted: Truck[]; blocks: Block[]; index: number; phase: string; t: number; lull: number;
@@ -86,6 +86,7 @@ export interface Giant {
   state: string; t: number; chance: number; again?: { chance: number; rest: number } | null;
   enemy: Enemy | null; asleep: Enemy | null; told: number; looks: number; named: boolean; both: boolean; stirred?: boolean;
   volleys: ReturnType<typeof createVolleys> | null; bed?: Pair | null;
+  flank?: { left: Enemy; right: Point & { dx: number; dy: number }; due: number };
 }
 export interface Piece extends WallPiece { wall: Obstacle; housing?: Obstacle[]; harm: Record<string, number>; guns: Sentry[]; down: boolean }
 export interface Rampart {
@@ -98,9 +99,9 @@ export interface Camp extends Point { line: number; rally: Pair; lost: boolean; 
 export interface Wall { name: string; y: number; gates: Gate[]; bases: Base[] }
 export interface Giants { colossusT: number; colossi: number }
 export interface Breakthrough extends Pressure, Giants {
-  aims?: Base[] | Gate[]; lines: Wall[]; index: number; lull: number; base: Base; dropT: number; opening: number; tankT: number; tanks: number;
-  spare: ReturnType<typeof createRelief>; due: { gate: Gate; first: boolean }[]; camps: Camp[]; lookT: number;
-  escorted: boolean; last: Giants | null; ebbT: number; fieldT: number; doneT: number;
+  aims?: CompanyGoal[]; lines: Wall[]; index: number; lull: number; base: Base; finalBases: Base[]; dropT: number; opening: number; tankT: number; tankGrants: number;
+  spare: ReturnType<typeof createRelief>; due: Gate[]; camps: Camp[]; lookT: number;
+  late: boolean; last: Giants | null; fieldT: number; doneT: number;
 }
 export interface Stand { name: string; sites: Structure[]; heads: Pair[]; crew: readonly (readonly [string, number, number])[]; sentries: Sentry[]; rally: Pair; way?: Route }
 export interface Defence { stands: Stand[]; index: number; phase: string; t: number; total: number; shutting: number | null; waits: boolean; late: number; out: boolean }
@@ -115,7 +116,7 @@ export interface Evacuation {
   way: Pair[]; cum: number[]; long: number; stops: number[]; doors: Pair[]; buses: Bus[];
   alarmAt: number | null; boardingTime: number;
 }
-export interface Drill extends Point { band: Enemy[]; spared: boolean; alarm: boolean; awake: boolean; called: number | null; thrown: boolean; seen: boolean }
+export interface Drill extends Point { band: Enemy[]; spared: boolean; alarm: boolean; awake: boolean; thrown: boolean; seen: boolean }
 export type RestingGun = Position['guns'][number] & { awake: boolean; gun: Sentry | null };
 export interface RestingMachine extends Point {
   type: string; face: number; id: number; awake: boolean; asleep: boolean; radius: number; vx: number; vy: number;
@@ -175,7 +176,7 @@ export interface DirectorState {
   prelude: { stage: string; until: number; next: number; told: boolean; drill: Drill | null } | null;
   evacuation: Evacuation | null; creep: Creep | null; mother: Mother | null; prowler: { e: Enemy; sent: number; next: number | null } | null;
   told: Set<string> | null; prizes: Enemy[] | null; landed: boolean; headsAt: number; positions: PositionState[] | null;
-  signal: (NonNullable<GameMap['signal']> & { state: 'calls' | 'clearing' | 'open' | 'found' | 'aboard'; left: number;
+  signal: (NonNullable<GameMap['signal']> & { state: 'calls' | 'clearing' | 'open' | 'found' | 'aboard'; left: number; quiet: number;
     next: number; at: number; voice: number; heard: number; near: boolean; progress: number; holding: boolean; foundAt: number | null }) | null;
   returning: { crew: string[]; tanks: number; at: number; n: number; told: { n: number; reserve: number; short: boolean } } | null;
   finale: Finale | null; stands: Stands | null; lullaby: (ReturnType<typeof createLullaby> & { guns?: number }) | null; barriers: Gate[]; frontier: number | null;

@@ -10,7 +10,6 @@ import type { Catalog, Tuning } from '../records.ts';
 // armor: level of its shell (config/combat/armor.ts), which every blast and field meets, and every shot that finds no softer part:
 // plate? {arc, band: [lo, hi]}: front armour within ±arc and this height band. An optional flank extends the band to its own
 // arc at lower armour. The rest is `soft`. Unaimed shots use the angle alone.
-// most? the largest share of the player's full armour that one attack of it takes, all of its hits together (sim/hazards.ts).
 // weak? {band, side 'front'|'back'|'any', armor}: an aimed shot landing in the band, from that side (within
 // ENEMY_AI.weakArc), meets this level instead and does ARMOR.weak times its damage; the model glows there. lit, in place of a band: whatever glows on the model is its weak spot, and nothing else.
 // hull? [crown, rim]: only of large machines: how high it stands over its middle and over its edge (shares of `height`). What falls on one
@@ -41,6 +40,8 @@ import { T, worded } from '../../text/index.ts';
 
 const DEG = Math.PI / 180;
 const nestWeak = { lit: true, side: 'any', armor: 1 } as const;
+
+const massifLaser = { time: 4, impact: 200, dps: 400 };
 
 const enemiesData = worded({
   mite: {
@@ -186,16 +187,15 @@ const enemiesData = worded({
     deathBlast: { r: 100, damage: 60, knock: 300 }, // shot or bombed: goes off among the swarm, and sets off the next one
   },
   colossus: {
-    radius: 145, height: 370, hull: [0.82, 0.57], hp: 20000, most: 0.33, armor: 5, speed: 46, damage: 35, mass: 999, salvage: 40,
+    radius: 145, height: 370, hull: [0.82, 0.57], hp: 20000, armor: 5, speed: 46, damage: 35, mass: 999, salvage: 40,
     color: pigment.amber878, body: pigment.stone416, boss: true, strides: true, turnRate: 0.9, sight: cm(20_000),
     hold: 270, siege: { ahead: 200, near: 40, aim: 0.25 },
     slam: {
       range: 310, radius: 315, windup: 1.5, rears: 0.32, damage: 120, cooldown: 6, batter: 400
-    }, // rears: rad it tips back meanwhile (sim/enemies/stance.ts); batter: hull a gate in it loses, whatever its guard says; a beam takes it over the whole of its time
+    }, // rears: tilt in radians. batter: damage to a gate.
     beam: {
-      minRange: 300, range: 1100, width: 72, windup: 1.3, time: 1.4, dps: 140, cooldown: 9, batter: 500,
-      maul: 1700, mouth: 0.36
-    }, // maul: hull that a great gun it lies on or the wall it was aimed at loses to a whole beam
+      minRange: 300, range: 1100, width: 72, windup: 1.3, time: 2, impact: 100, dps: 300, cooldown: 9, mouth: 0.36
+    },
     // back-mounted spore launchers: a staggered rain of circles around the target
     barrage: { range: 1200, cooldown: 12, cast: 0.8, count: 7, scatter: 300, delay: 1.1, stagger: 0.2, splash: 84, damage: 60 },
     summon: { cooldown: 10, cast: 0.9, count: 6, mix: { mite: 3, bomber: 1 } },
@@ -208,19 +208,19 @@ const enemiesData = worded({
   // 산괴: more than three times the height of the colossus, which walks at its side on the last night. A mine that got up and walked: seen on the horizon long before it is here, and what the
   // player carries has all that hull to get through. When it comes, its strikes and how it falls apart: config/combat/giant.ts
   massif: {
-    radius: 330, height: 1350, hull: [0.94, 0.69], hp: 170000, most: 0.4, armor: 5, speed: 48, damage: 0, mass: 9999, salvage: 60,
+    radius: 330, height: 1350, hull: [0.94, 0.69], hp: 180000, armor: 5, speed: 48, damage: 0, mass: 9999, salvage: 60,
     color: pigment.orange777, body: pigment.stone394, boss: true, strides: true, turnRate: 0.35, sight: cm(100_000), lobFrom: 0.8, // its launchers sit at this share of its height
     hold: 540, siege: { along: -150, ahead: 340, near: 60, aim: 0.15 },
     /** Its beam runs once along the whole gate it stands before and the bridge on it, or across where its target stands (`across` long), from the end that lies farther from the player. step: how far behind the front of the gate its middle runs: whoever steps down behind the bridge is out of it. */
-    sweep: { range: 2600, across: 900, over: 110, step: 14, width: 120, windup: 2.4, time: 3.4, dps: 260, cooldown: 24, batter: 3600, maul: 3000 },
+    sweep: { range: 2600, across: 900, over: 110, step: 14, width: 120, windup: 2.4, ...massifLaser, cooldown: 24 },
     /** It rears up and comes down with both forefeet: a ring runs out from there over ground and water at `speed`, `width` broad, up to `reach`; who is `clear` off the ground lets it pass below. */
     quake: { range: 1500, radius: 360, at: [330, 0], windup: 2.3, damage: 230, cooldown: 19, batter: 3600, ring: { speed: 520, width: 46, reach: 1700, damage: 120, clear: 14, knock: 420 } },
     slam: {
       range: 620, radius: 480, at: [308, 338], windup: 1.9, rears: 0.05, damage: 260, cooldown: 7.5, batter: 3100
     }, // at: where the reared foot comes down, ahead and to its left; radius: as far as whoever stands right before it
     beam: {
-      minRange: 620, range: 3600, above: 4700, width: 130, windup: 2, time: 4.5, dps: 150, cooldown: 15,
-      batter: 3000, maul: 3400, follow: 225, mouth: 0.517
+      minRange: 620, range: 3600, above: 4700, width: 130, windup: 2, ...massifLaser, cooldown: 15,
+      follow: 225, mouth: 0.517
     }, // follow: units/s at which it comes after whom it was aimed at: a little slower than a mech walks. mouth: height it comes out at, share of the body's. above: its range while it comes down a mountain
     summon: { cooldown: 18, cast: 1.4, count: 26, mix: { mite: 12, bomber: 1, leaper: 1 } }, // a flank opens and a pack pours out
     lies: { reach: 620, stands: Infinity },
@@ -277,12 +277,12 @@ export const ENEMY_AI = {
   climbReach: 44, // machines at an obstacle the player stands on get this much further up to it
   /**
    * Whom the beam, the sweep, the barrage and the volleys of a giant are for, drawn anew each time among what is in reach and within `arc` rad of its front (enemies/marks.ts).
-   * player: how often it is the player where somebody else is there too; share: how often each of the others; walls: what counts as one (styles); looks: how many of each kind it looks at; afar: × `batter` against a gate that it does not stand before.
+   * player: how often it is the player where somebody else is there too; share: how often each of the others; walls: what counts as one (styles); looks: how many of each kind it looks at.
    * The player is only a mark while they are `near` or have just hurt it (`stands`), and only for one giant at a time: until `rest` s after such an attack is over none begins another.
    * One that burns a wall down (RAMPART.cutters) has these weapons for the others `between` two shots, while there are more than `spare` s to the next.
    */
   marks: {
-    player: 0.3, share: { gun: 0.35, site: 0.35, ally: 0.15, wall: 0.15 }, rest: 2, afar: 0.5, arc: 1.2,
+    player: 0.3, share: { gun: 0.35, site: 0.35, ally: 0.15, wall: 0.15 }, rest: 2, arc: 1.2,
     looks: 4, walls: ['rampart', 'gatehouse', 'bulwark', 'patch'], between: ['beam', 'barrage'], spare: 2
   },
   /**
@@ -298,9 +298,9 @@ export const ENEMY_AI = {
    */
   stands: { near: cm(6500), far: cm(15_000), grudge: 6, minds: 5, apart: cm(3800), gap: cm(600), inWay: 0.55, turning: 0.15, patience: 2, least: 0.3, rests: 5, leans: 2 },
   areaKnock: 260,
-  // A giant's beam (enemies/beams.ts): its line begins where one from the mouth at whom it is for is no higher than beamBurns above the ground. beamTick: s between two harms to what it lies on; beamPass: whoever its foot
-  // goes over loses so many s of its dps at once; beamRun: share of its time after which the foot has come to what has a hull, and rests there; beamTrail: radii between two scorches of the trail that it leaves.
-  beamTick: 0.2, beamBurns: 60, beamPass: 1, beamRun: 0.3, beamTrail: 0.6,
+  // A giant's beam (enemies/beams.ts): its line begins where one from the mouth at whom it is for is no higher than beamBurns above the ground. beamTick: seconds between hit cues.
+  // beamRun: share of its time until it reaches a hull. beamTrail: radii between two scorches.
+  beamStructure: 2, beamTick: 0.2, beamBurns: 60, beamRun: 0.3, beamTrail: 0.6,
   cancelDelay: 1, // s before an enemy whose attack was cancelled by a stun may try again
   pulseAnim: 0.5, // spawn / summon animation state length
   decalScale: 0.5,

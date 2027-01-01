@@ -17,11 +17,11 @@ export function bow([posX, posY, posZ]: readonly number[], [ex, ey, ez]: readonl
 }
 
 /** The line itself from the share `from` of its way on. look {bends (1 for a straight one), width, gain}, k: × its gain. */
-export function drawDuct(streaks: Streaks, at: Duct, { bends = 1, width, gain }: { bends?: number; width: number; gain: number }, color: Color, strength: number, from = 0) {
+export function drawDuct(streaks: Streaks, at: Duct, { bends = 1, width, gain }: { bends?: number; width: number; gain: number }, color: Color, fogFloor: number, strength = 1, from = 0) {
   let last = at(from);
   for (let index = 1; index <= bends; index++) {
     const to = at(lerp(from, 1, index / bends));
-    streaks.add(...last, ...to, width, color, gain * strength, 0.6);
+    streaks.add(...last, ...to, width, color, gain * strength, 0.6, fogFloor);
     last = to;
   }
 }
@@ -30,7 +30,7 @@ export function drawDuct(streaks: Streaks, at: Duct, { bends = 1, width, gain }:
 export function drawBeads(
   streaks: Streaks, at: Duct,
   { beads, bead, beadGain, pace }: { beads: number; bead: number; beadGain: number; pace: number }, color: Color,
-  gain: number, time: number
+  fogFloor: number, time: number
 ) {
-  for (let index = 0; index < beads; index++) streaks.glow(...at((time * pace + index / beads) % 1), bead, color, beadGain * gain);
+  for (let index = 0; index < beads; index++) streaks.glow(...at((time * pace + index / beads) % 1), bead, color, beadGain, fogFloor);
 }

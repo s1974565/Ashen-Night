@@ -21,6 +21,7 @@ const PRESS = Math.max(WEAR.near, WEAR.press);
 /** Takes `share` of the hull of a piece at (x, y). */
 export function wearWall(world: World, piece: Piece, share: number, positionX: number, positionY: number, cause: string) {
   if (piece.wall.dead) return;
+  share *= world.diff.enemyDmg.allies;
   piece.harm[cause] = (piece.harm[cause] ?? 0) + share;
   hitObstacle(world, piece.wall, share * piece.wall.maxHp, cause, positionX, positionY, 'raw');
 }

@@ -50,7 +50,7 @@ export default {
     trainIn: ['dara', "Train's coming in! Hold them off while people get on!"], // at 새터 on night 2
     codeFail: ['moru', 'Wrong code. Start again from the first arrow.'],
     allySpawn: ['crane', 'Blue marks are friendly. Mind them with your strikes.'],
-    resupplied: ['crane', "Inside the station's circle you are repaired, hit harder and reload faster."],
+    resupplied: ['crane', "The station repairs your mech and speeds up reloading."],
     wingUp: ['crane', 'The flying escort is here. It cannot stay long.'],
     townGuns: ['dara', 'There are guns here. If it gets rough, fight next to them.'], // near a settlement that has some
     domeUp: ['crane', 'They cannot get inside the shield. Fight from there.'],
@@ -203,9 +203,8 @@ export default {
     motherSeen: ['moru', 'A nest as big as a hill. The others seem to have come out of it.'],
     // it wears from outside, slowly; each gland that dies takes a quarter of it
     motherShield: ['moru', 'A shield. Go in and destroy the glands around it, and it goes out faster.'],
-    giantInAsh: ['moru', 'There is a Colossus in the ash. It has not seen us yet.'],
     giantNear: [
-      ['moru', 'The Colossus is coming this way.'],
+      ['moru', 'A Colossus is heading our way.'],
       ['crane', 'I cannot see it from here. Throw a beacon and I will fire on that.'],
     ],
     giantMore: ['moru', 'Another Colossus is coming out of the ash.'],
@@ -341,10 +340,7 @@ export default {
     // the great bombardment
     bombardReady: ['crane', 'The Ark and both Lighthouses have their aim. Throw the beacon, Sol.'],
     bombard: ['moru', 'Heads down. This will be a very large explosion.'],
-    dawn: [
-      ['dara', "Sun's coming up. Sol, the sun's up!"],
-      ['crane', "Leave the rest to the fleet. I'm sending a carrier for you soon."],
-    ],
+    dawn: ['dara', "Sun's coming up. Sol, the sun's up!"],
   },
   // by enemy type; one that is not here is not announced
   firstSeen: {
@@ -467,14 +463,14 @@ export default {
     strikeHitCrew: [['dara', 'The crew got hit! That was our own strike!']],
     trainLostAgain: [['dara', 'Lost another train!']],
     // squads that replace a fallen one: none is ready; and tanks
-    allyTank: [['crane', 'Another tank is ready. Sending it down now.']], // each that follows the first
+    allyTank: [['crane', 'Armored support is ready. Sending it down now.']], // each that follows the first
     squadNone: [['crane', 'There is no squad to send right now. Please hold on.']],
     // the fleet is there and waits, again and again
     beaconWanted: [['crane', 'The fleet is waiting for the beacon. Throw it, Sol.'], ['crane', 'The beacon, Sol. Throw it, and they fire everything they have.']],
     gunEmpty: [['crane', 'One of the guns has run dry. Call a supply station there and it fills up again.']],
     // one for each line, in order
     lineFall: [
-      ['crane', 'Fall back while the Lighthouse covers you.'],
+      ['crane', 'Fall back to the second line of defense.'],
       ['crane', 'We give this one up, too. There is one more behind it.'],
       ['dara', "There's only the guide tower behind us now. We hold there!"],
     ],
@@ -483,7 +479,7 @@ export default {
     lineBreak: [
       ['crane', 'Our machines land here from now on. Expect more of the enemy, too.'],
       ['moru', 'That is two. But the ground is shaking. Something big seems to be coming.'],
-      ['moru', 'The last wall is open. Only the base is left.'],
+      ['moru', 'The last wall is open. Destroy the fortress and the nests on both sides.'],
     ],
     shieldDown: [['moru', 'The shield is down. Generators first.']],
     // the player keeps at the shield of the last base while furnaces feed it

@@ -85,7 +85,7 @@ test('strikes burst on the roof over the first wall and behind it, and reach wha
 test('the siege ends when the final enemy of the last horde falls', () => {
   const w = quiet(), b = w.breach;
   Object.assign(b, { index: b.lines.length });
-  b.base.state = 'done';
+  for (const base of b.finalBases) base.state = 'done';
   w.giant.state = 'gone';
   let dawn = null;
   const see = (ev) => { if (ev.type === 'dawn') dawn = w.time; };

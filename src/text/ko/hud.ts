@@ -15,7 +15,7 @@ export default {
   threat: { enemies: '적', levels: ['고요', '경계', '위험', '극심'] },
 
   /** How to take a base, by its size. */
-  baseGuide: { small: '핵을 바로 공격', medium: '장갑판부터 파괴', large: '바깥 동력로 셋부터 파괴', brood: '핵을 바로 공격', plated: '장갑판부터 파괴' },
+  baseGuide: { small: '핵을 바로 공격', medium: '장갑판부터 파괴', mother: '두꺼운 장갑판부터 파괴', large: '바깥 동력로 셋부터 파괴', brood: '핵을 바로 공격', plated: '장갑판부터 파괴' },
 
   health: {
     mech: ['장갑 손상', '장갑 부족', '장갑 위험'], // by stage
@@ -26,7 +26,7 @@ export default {
     rocketBoost: (seconds: number, cut: number) => `로켓 재장전 -${cut}% · ${seconds}초`,
     invulnerable: (seconds: number, bonus: number) => `무적 · 이동 속도 +${bonus}% · ${seconds}초`,
     mode: { mech: '기갑 장갑', pilot: '조종사', dropping: '새 기갑 낙하 중' },
-    served: '보급 중', overcharge: (seconds: string | number) => `과충전 ${seconds}초`, spares: '예비 기갑', squads: '분대 보충', respawn: (seconds: string | number) => `새 기갑 낙하까지 ${seconds}초`,
+    served: '보급 중', overcharge: (seconds: string | number) => `빠른 재장전 ${seconds}초`, spares: '예비 기갑', squads: '분대 보충', respawn: (seconds: string | number) => `새 기갑 낙하까지 ${seconds}초`,
     dash: '돌진', rockets: '로켓', rocketKey: '우클릭',
   },
 
@@ -52,7 +52,7 @@ export default {
     nests: '둥지 파괴', signal: '구조 신호 조사',
     takeLine: (line: string) => `${line}에 자리 잡기`, fallBack: (line: string) => `${line}으로 후퇴`,
     roofFalls: '지붕 붕괴 · 표시된 곳에서 벗어나십시오', regroup: '집결지로 집합', breakWall: (wall: string) => `${wall} 돌파`,
-    baseShield: '기지 보호막 파괴', baseFurnaces: '기지 동력로 파괴', baseCore: '기지 핵 파괴',
+    baseShield: '기지 보호막 파괴', baseFurnaces: '기지 동력로 파괴', baseCore: '기지 핵 파괴', clearFlanks: '남은 측면 둥지 파괴',
     trucks: '장갑차 편대 호위', clearRoad: (place: string) => `${place}의 막힌 길 돌파`,
     /** The last night, by stage. */
     finale: { remnants: '갈대목으로 오는 잔당 저지', host: '거상 저지', flood: '끝까지 버티기', relief: '함대와 함께 소탕' },
@@ -64,7 +64,7 @@ export default {
     positions: '방어 초소 재가동', bases: '적 기지 파괴', caches: '숨은 보급품 찾기',
   },
   /** The swarm's walls, a line for each: two columns of numbers, and what one has to do. */
-  walls: { gates: '남은 관문', nests: '남은 둥지', rule: '벽마다 관문 하나만 열면 통과 · 둥지는 선택' },
+  walls: { gates: '남은 관문', nests: '남은 둥지', inner: '최종 구역', rule: '관문은 벽마다 하나씩 · 마지막 벽 너머 둥지는 전부 파괴' },
   panel: {
     lost: (count: number) => `희생 ${count}`,
     waiting: '역에 남은 주민', people: (count: number | string) => `${count}명`, dead: (count: number | string) => `사망 ${count}명`,

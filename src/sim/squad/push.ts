@@ -2,15 +2,15 @@
 // with a middle that travels down the flow field to its goal, one of world.breach.aims, and holds in front of it; its machines stand in a
 // line of battle around that middle (ranks.ts) and go on with it, firing. A new drop joins the company that is
 // still at the rally point; two that meet before the same goal become one.
-import { ALLY_AI } from '../../config/index.ts';
-import { dist, lerp, norm } from '../../core/math.ts';
+import { ALLY_AI, ENEMIES } from '../../config/index.ts';
+import { dist, dist2, lerp, norm } from '../../core/math.ts';
 import { fallOver } from '../roof.ts';
 import { hasWay, shutGates } from '../sites.ts';
 import { overlapsObstacle } from '../terrain.ts';
 import { giantNear } from './giants.ts';
 import { freeSlot, takePlace } from './ranks.ts';
 import { addGroup, isCalm, squadState } from './state.ts';
-import type { Ally, Group, Squad, World, Company, CompanyState } from '../types.ts';
+import type { Ally, Group, Squad, World, Company, CompanyGoal, CompanyState, Pair } from '../types.ts';
 import type { Point } from '../../core/math.ts';
 
 const PUSH = ALLY_AI.push, RETREAT = ALLY_AI.give;
@@ -34,16 +34,30 @@ export function joinCompany(world: World, ally: Ally) {
   squadState(world).groups.get(ally.ai.group)!.company!.n++;
 }
 
-/** The way to `goal`, shared by all who go there. */
-function wayTo(world: World, squad: Squad, goal: Point) {
+function standOff(goal: CompanyGoal) {
+  if ('core' in goal) return (goal.shield?.r ?? ENEMIES[goal.core.type].radius) + PUSH.near;
+  return goal.kind === 'gate' ? PUSH.gate : PUSH.near;
+}
+
+const arrived: Pair = [0, 0];
+
+/** The shared route ends at the firing line. From there each machine steers to its own post. */
+function wayTo(world: World, squad: Squad, goal: CompanyGoal) {
   squad.ways ??= new Map();
-  if (!squad.ways.has(goal)) squad.ways.set(goal, world.nav.toward(goal, shutGates(world).filter((candidate) => candidate !== goal)));
-  return squad.ways.get(goal)!;
+  const known = squad.ways.get(goal);
+  if (known) return known;
+  const route = world.nav.toward(goal, shutGates(world).filter((candidate) => candidate !== goal));
+  const way = {
+    ...route,
+    dir: (x: number, y: number) => dist2(x, y, goal.x, goal.y) <= standOff(goal) ** 2 ? arrived : route.dir(x, y),
+  };
+  squad.ways.set(goal, way);
+  return way;
 }
 
 /** Each company's machines are counted; empty ones go, those without a goal get the nearest, and two before the same one that fit together join. */
 function muster(world: World, squad: Squad, list: Ally[]) {
-  const aims: NonNullable<Company['goal']>[] = world.breach!.aims!, all = companies(squad);
+  const aims = world.breach!.aims!, all = companies(squad);
   for (const [, group] of all) group.company.n = 0;
   for (const ally of list) if (ally.mode === 'push') squad.groups.get(ally.ai.group)!.company!.n++;
   for (const goal of squad.ways?.keys() ?? []) if (!aims.includes(goal)) squad.ways!.delete(goal);
@@ -70,7 +84,7 @@ function haltOf(squad: Squad, group: CompanyGroup) {
   const goal = group.company.goal!, distance = dist(group.cx, group.cy, goal.x, goal.y);
   let ahead = 0;
   for (const other of squad.groups.values()) if (other !== group && other.company?.goal === goal && dist(other.cx, other.cy, goal.x, goal.y) < distance) ahead++;
-  return (goal.kind === 'gate' ? PUSH.gate : PUSH.near) + ahead * PUSH.behind;
+  return standOff(goal) + ahead * PUSH.behind;
 }
 
 /** Can the middle of a company fall back to (x, y)? */

@@ -5,10 +5,10 @@ import { fading } from '../../core/battle/falloff.ts';
 import { clamp, dist2, norm } from '../../core/math.ts';
 import type { ProtectedSite } from '../shields.ts';
 import { shieldEntry, wearShield } from '../shields.ts';
-import { shotBlocked, feetAt, heightAt } from '../terrain.ts';
+import { shotBlocked, feetAt, gateEntry, heightAt } from '../terrain.ts';
 import { hitFactor } from './armor.ts';
 import { weakBlast } from './blast.ts';
-import { bite, damageEnemy, engage } from './damage.ts';
+import { damageEnemy, engage } from './damage.ts';
 import { explode, hitObstacle } from './explosions.ts';
 import { markOn, meetAt } from './meet.ts';
 import { hitScute } from './scutes.ts';
@@ -46,9 +46,6 @@ export function spawnBullet(world: World, bulletSpec: BulletSpec) {
 /** What the player's sight (PERKS.scope) adds to a hit of theirs on a weak point. */
 const sharper = (world: World, crit?: boolean) => (crit ? world.critMult : 1);
 
-/** What of `amount` e loses to it: all of it to one of the player's own, to those of others no more than a giant's guard lets through. */
-const taken = (world: World, enemy: Enemy, { owner }: Bullet, amount: number) => (owner === 'player' ? amount : bite(world, enemy, amount));
-
 /**
  * A bullet meets this `part` of an enemy, or a plate that stands before it (`scute`, meetAt), at (x, y, z). The hit event
  * carries crit / part / bounce, so that what each hit was worth can be seen and heard, `off` [x, y], the way a round flies that was thrown back, and of a tank's shell `shell` (it struck a giant) or
@@ -68,7 +65,7 @@ function bulletHit(world: World, bullet: Bullet, enemy: Enemy, worldX: number, w
   const { share, crit, part, bounce } = hitFactor(enemy, bullet.ap, on, bullet.owner === 'player');
   engage(world, enemy, bullet.owner);
   if (bounce) glance(world, enemy);
-  else damageEnemy(world, enemy, taken(world, enemy, bullet, bullet.damage * share * sharper(world, crit)), nx, ny, bullet.knock, bullet.owner, crit, bullet.from);
+  else damageEnemy(world, enemy, bullet.damage * share * sharper(world, crit), nx, ny, bullet.knock, bullet.owner, crit, bullet.from);
   world.events.emit('hit', { x: worldX, y: worldY, z: height, owner: bullet.owner, enemy: enemy.type, crit, part, bounce, ...(bounce && { off: thrownOff(enemy, worldX, worldY, nx, ny) }),
     ...(!bounce && bullet.gun === 'cannon' && (def.strides ? { shell: true } : { pierced: [nx, ny] })) });
   return !bounce;
@@ -98,7 +95,7 @@ function rocketHit(world: World, bullet: Bullet, enemy: Enemy, height: number | 
   }) * sharper(world, bullet.owner === 'player');
   const crit = critical || (weak > impact && bullet.owner === 'player'), bounce = !impact && !weak;
   if (bounce) glance(world, enemy);
-  else damageEnemy(world, enemy, taken(world, enemy, bullet, Math.max(impact, weak)), nx, ny, bullet.knock, bullet.owner, crit, bullet.from);
+  else damageEnemy(world, enemy, Math.max(impact, weak), nx, ny, bullet.knock, bullet.owner, crit, bullet.from);
   if (bounce || ENEMIES[enemy.type].boss) world.events.emit('hit', { x: bullet.x, y: bullet.y, z: height, owner: bullet.owner, enemy: enemy.type, crit, bounce, rocket: true });
 }
 
@@ -161,7 +158,7 @@ function stopAt(bullet: Bullet, at: number) {
 
 const LEAST = 1e-6; // of a path: one straight up or down has no way over the ground to divide by
 
-function meetBodies(world: World, bullet: Bullet, dt: number) {
+function meetBodies(world: World, bullet: Bullet, dt: number, gate: number) {
   const len = Math.max(Math.hypot(bullet.vx, bullet.vy) * dt, LEAST);
   SHOT.world = world;
   SHOT.bullet = bullet;
@@ -173,10 +170,13 @@ function meetBodies(world: World, bullet: Bullet, dt: number) {
   SHOT.dy = (bullet.vy * dt) / len;
   const z0 = bullet.z === undefined ? -Infinity : SHOT.z0, entry = shieldEntry(world, SHOT.x0, SHOT.y0, z0, bullet.vx * dt, bullet.vy * dt, bullet.vz * dt);
   SHOT.len = len;
-  SHOT.open = entry ? len * entry.at : len;
+  SHOT.open = len * Math.min(gate, entry?.at ?? 1);
   SHOT.stopped = false;
   world.forEnemiesNear(bullet.x, bullet.y, bullet.radius + len + ENEMY_AI.bigRadius, meetBody);
-  if (entry && !SHOT.stopped) meetShield(world, bullet, entry.base);
+  if (!SHOT.stopped && gate <= (entry?.at ?? 1)) {
+    stopAt(bullet, SHOT.open);
+    if (!bullet.splash) world.events.emit('hit', { x: bullet.x, y: bullet.y, z: bullet.z, wall: true });
+  } else if (entry && !SHOT.stopped) meetShield(world, bullet, entry.base);
   return SHOT.stopped;
 }
 
@@ -248,9 +248,12 @@ function fly(world: World, bullet: Bullet, dt: number) {
     rel = bullet.z - heightAt(map, bullet.x, bullet.y);
     if (bullet.skims && (bullet.low || rel < bullet.skims)) rel = skim(bullet, bullet.z, rel, dt);
   }
-  let hit = bullet.rocket && !inert && bullet.tx !== undefined && bullet.ty !== undefined &&
+  const gate = map.decks && bullet.owner === 'ally' && bullet.z !== undefined
+    ? gateEntry(map.decks, bullet.x - bullet.vx * dt, bullet.y - bullet.vy * dt, bullet.z - bullet.vz * dt, bullet.x, bullet.y, bullet.z)
+    : Infinity;
+  let hit = gate === Infinity && bullet.rocket && !inert && bullet.tx !== undefined && bullet.ty !== undefined &&
     dist2(bullet.x, bullet.y, bullet.tx, bullet.ty) < (Math.hypot(bullet.vx, bullet.vy) * dt) ** 2 * 1.2;
-  hit ||= meetBodies(world, bullet, dt) || (bullet.far !== null && shootTide(world, bullet));
+  hit ||= meetBodies(world, bullet, dt, gate) || (bullet.far !== null && shootTide(world, bullet));
   const wall = !hit && shotBlocked(map, bullet.x, bullet.y, bullet.z !== undefined ? rel : undefined);
   if (wall) {
     hit = true;

@@ -5,10 +5,11 @@ import { ALLY_AI } from '../../config/index.ts';
 import { angleDiff, clamp } from '../../core/math.ts';
 import { heldAtShield } from '../shields.ts';
 import { heldAtDoor, heldAtFrontier } from '../sites.ts';
-import { overlapsObstacle, resolveObstacles } from '../terrain.ts';
+import { deckOver, overlapsObstacle, resolveObstacles, underFeet } from '../terrain.ts';
 import { clearOfVehicles, vehiclesOf } from '../vehicles.ts';
 import { giantPush } from './giants.ts';
 import { wayThrough } from './push.ts';
+import { guardRail, leaveBridge } from './bridge.ts';
 import type { Pair, AllyDef, AllyMind, Ally, World } from '../types.ts';
 import type { GameMap } from '../terrain.ts';
 
@@ -16,17 +17,25 @@ const STEER = ALLY_AI.steer, LANE = STEER.lane, LANE_SLOPE = Math.tan(LANE.half)
 const DESIRED: Pair = [0, 0];
 const PUSH: Pair = [0, 0];
 
+const onDeck = (map: GameMap, x: number, y: number) => map.decks && deckOver(map.decks, x, y);
+
+function settleFooting(map: GameMap, ally: Ally) {
+  const deck = onDeck(map, ally.x, ally.y);
+  resolveObstacles(map, ally, ally.radius, -1, false, false, deck ? underFeet(deck.top) : null);
+}
+
 /** Bend direction (ux, uy) around obstacles ahead (feelers alternate sides, sticking to the last side that worked). */
 function feel(map: GameMap, ally: Ally, ux: number, uy: number, speed: number, out: Pair) {
   const look = ally.radius + STEER.look + speed * STEER.lookSpeed, ai = ally.ai;
+  const deck = onDeck(map, ally.x, ally.y), passes = deck ? underFeet(deck.top) : null;
   out[0] = ux; out[1] = uy;
-  if (!overlapsObstacle(map, ally.x + ux * look, ally.y + uy * look, ally.radius)) return;
+  if (!overlapsObstacle(map, ally.x + ux * look, ally.y + uy * look, ally.radius, passes)) return;
   const base = Math.atan2(uy, ux);
   for (let probeIndex = 1; probeIndex <= STEER.probes; probeIndex++) {
     for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
       const side = sideIndex ? -ai.side : ai.side, angle = base + side * probeIndex * STEER.probeStep;
       const cx = Math.cos(angle), cy = Math.sin(angle);
-      if (overlapsObstacle(map, ally.x + cx * look, ally.y + cy * look, ally.radius)) continue;
+      if (overlapsObstacle(map, ally.x + cx * look, ally.y + cy * look, ally.radius, passes)) continue;
       ai.side = side;
       out[0] = cx; out[1] = cy;
       return;
@@ -37,7 +46,7 @@ function feel(map: GameMap, ally: Ally, ux: number, uy: number, speed: number, o
 /** Soft pushes (scaled to speed): personal space from other allies, the mech now and where it is about to be, its fire lane. */
 function avoidance(world: World, ally: Ally, speed: number, out: Pair) {
   let px = 0, py = 0;
-  const gap = ally.state === 'fight' ? STEER.engaged : STEER.personal; // a machine that is pushed back or runs for safety takes the room there is
+  const gap = ally.ai.bridge ? 0 : ally.state === 'fight' ? STEER.engaged : STEER.personal;
   for (const other of world.allies) {
     if (other === ally || other.dead) continue;
     const clearance = ally.radius + other.radius + gap, dx = ally.x - other.x, dy = ally.y - other.y, distanceSq = dx * dx + dy * dy;
@@ -66,7 +75,7 @@ function avoidance(world: World, ally: Ally, speed: number, out: Pair) {
         py += (player.vx / pv) * side * weight;
       }
     }
-    if (player.fireT < LANE.hold || player.reload > 0) { // never stand in front of the guns, nor in the pause of a reload
+    if (!ally.ai.bridge && (player.fireT < LANE.hold || player.reload > 0)) {
       const cx = Math.cos(player.aim), cy = Math.sin(player.aim), along = dx * cx + dy * cy, lat = dy * cx - dx * cy;
       const inside = along * LANE_SLOPE + ally.radius + LANE.margin - Math.abs(lat);
       if (along > 0 && along < LANE.range && inside > 0) {
@@ -86,14 +95,16 @@ function avoidance(world: World, ally: Ally, speed: number, out: Pair) {
  */
 export function steer(world: World, ally: Ally, def: AllyDef, gx: number, gy: number, maxSpeed: number, dt: number) {
   const ai = ally.ai, flees = ally.state === 'flee'; // straight out: it goes by no other way
+  const leaving = !flees && !ai.bridge && onDeck(world.map, ally.x, ally.y);
+  if (leaving) [gx, gy] = leaveBridge(ally, leaving);
   const dx = gx - ally.x, dy = gy - ally.y, distance = Math.hypot(dx, dy);
   let wx = 0, wy = 0;
-  if (distance > STEER.arrive) {
+  if (distance > (ai.bridge ? 2 : STEER.arrive)) {
     let ux = dx / distance, uy = dy / distance;
     // a defender on a long way that is stuck for the second time lets the flow field lead it out of the corner
-    const lost = ally.mode !== 'follow' && ai.detourT > 0 && ai.stuckN > 1 && distance > ALLY_AI.leash;
+    const lost = !ai.bridge && ally.mode !== 'follow' && ai.detourT > 0 && ai.stuckN > 1 && distance > ALLY_AI.leash;
     const through = wayThrough(world, ally, gy);
-    if (!flees && !ai.round && (through || ai.useNav || lost)) {
+    if (!flees && !leaving && !ai.round && (through || ai.useNav || lost)) {
       const route = through ?? ai.way;
       const direction = route ? route.dir(ally.x, ally.y)
         : ally.mode === 'escort' ? world.nav.toConvoy(ally.x, ally.y) : world.nav.dir(ally.x, ally.y);
@@ -172,7 +183,7 @@ function clearOfPlayer(world: World, ally: Ally) {
 
 /** Put a newly placed ally on free ground: out of obstacles and the mech. */
 export function settle(world: World, ally: Ally) {
-  resolveObstacles(world.map, ally, ally.radius);
+  settleFooting(world.map, ally);
   clearOfPlayer(world, ally);
 }
 
@@ -182,7 +193,9 @@ export function resolveContacts(world: World, list: Ally[], dt: number) {
   for (let index = 0; index < list.length; index++) {
     const ally = list[index];
     for (let otherIndex = index + 1; otherIndex < list.length; otherIndex++) pushApart(ally, list[otherIndex]);
-    resolveObstacles(world.map, ally, ally.radius);
+    const deck = onDeck(world.map, ally.ai.ox, ally.ai.oy);
+    if (deck) guardRail(ally, deck);
+    settleFooting(world.map, ally);
     clearOfVehicles(vehicles, ally, ally.radius, dt);
     ally.x = clamp(ally.x, STEER.edge, width - STEER.edge);
     ally.y = clamp(ally.y, STEER.edge, height - STEER.edge);
@@ -190,6 +203,7 @@ export function resolveContacts(world: World, list: Ally[], dt: number) {
     heldAtDoor(world, ally, ally.radius);
     heldAtShield(world, ally, ally.radius);
     clearOfPlayer(world, ally);
+    if (deck) guardRail(ally, deck);
   }
   for (const ally of list) ally.speed = Math.hypot(ally.x - ally.ai.ox, ally.y - ally.ai.oy) / dt;
 }

@@ -1,8 +1,8 @@
 import type { Point } from '../../core/math.ts';
 import type { Ally, SentryDef, World } from '../types.ts';
 // The player's side digs in at a line it holds: guns mounted at a gate, and a crew of machines that hold posts there. The crew of the last
-// line walks on to the next by itself (the defence falls back, the breakthrough moves up).
-import { DEFENCE } from '../../config/index.ts';
+// line walks on to the next by itself.
+import { ALLIES, DEFENCE } from '../../config/index.ts';
 import { besideGate, frontOf } from '../../core/world/gate.ts';
 import { taken } from '../../core/battle/heads.ts';
 import { dist2 } from '../../core/math.ts';
@@ -37,7 +37,11 @@ export function manPosts(
   });
   for (const { type, s: point, group, u: offsetX, v: offsetY } of taken(
     posts, world.swarm, (candidate) => candidate.type,
-    (candidate) => ({ ...candidate, v: candidate.v + DEFENCE.rank })
+    (candidate) => {
+      // On a bridge the next full rank belongs to another weapon.
+      const gap = 'door' in candidate.s ? 2 * ALLIES[candidate.type].radius : DEFENCE.rank;
+      return { ...candidate, v: candidate.v + gap };
+    }
   )) {
     const [positionX, positionY] = besideGate(point, offsetX, offsetY);
     const slot = old.reduce(

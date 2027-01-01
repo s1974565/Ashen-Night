@@ -7,6 +7,7 @@ import { CARRIER, FERRY, PICKUP, PLATFORM, SURFACE_ID } from '../../config/index
 import { alongHull, footOf, outbound } from '../../core/flight/carrier.ts';
 import { TAU, clamp, dist2 } from '../../core/math.ts';
 import { isBusy, isLittered, isPeopled, isRoofed, landingGround } from '../clearsky.ts';
+import { clearToBoard, clearToLand } from '../carriers.ts';
 import { underRoof } from '../roof.ts';
 import { shutOut } from '../sites.ts';
 import { heightAt, obstaclesNear, openGround, overlapsObstacle, surfaceAt, unevenness } from '../terrain.ts';
@@ -14,7 +15,9 @@ import { heightAt, obstaclesNear, openGround, overlapsObstacle, surfaceAt, uneve
 const { room: ROOM } = PICKUP;
 
 /** People, up or fallen, and what drives or stands for the night's work: no carrier hangs over any of it. */
-const isOver = (world: World, positionX: number, positionY: number) => isPeopled(world, positionX, positionY, PICKUP.people) || isBusy(world, positionX, positionY, PICKUP.span) || world.platforms.some((point) => dist2(point.x, point.y, positionX, positionY) < (PICKUP.r + PLATFORM.ramp) ** 2);
+const isOver = (world: World, positionX: number, positionY: number) =>
+  !clearToLand(world, positionX, positionY) || isPeopled(world, positionX, positionY, PICKUP.people)
+  || isBusy(world, positionX, positionY, PICKUP.span) || world.platforms.some((point) => dist2(point.x, point.y, positionX, positionY) < (PICKUP.r + PLATFORM.ramp) ** 2);
 
 /** Does something taller than `low` stand within r of (x, y)? but: kinds that do not count. */
 function isHigh(map: GameMap, positionX: number, positionY: number, radius: number, low: number, but: string[] = []) {
@@ -103,7 +106,9 @@ export function pickupSpot(world: World) {
     }
     if (best) return best;
   }
-  return openGround(world.map, clamp(cx, PICKUP.edge, world.arena.w - PICKUP.edge), clamp(cy, PICKUP.edge, world.arena.h - PICKUP.edge), player.radius, CARRIER.search);
+  const at = openGround(world.map, clamp(cx, PICKUP.edge, world.arena.w - PICKUP.edge), clamp(cy, PICKUP.edge, world.arena.h - PICKUP.edge),
+    player.radius, CARRIER.search, undefined, (x, y) => clearToLand(world, x, y));
+  return clearToLand(world, ...at) ? at : null;
 }
 
 // ---------- for the machines that are left ----------
@@ -167,7 +172,7 @@ export function* seekPlace(world: World, crew: Ally[]) {
       if (!isFree(world, positionX, positionY, round) || shutOut(world, { x: positionX, y: positionY }) !== out) continue;
       for (const face of headings(Math.atan2(positionY - my, positionX - mx), SITE.headings, TAU)) {
         const at = standsAt(world, positionX, positionY, face, round);
-        if (at && hasWayUp(world, at, round)) return at;
+        if (at && clearToBoard(world, at) && hasWayUp(world, at, round)) return at;
       }
       yield;
     }
@@ -178,7 +183,7 @@ export function* seekPlace(world: World, crew: Ally[]) {
 /** Where one with a grip comes down for a tank, which drives there: [x, y]. */
 export function gripPlace(world: World, ally: Ally) {
   for (const room of FERRY.grip.rooms) {
-    const at = landingGround(world, ally.x, ally.y, room, FERRY.grip.search, null, (positionX, positionY) => !byWreck(world, positionX, positionY));
+    const at = landingGround(world, ally.x, ally.y, room, FERRY.grip.search, null, (positionX, positionY) => clearToLand(world, positionX, positionY) && !byWreck(world, positionX, positionY));
     if (at) return at;
   }
   return [ally.x, ally.y];

@@ -5,6 +5,7 @@ import type { Direction, Route } from './types.ts';
 // is closed to the middle of their body; from there to `clear` it is dear, so that they walk down the middle of a valley and not along its side.
 import { ENEMIES, NAV, OBSTACLE_RULES, SLICE } from '../../config/index.ts';
 import { clamp } from '../../core/math.ts';
+import { roomUnder } from '../combat.ts';
 import { oursOnFoot } from '../quarry.ts';
 import { rasterize } from '../terrain.ts';
 import { createFlows } from './flows.ts';
@@ -35,18 +36,11 @@ export function* buildWide(world: World) {
   yield;
   const room = yield* roomOf(raster, cell), cost = room.map((direction) => (direction < WIDE.room ? WIDE.shut : 1 + WIDE.dear * (1 - (direction - WIDE.room) / (WIDE.clear - WIDE.room))));
   const blocked = new Uint8Array(count); // none: whoever stands on rock is led off it, and where no other way is left the field goes over it, but nobody does (keep)
-  const { createStream, down, toward } = createFlows({ cell, cols, rows, n: count, blocked, cost, ...createLinks({ cols, rows, blocked }) }, world.arena);
-  const player = createStream(() => [{ x: world.player.x, y: world.player.y }], NAV.interval), ours = createStream(() => oursOnFoot(world), NAV.oursInterval), places = new Map<string, Route>();
+  const ground = { cell, cols, rows, n: count, blocked, cost, ...createLinks({ cols, rows, blocked }) };
+  const fields = new Map<string, ReturnType<typeof routes>>();
 
   /** May the middle of a giant be there? */
   const open = (positionX: number, positionY: number) => positionX < 0 || positionY < 0 || positionX >= width || positionY >= height || room[clamp(Math.floor(positionY / cell), 0, rows - 1) * cols + clamp(Math.floor(positionX / cell), 0, cols - 1)] >= WIDE.room;
-
-  /** The way to a place that stays where it is, kept for the next who asks. */
-  function wayTo({ x: positionX, y: positionY }: Point) {
-    const key = `${Math.round(positionX)},${Math.round(positionY)}`;
-    if (!places.has(key)) places.set(key, toward({ x: positionX, y: positionY }));
-    return places.get(key)!;
-  }
 
   /** Where one goes from (x, y) down a field, to `goal` if it has only one: the unit vector to a point some way along it, so that nobody walks from cell to cell. */
   function ahead(step: Direction, goal: Point | null, positionX: number, positionY: number): [number, number] {
@@ -59,20 +53,51 @@ export function* buildWide(world: World) {
     const dx = ax - positionX, dy = ay - positionY, distance = Math.hypot(dx, dy);
     return distance > 1 ? [dx / distance, dy / distance] : [0, 0];
   }
-  const onPlayer = (positionX: number, positionY: number) => down(player.field, world.player, positionX, positionY), onOurs = (positionX: number, positionY: number) => down(ours.field, null, positionX, positionY);
+  /** Static bodies only obstruct a giant if it cannot step over them. */
+  function routes(enemy: Enemy) {
+    const radius = ENEMIES[enemy.type].radius, clearance = roomUnder(enemy), terrain = cost.slice();
+    const obstacles = world.enemies.filter(e => !e.dead && ENEMIES[e.type].static && ENEMIES[e.type].height > clearance);
+    for (const body of obstacles) {
+      const reach = radius + ENEMIES[body.type].radius + cell;
+      const left = Math.max(0, Math.floor((body.x - reach) / cell)), right = Math.min(cols - 1, Math.floor((body.x + reach) / cell));
+      const top = Math.max(0, Math.floor((body.y - reach) / cell)), bottom = Math.min(rows - 1, Math.floor((body.y + reach) / cell));
+      for (let row = top; row <= bottom; row++) for (let col = left; col <= right; col++) {
+        if (((col + 0.5) * cell - body.x) ** 2 + ((row + 0.5) * cell - body.y) ** 2 < reach ** 2) terrain[row * cols + col] = WIDE.shut;
+      }
+    }
+    const { createStream, down, toward } = createFlows({ ...ground, cost: terrain }, world.arena);
+    const player = createStream(() => [world.player], NAV.interval), ours = createStream(() => oursOnFoot(world), NAV.oursInterval);
+    const onPlayer = (x: number, y: number) => down(player.field, world.player, x, y), onOurs = (x: number, y: number) => down(ours.field, null, x, y);
+    const places = new Map<string, Route>();
+    return { obstacles, player, ours, onPlayer, onOurs, places, toward };
+  }
+
+  function paths(enemy: Enemy) {
+    let field = fields.get(enemy.type);
+    if (!field) fields.set(enemy.type, field = routes(enemy));
+    return field;
+  }
 
   return {
     open,
     update(deltaTime: number) {
-      if (!world.bigEnemies?.some((enemy) => ENEMIES[enemy.type].strides && !enemy.dead)) return;
-      player.update(deltaTime);
-      ours.update(deltaTime);
+      for (const [type, field] of fields) {
+        if (field.obstacles.some(body => body.dead)) fields.delete(type);
+        else if (world.bigEnemies.some(enemy => enemy.type === type && !enemy.dead)) {
+          field.player.update(deltaTime);
+          field.ours.update(deltaTime);
+        }
+      }
     },
-    toPlayer: (positionX: number, positionY: number) => ahead(onPlayer, world.player, positionX, positionY),
-    /** Toward the nearest of the rest of the player's side. */
-    toOurs: (positionX: number, positionY: number) => ahead(onOurs, null, positionX, positionY),
-    /** Toward a place {x, y} that stays. */
-    to: (place: Point, positionX: number, positionY: number) => ahead(wayTo(place).dir, place, positionX, positionY),
+    pursue(enemy: Enemy, player: boolean) {
+      const field = paths(enemy);
+      return ahead(player ? field.onPlayer : field.onOurs, player ? world.player : null, enemy.x, enemy.y);
+    },
+    to(place: Point, enemy: Enemy) {
+      const { places, toward } = paths(enemy), key = `${Math.round(place.x)},${Math.round(place.y)}`;
+      if (!places.has(key)) places.set(key, toward(place));
+      return ahead(places.get(key)!.dir, place, enemy.x, enemy.y);
+    },
     /** Puts back a body that has got onto rock from open ground (e.onGround: where it last stood on it), along the face where that can be. */
     keep(enemy: Enemy) {
       if (open(enemy.x, enemy.y)) {

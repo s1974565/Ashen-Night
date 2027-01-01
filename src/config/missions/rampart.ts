@@ -79,15 +79,14 @@ export const RAMPART = {
   /**
    * What the outer wall takes on the first night (sim/director/wallwear.ts), as shares of the hull of one piece: `ram` a charger that runs into it, `burst` a bomber that goes off at its foot,
    * `teeth` a second for each of those who gnaw at a third of it or press on them from no farther than `press`, by weight (ENEMIES mass, no more than `most`), and twice that for each once `pack` of them do; near: how close to it somebody leans on it. What a colossus takes: `cutters.cut`; the player's own
-   * strikes: `own` in OBSTACLE_TUNING. The pieces within `hole` of the north gate stand where the crowd comes up and are its weak ones, they are patched on the last night: hull [theirs, that of the
-   * others], × what such a wall has on other nights. cracks: what is left of the first one that is about to go when one hears of it; groans: from here on it is heard to give way; sheds: the harm at
+   * strikes: `own` in OBSTACLE_TUNING. cracks: what is left of the first one that is about to go when one hears of it; groans: from here on it is heard to give way; sheds: the harm at
    * which a third of a piece loses one more part of its armour, and at last of its crest.
    */
-  wear: { ram: 0.0066, burst: 0.011, teeth: 0.000015, most: 3, near: 40, press: 200, pack: 10, hull: [0.6, 1.8], cracks: 0.45, groans: 0.4, sheds: [0.18, 0.36, 0.54, 0.75] },
+  wear: { ram: 0.0066, burst: 0.011, teeth: 0.000015, most: 3, near: 40, press: 200, pack: 10, cracks: 0.45, groans: 0.4, sheds: [0.18, 0.36, 0.54, 0.75] },
   hole: 2,
   // Breach counts expose each ring's great guns. At the second threshold the shelter gets a supply station.
   refuge: {
-    kind: 'refuge' as const, height: 50, care: { guard: 0.018, warnAt: [0.75, 0.5, 0.25] },
+    kind: 'refuge' as const, height: 50, care: { warnAt: [0.75, 0.5, 0.25] },
     exposed: { outer: 3, inner: 4 }, stand: 170,
     station: { life: 400, radius: 330 }, closed: 130
   },
@@ -105,12 +104,12 @@ export const RAMPART = {
     } },
   /**
    * The colossi that come for the wall (sim/director/cutters.ts): the `first`, so many by difficulty, set off together at t s, one hears of them once one is `seen` from the middle; `after` s after one
-   * has fallen and left fewer than `atOnce` another sets off, `most` in all and none in the `last` s of the night. Each burns into a piece of its own, one of the first of the lists `at` that still has any. beam: from `range` before the wall, `windup` s to get out of its way, `time` s it burns, `rest` s until the next; cut: the share of a piece's hull
+   * has fallen and left fewer than `atOnce` another sets off, `most` in all and none in the `last` s of the night. Each burns into a piece of its own, one of the first of the lists `at` that still has any. beam: from `range` before the wall, `windup` s to get out of its way, `rest` s until the next; cut: the share of a piece's hull
    * that one shot takes; glow: s from the first round that bounces off one until somebody sees where they can be hurt. The radio asks for the `strike` on one that stands within `reach` of the player.
    */
   cutters: {
     enemy: 'colossus', strike: 'barrage', t: 104, first: { story: 5, normal: 5, hard: 8 }, atOnce: { story: 1, normal: 2, hard: 2 }, most: { story: 7, normal: 11, hard: 14 }, after: 10, last: 75, at: [[-2, 2], [-1, 0, 1], [-4, -3, 3, 4]], seen: 6200, cut: 0.45, glow: 5, reach: 1350,
-    beam: { range: 1080, w: 110, windup: 4.5, time: 2.6, rest: 5, dps: 220 },
+    beam: { range: 1080, w: 110, windup: 4.5, rest: 5 },
   },
   ram: { from: 380, back: 900 }, // a charger so near the wall runs straight at it and is thrown back so hard
   crash: {

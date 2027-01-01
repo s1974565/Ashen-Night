@@ -152,7 +152,7 @@ void main() {
   float f = 1.0 - k;
   vCol = iC.rgb * f * mix(uCool, vec3(1.0), max(f, iR.w));
   vTail = 0.0;
-  capsule(t, h, mix(iS.x, iS.y, k));
+  capsule(t, h, mix(iS.x, iS.y, k), 0.0);
 }`;
 
 // ring-buffer layout as the particles; iS.x/y = radius start/end, iC.w = alpha, iR.w = band width (fraction of radius)

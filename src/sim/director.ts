@@ -9,12 +9,11 @@ import { spawnGroup, updateBurrows } from './director/ambush.ts';
 import { startAssault, turnFront, updateAssault } from './director/assault.ts';
 import { bookBases, setupBases, updateBases } from './director/bases.ts';
 import { setupHives, updateHives } from './director/hives.ts';
-import { nestsLeft } from './director/nests.ts';
 import { bosses, foeOf, foes, updateBosses, walking } from './director/bosses.ts';
 import { updateColossi } from './director/colossi.ts';
 import { convoyStage, updateConvoy } from './director/convoy.ts';
 import { bookGarrisons } from './director/garrison.ts';
-import { isEbbing, isRegrouping, stageOf, updateBreach } from './director/breach.ts';
+import { isRegrouping, stageOf, updateBreach } from './director/breach.ts';
 import { breakDawn, isLastFallen, updateDawn, updateLastHorde } from './director/dawn.ts';
 import { isLull } from './director/defence.ts';
 import { endlessStream, updateEndless, updateExtract, updatePicks } from './director/endless.ts';
@@ -25,12 +24,11 @@ import { dawnAt, leadOf } from './director/horde.ts';
 import { updateFinale } from './director/finale.ts';
 import { objectiveMet, setupObjective, tendObjective, updateObjective } from './director/objectives.ts';
 import { newPacks, updatePacks } from './director/packs.ts';
-import { createRelief, updateRelief } from './director/relief.ts';
+import { createRelief, sendLanding, updateRelief } from './director/relief.ts';
 import { setupPositions, updatePositions } from './director/positions.ts';
 import { isSearching } from './director/signals.ts';
 import { openSides, updateSides } from './director/sides.ts';
 import { EMPLACEMENTS, GIANT, TOWN_SENTRY } from '../config/index.ts';
-import { lerp } from '../core/math.ts';
 import { earn } from './salvage.ts';
 import { addSentry } from './sentries.ts';
 
@@ -49,7 +47,7 @@ export { prepareLastStand } from './director/finale.ts';
 export { endlessScore, missionResult } from './director/result.ts';
 export { approachConvoy, convoyLeft, roadShare } from './director/convoy.ts';
 export { stillWaiting } from './director/exodus.ts';
-export { nestsLeft };
+export { nestsLeft } from './director/nests.ts';
 export { manObjective } from './director/objectives.ts';
 export { startSide } from './director/sides.ts';
 
@@ -75,17 +73,12 @@ export function setupDirector(world: World, { mods, campaignSeed, giant }: { mod
 function stream(world: World) {
   if (world.finale || world.rampart) return null; // everybody comes with the tide (tide.ts)
   if (world.endless) return endlessStream(world, world.endless);
-  if (world.breach) return isEbbing(world) ? null : stageOf(world, world.breach);
+  if (world.breach) return stageOf(world, world.breach);
   if (world.convoy) return world.convoy.lull > 0 ? null : convoyStage(world);
-  const { phases, pack, nests, ebb } = world.mission;
+  const { phases, pack } = world.mission;
   const phase = phases.findLast((row) => world.time >= row.t);
   if (!phase || !pack) throw new Error('Missing pack definition for active mission');
-  let rate = phase.rate;
-  if (nests) {
-    if (ebb === undefined) throw new Error('Missing ebb for nest mission');
-    rate *= lerp(ebb, 1, nestsLeft(world) / nests);
-  }
-  return { rate, formation: phase.formation, size: pack };
+  return { rate: phase.rate, formation: phase.formation, size: pack };
 }
 
 /** An event of a script comes true. */
@@ -110,6 +103,7 @@ function holdDawn(world: World, deltaTime: number) {
 
 /** Everything that brings new machines onto the field before dawn. */
 function updateArrivals(world: World, deltaTime: number) {
+  sendLanding(world);
   updateObjective(world, deltaTime);
   if (world.breach) updateBreach(world, world.breach, deltaTime);
   if (world.mission.relief && world.relief) {

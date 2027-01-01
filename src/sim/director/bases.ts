@@ -1,7 +1,7 @@
 import type { Enemy, World } from '../types.ts';
 import type { Base } from './types.ts';
 import type { Variant } from '../../config/records.ts';
-// The swarm's bases (world.bases): a hatchery with its garrison and guards at each map.anchors.bases, in one of three sizes (BASES.sizes).
+// The swarm's bases (world.bases): a hatchery with its garrison and guards at each map.anchors.bases location (BASES.sizes).
 // A base sleeps until the player comes near or hits it, while its hive sends periodic raids (hives.ts); breaking its core brings the rest down and
 // pays a bonus. A large one stands under a shield (sim/shields.ts), and its core is screened as long as one of its furnaces burns. A mission may have its own `bases`: what they are there otherwise than elsewhere.
 // Events, all with {id, name, size, x, y}: baseAlert, coreBared, baseDown {r, salvage, score}.
@@ -52,6 +52,12 @@ function raiseBase(world: World, positionX: number, positionY: number, size: str
   base.lit = base.furnaces.length;
   base.core.screened = base.lit > 0;
   if (def.shield) raiseShield(world, base);
+  if (def.generatorShield) for (const generator of base.furnaces) {
+    raiseShield(world, {
+      id: world.nextId++, x: generator.x, y: generator.y, name: base.name, size: 'generator', generator, parent: base, lit: 0,
+      get state() { return base.state; }, shield: null, def: { shield: def.generatorShield },
+    });
+  }
   return base;
 }
 

@@ -1,9 +1,9 @@
 // Battlefield ground and obstacles, one import for the rest of the game: height and surface grids, collision and sight,
 // destruction, and the finishing pass of a generated map. The parts are in terrain/.
-export { deckOf, deckOver, makeDeck } from './terrain/decks.ts';
+export { deckOf, deckOver, gateEntry, makeDeck } from './terrain/decks.ts';
 export { feetAt, groundAt, heightAt, landAt, navCostAt, sampleGrid, stepMaterial, surfaceAt, terrainSpeed, unevenness, waterAt } from './terrain/ground.ts';
 export { changesSince, nearList, obstacleById, obstaclesNear } from './terrain/obstacles.ts';
-export { clearApproach, footing, lineOfSight, onBrow, openGround, overlapsObstacle, resolveObstacles, shotBlocked, vitalUnder, walledOff } from './terrain/collision.ts';
+export { clearApproach, clearSurface, footing, lineOfSight, onBrow, openGround, overlapsObstacle, resolveObstacles, shotBlocked, underFeet, vitalUnder, walledOff } from './terrain/collision.ts';
 export { coverOn, landsAt } from './terrain/cover.ts';
 export { wallBetween, wallsAround } from './terrain/walls.ts';
 export { crushObstacles, damageObstacle, damageObstacles, goesOff, raiseCamp, smashes, stowCamps } from './terrain/destruction.ts';

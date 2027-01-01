@@ -39,13 +39,15 @@ function edgeAt({ seed }: Context, { ways, rooms = [], rocks, wander = VALLEY.wa
   for (const line of rocks) for (let index = 1; index < line.length; index++) rock = Math.min(rock, taperDist(positionX, positionY, line[index - 1], line[index]));
   const { scale, amount, calm } = wander, near = Math.min(...gates.map((door) => Math.hypot(positionX - door.x, positionY - door.y)));
   const bends = smoothstep(...calm, near) * ((fbm(positionX / scale[0], positionY / scale[0], seed + 201, 2) - 0.5) * amount[0]) + smoothstep(calm[0] * 0.6, calm[1], near) * (fbm(positionX / scale[1], positionY / scale[1], seed + 203, 2) - 0.5) * amount[1];
-  return Math.max(distance + bends, -rock + bends * 0.4, ...gates.map((door) => spurAt(door, positionX, positionY)));
-}
-
-/** From both sides a spur of rock runs up to a door. */
-function spurAt(door: Door, positionX: number, positionY: number) {
-  const SPUR = VALLEY.spur, offsetX = Math.abs(alongGate(door, positionX, positionY)), offsetY = Math.abs(behindGate(door, positionX, positionY));
-  return Math.min(offsetX - door.half - SPUR.beside, SPUR.reach - offsetX) - Math.max(0, offsetY - SPUR.deep) * SPUR.taper;
+  let edge = Math.max(distance + bends, -rock + bends * 0.4);
+  const { spur, hills: { apron } } = VALLEY;
+  for (const door of gates) {
+    const u = Math.abs(alongGate(door, positionX, positionY)), v = behindGate(door, positionX, positionY);
+    const ridge = Math.min(u - door.half - spur.beside, spur.reach - u) - Math.max(0, Math.abs(v) - spur.deep) * spur.taper;
+    const court = Math.max(u - door.half - apron.beside, -v - apron.front, v - apron.back);
+    edge = Math.min(Math.max(edge, ridge), court);
+  }
+  return edge;
 }
 
 /** Lays the floor out over the grid and the river on it. */
@@ -106,7 +108,10 @@ function wallAt(context: Context, positionX: number, positionY: number, distance
 /** Ground at cell i, (x, y). */
 export function valleyAt(context: Context, index: number, positionX: number, positionY: number) {
   const distance = context.valley!.d[index], floor = floorAt(context, positionX, positionY, Math.max(0, distance));
-  return distance > 0 ? floor + wallAt(context, positionX, positionY, distance) + (context.valley!.def.dam ? sheerAt(context, positionX, positionY, distance) : 0) : floor;
+  const rock = distance > 0 ? wallAt(context, positionX, positionY, distance) : 0;
+  const ridge = context.valley!.def.dam ? sheerAt(context, positionX, positionY, distance) : 0;
+  if (ridge > 0) context.lock[index] = 1;
+  return floor + rock + ridge;
 }
 
 /** The slopes keep their steepness: the clamp inside the arena is for ground that is walked on. */

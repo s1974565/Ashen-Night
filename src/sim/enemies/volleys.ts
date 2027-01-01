@@ -5,7 +5,6 @@ import type { Rng } from '../../core/rng.ts';
 // bursts with a pause between two, every shot is shown on the ground from the moment it is fired, and every pattern leaves ways out.
 import { ENEMIES, GIANT } from '../../config/index.ts';
 import { TAU, clamp, dist, dist2 } from '../../core/math.ts';
-import { purseOf } from '../hazards.ts';
 import { lob } from './attacks.ts';
 import { roll } from './body.ts';
 import { claimPlayer, drawMark } from './marks.ts';
@@ -39,8 +38,8 @@ const PATTERNS: Record<string, (rng: Rng, at: Point, angle: number, kind: Volley
   husk: (rng: Rng, at: Point, angle: number, volleyType: VolleyKind) => ring(rng, at, volleyType.count, volleyType.ring!),
 };
 
-/** {next: s until something is fired, kind: what is under way ('' in a pause), round: how many of it are out, last: the kind before, at: whom it is for, purse: what all of its rounds may take from the player} */
-export const createVolleys = (): Volley => ({ next: VOLLEY.first, kind: '', round: 0, last: '', at: null, purse: null });
+/** {next: s until something is fired, kind: what is under way ('' in a pause), round: how many of it are out, last: the kind before, at: whom it is for} */
+export const createVolleys = (): Volley => ({ next: VOLLEY.first, kind: '', round: 0, last: '', at: null });
 
 /** Where one who goes on as they go now is most of the way to by the time it lands. */
 function aheadOf({ x: worldX, y: worldY, vx = 0, vy = 0 }: Point & { vx?: number; vy?: number }, flight: number) {
@@ -57,7 +56,7 @@ function fireRound(world: World, volley: Volley, enemy: Enemy) {
     if (world.inArena(worldX, worldY)) lob(
       world, enemy, worldX, worldY, volleyType.r, flight + index * volleyType.stagger, volleyType.damage,
       volley.kind,
-      { active: volleyType.burn?.time, dps: volleyType.burn?.dps, brood: volleyType.brood, purse: volley.purse! }
+      { active: volleyType.burn?.time, dps: volleyType.burn?.dps, brood: volleyType.brood }
     );
   });
 }
@@ -71,7 +70,7 @@ function begin(world: World, volley: Volley, enemy: Enemy) {
   }
   volley.kind = volley.last = world.rng.pick(KINDS.filter((key) => key !== volley.last));
   const { rounds, gap } = (VOLLEY.kinds as Record<string, VolleyKind>)[volley.kind];
-  Object.assign(volley, { round: 0, at: mark.t, purse: purseOf(enemy.type) });
+  Object.assign(volley, { round: 0, at: mark.t });
   if (mark.kind === 'player') claimPlayer(world, rounds * gap + VOLLEY.flight.most);
   return true;
 }

@@ -1,4 +1,4 @@
-import type { Pair, Fleet, World, Squadron } from '../types.ts';
+import type { Enemy, Fleet, World, Squadron } from '../types.ts';
 import type { Point } from '../../core/math.ts';
 // The planes of the ark. First all of them at once, in a wide V over the player and on, and a second time right behind that: a carpet right across the front from close before the player on, from its middle outward (event wingRun), after which one half breaks away to
 // the left and one to the right. From then on flights of three, each on a long straight lane of its own across the front, from the left or the right (event planeRun); now and then one of them far off, beyond where the shells of the ships come down. How they fly is
@@ -9,9 +9,10 @@ import { clamp } from '../../core/math.ts';
 import { explode } from '../combat.ts';
 import { runTop } from '../planes.ts';
 import { isOurs, placeIn } from './bands.ts';
-import { beforeFocus, isShelled, pastFocus } from './focus.ts';
+import { heaviest, isShelled, weightOf } from './focus.ts';
 
 const { wing: WING, pass: PASS, bomb: BOMB, beyond: BEYOND, bands: { planes: NEAR, beyond: FAR }, keep: KEEP } = ARMADA;
+const SAFE = { clear: KEEP.bombs, allies: KEEP.over };
 
 /** The spot where a bomb falls in `t` s, or the giant that walks so near it by then, across and along. */
 function giantAt({ bigEnemies }: World, spot: Point, time: number, across: number, along: number) {
@@ -35,7 +36,8 @@ function send(
     for (let stepIndex = 0; stepIndex < each; stepIndex++) {
       const progress = 0.5 + ((stepIndex + 0.5 + rng.range(-0.5, 0.5) * scatter[0]) / each - 0.5) * (stick / length), off = side + rng.range(-1, 1) * scatter[1], far = progress * length;
       const at = lead + late + progress * dur, spot = { x: worldX + dirX * far - dirY * off, y: worldY + dirY * far + dirX * off };
-      bombs.push({ at, ...(seeks ? giantAt(world, spot, at, apart / 2, length / each / 2) : spot), side });
+      const target = seeks ? giantAt(world, spot, at, apart / 2, length / each / 2) : spot;
+      if (!isOurs(world, target.x, target.y, at, SAFE)) bombs.push({ at, ...target, side });
     }
   }
   for (const bomb of bombs) fleet!.rounds.push({ x: bomb.x, y: bomb.y, t: bomb.at, kind: 'bomb' });
@@ -43,31 +45,32 @@ function send(
   world.events.emit(name, { n: count, apart, back, x: worldX, y: worldY, dirX, dirY, length, lead, dur, top, bombs });
 }
 
-/** The middle of the thickest crowd in a band, in a few looks; without anybody there somewhere in it. */
-function thickestIn(world: World, line: number, [near, far]: readonly number[]) {
-  const { rng, enemies, arena: { w: width } } = world;
-  let best = null, most = 0;
-  for (let index = 0; index < PASS.looks && enemies.length; index++) {
-    const enemy = rng.pick(enemies);
-    if (enemy.dead || line - enemy.y < near || line - enemy.y > far || isShelled(world.fleet!, enemy.y, PASS.slip)) continue;
-    let count = 0;
-    world.grid.query(enemy.x, enemy.y, PASS.crowd, () => { count++; });
-    if (count > most) { best = enemy; most = count; }
+/** The close flights also cover enemies that have reached the sides of the town. */
+function targetIn(world: World, north: number, south: number) {
+  const { arena, fleet } = world;
+  const ahead = PASS.lead + PASS.length / PASS.speed / 2;
+  const available = (at: Point) => at.x >= 0 && at.x <= arena.w && at.y >= north && at.y <= south
+    && !isShelled(fleet!, at) && !isOurs(world, at.x, at.y, ahead, SAFE);
+  const field = heaviest(world, { x: 0, y: north }, PASS.crowd * 2, PASS.crowd * 2, enemy => available(enemy) ? weightOf(enemy) : 0);
+  if (!field.most) return;
+  let giant: Enemy | undefined;
+  for (const enemy of world.bigEnemies) {
+    if (enemy.dead || !ENEMIES[enemy.type].boss || Math.abs(enemy.x - field.x) > PASS.crowd || Math.abs(enemy.y - field.y) > PASS.crowd) continue;
+    if (available(enemy) && (!giant || weightOf(enemy) > weightOf(giant))) giant = enemy;
   }
-  return best ?? { x: width * rng.range(0.3, 0.7), y: line - rng.range(near, far) };
+  if (giant) {
+    const at = placeIn(giant, ahead);
+    if (available(at)) return { ...at, stick: PASS.stick };
+  }
+  if (available(field)) return { x: field.x, y: field.y, stick: PASS.length };
 }
 
-/** Where a giant that walks in the band will be, as the plane is over it, or undefined. */
-function giantIn(world: World, line: number, [near, far]: readonly number[]) {
-  const { rng, bigEnemies, arena: { w: width } } = world, all = bigEnemies.filter((enemy) => !enemy.dead && ENEMIES[enemy.type].boss && line - enemy.y > near + PASS.slip && line - enemy.y < far - PASS.slip && enemy.x > 0 && enemy.x < width && !isShelled(world.fleet!, enemy.y, PASS.slip));
-  return all.length && rng.chance(PASS.hunts) ? placeIn(rng.pick(all), PASS.lead + PASS.length / PASS.speed / 2) : undefined;
-}
-
-/** One flight, from the left or the right, never quite as the one before, down a lane within its band, or, where the shells fall on that, on this side of them if there is room and else beyond them. */
-function sendOne(world: World, line: number, band: Readonly<Pair>) {
-  const { rng, arena: { w: width } } = world, giant = giantIn(world, line, band), at = giant ?? thickestIn(world, line, band), from = rng.chance(0.5) ? 1 : -1, angle = rng.range(-1, 1) * PASS.lean, dirX = Math.cos(angle) * from, dirY = Math.sin(angle);
-  const slip = PASS.slip, own = clamp(line - at.y, band[0] + slip, band[1] - slip), before = line - beforeFocus(world.fleet!, slip), middle = !isShelled(world.fleet!, line - own, slip) ? own : before >= band[0] + slip ? before : line - pastFocus(world.fleet!, slip), worldX = giant?.x ?? clamp(at.x, width * 0.35, width * 0.65);
-  send(world, 'planeRun', { ...PASS, stick: giant ? PASS.stick : PASS.length }, worldX - (dirX * PASS.length) / 2, line - middle - (dirY * PASS.length) / 2, dirX, dirY);
+function sendOne(world: World, north: number, south: number, beyond = false) {
+  const { rng } = world;
+  const at = targetIn(world, north, south) ?? (beyond ? { x: world.arena.w * rng.range(0.35, 0.65), y: rng.range(north, south), stick: PASS.length } : null);
+  if (!at) return;
+  const from = rng.chance(0.5) ? 1 : -1, angle = rng.range(-1, 1) * PASS.lean, dirX = Math.cos(angle) * from, dirY = Math.sin(angle);
+  send(world, 'planeRun', { ...PASS, stick: at.stick }, at.x - dirX * PASS.length / 2, at.y - dirY * PASS.length / 2, dirX, dirY);
 }
 
 /** before: s since the ark came, a step ago. */
@@ -82,17 +85,17 @@ export function sendPlanes(world: World, fleet: Fleet, before: number, dt: numbe
   if (time < WING.passes.at(-1)!.first) return;
   if ((fleet.passT -= dt) <= 0) {
     fleet.passT = world.rng.range(...PASS.every);
-    sendOne(world, line, NEAR);
+    sendOne(world, line - NEAR, world.map.plateau?.y ?? line);
   }
   if ((fleet.beyondT -= dt) <= 0) {
     fleet.beyondT = world.rng.range(...BEYOND);
-    sendOne(world, line, FAR);
+    sendOne(world, line - FAR[1], line - FAR[0], true);
   }
 }
 
 /** They hold it over the player's side. */
 export function landBomb(world: World, worldX: number, worldY: number, lift: number) {
-  if (!isOurs(world, worldX, worldY, 0, { clear: KEEP.bombs, allies: KEEP.over })) explode(
+  if (!isOurs(world, worldX, worldY, 0, SAFE)) explode(
     world, worldX, worldY, BOMB.splash, BOMB.damage,
     { ap: BOMB.ap, blast: BOMB.blast, apBlast: BOMB.apBlast, friendly: true, noSelf: true, spares: true, knock: BOMB.knock, source: 'fleetBomb', lift }
   );

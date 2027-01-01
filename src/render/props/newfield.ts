@@ -23,7 +23,8 @@ export function stationHall(builder: Builder) {
   const halfWidth = 66, halfDepth = 108, height = 172;
   builder.box('concreteDark', 0, -8, 0, halfWidth * 2 + 8, 11, halfDepth * 2 + 6);
   builder.box('brick', 0, 2, 0, halfWidth * 2, height, halfDepth * 2, { tint: STONE });
-  builder.add('roofMetal', builder.U.gable, 0, height + 25, 0, halfWidth * 2 + 12, 46, halfDepth * 2 + 12, { tint: ROOF });
+  const gableFront = halfWidth + 6;
+  builder.add('roofMetal', builder.U.gable, 0, height + 25, 0, gableFront * 2, 46, halfDepth * 2 + 12, { tint: ROOF });
   for (const side of SIDES) {
     for (const posZ of [-0.88, 0.88]) builder.box('stone', side * (halfWidth + 2), 0, posZ * halfDepth, 7, height + 6, 13, { tint: swatch.sand849 });
     builder.box('stone', side * (halfWidth + 2), height - 2, 0, 6, 6, halfDepth * 2 + 4, { tint: swatch.sand849 });
@@ -35,10 +36,12 @@ export function stationHall(builder: Builder) {
       }
     });
   }
-  builder.add('lamp', builder.U.cyl, halfWidth + 5, height + 18, 0, 30, 2, 30, { rz: HALF_PI, tint: WARM, cast: false }); // the clock
-  builder.add('metalDark', builder.U.cyl, halfWidth + 4, height + 18, 0, 34, 1.6, 34, { rz: HALF_PI, cast: false });
-  builder.box('metalDark', halfWidth + 6.6, height + 18, 0, 1, 12, 1.4, { cast: false });
-  builder.box('metalDark', halfWidth + 6.6, height + 17, 4, 1, 1.4, 9, { cast: false });
+  const dial = { tint: WARM, glow: 1.5, cast: false };
+  const clockY = height + 18, handsX = gableFront + 3.25;
+  builder.add('metalDark', builder.U.cyl, gableFront + 0.5, clockY, 0, 34, 2, 34, { rz: HALF_PI, cast: false });
+  builder.add('lamp', builder.U.cyl, gableFront + 2, clockY, 0, 30, 2, 30, { ...dial, rz: HALF_PI });
+  builder.box('metalDark', handsX, clockY, 0, 1, 12, 1.4, { cast: false });
+  builder.box('metalDark', handsX, clockY - 1, 4, 1, 1.4, 9, { cast: false });
   builder.box('roofMetal', halfWidth + 26, 31, 0, 56, 2.6, halfDepth * 2.05, { tint: swatch.mist505 }); // the canopy before its doors
   for (const posZ of [-0.96, -0.34, 0.34, 0.96]) builder.beam('metalLight', halfWidth + 48, 0, posZ * halfDepth, halfWidth + 48, 31, posZ * halfDepth, 3);
   builder.box('coolGlow', halfWidth + 26, 29, 0, 3, 1, halfDepth * 1.9, { glow: 1.3, cast: false });
@@ -52,7 +55,7 @@ export function stationHall(builder: Builder) {
   builder.add('roofMetal', builder.U.pyramid, -halfWidth + 20, height + 128, tz, 52, 46, 52, { tint: ROOF });
   for (const [posX, posZ] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) builder.add(
     'lamp', builder.U.cyl, -halfWidth + 20 + posX * 20.6, height + 88, tz + posZ * 20.6, 25, 1.4, 25,
-    { rx: posX ? 0 : HALF_PI, rz: posX ? HALF_PI : 0, tint: WARM, cast: false }
+    { ...dial, rx: posX ? 0 : HALF_PI, rz: posX ? HALF_PI : 0 }
   );
   builder.blink(-halfWidth + 20, height + 154, tz, 4);
   for (const posZ of [-0.8, 0.8]) builder.lamp(halfWidth + 30, 26, posZ * halfDepth, 6, { color: COLD, intensity: 1.3, distance: 1.7 });

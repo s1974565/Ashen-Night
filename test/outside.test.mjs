@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GAME } from '../src/config/index.ts';
+import { DEFENCE, GAME } from '../src/config/index.ts';
 import { alongGate, behindGate, besideGate } from '../src/core/world/gate.ts';
 import { deckOf, heightAt } from '../src/sim/terrain.ts';
 import { createWorld, emptyInput, stepWorld } from '../src/sim/world.ts';
@@ -28,10 +28,10 @@ function dam() {
   return { doors, walk };
 }
 
-test('dashing off the abutment cannot bypass a closed flood door', () => {
+test('dashing from ground level cannot bypass a closed flood door', () => {
   const { doors: [door], walk } = dam();
   for (const side of [-1, 1]) {
-    const from = [side * (door.half - 16), 101, 160];
+    const from = [side * (door.half - 16), DEFENCE.barrage.deck[1] + 30];
     assert.ok(!walk(door, from, (i) => [side * (i < 45 ? 0.7 : -0.5), i % 25 === 20], 5));
   }
 });

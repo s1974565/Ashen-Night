@@ -109,9 +109,10 @@ function* underRamps({ grid, valley }: Context, margin: number, fn: (index: numb
   });
 }
 
-/** Would something of radius r at (x, y) stand on a ramp or before its foot? */
+/** Keep the firing platforms and the foot of each approach clear of rocks. */
 export const onRamp = (context: Context, positionX: number, positionY: number, radius: number) => context.valley!.gates.some((door) => {
   const offsetX = Math.abs(alongGate(door, positionX, positionY)) - door.half, offsetY = behindGate(door, positionX, positionY);
+  if (offsetX > -radius && offsetX < HILL.wide + radius && offsetY > -DEFENCE.barrage.wing.front - radius && offsetY < HILL.crest + radius) return true;
   return offsetX > RAMP.from - radius && offsetX < RAMP.from + RAMP.wide + RAMP.kerb + RAMP.stair + radius && offsetY > HILL.crest - radius && offsetY < HILL.crest + HILL.back + RAMP.wide * 2 + radius;
 });
 

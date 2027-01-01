@@ -3,6 +3,7 @@ import type { Obstacle } from '../../sim/terrain.ts';
 import type { ModelEnv } from './model.ts';
 // The growth that shuts the great mouth of the mine (mine.ts) and lives off the large base before it: with the base it falls, and the mouth lies open.
 import { PROPS } from '../../config/index.ts';
+import { breachDone } from '../../sim/director.ts';
 import { createBuilder, meshesFrom } from './builder.ts';
 import { mouthShade, sealModel } from './mine.ts';
 import { MODE, SETTLED } from './patterns.ts';
@@ -22,8 +23,8 @@ export function* buildSeal({ ctx, shading, slots, parent, map }: ModelEnv, world
   for (const mesh of meshesFrom(ctx, shading, yield* builder.buildGeometries())) parent.add(mesh);
   parent.add(mouthShade(ctx, mouth, base));
   let met = false, fallen = false;
-  return ({ breach }: World, time: number) => {
-    if (!fallen && breach!.base.state === 'done') {
+  return (world: World, time: number) => {
+    if (!fallen && breachDone(world)) {
       fallen = true;
       slots.collapse(slot, MODE.crumble, met ? time + seal.after : 0, 0, met ? seal.dur : SETTLED, seal.tilt);
     }

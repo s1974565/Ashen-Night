@@ -96,6 +96,7 @@ export function swarmEvents({ world, banner, notice, radio, title, approaches, t
     },
     gateOpen: (ev) => notice(T.hud.events.gateOpen(ev.name), 'side'),
     shieldDown: (ev) => {
+      if (ev.size === 'generator') return;
       banner(T.hud.events.shieldDown, 'win');
       if (!world.mother) radio.react(baseOf(ev)?.core.screened === false ? 'coreBared' : 'shieldDown', ev); // the mother of the nests has words of her own
     },

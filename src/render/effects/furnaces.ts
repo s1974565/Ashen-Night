@@ -23,9 +23,9 @@ export function createFurnaceEffects(fx: Toolkit, combat: Combat) {
 
   /** Glow, smoke and embers of one that burns, k: how brightly. */
   function burn(furnace: Furnace, share: number, dt: number) {
-    const { id, x: posX, y: posY } = furnace, y0 = ground(posX, posY), TOP = topOf(furnace), size = TOP / ENEMIES.furnace.height, breath = share * (1 + 0.12 * Math.sin(fx.now * 3.3 + id)), lift = fx.through(posX, y0 + TOP, posY, furnaceLook.floor) * breath, [wx, wz] = fx.wind();
-    streaks.glow(posX, y0 + TOP, posY, furnaceLook.chimney.size * size, hot, furnaceLook.chimney.gain * lift);
-    streaks.glow(posX, y0 + TOP * furnaceLook.belly.at, posY, furnaceLook.belly.size * size, warm, furnaceLook.belly.gain * lift);
+    const { id, x: posX, y: posY } = furnace, y0 = ground(posX, posY), TOP = topOf(furnace), size = TOP / ENEMIES.furnace.height, breath = share * (1 + 0.12 * Math.sin(fx.now * 3.3 + id)), [wx, wz] = fx.wind();
+    streaks.glow(posX, y0 + TOP, posY, furnaceLook.chimney.size * size, hot, furnaceLook.chimney.gain * breath, furnaceLook.floor);
+    streaks.glow(posX, y0 + TOP * furnaceLook.belly.at, posY, furnaceLook.belly.size * size, warm, furnaceLook.belly.gain * breath, furnaceLook.floor);
     marks.add(MARK.GLOW, posX, y0 + FX.telegraph.lift, posY, 0, furnaceLook.ground.size * size, furnaceLook.ground.size * size, 0, warm, furnaceLook.ground.gain * breath, 0, 0);
     const smokeLook = furnaceLook.smoke, embersLook = furnaceLook.embers;
     for (let index = emits(smokeLook.rate * share * em * dt); index > 0; index--) {
@@ -54,7 +54,7 @@ export function createFurnaceEffects(fx: Toolkit, combat: Combat) {
       const [ex, ey, ez] = sideAt(shield, furnace.x, furnace.y, BASES.shield.fed);
       streams.set(furnace.id, { at: straight([furnace.x, ground(furnace.x, furnace.y) + topOf(furnace), furnace.y], [ex, ez, ey]), t: null });
     }
-    const duct = streams.get(furnace.id)!, seen = fx.through(...duct.at(1), streamLook.floor);
+    const duct = streams.get(furnace.id)!;
     if (furnace.dead && duct.t === null) {
       duct.t = 0;
       for (let index = count(streamLook.sparks * em, 12); index > 0; index--) spark(
@@ -63,24 +63,25 @@ export function createFurnaceEffects(fx: Toolkit, combat: Combat) {
       );
     }
     if (duct.t !== null) duct.t += dt;
-    const torn = duct.t === null ? 0 : duct.t / streamLook.tears, gain = seen * (torn ? (1 - torn) * rand(0.6, 1.7) : 1 + 0.12 * Math.sin(fx.now * 5 + furnace.id));
+    const torn = duct.t === null ? 0 : duct.t / streamLook.tears, gain = torn ? (1 - torn) * rand(0.6, 1.7) : 1 + 0.12 * Math.sin(fx.now * 5 + furnace.id);
     if (torn >= 1) return;
-    drawDuct(streaks, duct.at, streamLook.glow, warm, gain, torn);
-    drawDuct(streaks, duct.at, streamLook.core, hot, gain, torn);
-    streaks.glow(...duct.at(1), streamLook.crown.size, warm, streamLook.crown.gain * gain);
-    if (!torn) drawBeads(streaks, duct.at, streamLook.run, hot, seen, fx.now + furnace.id * 0.37);
+    drawDuct(streaks, duct.at, streamLook.glow, warm, streamLook.floor, gain, torn);
+    drawDuct(streaks, duct.at, streamLook.core, hot, streamLook.floor, gain, torn);
+    streaks.glow(...duct.at(1), streamLook.crown.size, warm, streamLook.crown.gain * gain, streamLook.floor);
+    if (!torn) drawBeads(streaks, duct.at, streamLook.run, hot, streamLook.floor, fx.now + furnace.id * 0.37);
   }
 
-  const near = (posX: number, posY: number) => (posX - camPos.x) ** 2 + (posY - camPos.z) ** 2 < furnaceLook.range * furnaceLook.range;
+  const near = (posX: number, posY: number, range: number = furnaceLook.range) => (posX - camPos.x) ** 2 + (posY - camPos.z) ** 2 < range * range;
 
   function ofBase(base: Base, dt: number) {
     const { x: posX, y: posY, state, shield, def, furnaces = NONE } = base;
-    if (state === 'done' || !furnaces.length || !near(posX, posY)) return;
-    const { screen } = layoutOf(base);
-    const y0 = ground(posX, posY), fed = shield && def && 'takes' in def && def.takes;
+    if (state === 'done' || !furnaces.length) return;
+    const close = near(posX, posY), fed = shield && def && 'takes' in def && def.takes;
+    if (!close && !(fed && near(posX, posY, furnaceLook.stream.range))) return;
+    const { screen } = layoutOf(base), y0 = ground(posX, posY);
     for (const furnace of furnaces) {
       if (fed) stream(furnace, shield, dt);
-      if (furnace.dead) continue;
+      if (!close || furnace.dead) continue;
       burn(furnace, 1, dt);
       if (!fed) {
         const dx = furnace.x - posX, dy = furnace.y - posY, gain = screen.radius * 0.75 / Math.max(1, Math.hypot(dx, dy));

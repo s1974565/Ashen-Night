@@ -39,6 +39,12 @@ export function segSpan(geometry: Float64Array, index: number, x0: number, y0: n
   const column = geometry[index + 2], slot = geometry[index + 3], hw = geometry[index + 4], hh = geometry[index + 5];
   const ax = (x0 - ox) * column + (y0 - oy) * slot, ay = (y0 - oy) * column - (x0 - ox) * slot;
   const dx = (x1 - x0) * column + (y1 - y0) * slot, dy = (y1 - y0) * column - (x1 - x0) * slot;
+  return boxSpan(ax, ay, dx, dy, hw, hh);
+}
+
+/** As segSpan for a box centred at the origin, in its local axes. */
+export function boxSpan(ax: number, ay: number, dx: number, dy: number, hw: number, hh: number) {
+  let t0 = 0, t1 = 1;
   for (let bucketIndex = 0; bucketIndex < 2; bucketIndex++) {
     const point = bucketIndex ? ay : ax, distance = bucketIndex ? dy : dx, end = bucketIndex ? hh : hw;
     if (Math.abs(distance) < 1e-9) {

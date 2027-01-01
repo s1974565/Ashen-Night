@@ -3,7 +3,7 @@ import type { Target, TargetKind, Hazard, Dome, World, Triple } from '../types.t
 import { ENEMY_AI as AI } from '../../config/index.ts';
 import { topAt } from '../../core/battle/dome.ts';
 import { TAU, dist2 } from '../../core/math.ts';
-import { dealtBy, domeAgainst, domeOnPath, fromOutside, wearDome, wearNear } from '../domes.ts';
+import { domeAgainst, domeOnPath, fromOutside, wearDome, wearNear } from '../domes.ts';
 import { isLob, lobPoint } from '../hazards.ts';
 import { hullTop } from '../hull.ts';
 import { heightAt } from '../terrain.ts';
@@ -24,7 +24,7 @@ function runRing(world: World, hazard: Hazard, dt: number) {
   for (const dome of world.domes) {
     if (hazard.met.includes(dome) || Math.sqrt(dist2(dome.x, dome.y, hazard.x, hazard.y)) > hazard.r + dome.r) continue;
     hazard.met.push(dome);
-    if (fromOutside(dome, hazard)) wearNear(world, dome, damage, hazard.x, hazard.y, dealtBy(hazard));
+    if (fromOutside(dome, hazard)) wearNear(world, dome, damage, hazard.x, hazard.y);
   }
   if (player.mode !== 'dropping' && player.z < clear) hit(player, 'player');
   for (const ally of world.allies) if (!ally.dead) hit(ally, 'ally');
@@ -40,13 +40,13 @@ function hatch(world: World, { x: worldX, y: worldY, r: radius, brood }: Hazard)
 }
 
 function burstOn(world: World, hazard: Hazard, dome: Dome, x: number, y: number, z: number) {
-  wearDome(world, dome, hazard.damage, x, y, z, dealtBy(hazard));
+  wearDome(world, dome, hazard.damage, x, y, z);
   world.events.emit('impact', { x, y, r: hazard.r, source: hazard.source, lift: z - heightAt(world.map, x, y) });
 }
 
 const arcStart: Triple = [0, 0, 0], arcEnd: Triple = [0, 0, 0];
 
-/** A circle comes down; true unless a dome stopped it. batter: hull that a gate in it loses, whatever its guard says; brood: what climbs out; ring: what runs out from there. */
+/** A circle comes down unless a dome stopped it. */
 function land(world: World, hazard: Hazard) {
   const dome = domeAgainst(world, hazard.x, hazard.y, hazard);
   if (dome) {

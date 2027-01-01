@@ -50,7 +50,7 @@ export default {
     trainIn: ['dara', '열차 들어온다! 다 탈 때까지 막아 줘!'], // at 새터 on night 2
     codeFail: ['moru', '코드가 다릅니다. 처음부터 다시 입력하십시오.'],
     allySpawn: ['crane', '파란 표시는 아군입니다. 폭격할 때 주의하십시오.'],
-    resupplied: ['crane', '보급 기지 원 안에 있으면 수리되고 화력도 올라갑니다.'],
+    resupplied: ['crane', '보급 기지 안에서는 기체가 수리되고 재장전도 빨라집니다.'],
     wingUp: ['crane', '비행 엄호가 도착했습니다. 오래 머물지 못합니다.'],
     townGuns: ['dara', '여긴 방어포가 있어. 벅차면 그 옆에서 싸워.'], // near a settlement that has some
     domeUp: ['crane', '방어막 안에는 적이 들어오지 못합니다. 안에서 싸우십시오.'],
@@ -203,7 +203,6 @@ export default {
     motherSeen: ['moru', '언덕만 한 둥지입니다. 다른 둥지는 전부 저기서 나온 것 같습니다.'],
     // it wears from outside, slowly; each gland that dies takes a quarter of it
     motherShield: ['moru', '보호막입니다. 안으로 들어가 둘레의 분비샘을 부수면 더 빨리 꺼집니다.'],
-    giantInAsh: ['moru', '재 속에 거상이 있습니다. 아직 우리를 못 봤습니다.'],
     giantNear: [
       ['moru', '거상이 이쪽으로 옵니다.'],
       ['crane', '위에서는 안 보입니다. 신호기를 던지면 그 자리에 쏘겠습니다.'],
@@ -341,10 +340,7 @@ export default {
     // the great bombardment
     bombardReady: ['crane', '방주와 두 등대함이 포격 준비를 마쳤습니다. 신호기를 던지십시오, 솔.'],
     bombard: ['moru', '충격에 대비하십시오. 아주 크게 터집니다.'],
-    dawn: [
-      ['dara', '해 뜬다. 솔, 해 떴어!'],
-      ['crane', '남은 적은 함대에 맡기십시오. 곧 수송선을 보내겠습니다.'],
-    ],
+    dawn: ['dara', '해 뜬다. 솔, 해 떴어!'],
   },
   // by enemy type; one that is not here is not announced
   firstSeen: {
@@ -467,14 +463,14 @@ export default {
     strikeHitCrew: [['dara', '작업자들이 맞았어! 우리 폭격에 맞았다고!']],
     trainLostAgain: [['dara', '열차가 또 당했어!']],
     // squads that replace a fallen one: none is ready; and tanks
-    allyTank: [['crane', '전차 한 대가 더 준비됐습니다. 지금 내려보냅니다.']], // each that follows the first
+    allyTank: [['crane', '지원 전차 준비됐습니다. 지금 내려보냅니다.']], // each that follows the first
     squadNone: [['crane', '지금은 보낼 분대가 없습니다. 조금만 버티십시오.']],
     // the fleet is there and waits, again and again
     beaconWanted: [['crane', '함대가 신호기를 기다립니다. 던지십시오, 솔.'], ['crane', '솔, 신호기입니다. 던지면 함대가 전부 쏟아붓습니다.']],
     gunEmpty: [['crane', '탄약이 떨어진 포탑이 있습니다. 그 자리에 보급 기지를 부르면 다시 채워집니다.']],
     // one for each line, in order
     lineFall: [
-      ['crane', '등대가 앞을 막는 동안 물러나십시오.'],
+      ['crane', '두 번째 방어선으로 물러나십시오.'],
       ['crane', '여기도 버립니다. 뒤에 방어선이 하나 더 있습니다.'],
       ['dara', '이제 뒤엔 유도탑뿐이야. 거기서 끝까지 버티자!'],
     ],
@@ -483,7 +479,7 @@ export default {
     lineBreak: [
       ['crane', '이제부터 아군은 여기로 내려옵니다. 적도 더 거세질 겁니다.'],
       ['moru', '두 겹을 뚫었습니다. 그런데 땅이 울립니다. 큰 것이 오는 듯합니다.'],
-      ['moru', '마지막 방어벽이 열렸습니다. 남은 것은 기지입니다.'],
+      ['moru', '마지막 방어벽이 열렸습니다. 중앙 요새와 양쪽 둥지를 모두 파괴하십시오.'],
     ],
     shieldDown: [['moru', '보호막이 깨졌습니다. 동력로부터 부수십시오.']],
     // the player keeps at the shield of the last base while furnaces feed it

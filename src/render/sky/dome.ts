@@ -81,7 +81,7 @@ export function skyDome(THREE: typeof Three, fogColor: Three.IUniform<Three.Colo
           float rays = 0.6 + 0.4 * skyNoise(vec2(atan(h2.y, h2.x) * 60.0, time * 0.3));
           c += mix(aur1, aur2, smoothstep(0.3, 0.8, h + cur * 0.3)) * band * cur * cur * folds * rays * aurora.x;
         }
-        // sun disc sinking into the horizon (dusk), with a hot core
+        // Sun disc clipped by the horizon.
         if (sunDir.w > 0.0) {
           float sd = dot(d, sunDir.xyz);
           float r = acos(clamp(sd, -1.0, 1.0)) / sunDir.w;
@@ -130,14 +130,23 @@ export function skyDome(THREE: typeof Three, fogColor: Three.IUniform<Three.Colo
   mesh.renderOrder = -10;
   mesh.frustumCulled = false;
   const up = new THREE.Vector3(0, 1, 0);
+  // Move the upper limb down to the horizon before switching from west to east.
+  const sun = { x: 0, z: 0, radius: 0, top: 0 };
+  function placeSun() {
+    const dir = uniforms.sunDir.value;
+    if (!sun.radius) return dir.set(0, -1, 0, 0);
+    const elevation = sun.top - sun.radius, horizontal = Math.cos(elevation);
+    return dir.set(sun.x * horizontal, Math.sin(elevation), sun.z * horizontal, sun.radius);
+  }
   return {
     mesh,
     /** What setLook sets and a dawn moves (render/dawn.ts). */
     dials: [...[
-      uniforms.zenith, uniforms.mid, uniforms.horizon, uniforms.moonCol, uniforms.halo, uniforms.sunCol,
+      uniforms.zenith, uniforms.mid, uniforms.horizon, uniforms.moonCol, uniforms.halo,
       uniforms.cloudUnder, uniforms.cloudLit
     ].map((color) => colorDial(color.value)),
-      dial(uniforms.sunDir.value, 'x y z w'), dial(uniforms.aurora.value, 'x')],
+      dial(sun, 'x z radius', 'swap'), dial(sun, 'top', 'dip'), colorDial(uniforms.sunCol.value, 'dip'),
+      dial(uniforms.aurora.value, 'x')],
     /** Colours, sun/moon placement, aurora and cloud cover for a look. */
     setLook(look: ResolvedLook, rnd: (value: number) => number) {
       const tone = look.T;
@@ -151,11 +160,11 @@ export function skyDome(THREE: typeof Three, fogColor: Three.IUniform<Three.Colo
       uniforms.moonCol.value.set(tone.moon.color).multiplyScalar(tone.moon.intensity * (1 - look.cloudy * sky.overcast.moon));
       uniforms.halo.value.set(tone.moon.halo).multiplyScalar(1 - look.cloudy * sky.overcast.halo);
       const sd = tone.sunDisc;
-      if (sd) {
-        const keyDirection = unit3([tone.key.dir[0], 0, tone.key.dir[2]]);
-        uniforms.sunDir.value.set(keyDirection[0] * Math.cos(sd.below), Math.sin(sd.below), keyDirection[2] * Math.cos(sd.below), sd.size);
-        uniforms.sunCol.value.set(sd.color).multiplyScalar(sd.intensity);
-      } else uniforms.sunDir.value.set(0, -1, 0, 0);
+      [sun.x, , sun.z] = unit3([tone.key.dir[0], 0, tone.key.dir[2]]);
+      sun.radius = sd?.size ?? 0;
+      sun.top = sd ? sd.below + sd.size : 0;
+      uniforms.sunCol.value.set(sd?.color ?? 0).multiplyScalar(sd?.intensity ?? 0);
+      placeSun();
       // overcast skies are darker: thick cloud lets little moonlight through and its lit edges vanish
       uniforms.cloudUnder.value.set(tone.cloudUnder).multiplyScalar(1 - look.cloudy * sky.overcast.cloudUnder);
       uniforms.cloudLit.value.set(tone.cloudLit).multiplyScalar(1 - look.cloudy * sky.overcast.cloudLit);
@@ -171,6 +180,7 @@ export function skyDome(THREE: typeof Three, fogColor: Three.IUniform<Three.Colo
     },
     veil(offset: number) { uniforms.veil.value = offset; },
     update(time: number, flash: WeatherFlash) {
+      placeSun();
       uniforms.time.value = time;
       uniforms.flash.value.set(flash.dir.x, flash.dir.y, flash.dir.z, flash.sky);
     },

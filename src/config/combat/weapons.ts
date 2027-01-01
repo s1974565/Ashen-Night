@@ -22,12 +22,12 @@ const weaponsData = worded({
   },
   scatter: {
     range: SCATTER_RANGE, fades: [400, SCATTER_RANGE],
-    rate: 5, mag: 6, reload: 1.1, pellets: 24, damage: 30, ap: 3, speed: 1800, spread: 0.18, radius: 6, knock: 150, pierce: 4,
+    rate: 5, mag: 6, reload: 1.1, pellets: 20, damage: 30, ap: 3, speed: 1800, spread: 0.18, radius: 6, knock: 150, pierce: 4,
     color: pigment.amber918, cost: WEAPON_COST,
   },
   piercing: {
     range: HORIZON,
-    rate: 1 / 0.4, mag: 2, reload: 1.2, damage: 900, ap: 5, speed: 6000, spread: 0.002, radius: 13, knock: 420, pierce: Infinity, through: true,
+    rate: 1 / 0.4, mag: 2, reload: 1.2, damage: 800, ap: 5, speed: 6000, spread: 0.002, radius: 13, knock: 420, pierce: Infinity, through: true,
     color: pigment.mist888, cost: WEAPON_COST,
   },
   autocannon: {

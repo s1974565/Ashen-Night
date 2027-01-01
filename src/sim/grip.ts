@@ -3,7 +3,7 @@ import type { Obstacle } from './terrain.ts';
 // Whoever has begun to attack something stays with it (ENEMY_AI.grip). e.grip: what it is at, and whom it goes for: one of the player's side, a wall that bars its way (e.wall), the player, or null while it
 // is on its way and takes whoever enemies/senses.ts picks. The giants and what is rooted have a mind of their own, and people who run are no hold.
 import { ENEMIES, ENEMY_AI as AI } from '../config/index.ts';
-import { behindGate } from '../core/world/gate.ts';
+import { outsideGate } from '../core/world/gate.ts';
 import { clamp, dist2 } from '../core/math.ts';
 import { walledOff } from './terrain.ts';
 
@@ -60,7 +60,7 @@ export function latchWall(world: World, enemy: Enemy, obstacle: Obstacle | Dome)
 function pulled(world: World, enemy: Enemy, d2: number) {
   if (d2 >= AI.bossTarget.pull ** 2) return false;
   const gate = enemy.grip!;
-  if (gate.half && (behindGate(gate, enemy.x, enemy.y) > 0) !== (behindGate(gate, world.player.x, world.player.y) > 0)) return false;
+  if (gate.half && outsideGate(gate, enemy.x, enemy.y) !== outsideGate(gate, world.player.x, world.player.y)) return false;
   return !walledOff(world.map, enemy.x, enemy.y, world.player.x, world.player.y);
 }
 

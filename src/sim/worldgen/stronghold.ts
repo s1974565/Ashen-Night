@@ -34,7 +34,7 @@ function approach(context: Context, positionX: number, positionY: number, half: 
   pave(context, positionX, positionY, 0, half, 300, 0, 'ash');
   for (const [dx, dy, len] of cover) lineOf(context, 'scutes', positionX + dx - len / 2, positionY + dy, positionX + dx + len / 2, positionY + dy, { seg: 60, group, place: anywhere });
   // no rib stands in the way of another gate
-  const free = (rx: number, ry: number) => !context.anchors.lines!.some((line) => line.gates.some(([gx, gy]) => Math.abs(gx - rx) < STRONGHOLD.way && Math.abs(gy - ry) < arches.apart));
+  const free = (rx: number, ry: number) => !context.anchors.lines!.some((line) => line.gates.some(([gx, gy]) => Math.abs(gx - rx) < half && Math.abs(gy - ry) < arches.apart));
   for (const dy of arches.at) if (growthAt(context, positionX, positionY + dy) >= arches.least && free(positionX - arches.off, positionY + dy) && free(positionX + arches.off, positionY + dy)) arch(context, positionX, positionY + dy, arches.off);
   strew(
     context,
@@ -67,8 +67,8 @@ export function stronghold(context: Context) {
     for (const { x: positionX } of gates) {
       approach(context, positionX, positionY, gate.half);
       keepClear(context, positionX, positionY, gate.clear);
-      keepClear(context, positionX, positionY, STRONGHOLD.way, positionX, positionY + STRONGHOLD.approach.clear);
-      keepClear(context, positionX, positionY, STRONGHOLD.way, positionX, positionY - headStart); // the open ground the swarm crosses
+      keepClear(context, positionX, positionY, gate.half, positionX, positionY + STRONGHOLD.approach.clear);
+      keepClear(context, positionX, positionY, gate.half, positionX, positionY - headStart); // the open ground the swarm crosses
     }
     for (const { x: positionX } of gates) barricades(context, positionX, positionY, camps[context.anchors.lines.length + 1].barricades);
     context.anchors.lines.push({ gates: gates.map((gate) => [gate.x, positionY]), heads: gates.map((gate) => [gate.x, positionY - headStart]) });

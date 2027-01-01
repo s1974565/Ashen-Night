@@ -238,14 +238,14 @@ export function createPost(renderer: Three.WebGLRenderer, scene: Three.Scene, ca
       yield* gpu.linkAll([mesh(grade.material)], { camera });
     },
     /** Shafts follow the key light's (sun or moon) screen position and fade as it leaves the view. */
-    render(dt: number, time: number, keyDir: Three.Vector3) {
+    render(dt: number, time: number, { direction: keyDir, strength }: { direction: Three.Vector3; strength: number }) {
       if (gtao) sanitize.uniforms.uNearFar.value.set(camera.near, camera.far);
       if (rays) {
         camera.getWorldDirection(fwd);
         const facing = fwd.dot(keyDir);
         sun.copy(camera.position).addScaledVector(keyDir, camera.far * 0.5).project(camera);
         const out = Math.max(Math.abs(sun.x), Math.abs(sun.y)) - 1;
-        const gain = facing > 0 ? smoothstep(GR.edge, 0, out) * smoothstep(0, GR.facing, facing) : 0;
+        const gain = facing > 0 ? strength * smoothstep(GR.edge, 0, out) * smoothstep(0, GR.facing, facing) : 0;
         rays.enabled = gain > GR.min;
         rays.uniforms.uLight.value.set(sun.x * 0.5 + 0.5, sun.y * 0.5 + 0.5);
         rays.uniforms.uStrength.value = GR.strength * gain;

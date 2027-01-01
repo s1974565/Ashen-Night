@@ -41,7 +41,7 @@ export function createGiants(fx: Toolkit, combat: Combat) {
     return at;
   }
 
-  const { mist, slide, searchlight } = createBulk(fx, place);
+  const { mist, slide } = createBulk(fx, place);
 
   function stackSmoke(giant: Giant, dt: number, amount = 1) {
     const stackLook = giantsLook.stack, [wx, wz] = fx.wind();
@@ -323,7 +323,6 @@ export function createGiants(fx: Toolkit, combat: Combat) {
     },
     draw(world: World, dt: number) {
       for (let index = beds.length - 1; index >= 0; index--) if (!heave(beds[index], dt)) beds.splice(index, 1);
-      let sought = false; // by the ship's light, one at a time
       for (const group of [world.enemies, world.rising]) for (const enemy of group) {
         if (enemy.dead || !VISUALS.giants[enemy.type]) continue;
         const giant = follow(enemy);
@@ -332,8 +331,6 @@ export function createGiants(fx: Toolkit, combat: Combat) {
         fires(giant);
         horizon(giant, dt);
         mist(giant, dt);
-        if (!sought) searchlight(giant, world.ship);
-        sought = true;
         wounds(giant, dt);
         if (giant.up < 1) rise(giant, dt);
       }

@@ -107,7 +107,7 @@ export const STYLES: Record<string, string[]> = {
   ],
   bunker: ['concrete', 'sandbag', 'shelter'],
   sandbag: ['bags', 'roadblock'],
-  floodgate: ['wing', 'spur', 'head', 'back', 'pier'], crag: ['brow', 'sheer'],
+  floodgate: ['wing', 'spur', 'head', 'back', 'pier', 'platform'], crag: ['brow', 'sheer'],
   crate: ['stores', 'locker', 'shells'],
   billboard: ['ad', 'warning', 'colony'],
   container: ['red', 'blue', 'green', 'rust', 'white'],

@@ -1,4 +1,4 @@
-import type { Catalog, FormationPool } from '../records.ts';
+import type { Catalog, FormationOverride, FormationPool } from '../records.ts';
 export type MissionId = number | 'skirmish' | 'breach' | 'defence';
 
 // Night definitions: objective, duration, spawn phases and scripted events.
@@ -13,10 +13,8 @@ export type MissionId = number | 'skirmish' | 'breach' | 'defence';
 // tide: nobody comes any other way than from the horizon (config/missions/tide.ts); its map has a plateau.
 // flood: timed orders for the horizon. horde: one total budget, announced lead seconds before dawn.
 // sides: optional side objectives {t, kind (SIDES)} offered during the night.
-// pushOn: the machines of the player's side that nobody called march on by themselves (sim/squad/push.ts).
 // worth: × the parts every machine of a crowd pays, where so many come that a night would pay too much (1 without it).
 // noAllies: strikes that bring machines cannot be taken along (core/campaign/progress.ts isAllowed), and what their levels cost comes back (refundClosed). slots: how many strikes can be taken along, where it is not LOADOUT_SLOTS (slotsOn).
-// With each nest that falls, the stream drops towards `ebb` times its rate.
 // presses: share of the tide that still comes at dawn, the nearest; the others turn back (sim/director/dawn.ts). Nobody on the field withers then either.
 // sweeps: nobody new sets out by day either, but nobody turns back: who is out there, over the horizon too, goes on coming until the fleet has swept them all away, and only then is the night won (sim/director/dawn.ts).
 // wrecks: of the giants named at most so many lie there (`most`); of more the oldest fall to ash within `goes` s, each once it has lain there for `least` s, and any after `longest` s (sim/wrecks.ts). Elsewhere: ENEMIES[type].lies.
@@ -39,8 +37,8 @@ import { T, worded } from '../../text/index.ts';
 
 /** What nights 4 and 6 have in common with the long battles on the same maps, `defence` and `breach`, which no menu leads to: only tests and tools play them (their maps and rules: DEFENCE, BREACH). */
 const LINES = { arena: DEFENCE.arena, recipe: DEFENCE_RECIPE, objective: 'lines', lean: DEFENCE.lean };
-const LAST_ASSAULT = { budget: 12000, lead: 130, formation: 2 as const };
-const BREAKTHROUGH = { arena: BREACH.arena, recipe: BREACH_RECIPE, duration: 0, objective: 'breach', pushOn: true, bases: BREACH.sizes, phases: [], events: [] };
+const LAST_ASSAULT = { budget: 24000, lead: 130, formation: 2 as const };
+const BREAKTHROUGH = { arena: BREACH.arena, landing: BREACH.landing, recipe: BREACH_RECIPE, duration: 0, objective: 'breach', bases: BREACH.sizes, phases: [], events: [] };
 
 function scheduledAssault(time: number, budget: number, formation: FormationPool) {
   return { t: time, assault: budget, formation };
@@ -50,32 +48,31 @@ type SiegeStage = {
   rate: number;
   size: [number, number];
   formation: FormationPool;
-  assault: { every: number; budget: number; formation: FormationPool };
+  assault: { every: number; budget: number; formation: FormationPool; special?: { wave: number; formation: FormationOverride } };
   big: { every: number; groups: [string, number][] };
-  surge?: { high: number; low: number; rest: number };
 };
 
 // One stage per wall, then the final push on the core.
 const SIEGE: SiegeStage[] = [
   {
-    rate: packRate(0), size: [225, 330], formation: 2,
+    rate: 100, size: [225, 330], formation: 2,
     assault: { every: 34, budget: 1500, formation: 2 },
-    big: { every: 32, groups: [['charger', 6], ['brood', 1], ['reaver', 5]] }, surge: { high: 1200, low: 580, rest: 16 },
+    big: { every: 32, groups: [['charger', 6], ['brood', 1], ['reaver', 5]] },
   },
   {
-    rate: packRate(1 / 3), size: [280, 380], formation: 2,
+    rate: 133, size: [280, 380], formation: 2,
     assault: { every: 30, budget: 2000, formation: 2 },
-    big: { every: 37, groups: [['charger', 12], ['reaver', 9], ['brood', 2]] }, surge: { high: 1550, low: 740, rest: 18 },
+    big: { every: 37, groups: [['charger', 12], ['reaver', 9], ['brood', 2]] },
   },
   {
-    rate: packRate(2 / 3), size: [360, 460], formation: 2,
+    rate: 167, size: [360, 460], formation: 2,
     assault: { every: 28, budget: 2500, formation: 2 },
-    big: { every: 32, groups: [['reaver', 16], ['charger', 20], ['brood', 4]] }, surge: { high: 1800, low: 900, rest: 20 },
+    big: { every: 32, groups: [['reaver', 16], ['charger', 20], ['brood', 4]] },
   },
-  { // without a pause, from every side, as many as the field takes
-    rate: packRate(1), size: [410, 530], formation: 2,
-    assault: { every: 24, budget: 3000, formation: 2 },
-    big: { every: 24, groups: [['reaver', 25], ['charger', 35], ['brood', 8]] }, // and two massifs (GIANT.when) on top of them
+  {
+    rate: 200, size: [410, 530], formation: 2,
+    assault: { every: 24, budget: 3000, formation: 2, special: { wave: 2, formation: { pool: 2, basic: 'flyer' } } },
+    big: { every: 24, groups: [['reaver', 25], ['charger', 35], ['brood', 8]] }, // plus massifs (GIANT.when)
   },
 ];
 
@@ -128,12 +125,12 @@ const missionsData = worded({
       { t: 178, spawn: 'charger', count: 6 },
     ],
     sides: [{ t: 60, kind: 'survivors' }],
-    horde: { budget: 6000, formation: 1 as const },
+    horde: { budget: 8000, formation: 1 as const },
     reward: 90,
   },
   3: {
     arena: CANYON_ARENA, duration: 0, objective: 'nests', lift: 'now', worth: 0.36, landing: LANDING,
-    nests: 7, ebb: 0.55, pack: [150, 210],
+    nests: 7, pack: [150, 210],
     phases: timedPacks([0, 'mixed'], [30, 'mixed'], [75, 'mixed'], [90, 'mixed'], [150, 'mixed'], [220, 2]),
     events: [
       { t: 21, spawn: 'leaper', count: 7, at: 'burrow' },
@@ -158,7 +155,7 @@ const missionsData = worded({
   },
   4: {
     // the dam: nobody ever thought of putting a gun there. Two colossi walk in, one on the left and the other on the right, somewhat behind it, and another for each that falls, with crowds of small ones and more and more of the others among them. At its hour the first giant anybody has seen wakes on the mountain, fires from up there and comes down (GIANT.when); no dawn before it falls, and nobody new after that
-    ...LINES, recipe: DAM_RECIPE, duration: 330, lift: 'now', worth: 0.25, fresh: { ...BREACH.squads.squad, mode: 'hold' as const },
+    ...LINES, recipe: DAM_RECIPE, duration: 330, lift: 'clear', worth: 0.25, fresh: { ...BREACH.squads.squad, mode: 'hold' as const },
     pack: [180, 250],
     phases: timedPacks([0, 'mixed'], [45, 'mixed'], [110, 'mixed'], [180, 'mixed'], [235, 'mixed']),
     colossi: {
@@ -243,7 +240,7 @@ export const NIGHT_ORDER = [1, 2, 4, 3, 5, 6, 7];
 
 /**
  * What the story's choices and results change on the nights after them (story/consequences.ts): multipliers and counts of
- * world.mods. The forces that join are STORY_ALLIES.
+ * world.mods. Repaired troopers join the first drop on night 6, walkers start on the ground on night 7.
  */
 export const STORY_EFFECTS = {
   stationLost: { trucks: 10 }, // those who missed the trains on night 2 ride in the convoy of night 5: carriers in it, instead of the night's own

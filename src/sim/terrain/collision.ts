@@ -6,11 +6,14 @@ import { MAP_RULES, OBSTACLE_RULES } from '../../config/index.ts';
 import { clamp, lerp, TAU } from '../../core/math.ts';
 import { objDist } from '../../core/geom.ts';
 import { groundAt } from './ground.ts';
+import { deckOver } from './decks.ts';
 import { GEOMETRY_STRIDE, bucket, candidates, geoDist, obstaclesNear, CANDIDATES, segSpan } from './obstacles.ts';
 
 const SHEER = new Set(OBSTACLE_RULES.sheer), { brow: BROW } = OBSTACLE_RULES;
 const boundary = (map: GameMap, obstacle: Obstacle) => SHEER.has(obstacle.kind) || (!!map.crown && obstacle.kind === 'cliff');
 const bears = (map: GameMap, obstacle: Obstacle) => !obstacle.vital && obstacle.kind !== BROW && obstacle.brim === undefined && !boundary(map, obstacle);
+
+export const underFeet = (feet: number) => (obstacle: Obstacle) => obstacle.crest !== undefined && obstacle.crest <= feet;
 
 /** Push a circle out of obstacles above its clearance. Returns the last obstacle that moved it. */
 export function resolveObstacles(map: GameMap, obj: Point, wide: number, clear = -1, player = false, climbs = false, passes: ((obstacle: Obstacle) => boolean) | null = null) {
@@ -77,11 +80,19 @@ export function vitalUnder(map: GameMap, positionX: number, positionY: number, r
 }
 
 /** True if a circle (x, y, r) overlaps any obstacle (spawn / drop placement checks). */
-export function overlapsObstacle(map: GameMap, positionX: number, positionY: number, radius = 0) {
+export function overlapsObstacle(map: GameMap, positionX: number, positionY: number, radius = 0, passes?: ((obstacle: Obstacle) => boolean) | null) {
   const geometry = map.index.geo;
   const slots = candidates(map, positionX, positionY, radius);
-  for (let offset = CANDIDATES.lo; offset < CANDIDATES.hi; offset++) if (geoDist(geometry, slots[offset] * GEOMETRY_STRIDE, positionX, positionY) < radius) return true;
+  for (let offset = CANDIDATES.lo; offset < CANDIDATES.hi; offset++) {
+    const slot = slots[offset];
+    if (geoDist(geometry, slot * GEOMETRY_STRIDE, positionX, positionY) < radius && !passes?.(map.index.objs[slot])) return true;
+  }
   return false;
+}
+
+export function clearSurface(map: GameMap, x: number, y: number, radius: number) {
+  const deck = map.decks && deckOver(map.decks, x, y);
+  return !overlapsObstacle(map, x, y, radius, deck && underFeet(deck.top));
 }
 
 /** The nearest place around (x, y), in rings `step` apart, where a circle of radius r touches no obstacle and fits(x, y) holds; `none` if there is none: (x, y) itself. */
@@ -100,7 +111,7 @@ export function openGround(
     const count = Math.max(1, Math.ceil((TAU * direction) / step));
     for (let bucketIndex = 0; bucketIndex < count; bucketIndex++) {
       const px = positionX + Math.cos((bucketIndex / count) * TAU) * direction, py = positionY + Math.sin((bucketIndex / count) * TAU) * direction;
-      if (px >= radius && py >= radius && px <= map.arena.w - radius && py <= map.arena.h - radius && !overlapsObstacle(map, px, py, radius) && fits(px, py)) return [px, py];
+      if (px >= radius && py >= radius && px <= map.arena.w - radius && py <= map.arena.h - radius && clearSurface(map, px, py, radius) && fits(px, py)) return [px, py];
     }
   }
   return none;

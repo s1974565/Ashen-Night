@@ -47,7 +47,8 @@ function setOff(world: World, tide: Tide, angle: number, radius: number, kind: E
   tide.born[slot] = tide.clock;
   tide.kind[slot] = TYPES.indexOf(kind);
   tide.worth[slot] = worth;
-  tide.lead[slot] = clamp(thick * 1.3 - 0.45 + hash2(slot, 7, 19) * 0.6, 0, 1);
+  const front = valueNoise(angle * CLUMPS.across, tide.clock * CLUMPS.drift, world.map.seed);
+  tide.lead[slot] = 0.35 * front + 0.15 * thick + 0.5 * hash2(slot, 7, 19);
   tide.alive[slot] = 1;
   if (slot >= tide.limit) tide.limit = slot + 1;
   tide.left++;
@@ -79,9 +80,8 @@ function advanceSends(world: World, tide: Tide, dt: number) {
   if (tide.left !== before) tide.setOff++;
 }
 
-const runLeft = (tide: Tide, slot: number, distance: number, off: number) => { const own = 1 - tide.lead[slot]; return Math.min(distance - lerp(...RUN.to, own), off - lerp(...RUN.off, own)); };
-
 const [FROM, FROM1] = RUN.from, [TO, TO1] = RUN.to, [OFF, OFF1] = RUN.off;
+const runLeft = (lead: number, distance: number, off: number) => Math.min(distance - lerp(TO1, TO, lead), off - lerp(OFF1, OFF, lead));
 
 /**
  * Those in front run on ahead of the others when the field is full (TIDE.run). open: 0..1, how much room there is; walks: 0..1 of the pace of all. Returns how many are. Everything is written out: everybody is looked at in every step.
@@ -96,7 +96,7 @@ function runAhead({ player, map: { plateau } }: World, tide: Tide, dt: number, o
     const distance = Math.sqrt(d2), leadShare = lead[slot], away = Math.min(1, (FROM + (FROM1 - FROM) * leadShare - distance) * slow);
     if (away <= 0) continue;
     count++;
-    const off = Math.sqrt((worldX - px) * (worldX - px) + (worldY - py) * (worldY - py)), left = Math.min(distance - TO1 + (TO1 - TO) * leadShare, off - OFF1 + (OFF1 - OFF) * leadShare) * slow;
+    const off = Math.sqrt((worldX - px) * (worldX - px) + (worldY - py) * (worldY - py)), left = runLeft(leadShare, distance, off) * slow;
     const go = open + wait * Math.max(0, Math.min(1, left)), pace = (walks + (1 - walks) * away) * go;
     born[slot] -= (pace - walks) * dt;
   }
@@ -104,17 +104,16 @@ function runAhead({ player, map: { plateau } }: World, tide: Tide, dt: number, o
   return count;
 }
 
-/** Those at the door become machines, where they are, as far as the field has room; the less there is, the farther in they are by then. */
+/** Each body joins the field as it reaches its own slowing point, if there is room. */
 function letIn(world: World, tide: Tide) {
-  const { ux, uy, alive } = tide, player = world.player, { plateau } = world.map, door2 = TIDE.door ** 2, near2 = TIDE.near ** 2;
+  const { ux, uy, alive } = tide, player = world.player, { plateau } = world.map, door2 = (TO1 + RUN.slow) ** 2, near2 = (OFF1 + RUN.slow) ** 2;
   let room = roomLeft(world);
-  const open = clamp(room / TIDE.ease, 0, 1);
   for (let slot = tide.turn; slot < tide.limit && room > 0; slot += SHARES) {
     if (!alive[slot] || tide.home?.[slot]) continue;
     const { x: worldX, y: worldY } = placeOf(tide, slot);
     const off2 = dist2(worldX, worldY, player.x, player.y), d2 = dist2(worldX, worldY, plateau!.x, plateau!.y);
     if (!(d2 < door2 || off2 < near2) || !world.inArena(worldX, worldY, ENEMY_AI.bounds / 2)) continue;
-    if (open < 1 && !tide.home && runLeft(tide, slot, Math.sqrt(d2), Math.sqrt(off2)) > RUN.slow + open * TIDE.door) continue;
+    if (runLeft(tide.lead[slot], Math.sqrt(d2), Math.sqrt(off2)) > RUN.slow) continue;
     const enemy = spawnEnemy(world, TYPES[tide.kind[slot]], worldX, worldY, { march: true, walked: true, worth: tide.worth[slot] });
     enemy.facing = Math.atan2(uy[slot], ux[slot]);
     enemy.vx = ux[slot] * SPEED;
@@ -172,7 +171,7 @@ function lastOnes(world: World, tide: Tide, dt: number) {
   for (let slot = 0; slot < tide.limit; slot++) {
     if (!tide.alive[slot]) continue;
     const { x: worldX, y: worldY } = placeOf(tide, slot), distance = offPlateau(plateau!, worldX, worldY);
-    if (tide.home![slot]) { if (distance > TIDE.far) take(tide, slot); } else if (full && distance < TIDE.door) tide.born[slot] += dt;
+    if (tide.home![slot]) { if (distance > TIDE.far) take(tide, slot); } else if (full && distance < lerp(TO1, TO, tide.lead[slot])) tide.born[slot] += dt;
   }
   if (full) tide.setOff++;
 }

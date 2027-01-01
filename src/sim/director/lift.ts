@@ -11,7 +11,7 @@ import type { Lift } from './types.ts';
 import { ASHPALL, CARRIER, ENEMIES, PICKUP } from '../../config/index.ts';
 import { clamp, dist2 } from '../../core/math.ts';
 import { OVER_PLACE, riderAt } from '../../core/flight/carrier.ts';
-import { launch } from '../carriers.ts';
+import { descentBlocked, launch } from '../carriers.ts';
 import { heightAt } from '../terrain.ts';
 import { eachComing } from '../tide.ts';
 import { walking } from './bosses.ts';
@@ -39,12 +39,15 @@ function come(world: World, lift: Lift, deltaTime: number) {
   lift.waits = carrier.t <= OVER_PLACE && isBeset(world, lift);
   if (lift.waits) lift.waited += deltaTime;
   carrier.high = clamp(carrier.high! + (lift.waits ? deltaTime : -deltaTime) / ease, 0, 1);
+  if (descentBlocked(world, carrier, deltaTime)) return;
   const next = Math.min(CARRIER.arrive, carrier.t + deltaTime);
   carrier.t = carrier.high > 0 ? Math.max(carrier.t, Math.min(next, OVER_PLACE)) : next;
 }
 
 function sendLift(world: World) {
-  const [positionX, positionY] = pickupSpot(world), height = heightAt(world.map, positionX, positionY), { arena: { w: width, h: otherHeight } } = world;
+  const at = pickupSpot(world);
+  if (!at) return;
+  const [positionX, positionY] = at, height = heightAt(world.map, positionX, positionY), { arena: { w: width, h: otherHeight } } = world;
   const carrier = launch(
     world,
     { job: 'home', x: positionX, y: positionY, z: height + PICKUP.hover, face: headingAt(world, positionX, positionY) ?? Math.atan2(otherHeight / 2 - positionY, width / 2 - positionX), hang: 0, ride: 0, high: 0 }
@@ -144,7 +147,7 @@ function carry(world: World, lift: Lift) {
 /** One step of the time after the battle. */
 export function updateLift(world: World, input: Input, deltaTime: number) {
   settle(world, deltaTime);
-  if (!world.lift && world.time >= world.after!.at + world.mission.liftAfter!) sendLift(world);
+  if (!world.lift && world.time >= world.after!.at + (world.mission.liftAfter ?? 0)) sendLift(world);
   const { lift } = world;
   if (!lift) return;
   const { carrier } = lift;

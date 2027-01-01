@@ -6,14 +6,15 @@ import { OPENING_TIME, SHIP_THERE, cloudsOver, dropCues, isClosed } from '../cor
 import { blowShell, explode, wreckObstacle } from './combat.ts';
 import { clearSite, dropSite, shyFrom } from './player/dropsite.ts';
 import { heldByFace, isFree } from './player/overwall.ts';
+import { loadOf } from './overcharge.ts';
 import { setPlatform } from './platforms.ts';
 import { feedMagazine, fillMagazine, launchSalvo, pullTriggers, rememberClicks } from './player/guns.ts';
-import { isLow, moveFeet, reach, underFeet, setDown, slideOff, takeOff } from './player/jump.ts';
+import { isLow, moveFeet, reach, setDown, slideOff, takeOff } from './player/jump.ts';
 import { keepOut } from './player/keepout.ts';
 import { heldInField, keepBelow, onSlope, overEdge } from './player/slope.ts';
 import { leanOnShield } from './shields.ts';
 import { heldAtDoor } from './sites.ts';
-import { heightAt, resolveObstacles, terrainSpeed, surfaceAt, stepMaterial, crushObstacles } from './terrain.ts';
+import { heightAt, resolveObstacles, underFeet, terrainSpeed, surfaceAt, stepMaterial, crushObstacles } from './terrain.ts';
 
 export { dropFeet, inFlight } from './player/jump.ts';
 export { dropSite };
@@ -69,7 +70,8 @@ function recover(world: World, player: Player, dt: number, extraRecharge: number
   player.flinch = Math.max(0, player.flinch - dt);
   player.dashCd = Math.max(0, player.dashCd - dt);
   player.fireCd = Math.max(-dt, player.fireCd - dt); // the part of a step a shot came late counts toward the next one
-  player.rocketCd = Math.max(0, player.rocketCd - dt - extraRecharge);
+  const rocketRate = player.mode === 'mech' ? loadOf(player) : 1;
+  player.rocketCd = Math.max(0, player.rocketCd - dt * rocketRate - extraRecharge);
   player.slamCd = Math.max(0, player.slamCd - dt);
   player.fireT += dt;
   if (player.mode === 'mech') feedMagazine(world, player, dt);

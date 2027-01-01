@@ -23,11 +23,14 @@ const FOG_FACTOR = `
 #else
   float fogF = smoothstep(fogNear, max(fogFar, fogNear + 1e-3), vFogDepth);
 #endif`;
-export const FOG_FADE = `
+// A large shell spans many fog depths. Keep its rim visible without amplifying its near side.
+export const fadeWithFloor = (floor: string) => `
 #ifdef USE_FOG
   ${FOG_FACTOR}
-  gl_FragColor.rgb *= 1.0 - fogF;
+  float transmission = 1.0 - fogF;
+  gl_FragColor.rgb *= max(transmission, min(${floor}, 64.0 * transmission));
 #endif`;
+export const FOG_FADE = fadeWithFloor('0.0');
 // premultiplied output fades toward the fog colour in proportion to its coverage
 export const FOG_PREMUL = `
 #ifdef USE_FOG
@@ -61,8 +64,9 @@ uniform vec2 uRes; uniform float uFocal; uniform float uNear; uniform float uMin
 #ifdef FROM_SHIP
 uniform vec2 uShip;
 #endif
-varying vec2 vP; varying vec3 vL; varying float vGain;
-void capsule(vec3 wa, vec3 wb, float w) {
+varying vec2 vP; varying vec3 vL; varying float vGain; varying float vFogFloor;
+void capsule(vec3 wa, vec3 wb, float w, float fogFloor) {
+  vFogFloor = fogFloor;
   vec3 A = (modelViewMatrix * vec4(wa, 1.0)).xyz;
   vec3 B = (modelViewMatrix * vec4(wb, 1.0)).xyz;
   float zn = -uNear;
@@ -97,7 +101,7 @@ void capsule(vec3 wa, vec3 wb, float w) {
 #endif
 }`;
 export const CAPSULE_FRAG = `
-varying vec2 vP; varying vec3 vL; varying float vGain; varying vec3 vCol; varying float vTail;
+varying vec2 vP; varying vec3 vL; varying float vGain; varying float vFogFloor; varying vec3 vCol; varying float vTail;
 #include <fog_pars_fragment>
 void main() {
   float t = clamp(vP.x / max(vL.x, 1e-3), 0.0, 1.0);
@@ -110,7 +114,7 @@ void main() {
   float along = mix(mix(vTail, 1.0, t), 1.0, 1.0 - smoothstep(0.0, max(vL.y + vL.z, 1e-3), vL.x));
   vec3 c = vCol * (halo + core) + core * dot(vCol, vec3(0.3)) * 0.7;
   gl_FragColor = vec4(c * along * vGain, 1.0);
-  ${FOG_FADE}
+  ${fadeWithFloor('vFogFloor')}
 }`;
 
 /** Fog uniforms (cloned) merged with shared uniform objects (kept by reference so one update reaches every material). */

@@ -128,9 +128,9 @@ export const ARMADA = {
   /** Each escort drops its own guard detail around the player [east, north], independent of the player's call upgrades. */
   squads: { each: 2, force: { trooper: 22, launcher: 10, walker: 5 }, pods: 4, every: 0.9, at: [[340, 60], [-340, 60], [170, 330], [-170, 330]] },
   /**
-   * Who strikes where: so far north of the player, who moves about, the planes near them (`planes`, [near, far edge]) and one now and then small and far off (`beyond`). The shells go where the enemy is (`focus`), and the lanes of the planes keep out of there. town: the line the bands are measured from stays so far north of its middle; forth: and how far it goes from there with a player who goes ahead; follow: how fast that goes with the player.
+   * The close flights search from `planes` north of the line back to the town. The distant flights keep to `beyond` [near, far]. The line follows the player at `follow` units/s, between `town` and `town` + `forth` north of the town centre.
    */
-  bands: { planes: [300, 2700], beyond: [6600, 7800], town: 640, forth: 800, follow: 90 },
+  bands: { planes: 2700, beyond: [6600, 7800], town: 640, forth: 800, follow: 90 },
   /**
    * The first strike, twice, one right after the other (`passes`): `n` planes, `apart`, the first leave the ark `leaves` s after it came, and from `first` s on each lays `each` bombs over `length`, from `from` ahead of the player on, wherever they have been driven back to; a giant that stands where a bomb would fall gets it. They fly in a V: from the leader in the middle on each is `back` behind the one before it. The bombs lie scattered along the way (share of the room each has) and to the
    * side (units). lead: how long before that they are on their way in; stray: how far their middle goes with the player off the middle of the field.
@@ -139,10 +139,10 @@ export const ARMADA = {
     n: 13, apart: 480, back: 260, each: 10, length: 2700, speed: 2200, lead: 8, leaves: 0.2,
     passes: [{ first: 8.5, from: 400 }, { first: 12, from: 520 }], scatter: [0.9, 170], stray: 400
   },
-  /** Then `n` at a time, `apart` and `back` as in the wing, the next after `every` s, each down a lane `lean` rad at most off straight across, over the thickest crowd (within `crowd`) it finds in `looks`, or, `hunts` of them, over a giant in the band, with all their bombs on so much of the way around it (`stick`). slip: how far the middle of a lane keeps from the edges of the band. */
+  /** Flights of `n` every `every` s, up to `lean` rad off straight across. They score overlapping squares of half-width `crowd` on the shell grid, concentrating their bombs on `stick` units of the lane for a giant. */
   pass: {
     n: 3, apart: 240, back: 220, seeks: true, first: 9, every: [1.7, 2.4], length: 4800, speed: 2700, lead: 4.2,
-    each: 14, scatter: [0.6, 60], lean: 0.08, hunts: 0.65, stick: 1500, slip: 250, looks: 12, crowd: 260
+    each: 14, scatter: [0.6, 60], lean: 0.08, stick: 1500, crowd: 250
   },
   beyond: [6, 10], // s between two such flights beyond the shells
   bomb: { damage: 5000, ap: 8, blast: 700, apBlast: 7, splash: 230, knock: 420 }, // damage: to what it lands on, blast: around that, as for the shells
@@ -160,6 +160,6 @@ export const ARMADA = {
    * another at the `bearings` (rad off north, > 0 to the east, give or take `stray`), within reach of its barrel (ARK.barrel) and so far apart that cloud stands beside cloud, with a fireball of radius `r`. Its front runs over the plain at `front` units/s, some 3 s to the player, and takes with it whoever is still more than `spares` ahead of the player: those on the horizon, nobody near; a giant there loses `giants` of its hull.
    */
   ark: { first: 10, every: 30, delay: 0.25, r: 18000, damage: 250000, far: [38000, 42000], bearings: [0, -0.5, 0.36, -0.25, 0.18], stray: 0.04, front: 13500, spares: 3800, giants: 0.6 },
-  /** What is fired at the field keeps `clear` from the player measured as it is fired, a bomb `bombs`; the shells keep `allies` from every machine at their side and leave what is nearer to the rail guns, a bomb `over` only. None of it harms these. */
-  keep: { clear: 360, allies: 240, bombs: 300, over: 60 },
+  /** Clearance from the player and allied machines for shells (`clear`, `allies`) and bombs (`bombs`, `over`). */
+  keep: { clear: 360, allies: 240, bombs: 300, over: 260 },
 } satisfies Tuning;

@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { FX } from '../../config/index.ts';
 import { clamp, TAU } from '../../core/math.ts';
 import { valueNoise } from '../../core/noise.ts';
-import { ADD, FOG_FADE, withFog } from './glsl.ts';
+import { ADD, fadeWithFloor, withFog } from './glsl.ts';
 import { budget, count, hash, pick, rand, rgb } from './util.ts';
 
 type ShieldDraw = ReturnType<typeof createDome>;
@@ -65,20 +65,21 @@ void main() {
   float dead = smoothstep(0.0, 0.08, worn * LOOK_dead - cell) * (0.7 + 0.3 * beat);
   float light = (LOOK_body * (0.5 + cell * beat) + rim * LOOK_rim + foot * LOOK_footGain) * (1.0 - 0.9 * dead)
     + seam * (LOOK_seamGain * (0.25 + rim) + worn * dead * beat * LOOK_crack);
-  float hot = seam * dead * beat;
+  float hot = seam * dead * beat, impact = 0.0;
   for (int i = 0; i < HITS; i++) {
     float q = clamp((uTime - uHits[i].w) / HIT_life, 0.0, 1.0), reach = max(HIT_reach * uForce[i], 1.0), d = distance(vAt, uHits[i].xyz);
     float ring = 1.0 - smoothstep(0.0, reach * 0.16, abs(d - reach * sqrt(q))), glow = 1.0 - smoothstep(0.0, reach * 0.6, d);
     float met = (ring * 0.7 + glow * (1.0 - q)) * (1.0 - q) * (0.35 + 0.5 * cell + seam * 1.5);
-    light += met * HIT_gain;
-    hot += met;
+    impact = max(impact, met);
   }
+  light += min(impact, 1.0) * HIT_gain;
+  hot += impact;
   if (vGone > 0.0) {
     light = (0.4 + cell) * (1.0 - vGone) * SHARD_gain;
     hot = 1.0 - vGone;
   }
   gl_FragColor = vec4(mix(uColor, uHot, clamp(hot, 0.0, 1.0)) * light * uGain * (gl_FrontFacing ? 1.0 : LOOK_behind), 1.0);
-  ${FOG_FADE}
+  ${fadeWithFloor(shieldLook.floor.toFixed(4))}
 }`;
 
 /** Step generator: the dome each shield is drawn with, radius 1, down to a little under its foot: loose triangles whose corners are the middles of the cells. */
@@ -208,7 +209,7 @@ export function* buildShieldEffects(fx: Toolkit) {
         const left = shield ? shield.hp / shield.maxHp : 0, dip = clamp((shieldLook.falter.from - left) / shieldLook.falter.from, 0, 1) * valueNoise(fx.now * shieldLook.falter.rate, base.id);
         own.uBroken.value = Math.max(0, dome.broken);
         own.uLeft.value = left;
-        own.uGain.value = (1 - shieldLook.falter.depth * dip) * fx.through(base.x, shield ? shield.ground + shield.h : mesh.position.y, base.y, shieldLook.floor);
+        own.uGain.value = 1 - shieldLook.falter.depth * dip;
       }
     },
     dispose() {

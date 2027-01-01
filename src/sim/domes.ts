@@ -28,9 +28,9 @@ export function lowerDome(world: World, dome: Dome) {
   world.domes = world.domes.filter((otherDome) => otherDome !== dome);
 }
 
-/** `amount` off its hull, met at (x, y, z), z absolute; by: the kind of machine that deals it, where that is known. The last of it breaks it. */
-export function wearDome(world: World, dome: Dome, amount: number, worldX: number, worldY: number, height: number, by?: string) {
-  const share = ENEMIES[by!]?.boss ? DOME.giants : 1, taken = amount * share * world.diff.enemyDmg, spent = wearHull(world, dome, taken);
+/** `amount` off its hull, met at (x, y, z), z absolute. The last of it breaks it. */
+export function wearDome(world: World, dome: Dome, amount: number, worldX: number, worldY: number, height: number) {
+  const taken = amount * world.diff.enemyDmg.allies, spent = wearHull(world, dome, taken);
   if (world.time >= dome.tellAt) {
     dome.tellAt = world.time + DOME.tell;
     world.events.emit('domeHit', { x: worldX, y: worldY, z: height, amount: taken, left: domeLeft(dome) });
@@ -41,13 +41,10 @@ export function wearDome(world: World, dome: Dome, amount: number, worldX: numbe
 }
 
 /** The same, met by something around (x, y): on it, or at the nearest point of its foot. */
-export const wearNear = (world: World, dome: Dome, amount: number, worldX: number, worldY: number, by?: string) => wearDome(world, dome, amount, ...pointOn(dome, worldX, worldY), by);
+export const wearNear = (world: World, dome: Dome, amount: number, worldX: number, worldY: number) => wearDome(world, dome, amount, ...pointOn(dome, worldX, worldY));
 
 export const fromOutside = (dome: Dome, src: AttackSource) =>
   !covers(dome, src.owner?.x ?? src.ox ?? src.x, src.owner?.y ?? src.oy ?? src.y);
-
-/** The kind of machine behind a blow. */
-export const dealtBy = (src: AttackSource) => src.by ?? src.owner?.type;
 
 /** The dome over (x, y) that a blow `src` would have to get through first. Undefined: none. */
 export const domeAgainst = (
@@ -58,7 +55,7 @@ export const domeAgainst = (
 export function blastDome(world: World, worldX: number, worldY: number, radius: number, amount: number, src: AttackSource) {
   for (const dome of world.domes) {
     if (dist2(worldX, worldY, dome.x, dome.y) >= (dome.r + radius) ** 2 || !fromOutside(dome, src)) continue;
-    return wearNear(world, dome, amount, worldX, worldY, dealtBy(src));
+    return wearNear(world, dome, amount, worldX, worldY);
   }
 }
 
@@ -105,10 +102,10 @@ export function heldAtDome(world: World, enemy: Enemy, radius: number) {
 export function biteDome(world: World, enemy: Enemy, dome: Dome) {
   const def = ENEMIES[enemy.type], target = enemy.target ?? world.player, dash = enemy.state === 'dash';
   if (enemy.stun > 0 || enemy.emerge > 0 || (dome.x - enemy.x) * (target.x - enemy.x) + (dome.y - enemy.y) * (target.y - enemy.y) <= 0) return;
-  if (dash) wearNear(world, dome, def.dashDamage!, enemy.x, enemy.y, enemy.type);
+  if (dash) wearNear(world, dome, def.dashDamage!, enemy.x, enemy.y);
   else if (def.damage > 0 && enemy.atkCd <= 0) {
     enemy.atkCd = AI.contactRate;
-    wearNear(world, dome, def.damage, enemy.x, enemy.y, enemy.type);
+    wearNear(world, dome, def.damage, enemy.x, enemy.y);
     latchWall(world, enemy, dome);
   }
 }

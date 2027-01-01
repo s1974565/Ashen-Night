@@ -14,7 +14,8 @@ const dt = GAME.fixedDt, mid = BREACH.arena[0] / 2;
 function field() {
   const w = createWorld('breach', { seed: 5 });
   w.enemies.length = w.allies.length = w.sentries.length = 0; // the camp's guns reach this far too, and so does the tank's cannon
-  if (w.breach) Object.assign(w.breach, { tankT: 0, dropT: Infinity });
+  w.landed = true;
+  Object.assign(w.breach, { tankT: 0, dropT: Infinity });
   w.player.hp = w.player.maxHp = Infinity;
   w.events.drain();
   return w;

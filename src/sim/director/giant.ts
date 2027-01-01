@@ -82,8 +82,6 @@ function farOut(point: Point, { x: positionX, y: positionY, dx, dy }: Point & { 
 
 /** The giant that is walking in from beyond the border, or null while none is, or the player has not seen it yet. */
 export const giantAfar = ({ giant }: World) => (giant?.state === 'coming' && giant.told < Infinity && giant.enemy && !giant.enemy.dead ? giant.enemy : null);
-/** From the moment one is about to come until the last of them has fallen. */
-export const giantsAbout = (world: World) => (world.giant?.state === 'waiting' && world.giant.t < Infinity) || walking(world).some((enemy) => enemy.type === GIANT.enemy);
 
 /** It gets up where it lay, climbs down into the valley and comes. */
 function climbDown(world: World, giant: Giant, asleep: Enemy) {
@@ -143,14 +141,17 @@ function burstOut(world: World, giant: Giant, [positionX, positionY]: Pair) {
   giant.enemy = breakOut(world, GIANT.enemy, { x: positionX, y: positionY }, rises, { facing: Math.atan2(player.y - positionY, player.x - positionX) });
 }
 
-/** Through its valley, a little later whoever comes with it: through the next one, or where there is none beside it. first: so many of them are there already. */
-function strideIn(world: World, giant: Giant, first = 0) {
-  const { apart, behind, later } = GIANT.way, { lies, rises, count = 1 } = GIANT.when[world.missionId] ?? {}, ways = pickWays(world, count);
-  for (let slot = first; slot < count; slot++) {
+function throughPass(world: World, way: ReturnType<typeof pickWay>, delay = 0, back = 0, beside = 0) {
+  const { lies, rises } = GIANT.when[world.missionId] ?? {}, out = farOut(world.player, way) + back;
+  const at = { x: way.x + way.dx * out - way.dy * beside, y: way.y + way.dy * out + way.dx * beside, abroad: true }, facing = Math.atan2(-way.dy, -way.dx);
+  return rises && !lies ? breakOut(world, GIANT.enemy, at, rises + delay, { facing }) : Object.assign(spawnEnemy(world, GIANT.enemy, at.x, at.y, { abroad: true }), { facing });
+}
+
+function strideIn(world: World, giant: Giant) {
+  const { apart, behind, later } = GIANT.way, { count = 1 } = GIANT.when[world.missionId] ?? {}, ways = pickWays(world, count);
+  for (let slot = 0; slot < count; slot++) {
     const way = ways[slot % ways.length], row = Math.ceil((count - (slot % ways.length)) / ways.length), place = Math.floor(slot / ways.length);
-    const out = farOut(world.player, way) + place * behind, beside = (place - (row - 1) / 2) * apart;
-    const at = { x: way.x + way.dx * out - way.dy * beside, y: way.y + way.dy * out + way.dx * beside, abroad: true }, facing = Math.atan2(-way.dy, -way.dx);
-    const enemy = rises && !lies ? breakOut(world, GIANT.enemy, at, rises + slot * later, { facing }) : Object.assign(spawnEnemy(world, GIANT.enemy, at.x, at.y, { abroad: true }), { facing });
+    const enemy = throughPass(world, way, slot * later, place * behind, (place - (row - 1) / 2) * apart);
     if (!slot) giant.enemy = enemy;
   }
 }
@@ -169,9 +170,13 @@ function appear(world: World, giant: Giant) {
   else if (giant.asleep) climbDown(world, giant, giant.asleep);
   else if (giant.bed) {
     burstOut(world, giant, giant.bed);
-    strideIn(world, giant, 1);
-  }
-  else strideIn(world, giant);
+    const [left, right] = pickWays(world, 2).sort((a, b) => a.x - b.x);
+    giant.flank = { left: throughPass(world, left, GIANT.way.later), right, due: Infinity };
+  } else strideIn(world, giant);
+  followGiant(giant);
+}
+
+function followGiant(giant: Giant) {
   if (!giant.enemy) throw new Error('No giant entered the field');
   Object.assign(giant, { state: giant.enemy.abroad ? 'coming' : 'here', bed: null, told: Infinity, looks: 0, named: false, volleys: createVolleys() });
 }
@@ -214,6 +219,7 @@ function gone(world: World, giant: Giant) {
   const heir = walking(world).find((enemy) => enemy.type === GIANT.enemy);
   if (heir) return Object.assign(giant, { enemy: heir, state: heir.abroad ? 'coming' : 'here' }); // one that came with it takes over
   giant.enemy = giant.volleys = null;
+  if (giant.flank) return;
   giant.chance = GIANT.free.chance;
   if (world.endless) Object.assign(giant, { state: 'waiting', t: world.time + GIANT.free.rest });
   else if (giant.again && world.rng.chance(giant.again.chance)) Object.assign(giant, { state: 'waiting', t: world.time + giant.again.rest, again: null });
@@ -247,6 +253,18 @@ export function updateGiant(world: World, deltaTime: number, calm: boolean) {
   const giant = world.giant;
   if (!giant || giant.state === 'gone') return;
   if (giant.state === 'waiting') return wait(world, giant);
+  const flank = giant.flank;
+  if (flank) {
+    if (flank.due === Infinity && (giant.enemy?.dead || flank.left.dead)) flank.due = world.time + GIANT.beside.afterLoss;
+    if (world.time >= flank.due && !world.dawn) {
+      const third = throughPass(world, flank.right);
+      giant.flank = undefined;
+      if (!giant.enemy) {
+        giant.enemy = third;
+        followGiant(giant);
+      }
+    }
+  }
   const { enemy, volleys } = giant;
   if (!enemy) return;
   if (enemy.dead) return gone(world, giant);

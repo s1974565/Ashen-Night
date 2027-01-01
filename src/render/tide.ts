@@ -94,7 +94,6 @@ function tideMaterial(THREE: typeof Three, ground: Three.Texture, plateau: Point
       uniform highp sampler2D ground;
       uniform vec2 middle;
       varying vec3 vColor;
-      varying float vGlow;
       #include <fog_pars_vertex>
       float groundAt(vec2 p) {
         vec2 g = clamp((p - middle + ${REACH.toFixed(1)}) * ${((CELLS - 1) / (2 * REACH)).toFixed(8)}, 0.0, ${(CELLS - 1.01).toFixed(2)}), f = fract(g);
@@ -119,16 +118,17 @@ function tideMaterial(THREE: typeof Three, ground: Three.Texture, plateau: Point
         float far = max(-mvPosition.z, 1.0);
         mvPosition.xyz += glow * position.x * mat3(viewMatrix) * vec3(-way.w, 0.0, way.z) * size.x * 0.16;
         mvPosition.xy += glow * position.zy * max(size.x * 0.075, far * ${L.leastEye} * alive); // they never get too small to see
-        vec3 up = normalize(vec3(way.z * p.x - way.w * p.z, size.y * 1.4, way.w * p.x + way.z * p.z) + 1e-4);
-        vColor = mix(hulls[kind] * tone * (${L.shade.toFixed(3)} + sun * max(dot(up, sunDir), 0.0)) + rim * (0.25 + 0.75 * tone), lights[kind], glow);
+        vec3 up = normalize(vec3(way.z * p.x - way.w * p.z * 2.0, size.y * 0.6, way.w * p.x + way.z * p.z * 2.0) + 1e-4);
+        float facing = abs(dot(mat3(viewMatrix) * up, mvPosition.xyz)) / max(length(mvPosition.xyz), 1e-3);
+        float edge = pow(clamp(1.0 - facing, 0.0, 1.0), ${VISUALS.material.rimPower.toFixed(1)});
+        vec3 shell = hulls[kind] * tone * (${L.shade.toFixed(3)} + sun * max(dot(up, sunDir), 0.0));
+        vColor = mix(shell + rim * edge, lights[kind], glow);
         vColor = mix(vColor, listens * max(vColor.r, max(vColor.g, vColor.b)), stillness(at) * mix(${LISTEN.far.toFixed(2)}, 1.0, glow));
-        vGlow = glow;
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
     fragmentShader: `
       varying vec3 vColor;
-      varying float vGlow;
       #include <fog_pars_fragment>
       void main() {
         gl_FragColor = vec4(vColor, 1.0);

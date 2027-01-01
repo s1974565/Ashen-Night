@@ -157,6 +157,7 @@ h2 { font-size: var(--fs-screen); font-weight: var(--fw-bold); line-height: 1.25
 .gauge { display: flex; }
 .gauge i { height: 10px; border: solid transparent; border-width: 0 3px 0 6px; border-left-color: var(--gauge-tick); }
 .gauge i.on { border-left-color: var(--c); }
+.meter b { font-weight: var(--fw-semibold); color: var(--text); font-variant-numeric: tabular-nums; }
 .job-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--text); font-size: var(--fs-group); font-weight: var(--fw-bold); }
 .job-head::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg in srgb, var(--text), transparent); opacity: .35; }
 .job-head:first-child { margin-top: 0; }

@@ -315,7 +315,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: { quality?: Qual
     }
     timer.begin();
     try {
-      post.render(dt, time, sky.keyDir);
+      post.render(dt, time, sky.shafts);
     } finally {
       timer.end();
     }

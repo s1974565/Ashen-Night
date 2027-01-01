@@ -53,7 +53,7 @@ export const OBSTACLE_RULES = {
 
 const BULWARK = { hp: Infinity, bullet: 0, blast: 0, crush: 0, rubble: 0.4 };
 const RAMPART = {
-  hp: 60000, bullet: 0, blast: 0, own: 1.2, crush: 0, gnawed: true, seals: true, rubble: 0.5, spill: 9,
+  hp: 100000, bullet: 0, blast: 0, own: 1.2, crush: 0, gnawed: true, seals: true, rubble: 0.5, spill: 9,
   topple: true
 }; // when a piece falls: sim/director/rampart.ts. Its hull is measured by the teeth of thousands, a bomb counts for more
 const HOUSING = { ...RAMPART, own: 0, gnawed: false, seals: false, rubble: 0.1, topple: true }; // of a large gun: it goes with its wall

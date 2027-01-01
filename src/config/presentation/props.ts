@@ -1,6 +1,10 @@
 import * as swatch from '../../theme/materials.ts';
 import type { Tuning } from '../records.ts';
 import { CACHE_CRATE } from '../economy.ts';
+import { DEFENCE } from '../missions/defence.ts';
+
+const LEAF_AXIS = DEFENCE.gate.thick / 2;
+
 // Static and dynamic prop looks: buildings, nature, street furniture, vehicles, structures, bridges, destruction,
 // smoke and fire. Colours are sRGB hex; heights and sizes in sim units (~10 cm).
 export const PROPS = {
@@ -32,23 +36,24 @@ export const PROPS = {
     colors: { ours: { full: swatch.blue683, mid: swatch.amber798, low: swatch.red641 }, theirs: { full: swatch.orange724, mid: swatch.flame674, low: swatch.red644 }, turns: [[0.2, 0.34], 0.5], blend: 0.12 },
     standby: 0.35, ease: 2.5, // strength of a gate's light while its line waits; how fast it follows
     /**
-     * A flood door (doors.ts), heights over the ground behind it. bed: of the river before it; leaf: how thick it is, how far before the line, its top when it is down and how far it is drawn up; sluice: how
+     * A flood door (doors.ts), heights over the ground behind it. bed: of the river before it; leaf: hoist axis, bottom and top of the upper panel and how far it is drawn up; sluice: how
      * high the river may run through under it; tower: of one leg how wide and deep, their height, from the front to the back one; truss: what the leaf hangs from; number: height of its numeral; clock: the
      * board with the seconds that are left (doorclock.ts), the same on the `leaf` itself while everybody runs, `at` so high on it, `out` from its middle [toward the enemy, behind], and to both sides of that warning lights (`beacons`, one flash every `beat` s); ramp: the way up the hill (ramps.ts): length of a slab, the joint between two, how far it lies over the ground, thickness of what it rests on, ribs across a
      * slab [wide, how far they stand out], height of its kerbs; the stair beside it: flights, steps of one, how long that is, height of the handrail, landings with a lamp on it; gauge: the bars of light on the inside of the parapet and across the leaf, share of the opening they take, heights over the bridge. fall: s until each goes.
      */
     door: {
-      bed: -82, leaf: { thick: 14, x: 10, top: 98, lift: 190 }, sluice: 17, tower: { wide: 44, deep: 34, high: 356, back: 152 }, truss: { from: 300, high: 34, deep: 36 }, number: 112, paint: swatch.stone920, stripe: swatch.amber714,
+      bed: -82, leaf: { x: LEAF_AXIS, split: -4, top: DEFENCE.barrage.over - DEFENCE.barrage.leafDrop, lift: 190 }, sluice: 17,
+      tower: { wide: 44, deep: 34, high: 356, back: 152 }, truss: { from: 300, high: 34, deep: 36 }, number: 56, paint: swatch.stone920, stripe: swatch.amber714,
       ramp: { slab: 39, joint: 0.7, over: 1.2, base: 46, ribs: 1, rib: [2.6, 0.7], kerb: 6, flights: 6, steps: 5, run: 17, rail: 10, lamps: [1, 3, 5] },
       clock: {
-        at: 370, wide: 150, tall: 54, out: 6.4, bar: 7, leaf: { at: -36, wide: 210, tall: 75.6, out: [24, 12] },
-        beacons: { beside: 26, at: -66, size: 64, beat: 1.1 }, color: swatch.amber814, late: swatch.red652, lateFrom: 6,
+        at: 370, wide: 150, tall: 54, out: 6.4, bar: 7, leaf: { at: 40, wide: 210, tall: 75.6, out: [LEAF_AXIS + 2, LEAF_AXIS - 2] },
+        beacons: { beside: 26, at: 22, size: 64, beat: 1.1 }, color: swatch.amber814, late: swatch.red652, lateFrom: 6,
         shut: swatch.sky740, gain: 2.6
       },
-      struck: { from: 0.04, bent: 9, swing: 13, beats: 5, time: 1.4 }, // a blow that takes more than `from` of its hull: it swings back by `swing` units, `beats` times in `time` s; bent: how far it is driven in by the time it gives way
+      struck: { from: 0.04, bent: 1, swing: 2.5, beats: 5, time: 1.4 }, // bent + swing stays inside the sliding foot's four units of clearance from the bridge
       gauge: {
         share: 0.94, rail: { behind: 4.9, over: [5.5, 8.5], lean: 0.8 },
-        leaf: { before: 21, over: [-17, -13], lean: 0 }
+        leaf: { before: LEAF_AXIS + 0.5, over: [-23, -19], lean: 0 }
       }, fall: { leaves: [0.15, 0.7], leaf: 0.3, dur: 1.7, truss: 0.2, bridge: 0.45, linger: 5 }, spread: 40,
     },
     gauge: { width: 9, from: 46, to: 136, out: 18.6, steps: 10, dim: 0.05, gain: 0.55 },

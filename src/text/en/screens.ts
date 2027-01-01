@@ -82,7 +82,7 @@ export default {
     reset: 'Reset purchases', refund: (count: number) => `Get ${count} parts back`, nothingBought: 'Nothing bought yet',
   },
   cards: {
-    damage: 'Damage', area: 'Area', ap: 'Pierce', stay: 'Duration',
+    damage: 'Damage', area: 'Area', ap: 'Pierce', stay: 'Duration', wait: 'Cooldown',
     hit: 'Per shot', dps: 'Avg. DPS', range: 'Range',
     story: 'Story', closed: 'Unavailable tonight', refunded: (count: number) => `${count} parts returned`,
     equipped: 'Equipped',

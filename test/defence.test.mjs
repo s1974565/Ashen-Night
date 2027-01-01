@@ -5,7 +5,7 @@ import { spawnAlly } from '../src/sim/allies.ts';
 import { damageEnemy } from '../src/sim/combat.ts';
 import { missionResult } from '../src/sim/director.ts';
 import { spawnEnemy } from '../src/sim/enemies.ts';
-import { besideGate, behindGate } from '../src/core/world/gate.ts';
+import { besideGate, behindGate, outsideGate } from '../src/core/world/gate.ts';
 import { dist } from '../src/core/math.ts';
 import { DAWN, STRIKES } from '../src/config/index.ts';
 import { dt, watch } from './lib/battle.mjs';
@@ -43,7 +43,7 @@ test('closed gates block the swarm, allies and player, then allow passage when o
   const out = { ...emptyInput(), mx: Math.sin(gate.rot), my: -Math.cos(gate.rot) };
   ally.ai.postY = gate.y - 260;
   watch(w, 5, () => {}, out);
-  assert.ok(behindGate(gate, w.player.x, w.player.y) > 0 && behindGate(gate, ally.x, ally.y) > 0);
+  assert.ok(behindGate(gate, w.player.x, w.player.y) > 0 && !outsideGate(gate, ally.x, ally.y));
 
   gate.open = true;
   w.map.decks.find((d) => d.x === gate.x && d.y === gate.y).whole = false;

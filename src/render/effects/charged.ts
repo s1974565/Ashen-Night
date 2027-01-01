@@ -6,7 +6,7 @@ import { ALLIES, FX, STRIKE_RULES, VISUALS } from '../../config/index.ts';
 import { MARK } from './marks.ts';
 import { rgb } from './util.ts';
 
-const chargedLook = FX.station.charged, FADE = STRIKE_RULES.station.afterglow.other;
+const chargedLook = FX.station.charged, FADE = STRIKE_RULES.station.afterglow;
 
 /** Returns {handlers, draw(world)}. */
 export function createCharged({ marks, streaks, ground, camPos }: Toolkit) {

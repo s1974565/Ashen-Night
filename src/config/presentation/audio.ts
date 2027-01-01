@@ -130,7 +130,7 @@ export const SOUND = {
     // (open and home as the barrel is seen to move: VISUALS.viewModel.reload), lowpass Hz, reflections, reverb, spark of an overcharged shot
     guns: {
       scatter: {
-        score: [['scatterBoom', 0, 0.4, 0.93], ['subThump', 0, 0.16, 0.68], ['cannonTail', 0.03, 0.073, 0.85]],
+        score: [['scatterBoom', 0, 0.5, 0.93], ['subThump', 0, 0.2, 0.68], ['cannonTail', 0.03, 0.091, 0.85]],
         reload: [['cannonTail', 0, 0.4, 0.75], ['breechOpen', 0.16, 0.5, 1.12], ['casing', 0.34, 0.16, 0.7], ['casing', 0.46, 0.14, 0.78], ['casing', 0.58, 0.16, 0.66],
           ['breechHome', 0.84, 0.62, 1.1]],
         cut: 9000, er: 0.8, wet: 1, spark: 0.2,
@@ -138,7 +138,7 @@ export const SOUND = {
       piercing: {
         // sharp where the autocannon is heavy: what it has is above 1 kHz, and its two shots stand apart
         score: [['pierceCut', 0, 1.25, 1], ['subThump', 0.003, 0.3, 0.8], ['cannonTail', 0.03, 0.14, 0.9]],
-        reload: [['cannonTail', 0, 0.4, 0.9], ['pierceRing', 0, 0.3, 0.7], ['breechOpen', 0.16, 0.36, 1.1], ['railCharge', 0.2, 0.3, 0.7], ['breechHome', 0.84, 0.55, 1.05]],
+        reload: [['cannonTail', 0, 0.4, 0.9], ['pierceRing', 0, 0.3, 0.7], ['breechOpen', 0.16, 0.36, 1.1], ['pierceCharge', 0.2, 0.24, 0.8], ['breechHome', 0.84, 0.55, 1.05]],
         cut: 9500, er: 0.7, wet: 0.9, spark: 0.16,
       },
       autocannon: {

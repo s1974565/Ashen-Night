@@ -5,7 +5,7 @@ import type { Point } from '../../core/math.ts';
 import { ENEMIES, ENEMY_AI as AI, GIANT } from '../../config/index.ts';
 import { besideGate } from '../../core/world/gate.ts';
 import { TAU, angleDiff, dist2 } from '../../core/math.ts';
-import { addHazard, cancelHazards, purseOf } from '../hazards.ts';
+import { addHazard, cancelHazards } from '../hazards.ts';
 import { drawKind } from '../kinds.ts';
 import { heightAt } from '../terrain.ts';
 import { lob, ram } from './attacks.ts';
@@ -103,9 +103,6 @@ function slamSpot(enemy: Enemy, { at: [ahead, left] = [0, 0] }: { at?: readonly 
 
 const isEnraged = (enemy: Enemy, def: EnemyDef) => enemy.hp < enemy.maxHp * def.enrage!.below;
 
-/** What a gate that a beam lies on loses to it: less from one that does not stand before it. */
-const batterOf = (enemy: Enemy, attack: { batter: number }) => attack.batter * (seen.kind === 'site' && !enemy.siege ? AI.marks.afar : 1);
-
 /** The gate that its sweep runs along: the one it stands at, or the one it is for. */
 const sweptGate = (enemy: Enemy) => enemy.siege ?? (seen.kind === 'site' && seen.t!.half ? seen.t : null);
 
@@ -119,9 +116,8 @@ function sweepLine({ player }: World, gate: (Point & { half?: number; rot?: numb
 /** Where a stamp at (x, y) strikes out from, for what covers those around it. */
 const blowFrom = ({ map }: World, worldX: number, worldY: number): Triple => [worldX, worldY, heightAt(map, worldX, worldY) + AI.cover.blow];
 
-/** What a beam has to know of whom it is for: how high over the ground they are, how high it reaches, and what of a great gun it lies on or of a wall it was aimed at (`wall`) it breaks. */
-const aimedAt = (world: World, enemy: Enemy, { maul }: { maul: number }) => ({
-  owner: enemy, at: seen.kind, up: seen.up, top: topOf(world, enemy), maul,
+const aimedAt = (world: World, enemy: Enemy) => ({
+  owner: enemy, at: seen.kind, up: seen.up, top: topOf(world, enemy),
   ...(seen.kind === 'wall' && { wall: seen.t as Obstacle })
 });
 
@@ -144,7 +140,7 @@ const BOSS_ATTACKS: { [Key in AttackId]: BossAttack<NonNullable<EnemyDef[Key]>> 
       const gate = sweptGate(enemy), [from, to] = sweepLine(world, gate, attack);
       const hz = addHazard(
         world,
-        { kind: 'line', x: from[0], y: from[1], x2: to[0], y2: to[1], w: attack.width, runs: true, t: attack.windup, active: attack.time, dps: attack.dps, batter: batterOf(enemy, attack), gate: !!gate, ...aimedAt(world, enemy, attack), source: 'sweep' }
+        { kind: 'line', x: from[0], y: from[1], x2: to[0], y2: to[1], w: attack.width, t: attack.windup, active: attack.time, dps: attack.dps, gate: !!gate, ...aimedAt(world, enemy), source: 'sweep' }
       );
       return hz.total + (isEnraged(enemy, def) ? 0 : attack.time); // near its end it does not wait for the beam to have run its course: something else comes on top of it
     },
@@ -174,8 +170,7 @@ const BOSS_ATTACKS: { [Key in AttackId]: BossAttack<NonNullable<EnemyDef[Key]>> 
     straight: true,
     go(world: World, enemy: Enemy, attack) {
       const { follow } = seen.kind === 'player' ? attack as { follow?: number } : {}, past = follow ? attack.width : attack.range - seen.d;
-      const hz = addHazard(world, { ...aimedAt(world, enemy, attack), ...beamLine(enemy, seen.x, seen.y, seen.kind, past, attack.mouth), w: attack.width, t: attack.windup * (world.mission.warns ?? 1), active: attack.time, dps: attack.dps, batter: batterOf(enemy, attack), source: 'beam',
-        ...(follow ? { follow } : { runs: true, once: true }) });
+      const hz = addHazard(world, { ...aimedAt(world, enemy), ...beamLine(enemy, seen.x, seen.y, seen.kind, past, attack.mouth), w: attack.width, t: attack.windup * (world.mission.warns ?? 1), active: attack.time, dps: attack.dps, source: 'beam', follow });
       return hz.total + attack.time;
     },
   },
@@ -183,10 +178,9 @@ const BOSS_ATTACKS: { [Key in AttackId]: BossAttack<NonNullable<EnemyDef[Key]>> 
     far: (attack) => [0, attack.range],
     until: (attack) => attack.delay + attack.count * attack.stagger,
     go(world: World, enemy: Enemy, attack) {
-      const purse = purseOf(enemy.type);
       for (let index = 0; index < attack.count; index++) {
         const ang = world.rng.next() * TAU, radius = index === 0 ? 0 : world.rng.next() * attack.scatter;
-        lob(world, enemy, seen.x + Math.cos(ang) * radius, seen.y + Math.sin(ang) * radius, attack.splash, attack.delay + index * attack.stagger, attack.damage, 'barrage', { purse });
+        lob(world, enemy, seen.x + Math.cos(ang) * radius, seen.y + Math.sin(ang) * radius, attack.splash, attack.delay + index * attack.stagger, attack.damage, 'barrage');
       }
       return attack.cast;
     },
@@ -237,7 +231,7 @@ function marchIn(enemy: Enemy) {
   steer.speed = GIANT.way.pace * enemy.gait;
 }
 
-/** It has seen nobody yet and goes its way, over rock as over the ground. Moves the body itself: true. */
+/** The massif follows its descent route between beams. Moves the body itself: true. */
 function stroll(enemy: Enemy, def: EnemyDef, dt: number) {
   const { way, pace } = enemy.prowl!, [[worldX, worldY]] = way, dx = worldX - enemy.x, dy = worldY - enemy.y, distance = Math.hypot(dx, dy) || 1, speed = def.speed * pace;
   turnToward(enemy, Math.atan2(dy, dx), def.turnRate! * dt);
@@ -254,7 +248,8 @@ function stroll(enemy: Enemy, def: EnemyDef, dt: number) {
  * for as long as it has e.burns. Between two of these shots its other weapons are for whoever else is in reach (marks.ts).
  */
 function burnDown(world: World, enemy: Enemy, def: EnemyDef, dt: number) {
-  const flame = enemy.burns!, { x: worldX, y: worldY, range, w: beamWidth, windup, time, rest, dps } = flame, dx = worldX - enemy.x, dy = worldY - enemy.y, distance = Math.hypot(dx, dy);
+  const { time, dps, mouth } = def.beam!;
+  const flame = enemy.burns!, { x: worldX, y: worldY, range, w: beamWidth, windup, rest } = flame, dx = worldX - enemy.x, dy = worldY - enemy.y, distance = Math.hypot(dx, dy);
   steer.x = dx / distance;
   steer.y = dy / distance;
   steer.speed = enemy.state === 'move' && distance > range ? GIANT.way.pace * enemy.gait : 0;
@@ -264,7 +259,7 @@ function burnDown(world: World, enemy: Enemy, def: EnemyDef, dt: number) {
   if (enemy.state === 'move' && flame.wait <= 0 && distance <= range && Math.abs(angleDiff(enemy.facing, Math.atan2(dy, dx))) < 0.08) {
     const { total } = flame.shot = addHazard(
       world,
-      { ...beamLine(enemy, worldX, worldY, 'wall', 0, def.beam!.mouth), w: beamWidth, t: windup, active: time, dps, maul: def.beam!.maul, owner: enemy, up: 0, top: topOf(world, enemy), runs: true, once: true, source: 'beam' }
+      { ...beamLine(enemy, worldX, worldY, 'wall', 0, mouth), w: beamWidth, t: windup, active: time, dps, owner: enemy, up: 0, top: topOf(world, enemy), source: 'beam' }
     );
     enemy.turns = null;
     setState(enemy, 'beam', total + time);
@@ -302,7 +297,6 @@ export function boss(world: World, enemy: Enemy, def: EnemyDef, dt: number) {
   if (enemy.abroad && enemy.prowl) return comeDown(world, enemy, def, dt);
   if (enemy.abroad && enemy.state === 'move') return marchIn(enemy);
   if (enemy.burns) return burnDown(world, enemy, def, dt);
-  if (enemy.prowl && !enemy.abroad) return stroll(enemy, def, dt);
   coolDown(enemy, dt);
   if (enemy.state !== 'move') {
     enemy.headway = null;

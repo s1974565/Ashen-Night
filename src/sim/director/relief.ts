@@ -4,7 +4,8 @@ import type { AllyMode, Mix, Pair, World } from '../types.ts';
 // world.relief {charges: squads that are ready, most: how many it holds, every: s one takes, t: how far the next one is (s), paid: losses made up for, wait: s until another may follow, out: a squad is owed and none
 // is ready}, null on nights without. In the breakthrough only those of the squads on the push count, and there are more of these with every few gates (breach.ts). Events: squadFill {left, x, y} (one makes up for a squad that fell),
 // squadOut {x, y} (a squad fell and none is ready), squadReady {left} (one is again; 0: it was waited for and drops at once, without a squadFill).
-import { RESERVES } from '../../config/index.ts';
+import { BREACH, RESERVES, TURRETS } from '../../config/index.ts';
+import { scaled } from '../../core/battle/heads.ts';
 import { launchStrike } from '../calls.ts';
 import { squadNow, strengthOf } from '../squad/room.ts';
 
@@ -19,6 +20,24 @@ const gathering = ({ rally, player }: World): Pair => rally ?? [player.x, player
 /** A squad {force: {type: n}, pods, mode} comes down at [x, y], as strong as it is at the player's setting. */
 export function sendSquad(world: World, squad: SquadDef, at: Pair = gathering(world)): Pair {
   return dropSquad(world, squadNow(world, squad), at);
+}
+
+export function sendLanding(world: World) {
+  const { landing } = world.mission;
+  if (!landing || world.landed || world.time < landing.after) return;
+  world.landed = true;
+  const { x, y } = world.breach ? BREACH.start : world.player;
+  const squad = squadNow(world, landing.squad);
+  if (world.breach && world.mods.escort) {
+    squad.force.trooper += scaled(world.mods.escort, world.swarm);
+    squad.pods = BREACH.squads.squad.pods;
+  }
+  dropSquad(world, squad, [x, y]);
+  for (const [kind, dx, dy] of landing.guns) {
+    const turret = world.breach ? BREACH.guns[kind] : TURRETS[kind];
+    launchStrike(world, 'sentry', x + dx, y + dy, 0, -1, { turret, town: !!world.breach });
+  }
+  world.events.emit('squadSent', { x, y });
 }
 
 function dropSquad(world: World, { force, pods, mode }: SquadDef, [x, y]: Pair): Pair {

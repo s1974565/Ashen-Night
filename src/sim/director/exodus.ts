@@ -22,6 +22,11 @@ export function stillWaiting({ exodus, residents }: World) {
 export const exodusHeld = ({ exodus, trains }: World) =>
   !exodus || (trains.some((train) => train.state !== 'wreck') && exodus.tonight >= EXODUS.held * exodus.total);
 
+/** Departures are counted at the platform, but a loaded train on its way out can still be lost. */
+export const evacuationComplete = (world: World) =>
+  world.structures[0].hp > 0 && exodusHeld(world) && !stillWaiting(world)
+  && !world.trains.some(train => train.state === 'out' && train.aboard > 0);
+
 /** Assign the seats along the cars, alternating sides and doors before starting the next row. */
 function placesOf(hallX: number, train: Train, rng: Rng) {
   const off = Math.round(train.x - hallX);

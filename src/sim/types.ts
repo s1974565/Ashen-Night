@@ -90,7 +90,6 @@ export interface Enemy extends CombatUnit<EnemyType> {
   height?: number;
   fires?: boolean; turns?: Target | null; afield?: boolean; under?: Structure | null; objective?: boolean;
   z: number; kx: number; ky: number;
-  guard: { left: number; at: number } | null;
   spent: boolean; slow: number; rapt: number; stun: number; stunned: boolean; bare: number;
   felledBy: Owner | 'dawn' | null; glanced: boolean; blocked: Obstacle | Dome | true | null; burns: Flame | null;
   through: Point | null; batters: Pair | null; atWall: boolean; told: Hazard | true | null; st: number;
@@ -115,6 +114,7 @@ export type ShieldMark = Pick<Enemy, 'id' | 'x' | 'y' | 'z' | 'vx' | 'vy' | 'hp'
 export type GunTarget = Enemy | ShieldMark;
 
 export interface AllyMind {
+  bridge?: Structure;
   second?: { target: Enemy | null; cd: number; lookT: number };
   rng: Rng; role: string; group: number; slot: number; way: Route | null; stand: Spot | null; booked: boolean;
   boards: boolean; nears: boolean; stray: boolean; lane: number; fit: number; fitT: number; postX: number;
@@ -148,7 +148,7 @@ export interface Group {
 }
 export interface Squad {
   through?: Map<string, Route>;
-  escort?: number; ways?: Map<Point, Route>; musterT?: number;
+  escort?: number; ways?: Map<CompanyGoal, Route>; musterT?: number;
   groups: Map<number, Group>; nextGroup: number; form: Point & { hx: number; hy: number };
   claims: Map<number, number>; spotted: Set<number>; calls: { any: number; kind: Mix };
 }
@@ -268,25 +268,26 @@ export interface EnemyShot extends Position {
   vx: number; vy: number; vz: number; damage: number; radius: number; life: number;
   kind: string; enemy: EnemyType; knock: number; ox: number; oy: number;
 }
-export interface Purse { left: number; pace: number }
 export interface Hazard extends Point {
   ox?: number; oy?: number; oz?: number; as?: number; up: number; look: number; low?: boolean;
   ring?: { speed: number; width: number; reach: number; damage: number; clear: number; knock: number };
   no: number; kind: 'circle' | 'line' | 'ring'; source: string; t: number; total: number;
   damage: number; r: number; w: number; x2: number; y2: number; active: number; tick: number; lasts: number;
   knock: number; owner?: Enemy; by?: EnemyType; big?: boolean; visualOnly?: boolean; firing?: boolean;
-  purse?: Purse | 0; dps: number; brood?: { type: EnemyType; count: number }; follow: number; runs?: boolean; once?: boolean;
-  at?: string; gate?: boolean; wall?: Obstacle; clear: number; batter: number; maul: number; top: number;
-  burnt: number; since: number; from?: Triple; spot: Position; till: Position; rests?: boolean;
+  dps: number; brood?: { type: EnemyType; count: number }; follow?: number;
+  at?: string; gate?: boolean; wall?: Obstacle; clear: number; batter: number; top: number;
+  burnt: number; from?: Triple; spot: Position; till: Position; rests?: boolean;
   stop?: (Position & { dome?: Dome }) | null; met: (Target | Dome)[]; mark: Point | null;
-  lit: { t: Target; kind: BeamVictim; all: number; over: number; left: number }[];
 }
 export interface DomeHull extends Point {
   r: number; h: number; hp: number; maxHp: number; most: number; ground: number; hitAt: number; mends: boolean;
 }
 export interface Dome extends DomeHull { tellAt: number; dead?: boolean; open?: boolean; seals?: false; hw?: never; hh?: never; rot?: never }
 export interface Shield extends DomeHull { touchT: number; locked: boolean; foughtAt: number }
-export type Shielded = (Base | Mother | Gate) & { alarm?: boolean; furnaces?: Enemy[] };
+type ShieldedGenerator = Pick<Base, 'x' | 'y' | 'id' | 'name' | 'state' | 'shield' | 'lit'> & {
+  size: 'generator'; generator: Enemy; parent: Base; def: { shield: Omit<DomeSpec, 'x' | 'y'> };
+};
+export type Shielded = (Base | Mother | Gate | ShieldedGenerator) & { alarm?: boolean; furnaces?: Enemy[] };
 export interface Station extends Point {
   kind: 'resupply' | 'mech'; def: StrikeDef; life: number; maxLife?: number; dome?: Dome | null;
 }
@@ -296,11 +297,11 @@ export interface Call {
 }
 export type Delivery = {
   ship?: number; mode?: AllyMode; returned?: boolean; guard?: boolean;
-} & ({ force: Mix; pods: number; guns?: never } | { guns: string[]; pods?: never; force?: never });
+} & ({ force: Mix; pods: number; turret?: never; town?: never } | { turret: AutoSentryDef; town: boolean; pods?: never; force?: never });
 export interface Aimed extends Point { dirX: number; dirY: number }
 export type Pod = Point & { after: number; landed?: boolean } & (
   | { crew: string[]; gun?: never }
-  | { gun: string; crew?: never }
+  | { gun: AutoSentryDef; crew?: never }
 );
 
 interface BeaconState extends Aimed {
@@ -513,7 +514,6 @@ export interface EventPayloads {
   giantFallsToStrike: Point;
   giantFallsToYou: Point;
   giantHurt: { x: number; y: number; enemy: EnemyType; slabs: number; left: number };
-  giantInAsh: Point;
   giantMarked: Point;
   giantMore: Point;
   giantNear: Point;
@@ -711,12 +711,12 @@ export type Falloff = import('../core/battle/falloff.ts').Falloff;
 export interface Telegraph extends Point, Partial<Omit<Hazard, 'x' | 'y'>> {
   kind: Hazard['kind']; source: string; t: number; damage?: number;
 }
-export type AttackSource = Point & { by?: EnemyType; source?: string; ox?: number; oy?: number; owner?: Enemy; from?: Triple; low?: boolean; purse?: Purse | 0 };
+export type AttackSource = Point & { by?: EnemyType; source?: string; ox?: number; oy?: number; owner?: Enemy; from?: Triple; low?: boolean };
 export type AttackShape = AttackSource & {
   kind: string; x2?: number; y2?: number; w?: number; r?: number; top?: number;
 };
 export interface HitOptions {
-  friendly?: boolean; friendlyFrac?: number; own?: boolean; crushed?: boolean; contact?: boolean;
+  friendly?: boolean; friendlyFrac?: number; own?: boolean; crushed?: boolean; contact?: boolean; beam?: 'pulse' | 'silent';
   kx?: number; ky?: number; fromX?: number; fromY?: number;
 }
 export interface BlastSettings { own?: boolean; fall?: Falloff; blast?: number; spareFuel?: boolean; airburstZ?: number }
@@ -751,10 +751,9 @@ export interface WardCore extends Point {
   r?: number; hh?: number; hw?: number; rot?: number; why?: string; lasts?: boolean; wary?: boolean;
 }
 export interface WardOptions { cores: WardCore[]; inside: Inside; limit?: Mix; event?: 'outerBroken' | 'stationBroken' }
-export type BeamVictim = 'site' | 'sentry' | 'gate' | 'gun' | 'wall';
 export type Mark = { t: Target; kind: TargetKind };
 export interface Volley {
-  next: number; kind: string; round: number; last: string; at: Target | null; purse: Purse | null | undefined;
+  next: number; kind: string; round: number; last: string; at: Target | null;
 }
 export interface VolleyKind {
   count: number; gap: number; rounds: number; r: number; damage: number; stagger: number;
@@ -765,14 +764,15 @@ export interface Squadron {
   n?: number; apart?: number; back?: number; each: number; scatter: readonly number[]; length: number;
   speed: number; lead: number; stick?: number; seeks?: boolean;
 }
-export interface Shell extends Timed { high: number; boost: number }
+export interface Shell extends Timed { high: number }
 export interface Flame extends Point {
-  range: number; w: number; windup: number; time: number; rest: number; dps: number; wait: number;
+  range: number; w: number; windup: number; rest: number; wait: number;
   wall: Obstacle; shot?: Hazard;
 }
 export interface CompanyState { lag: number; busy: number; pressed: number; crew: number }
+export type CompanyGoal = Base | Gate | (Point & { kind: 'approach' });
 export interface Company {
-  goal: (Point & { kind?: string }) | null; way: Route | null; going: boolean; hx: number; hy: number; n: number;
+  goal: CompanyGoal | null; way: Route | null; going: boolean; hx: number; hy: number; n: number;
   back: { left: number; gave: number; lookT: number; calmT: number; stoodT: number; n: number; countT: number; lost: number };
 }
 export interface Danger {

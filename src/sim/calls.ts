@@ -17,7 +17,7 @@ import { callWing } from './wing.ts';
 import { bombard, untilFirstShell } from './fleet.ts';
 import { planeTop } from './planes.ts';
 import { aimsFrom, barrier } from './places.ts';
-import { covered, forEnemiesIn, preyOf, seeksPrey, stillPrey } from './strikes/prey.ts';
+import { covered, forEnemiesIn, lanceTarget, preyOf, seeksPrey, stillPrey } from './strikes/prey.ts';
 import { barredTo, endOf, inPods, roundEnd } from './reach.ts';
 import { burstOnRoof } from './roof.ts';
 import { byGuns, comeClear, expectFire, orderDrop, orderFire, untilThere } from './gunnery.ts';
@@ -221,7 +221,7 @@ function throwBeacon(world: World, ax: number, ay: number) {
 /**
  * A strike the player did not pay for (a side objective's reward): its beacon is already down at (x, y) and counts down
  * as usual; no cooldown, no code, and it does not hurt the player's side in full (OWN_FIRE). brings: of a squad that is not the
- * player's own {force, pods, mode (how its machines behave), returned, guard (sim/allies.ts), ship: which of the fleet drops it (1, 2)}; of turrets {guns: [which of TURRETS]}: they carry the usual ammunition and do not count among those called. Emits `beacon` with `free: true`.
+ * player's own {force, pods, mode (how its machines behave), returned, guard (sim/allies.ts), ship: which of the fleet drops it (1, 2)}; of a turret {turret, town}. These do not count among those called. Emits `beacon` with `free: true`.
  */
 export function launchStrike(world: World, id: string, x: number, y: number, dirX = 1, dirY = 0, brings: Delivery | null = null) {
   landBeacon(world, { id, x, y, tx: x, ty: y, dirX, dirY, landed: true, t: 0, free: true, brings });
@@ -299,8 +299,9 @@ function startField(world: World, beacon: Pick<Beacon, 'id' | 'own' | 'x' | 'y'>
 
 /** The beam comes down on what its beacon has picked, on the beacon itself without that. */
 function startLance(world: World, beacon: Beacon, def: StrikeByKind['lance']) {
-  const at = beacon.prey ?? beacon, [x, y] = spare(world, at.x, at.y, def.radius);
-  startField(world, { id: beacon.id, own: beacon.own, x, y }, def).prey = beacon.prey;
+  const prey = preyOf(world, beacon, def, world.ship), at = prey ?? beacon;
+  const [x, y] = spare(world, at.x, at.y, def.radius);
+  startField(world, { id: beacon.id, own: beacon.own, x, y }, def).prey = prey;
 }
 
 type InstantStrike = Exclude<World['arsenal'][string], SalvoDef | StrikeByKind['squad' | 'sentry']>;
@@ -443,12 +444,12 @@ function affectEnemy(world: World, enemy: Enemy, def: FieldDef, dt: number, pool
 const crossed = (elapsed: number, dt: number, period: number) => Math.floor(elapsed / period) !== Math.floor((elapsed - dt) / period);
 
 /** Persistent areas: fire, EMP, the orbital lance. */
-export function updateFields(world: World, dt: number, input: Input) {
+export function updateFields(world: World, dt: number) {
   const keep = [];
   for (const field of world.fields) {
     field.t += dt;
     const def = field.def;
-    if (def.kind === 'lance') moveLance(world, field, def, dt, input);
+    if (def.kind === 'lance') moveLance(world, field, def, dt);
     if (def.kind === 'lance' && barredTo(world, field.x, field.y)) { // it burns on what is in its way, and nothing behind that
       const { x, y, stopped } = endOf(world, world.ship, 'beam', field.x, field.y);
       if (stopped === 'roof' && crossed(field.t, dt, STRIKE_RULES.allyTick)) burstOnRoof(world, field.id, x, y, def.radius);
@@ -482,18 +483,14 @@ function roundPlayer({ player }: World, field: Field, { radius }: FieldDef, x: n
   return [field.x - (dy / distance) * side * step, field.y + (dx / distance) * side * step];
 }
 
-/**
- * The lance sweeps over the ground at a fixed speed and scorches it: it stays on the machine it has picked until that falls or is covered,
- * then goes for the biggest within reach of where it stands; with none there it follows the crosshair.
- */
-function moveLance(world: World, field: Field, def: StrikeByKind['lance'], dt: number, input: Input) {
-  if (!field.prey || field.prey.dead || covered(world, field.prey, world.ship)) field.prey = preyOf(world, field, def, world.ship);
-  if (field.prey || input) {
-    const { x: ax, y: ay } = field.prey ?? { x: input.tx ?? input.ax, y: input.ty ?? input.ay };
+function moveLance(world: World, field: Field, def: StrikeByKind['lance'], dt: number) {
+  if (!field.prey || field.prey.dead || covered(world, field.prey, world.ship)) field.prey = lanceTarget(world, field);
+  if (field.prey) {
+    const { x: ax, y: ay } = field.prey;
     const distance = Math.hypot(ax - field.x, ay - field.y);
     if (distance > 1e-6) {
       const step = Math.min(distance, def.follow * dt) / distance, on: Pair = [field.x + (ax - field.x) * step, field.y + (ay - field.y) * step];
-      const next = spare(world, ...(field.prey ? roundPlayer(world, field, def, ...on) : on), def.radius);
+      const next = spare(world, ...roundPlayer(world, field, def, ...on), def.radius);
       if (!barredTo(world, ...next) || !barredTo(world, ax, ay)) [field.x, field.y] = next; // where the roof or a slope begins it halts, unless what it is after lies in the open beyond
     }
   }

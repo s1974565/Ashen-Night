@@ -4,7 +4,7 @@ import type { Point } from '../core/math.ts';
 // The things the swarm is after (world.structures, and the carriers of world.trucks): what kind each is, where it can be touched, and which of them it may go for.
 // Most are round. A gate (`half` set) is a wall, `radius` thick (core/world/gate.ts).
 import { DEFENCE, ENEMIES } from '../config/index.ts';
-import { alongGate, behindGate } from '../core/world/gate.ts';
+import { alongGate, behindGate, outsideGate } from '../core/world/gate.ts';
 import { deckOf } from './terrain.ts';
 
 const { lip: LIP, rail: RAIL } = DEFENCE.barrage;
@@ -50,7 +50,7 @@ function pushOut(structure: Structure, end: Point, radius: number) {
 export function shutOut({ defence, player }: World, point: Point = player) {
   if (defence?.phase !== 'hold') return false;
   const { sites } = defence.stands[defence.index], structure = sites.reduce((otherStructure, nearbySite) => (Math.abs(nearbySite.x - point.x) < Math.abs(otherStructure.x - point.x) ? nearbySite : otherStructure));
-  return !!structure.door && behindGate(structure, point.x, point.y) < 0;
+  return !!structure.door && outsideGate(structure, point.x, point.y);
 }
 
 /** A flood door that is down stops everybody on the player's side (world.structures that are a `door`) whose feet, `feet` high as the ground is, are not over the rail of its bridge: they stay on it or before its foot. */

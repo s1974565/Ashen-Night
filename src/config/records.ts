@@ -12,3 +12,4 @@ export type Catalog<Rows, Extra = {}> = {
 export type Tuning = number | string | boolean | null | undefined | [number, number] | Tuning[] | { [name: string]: Tuning };
 
 export type FormationPool = 1 | 2 | 'mixed';
+export type FormationOverride = { pool: FormationPool; basic: 'flyer' };

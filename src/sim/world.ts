@@ -128,7 +128,7 @@ export function* buildWorld(missionId: MissionId, opts: WorldOptions = {}): Step
     colossi: null, // those of a night that has a line of them (director/colossi.ts)
     prelude: null, // how quietly that night begins (director/prelude.ts)
     evacuation: null, // the buses that leave it meanwhile (director/evacuation.ts)
-    creep: null, mother: null, prowler: null, // the carpet, the highest nest under its shield and who walks about up there (director/nests.ts)
+    creep: null, mother: null, prowler: null, // canyon growth, shielded nest and colossus (director/nests.ts)
     told: null, prizes: null, landed: false, headsAt: 0,
     positions: null, // what the player's side left behind there, to be woken (director/positions.ts)
     signal: null, // the calls for help out of the canyon, and the house they come from (director/signals.ts)
@@ -208,7 +208,7 @@ export function stepWorld(world: World, input: Input, dt: number) {
   updateGunnery(world, dt);
   updateBeacons(world, dt);
   updateStrikes(world, dt);
-  updateFields(world, dt, input);
+  updateFields(world, dt);
   updateWrecks(world);
   updateSentries(world, dt);
   updateWings(world, dt);

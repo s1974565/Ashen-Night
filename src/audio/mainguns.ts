@@ -104,7 +104,7 @@ export const MAIN_GUN_SAMPLES: Recipes = {
     press(samples, 1.6);
   }),
   // the rails filling up: a hum climbing to a point
-  railCharge: mono(0.75, 2, (samples, sampleRate, random) => {
+  pierceCharge: mono(0.75, 2, (samples, sampleRate, random) => {
     const air = new Biquad(sampleRate), top = random.range(1180, 1240), long = 0.62;
     let phase = 0;
     for (let stepIndex = 0; stepIndex < samples.length; stepIndex++) {

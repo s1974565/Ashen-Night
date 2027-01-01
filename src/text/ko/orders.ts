@@ -1,6 +1,6 @@
 // What one has to do, for the screens before a mission (ui/orders.ts): two or three short lines each, in the order they are done. A list, or a function of
 // {place, trucks, walls, leaveFrom}: numbers come from there, never from here. Only what the story has told by then: no surprise of the night, no way it may go wrong, no weapon.
-const WALLS = ({ walls }: { walls: number }) => [`방어벽 ${walls}겹 돌파`, '맨 안쪽 대규모 기지 파괴'];
+const WALLS = ({ walls }: { walls: number }) => [`방어벽 ${walls}겹 돌파`, '마지막 방어벽 너머 모든 기지 파괴'];
 const ROOF = [['두꺼운 지붕', '무너지기 전에는 폭격이 막힙니다.']];
 const closed = (where: string) => [['폭격 금지', where]];
 const GATES = ['수문에서 잿떼 저지', '동이 틀 때까지 유도탑 사수'];

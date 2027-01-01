@@ -15,8 +15,6 @@ import { buildGround } from './nav/ground.ts';
 import { buildWide } from './nav/wide.ts';
 import { oursOnFoot } from './quarry.ts';
 
-export { gentleWay, topNear } from './nav/gentle.ts';
-
 /** buildNav in one go (tests, dev harnesses). */
 export const createNav = (world: World) => runNow(buildNav(world));
 

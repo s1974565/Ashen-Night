@@ -26,7 +26,16 @@ function abutments(context: Context, door: Door) {
     scenery.level = floor;
     context.fixed.add(scenery);
   };
+  const { wing: { from, front, cut } } = DEFENCE.barrage;
+  const across = (from + HILL.wide) / 2, half = (HILL.wide - from) / 2, reach = front - cut;
+  const platform = { height: step! + OVER, crest: floor + OVER, style: 'platform' };
   for (const side of SIDES) {
+    // The two rotated squares follow the bevels at the front of the firing platform.
+    put(side, door.half + across, -reach / 2, { ...platform, hw: reach / 2, hh: half });
+    put(side, door.half + across, -front + cut / 2, { ...platform, hw: cut / 2, hh: half - cut });
+    for (const corner of [from + cut, HILL.wide - cut]) put(side, door.half + corner, -reach, {
+      ...platform, rot: door.rot + Math.PI / 4, hw: cut * Math.SQRT1_2, hh: cut * Math.SQRT1_2
+    });
     put(side, door.half + wing.long / 2, -wing.hw, { hw: wing.hw, hh: wing.long / 2, height: step! + OVER + wing.over, crest: floor + OVER + wing.over, style: 'wing' });
     for (const offsetY of piers.at) put(side, door.half + piers.hh, offsetY, { hw: piers.hw, hh: piers.hh, height: piers.height, shots: true, style: 'pier' });
     put(side, door.half + spur.from, -wing.hw * 2 - spur.hw, { hw: spur.hw, hh: spur.hh, height: step! + OVER + wing.over, crest: floor + OVER + wing.over, style: 'spur' });
@@ -41,7 +50,9 @@ function abutments(context: Context, door: Door) {
 function post(context: Context, door: Door) {
   const group = context.groupSeq++, { foot, shelter, lamps, stores } = DOOR.post;
   for (const side of SIDES) {
-    keepClear(context, ...besideGate(door, side * (door.half + RAMP.from + RAMP.wide / 2), HILL.crest + HILL.back + foot / 2), foot);
+    const lane = side * (door.half + RAMP.from + RAMP.wide / 2);
+    keepClear(context, ...besideGate(door, lane, HILL.crest), foot, ...besideGate(door, lane, HILL.crest + HILL.back + foot / 2));
+    keepClear(context, ...besideGate(door, side * (door.half + HILL.wide / 2), 0), HILL.wide / 2);
     for (const [kind, [offsetX, offsetY], style] of [['bunker', shelter, 'shelter'], ['crate', stores, 'locker']] as const) {
       const [positionX, positionY] = besideGate(door, side * (door.half + offsetX), offsetY);
       commitObstacle(context, makeObstacle(context, kind, { x: positionX, y: positionY, rot: door.rot, group, style }));

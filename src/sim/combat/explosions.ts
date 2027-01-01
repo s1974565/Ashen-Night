@@ -65,7 +65,7 @@ export function explode(world: World, worldX: number, worldY: number, radius: nu
     if (!inRange && !weak) return;
     const nx = distance > 0.01 ? (enemy.x - worldX) / distance : 0, ny = distance > 0.01 ? (enemy.y - worldY) / distance : 0;
     blowShell(world, enemy, direct ? ap : apBlast, inRange ? harm(gap, direct) : 0, nx, ny, knock, opts.owner,
-      { weak, from: opts.from, torn: under?.part === 'torn', playerRound: round?.owner === 'player' });
+      { weak, from: opts.from, torn: under?.part === 'torn' });
   });
   if (ours) blastTide(world, worldX, worldY, radius, blast, apBlast, fall, opts.owner ?? 'strike', opts.from, airburstZ);
   if (opts.own) blastOurs(world, worldX, worldY, radius, harm, opts);

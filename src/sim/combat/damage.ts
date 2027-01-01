@@ -1,4 +1,4 @@
-import type { EnemyType, Owner, Player, Site, Enemy, Ally, Sentry, Wing, World, HitOptions } from '../types.ts';
+import type { EnemyType, Owner, Site, Enemy, Ally, Sentry, Wing, World, HitOptions } from '../types.ts';
 import type { Point } from '../../core/math.ts';
 // Who loses how much: enemies, the player (with the fairness caps), allies and structures, and what their end sets off.
 import { ALLIES, BOSS_FOE, ENEMIES, ENEMY_AI, EXPLOSION, FAIRNESS, GIANT, KILL_PAY, OWN_FIRE, PLAYER, STRIKES, STRIKE_RULES } from '../../config/index.ts';
@@ -44,7 +44,7 @@ export function engage(world: World, enemy: Enemy, owner: Owner = 'strike') {
   });
 }
 
-interface BlastHit { from?: Sentry | Wing; torn?: boolean; weak: number; playerRound?: boolean }
+interface BlastHit { from?: Sentry | Wing; torn?: boolean; weak: number }
 
 /** Apply armour and plate wear once, then take the stronger of shell and exposed weak damage. */
 export function blowShell(world: World, enemy: Enemy, ap: number, amount: number, kx?: number, ky?: number, knock?: number, owner?: Owner, blast?: BlastHit) {
@@ -53,19 +53,7 @@ export function blowShell(world: World, enemy: Enemy, ap: number, amount: number
   const open = enemy.scutes ? blowScutes(world, enemy, ap, amount, kx, ky) : 1;
   const shell = amount * share * open, weak = blast?.weak ?? 0, best = Math.max(shell, weak);
   if (!best) return;
-  const taken = blast?.playerRound ? best : bite(world, enemy, best);
-  damageEnemy(world, enemy, taken, kx, ky, knock, owner, weak > shell && owner === 'player', blast?.from);
-}
-
-/** What a blow of `amount` that is not one of the player's own guns or rockets really takes: from a giant with a guard (GIANT.guard) no more than it can lose in that time, until the fleet is called. */
-export function bite(world: World, enemy: Enemy, amount: number) {
-  if (!enemy.guard || world.fleet) return amount;
-  const { burst, rate } = GIANT.guard, guard = enemy.guard;
-  guard.left = Math.min(burst, guard.left + (world.time - guard.at) * rate);
-  guard.at = world.time;
-  const taken = Math.min(amount, guard.left * enemy.maxHp);
-  guard.left -= taken / enemy.maxHp;
-  return taken;
+  damageEnemy(world, enemy, best, kx, ky, knock, owner, weak > shell && owner === 'player', blast?.from);
 }
 
 /**
@@ -112,33 +100,24 @@ export function fellEnemy(world: World, enemy: Enemy, owner: Owner | 'dawn', cri
     kx: enemy.kx, ky: enemy.ky, stays });
 }
 
-/** The most one hit may take, as a share of all their health. Nothing softens what they called down on themselves. */
-function capOf(player: Player, { own, crushed, friendly, friendlyFrac }: HitOptions) {
-  if (own || crushed) return Infinity;
-  if (friendly) return friendlyFrac ?? FAIRNESS.friendlyFireFrac;
-  return player.mode === 'mech' ? FAIRNESS.maxHitFracMech : FAIRNESS.maxHitFracPilot;
-}
-
-/**
- * Damage the player, applying the per-hit cap and immunity frames. own: by their own strike, in full; a dash, a landing or being thrown clear protects from that
- * too, the moment after another hit does not. crushed: by what falls on them, in full, and nothing protects from it. Returns damage dealt.
- */
+/** A continuous beam ignores hit flinch. Dash, drop and ejection immunity still protect the player. */
 export function hurtPlayer(world: World, amount: number, opts: HitOptions = {}) {
   const player = world.player;
   if (world.status !== 'running' || player.mode === 'dropping') return 0;
-  if (!opts.crushed && player.iframes > (opts.own ? player.flinch : 0)) return 0;
-  const dmg = Math.min(amount, player.maxHp * capOf(player, opts), opts.own || opts.crushed ? Math.max(player.hp, 0) : Infinity);
+  if (!opts.crushed && player.iframes > (opts.own || opts.beam ? player.flinch : 0)) return 0;
+  const dmg = opts.own || opts.crushed ? Math.min(amount, Math.max(player.hp, 0))
+    : opts.friendly ? Math.min(amount, player.maxHp * (opts.friendlyFrac ?? FAIRNESS.friendlyFireFrac)) : amount;
   player.hp -= dmg;
   player.regenTimer = 0;
   world.stats.damageTaken += dmg;
-  const flinch = opts.contact ? FAIRNESS.contactIFrames : FAIRNESS.hitIFrames;
+  const flinch = opts.beam ? 0 : opts.contact ? FAIRNESS.contactIFrames : FAIRNESS.hitIFrames;
   if (flinch && flinch >= player.iframes) player.iframes = player.flinch = flinch;
   if (opts.kx || opts.ky) {
     const multiplier = PLAYER[player.mode].pushed;
     player.vx += (opts.kx || 0) * multiplier;
     player.vy += (opts.ky || 0) * multiplier;
   }
-  world.events.emit(
+  if (opts.beam !== 'silent') world.events.emit(
     'hurt',
     { amount: dmg, frac: dmg / player.maxHp, x: player.x, y: player.y, friendly: !!(opts.friendly || opts.own), own: !!opts.own, fromX: opts.fromX, fromY: opts.fromY }
   );
@@ -201,7 +180,7 @@ export function damageAlly(world: World, ally: Ally, amount: number, opts: HitOp
   const { pushed = 1 } = ALLIES[ally.type];
   ally.vx += (opts.kx || 0) * pushed;
   ally.vy += (opts.ky || 0) * pushed;
-  world.events.emit('allyHit', { x: ally.x, y: ally.y });
+  if (opts.beam !== 'silent') world.events.emit('allyHit', { x: ally.x, y: ally.y });
   if (!(ally.hp > 0)) {
     ally.dead = true;
     world.stats.allyLosses++;
@@ -209,13 +188,9 @@ export function damageAlly(world: World, ally: Ally, amount: number, opts: HitOp
   }
 }
 
-/** A building, a gate or a truck is hit; a truck and a train report their own loss (truckLost, trainDown: sim/director/). whole: past the guard of a held site; own: by the player's own strike, whole and on one whose turn has not come too. */
-export function damageStructure(world: World, site: Site, amount: number, whole = false, own = false) {
+/** Player strikes can also hit a sealed line. Trucks and trains report their own losses. */
+export function damageStructure(world: World, site: Site, amount: number, own = false) {
   if (site.hp <= 0 || (site.sealed && !own) || isSafe(world) || world.metAt !== null) return; // what stands when the night's work is done stands
-  if (site.guard !== undefined && !whole && !own) { // no more than it may lose for now (sim/director/care.ts)
-    amount = Math.min(amount, site.guard);
-    site.guard -= amount;
-  }
   site.hp -= amount;
   site.flash = 0.1;
   site.calm = 0;

@@ -3,8 +3,8 @@
 import { ALLIES, ALLY_AI, ENEMIES } from '../../config/index.ts';
 import { angleDiff, clamp } from '../../core/math.ts';
 import { markOn, spawnBullet, spotFrom } from '../combat.ts';
-import { boostOf, loadOf, paceOf } from '../overcharge.ts';
-import { feetAt } from '../terrain.ts';
+import { loadOf, paceOf } from '../overcharge.ts';
+import { feetAt, gateEntry } from '../terrain.ts';
 import { callout } from './callouts.ts';
 import { nearestTo } from './perceive.ts';
 import type { AllyDef, GunTarget, Ally, World } from '../types.ts';
@@ -58,7 +58,7 @@ export function updateWeapon(world: World, ally: Ally, def: AllyDef, dt: number,
     ai.burstLeft = ai.rng.int(def.burst[0], def.burst[1]);
     ai.weak = ai.rng.chance(ALLY_AI.weakAim);
   }
-  shoot(world, ally, def, target, moving);
+  if (!shoot(world, ally, def, target, moving)) return;
   ai.mag--;
   ai.burstLeft--;
   ai.cd += ai.rng.range(1 - ALLY_AI.rateJitter, 1 + ALLY_AI.rateJitter) / def.rate;
@@ -71,12 +71,15 @@ function shoot(world: World, ally: Ally, def: AllyDef, target: GunTarget, moving
   const angle = ally.aim + (ai.rng.next() - 0.5) * def.spread * (moving ? ALLY_AI.moveSpread : 1);
   const cx = Math.cos(angle), cy = Math.sin(angle);
   const mx = ally.x + cx * ally.radius, my = ally.y + cy * ally.radius;
-  const { up, rim } = markOf(ally, target), zone = feetAt(map, ally.x, ally.y, def.height) + def.muzzleZ + Math.tan(ally.pitch!) * ally.radius, tz = feetAt(map, ai.aimX, ai.aimY, ENEMIES[target.type].height) + up;
+  const { up, rim } = markOf(ally, target), base = feetAt(map, ally.x, ally.y, def.height) + def.muzzleZ;
+  const zone = base + Math.tan(ally.pitch!) * ally.radius, tz = feetAt(map, ai.aimX, ai.aimY, ENEMIES[target.type].height) + up;
   const rise = def.rocket ? distance : Math.max(distance - rim, 1); // a round is at that height where it meets the body
+  // The machine may have moved since it chose a target. Include the barrel up to the muzzle.
+  if (map.decks && gateEntry(map.decks, ally.x, ally.y, base, mx + cx * rise, my + cy * rise, tz) <= 1) return false;
   ally.fireT = 0;
   const shot = {
-    x: mx, y: my, z: zone, vz: ((tz - zone) * def.bulletSpeed) / rise, vx: cx * def.bulletSpeed, vy: cy * def.bulletSpeed, damage: ally.damage * boostOf(ally), owner: 'ally' as const,
-    ap: def.ap, radius: def.wide ?? ALLY_AI.bulletRadius, through: def.through, skims: def.skims, dives: def.skims && ENEMIES[target.type].strides ? { z: tz, t: rise / def.bulletSpeed } : undefined, life: (def.carries ? ai.aimD + def.carries : Math.max(def.range, ai.aimD)) / def.bulletSpeed, knock: def.knock, pierce: def.pierce, splash: def.splash, blast: def.blast && def.blast * boostOf(ally), gun: def.blast ? 'cannon' : undefined,
+    x: mx, y: my, z: zone, vz: ((tz - zone) * def.bulletSpeed) / rise, vx: cx * def.bulletSpeed, vy: cy * def.bulletSpeed, damage: ally.damage, owner: 'ally' as const,
+    ap: def.ap, radius: def.wide ?? ALLY_AI.bulletRadius, through: def.through, skims: def.skims, dives: def.skims && ENEMIES[target.type].strides ? { z: tz, t: rise / def.bulletSpeed } : undefined, life: (def.carries ? ai.aimD + def.carries : Math.max(def.range, ai.aimD)) / def.bulletSpeed, knock: def.knock, pierce: def.pierce, splash: def.splash, blast: def.blast, gun: def.blast ? 'cannon' : undefined,
   };
   if (def.rocket) {
     Object.assign(shot, {
@@ -85,6 +88,7 @@ function shoot(world: World, ally: Ally, def: AllyDef, target: GunTarget, moving
   }
   spawnBullet(world, shot);
   world.events.emit('allyShot', { x: mx, y: my, z: zone, ally: ally.id, allyType: ally.type, aim: angle, pitch: ally.pitch });
+  return true;
 }
 
 /** The guns that aim for themselves (def.second): the nearest enemy all around, whatever the main one is at. */
@@ -97,11 +101,12 @@ export function updateSecond(world: World, ally: Ally, def: AllyDef, dt: number)
   }
   const target = secondary.target;
   if (!target || secondary.cd > 0) return;
-  secondary.cd += 1 / (gun.rate * paceOf(ally));
   const flight = Math.hypot(target.x - ally.x, target.y - ally.y) / gun.bulletSpeed, mark = markOn(target, 'soft', ally.x, ally.y), tx = target.x + mark.x + target.vx * flight, ty = target.y + mark.y + target.vy * flight;
   const angle = Math.atan2(ty - ally.y, tx - ally.x) + (ai.rng.next() - 0.5) * gun.spread, cx = Math.cos(angle), cy = Math.sin(angle);
   const zone = feetAt(world.map, ally.x, ally.y, def.height) + gun.muzzleZ, tz = feetAt(world.map, tx, ty, ENEMIES[target.type].height) + mark.up, distance = Math.max(Math.hypot(tx - ally.x, ty - ally.y), 1);
-  spawnBullet(world, { x: ally.x, y: ally.y, z: zone, vz: ((tz - zone) * gun.bulletSpeed) / distance, vx: cx * gun.bulletSpeed, vy: cy * gun.bulletSpeed, damage: gun.damage * boostOf(ally), owner: 'ally',
+  if (world.map.decks && gateEntry(world.map.decks, ally.x, ally.y, zone, ally.x + cx * distance, ally.y + cy * distance, tz) <= 1) return;
+  secondary.cd += 1 / (gun.rate * paceOf(ally));
+  spawnBullet(world, { x: ally.x, y: ally.y, z: zone, vz: ((tz - zone) * gun.bulletSpeed) / distance, vx: cx * gun.bulletSpeed, vy: cy * gun.bulletSpeed, damage: gun.damage, owner: 'ally',
     ap: gun.ap, radius: ALLY_AI.bulletRadius, life: gun.range / gun.bulletSpeed, knock: gun.knock, pierce: gun.pierce });
   world.events.emit('allyShot', { x: ally.x, y: ally.y, z: zone, ally: ally.id, allyType: ally.type, aim: angle, second: true });
 }

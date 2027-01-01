@@ -103,6 +103,7 @@ const GOALS: Record<string, Objective> = {
       if (!world.breach) return false;
       const { base } = world.breach, { core, furnaces } = base, wall = wallOf(world);
       if (wall) return { text: T.hud.goals.breakWall(wall.name) }; // how far one has come: the rows under it (walls.ts)
+      if (base.state === 'done') return { text: T.hud.goals.clearFlanks };
       const open = furnaces.some((furnace) => !furnace.dead && !furnace.sheltered); // they stand outside its shield
       if (base.shield && !open) return { text: T.hud.goals.baseShield, share: base.shield.hp / base.shield.maxHp };
       if (core.screened) return { text: T.hud.goals.baseFurnaces, n: furnaces.length - burning(base), of: furnaces.length };

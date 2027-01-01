@@ -76,6 +76,9 @@ export function lostOnShield(world: World, worldX: number, worldY: number, heigh
 
 /** Whoever stands in a shield up to its head is out of reach for the player's side. */
 export function shelter(world: World) {
+  for (const site of world.shielded) {
+    if ('generator' in site && (site.generator.dead || site.parent.core.dead)) dropShield(world, site);
+  }
   if (world.shielded.length) for (const enemy of world.enemies) enemy.sheltered = covered(world, enemy);
 }
 
@@ -90,10 +93,15 @@ export function dropShield(world: World, base: Shielded) {
 export function wearShield(world: World, base: Shielded, amount: number, worldX: number, worldY: number, height: number, owner = 'strike') {
   const { id, name, size, shield } = base;
   if (!shield) return;
-  const { r: radius, h: heightZ, locked } = shield, spent = !locked && wearHull(world, shield, amount);
+  const { r: radius, h: heightZ } = shield, locked = shield.locked || ('generator' in base && base.generator.screened);
+  const spent = !locked && wearHull(world, shield, amount);
   if (!locked) {
-    base.alarm = true;
-    if (owner === 'player' || owner === 'strike') shield.foughtAt = world.time;
+    const site = 'generator' in base ? base.parent : base;
+    site.alarm = true;
+    if (owner === 'player' || owner === 'strike') {
+      shield.foughtAt = world.time;
+      if ('generator' in base) base.generator.foughtAt = world.time;
+    }
   }
   world.events.emit('shieldWear', { id, x: worldX, y: worldY, z: height, owner, amount, left: domeLeft(shield), locked });
   if (!spent) return;
@@ -159,7 +167,7 @@ export function shieldMark(
 ): ShieldMark | undefined {
   for (const base of world.shielded) {
     const { id, shield, state } = base;
-    if (!shield || shield.locked || !(asleep || state === 'active') || (isFed(base) && !lit)) continue;
+    if (!shield || shield.locked || ('generator' in base && base.generator.screened) || !(asleep || state === 'active') || (isFed(base) && !lit)) continue;
     const { x: x0, y: y0 } = shield, distance = Math.hypot(worldX - x0, worldY - y0), factor = distance > 0 ? Math.min(1, (shield.r - 1) / distance) : 1;
     const at = { x: x0 + (worldX - x0) * factor, y: y0 + (worldY - y0) * factor };
     if (distance - shield.r > range || !open(at.x, at.y)) continue;

@@ -9,9 +9,10 @@ import { callOff } from '../crowd.ts';
 import { eachComing, stillComing, turnBack } from '../tide.ts';
 import { wakeBase } from './bases.ts';
 import { releaseCutters } from './cutters.ts';
+import { cancelRetreat } from './defence.ts';
+import { evacuationComplete } from './exodus.ts';
 import { callHorde, dawnAt, isSpent, leadOf } from './horde.ts';
 import { winNight } from './lift.ts';
-import { canyonThreat } from './signals.ts';
 
 export function updateLastHorde(world: World) {
   if (world.mission.horde && !world.horde && world.time >= dawnAt(world) - leadOf(world)) {
@@ -21,16 +22,23 @@ export function updateLastHorde(world: World) {
 
 /** Machines that have to fall before the night is won: whatever can walk. */
 const isLeft = (enemy: Enemy) => !enemy.dead && !ENEMIES[enemy.type].static;
+export const canyonThreat = (enemy: Enemy) =>
+  !enemy.dead && (!ENEMIES[enemy.type].static || enemy.type === 'mortar' || enemy.type === 'thorn');
+const remainingThreat = (world: World) => world.signal?.state === 'clearing' ? canyonThreat : isLeft;
 /** The big one among them, or undefined. */
 export const lastBoss = (world: World) => world.enemies.find((enemy) => isLeft(enemy) && ENEMIES[enemy.type].boss);
 /** Call visit(x, y, enemy) for each of them, and for those of the tide that still come, who are no enemies yet; for the HUD. */
 export function eachLeft(world: World, visit: (positionX: number, positionY: number, enemy?: Enemy) => void) {
-  const remains = world.signal?.state === 'clearing' ? canyonThreat : isLeft;
+  const remains = remainingThreat(world);
   for (const enemy of world.enemies) if (remains(enemy)) visit(enemy.x, enemy.y, enemy);
   eachComing(world, visit);
 }
-/** The last horde has come and nobody of it, or of anybody else, is left: on a night that ends with its objective there is nothing more to wait for. */
-export const isLastFallen = (world: World) => world.metAt !== null && !world.mission.duration && !!world.mission.horde && !!world.horde && isSpent(world) && !world.queue.n && !countLeft(world);
+export function isLastFallen(world: World) {
+  if (!world.mission.horde || !world.horde || !isSpent(world)) return false;
+  // The horde suspends other launches. Dormant nest guards are not part of the attack.
+  if (world.exodus) return evacuationComplete(world) && !world.enemies.some(enemy => !enemy.post && isLeft(enemy));
+  return world.metAt !== null && !world.mission.duration && !world.queue.n && !countLeft(world);
+}
 const countLeft = (world: World) => world.enemies.reduce((count, enemy) => count + (isLeft(enemy) ? 1 : 0), world.mission.sweeps ? world.tide!.left : stillComing(world));
 
 /** On a night that `sweeps`: nobody sets out any more, who has done so comes on. */
@@ -45,13 +53,13 @@ function sendHome(world: World) {
   callOff(world);
   for (const enemy of world.enemies) if (isLeft(enemy) && !ENEMIES[enemy.type].boss) { enemy.march = true; enemy.target = enemy.grip = null; enemy.tk = 'player'; }
   turnBack(world, presses);
-  if (!presses) wither(world, (enemy) => !ENEMIES[enemy.type].boss && dist2(enemy.x, enemy.y, positionX, positionY) > DAWN.reach ** 2);
+  if (!presses) wither(world, (enemy) => isLeft(enemy) && !ENEMIES[enemy.type].boss && dist2(enemy.x, enemy.y, positionX, positionY) > DAWN.reach ** 2);
 }
 
 export function breakDawn(world: World) {
   world.assault = null;
   releaseCutters(world);
-  if (world.defence) Object.assign(world.defence, { phase: 'hold', t: 0, total: 0 }); // nobody has to fall back any more
+  cancelRetreat(world);
   for (const base of world.bases) wakeBase(world, base);
   (world.mission.sweeps ? endSends : sendHome)(world);
   world.dawn = { t: 0, left: countLeft(world), quiet: 0 };
@@ -60,23 +68,29 @@ export function breakDawn(world: World) {
 }
 
 /** Those that fit fall by themselves. */
-function wither(world: World, fits: (enemy: Enemy) => boolean = () => true) {
+function wither(world: World, fits: (enemy: Enemy) => boolean) {
   for (const enemy of world.enemies) {
-    if (!isLeft(enemy) || !fits(enemy)) continue;
+    if (!fits(enemy)) continue;
     enemy.spent = true; // no blast of its own
     fellEnemy(world, enemy, 'dawn');
   }
 }
 
-export function updateDawn(world: World, deltaTime: number) {
-  const dawn = world.dawn!, left = countLeft(world);
-  dawn.t += deltaTime;
-  dawn.quiet = left < dawn.left ? 0 : dawn.quiet + deltaTime;
-  dawn.left = left;
-  if (left && dawn.quiet >= DAWN.stuck && !lastBoss(world)) {
-    wither(world);
-    dawn.left = 0;
+/** Pending arrivals still count after stranded enemies are gone. */
+export function clearStragglers(world: World, phase: { left: number; quiet: number }, left: number, dt: number, pending = 0) {
+  phase.quiet = left < phase.left ? 0 : phase.quiet + dt;
+  phase.left = left;
+  if (left > pending && phase.quiet + 1e-9 >= DAWN.stuck && !lastBoss(world)) {
+    wither(world, remainingThreat(world));
+    phase.left = pending;
+    phase.quiet = 0;
   }
+}
+
+export function updateDawn(world: World, deltaTime: number) {
+  const dawn = world.dawn!;
+  dawn.t += deltaTime;
+  clearStragglers(world, dawn, countLeft(world), deltaTime);
   if (dawn.left > 0 || world.after || world.player.mode === 'dropping') return;
   if (world.mission.lift) return winNight(world);
   world.status = 'won';

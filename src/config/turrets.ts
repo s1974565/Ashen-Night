@@ -32,7 +32,7 @@ export const WALL_CANNON = {
  * with VISUALS.sentries.siege so the shell starts at the visible barrel.
  */
 export const SIEGE_GUN = {
-  gun: 'siege' as const, hp: 9000, every: 6, worn: { below: 0.5, every: 8 },
+  gun: 'siege' as const, hp: 10000, every: 6, worn: { below: 0.5, every: 8 },
   damage: 1000, ap: 8, blast: 600, apBlast: 5, splash: 300, knock: 500,
   reach: [400, 9000], arc: FRONT, clear: [520, 200], speed: 3000, gravity: 300,
   muzzle: { up: 81, ahead: 145.8, beside: 14.04 }, spread: 0.02,

@@ -71,10 +71,10 @@ test('a rocket damages the part it hits only once', () => {
   near(lost('charger', rocket, 0.5), R.damage, 'a charger from the front');
 });
 
-test('a shoulder rocket is for the machine it meets: what stands beside takes a blast of a lower penetration, and a giant none of it', () => {
+test('a shoulder rocket has lower penetration on a near miss against frontal armour', () => {
   const { ap, apBlast, damage, splash } = PLAYER.mech.rockets;
   const w = createWorld('defence', { seed: 3 }), lost = (type, share) => {
-    const e = Object.assign(spawnEnemy(w, type, 1800, 5000), { hp: 1e5, maxHp: 1e5, emerge: 0 }), before = e.hp;
+    const e = Object.assign(spawnEnemy(w, type, 1800, 5000), { hp: 1e5, maxHp: 1e5, emerge: 0, facing: 0 }), before = e.hp;
     w.enemies = [e];
     w.grid.clear();
     if (ENEMIES[type].radius < 40) w.grid.insert(e); // larger ones are looked at one by one

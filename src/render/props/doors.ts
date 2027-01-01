@@ -38,7 +38,8 @@ function wing(builder: Builder, shape: ObstacleShape) {
     builder.box('metalDark', posX, top + 40, posZ, deep + 5, 8, wide + 5, { tint: DARK });
     builder.box('hazard', posX, top - 3, posZ, deep + 1.6, 9, wide + 1.6, SMALL);
   }
-  builder.box('metalDark', 6, BED, posZ + to * (wide / 2 + 1), 26, high - BED, 5, { tint: swatch.slate314 }); // the slot in which the leaf runs
+  // The guide covers both sliding panels and stays clear of the walkway behind the gate.
+  builder.box('metalDark', LEAF.x - halfWidth, BED, to * (length - 1.75), DEFENCE.gate.thick + 4, high - BED, 5, { tint: swatch.slate314 });
   builder.box('panel', -back / 2, room, posZ, back + deep + 16, high - room, wide + 14, { tint: PALE });
   builder.box('metal', -back / 2, high, posZ, back + deep + 26, 7, wide + 24, { tint: STEEL });
   builder.sub(-back / 2, room, posZ - to * (wide / 2 + 7), (-to * Math.PI) / 2, () => paneRows(builder, 0.4, back / 2, 1, high - room, { only: [2], sill: 16, h: 12, w: 22, spacing: 30 }));
@@ -69,24 +70,30 @@ function abutment(builder: Builder, shape: ObstacleShape) {
   if (object.style === 'head') builder.sub(halfWidth + DEEP + 6, 0, -(object.side ?? 1) * length, 0, () => ramp(builder, object.side ?? 1));
 }
 
-/** The leaf, `half` to both sides, where it is when it is down. n: its number. Along its foot the sluices, barred. */
+/** The upper panel carries the number and the countdown. The lower slides up behind it. */
 export function leaf(builder: Builder, half: number, count: number) {
-  const { thick, x: at, top } = LEAF, high = top - BED, length = half * 2 + 8, ribs = Math.round(half / 26), mid = BED + high * 0.56;
-  builder.box('metal', at, BED, 0, thick, high, length, { tint: swatch.slate660, closed: true });
-  for (const share of [0.17, 0.42, 0.68, 0.9]) builder.box('metalDark', at + 9, BED + high * share, 0, thick + 12, 9, length, { tint: DARK });
-  for (let index = -ribs; index <= ribs; index++) if (Math.abs(index / ribs) > 0.36) builder.box('metal', at + thick / 2 + 5, BED + 8, (index / ribs) * (half - 6), 11, high - 12, 8, { tint: STEEL });
-  builder.box('panel', at + thick / 2 + 7, BED + high * 0.24, 0, 4, high * 0.66, length * 0.32, { tint: door.stripe, ...SMALL }); // the field that the number stands on
-  numeral(builder, count, at + thick / 2 + 9.4, mid, 0, door.number, 1);
-  numeral(builder, count, at - thick / 2, BED + high * 0.66, 0, door.number * 0.6, -1);
-  builder.box('hazard', at + 9, top - 7, 0, thick + 1.6, 7, length, SMALL);
-  builder.box('grate', at + 7, top, 0, thick + 18, 2, length, SMALL);
-  builder.box('hazard', at + thick / 2 + 15, top - 3, 0, 3, 6, length, SMALL);
-  const open = Math.round(half / 40);
-  for (let index = 0; index < open; index++) { // where the river runs through
-    const posZ = ((index + 0.5) / open * 2 - 1) * half * 0.94, wide = (half * 0.94) / open * 1.5;
-    builder.box('charred', at + thick / 2 + 0.6, BED + 3, posZ, 1.4, door.sluice, wide, { ...SMALL, tint: swatch.slate162 });
-    for (let column = -3; column <= 3; column++) builder.box('steel', at + thick / 2 + 3, BED + 2, posZ + (column / 3.4) * (wide / 2), 3, door.sluice + 3, 3, { ...SMALL, tint: swatch.steel758 });
-    builder.box('metalDark', at + thick / 2 + 4, BED + door.sluice + 4, posZ, 9, 6, wide + 10, { tint: DARK });
+  const { split, top: leafTop } = LEAF, length = half * 2 + 8, ribs = Math.round(half / 26), high = leafTop - split;
+  const face = DEFENCE.gate.thick, front = face - 5, back = LEAF.x - 1;
+  builder.box('metal', (front + back) / 2, split, 0, front - back, high, length, { tint: swatch.slate660, closed: true });
+  for (const y of [split, leafTop - 13]) builder.box('metalDark', (back + face) / 2, y, 0, face - back, 7, length, { tint: DARK });
+  for (let i = -ribs; i <= ribs; i++) if (Math.abs(i / ribs) > 0.36) {
+    builder.box('metal', front + 2, split + 4, (i / ribs) * (half - 6), 4, high - 10, 8, { tint: STEEL });
+  }
+  builder.box('panel', front + 1.5, split + 8, 0, 3, high - 20, length * 0.32, { tint: door.stripe, ...SMALL });
+  numeral(builder, count, front + 3, split + high / 2, 0, door.number, 1);
+  numeral(builder, count, back, split + high / 2, 0, door.number * 0.8, -1);
+  builder.box('hazard', LEAF.x + 3, leafTop - 6, 0, face - 6, 6, length, SMALL);
+}
+
+/** The sliding foot with its barred sluices, drawn in the closed position. */
+export function sluices(builder: Builder, half: number) {
+  const length = half * 2 + 8, open = Math.round(half / 40), front = LEAF.x - 4;
+  builder.box('metal', LEAF.x / 2, BED, 0, LEAF.x - 8, LEAF.split + 6 - BED, length, { tint: STEEL, closed: true });
+  for (const y of [BED + door.sluice + 4, LEAF.split - 12]) builder.box('metalDark', (LEAF.x + 1) / 2, y, 0, LEAF.x - 7, 6, length, { tint: DARK });
+  for (let i = 0; i < open; i++) {
+    const posZ = ((i + 0.5) / open * 2 - 1) * half * 0.94, wide = (half * 0.94) / open * 1.5;
+    builder.box('charred', front + 0.4, BED + 3, posZ, 1, door.sluice, wide, { tint: swatch.slate162 });
+    for (let column = -3; column <= 3; column++) builder.box('steel', front + 1, BED + 2, posZ + (column / 3.4) * (wide / 2), 1, door.sluice + 3, 3, { tint: swatch.steel758 });
   }
 }
 

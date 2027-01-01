@@ -12,9 +12,9 @@ varying vec3 vCol; varying float vTail;
 #include <fog_pars_vertex>
 ${GLSL_CAPSULE}
 void main() {
-  vCol = aCol.rgb * aB.w;
+  vCol = aCol.rgb;
   vTail = aCol.w;
-  capsule(aA.xyz, aB.xyz, aA.w);
+  capsule(aA.xyz, aB.xyz, aA.w, aB.w);
 }`;
 
 /**
@@ -28,17 +28,17 @@ export function createStreaks(scene: Three.Scene, max: number, uniforms: Uniform
   });
   const { data, next, begin, end, dispose } = createFrameQuads(scene, max, { aA: 4, aB: 4, aCol: 4 }, mat, STRIP, 5);
   /** Tail (ax,ay,az) → head (bx,by,bz) in three coords, half width w, colour c × intensity k; tail brightness 0..1. */
-  function add(ax: number, ay: number, az: number, bx: number, by: number, bz: number, width: number, color: Color, gain: number, tail = 0) {
+  function add(ax: number, ay: number, az: number, bx: number, by: number, bz: number, width: number, color: Color, gain: number, tail = 0, fogFloor = 0) {
     if (!Number.isFinite(ax + ay + az + bx + by + bz + width) || !(gain < Infinity && gain > 0)) return;
     let offset = next();
     if (offset < 0) return;
     data[offset++] = ax; data[offset++] = ay; data[offset++] = az; data[offset++] = width;
-    data[offset++] = bx; data[offset++] = by; data[offset++] = bz; data[offset++] = gain;
-    data[offset++] = color[0]; data[offset++] = color[1]; data[offset++] = color[2]; data[offset++] = tail;
+    data[offset++] = bx; data[offset++] = by; data[offset++] = bz; data[offset++] = fogFloor;
+    data[offset++] = color[0] * gain; data[offset++] = color[1] * gain; data[offset++] = color[2] * gain; data[offset++] = tail;
   }
   return {
     begin, add, end, dispose,
     /** Round glow of radius size at (x,y,z). */
-    glow: (posX: number, posY: number, posZ: number, size: number, color: Color, gain: number) => add(posX, posY, posZ, posX, posY, posZ, size, color, gain, 1),
+    glow: (posX: number, posY: number, posZ: number, size: number, color: Color, gain: number, fogFloor = 0) => add(posX, posY, posZ, posX, posY, posZ, size, color, gain, 1, fogFloor),
   };
 }

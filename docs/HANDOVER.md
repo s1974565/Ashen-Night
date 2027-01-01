@@ -34,7 +34,7 @@ Use `node test/dev-bench.mjs scene units` for loading times. The tests check tha
 | Great guns on its walls that fire by themselves over their front, at a giant first, otherwise rather at what is large, thick and far off (`favours`), at giants from as far off as they reach, silent until the first of these is that near or, on night 1, until the order comes (`RAMPART.calls`). When their line is given up they go on alone | `sim/siegeguns.ts`, `sim/director/mounts.ts`, `DEFENCE.turrets.siege` |
 | Plates around every mounted gun: they are hurt, come off, then the gun smokes, burns and is a wreck. What night 1 cost stands patched on night 7 (ink `guns_lost`, `mods.gunsLost`) | `sim/combat/plates.ts`, `RAMPART.patched`, `render/units/mounts.ts`, `render/models/mounts.ts`, `render/effects/mounts.ts`, `VISUALS.sentries`, `FX.mounts` |
 | Whom a giant's beams, barrages and volleys are for: guns, gates, allies, walls and now and then the player | `sim/enemies/marks.ts`, `ENEMY_AI.marks` |
-| A giant's beam is one straight ray that ends at the first thing it meets. Its foot runs along the marked line, or comes after the player, and only what it touches is hurt; a gate, a wall or a great gun it was aimed at holds it there | `sim/enemies/beams.ts`, `beamPass`, `beamRun` in `ENEMY_AI` |
+| A giant's beam is one straight ray that ends at the first thing it meets. Its foot runs along the marked line, or comes after the player, and only what it touches is hurt; a gate, a wall or a great gun it was aimed at holds it there | `sim/enemies/beams.ts`, `beamStructure`, `beamRun` in `ENEMY_AI` |
 | What they do not get through | `sim/terrain/cover.ts`, `ENEMY_AI.cover` |
 | Where the giants walk and stand: on the floor of a valley, never on rock; one before a gate and the others in rows behind it; they go for the player once near or hurt by them, else for the gate. No more than two or three at once anywhere but on the last night: the nights are hard by the mass of small ones | `sim/nav/wide.ts`, `NAV.wide`, `sim/enemies/stands.ts`, `ENEMY_AI.stands`, `bosses` and `events` in `config/missions/campaign.ts` |
 | Whoever lives through the breakthrough comes down again at the start of the last night, in the village behind the walls and the big ones first; with fewer than 44 back the ship fills up to that, and sends a tank where none came back. Nobody comes after that: the player's side only dwindles until the fleet (ink `tanks_left`, `walkers_left`, `launchers_left`, `troopers_left`; `mods.returned`) | `sim/director/returned.ts`, `core/campaign/reserve.ts`, `FINALE.returned` |
@@ -152,15 +152,15 @@ In `src/config/game.ts`, `DIFFICULTY` controls health, damage, numbers, reserve 
 | All | `ALLY_AI.called`: squads of the player's that may stand at once | 3 |
 | 1 | `MISSIONS[1].flood` selects a formation and budget per launch | Ground, armoured vanguard, flyers and level 1 waves |
 | 1 | `RAMPART.turrets.ready`: on which pieces a small gun stands on the first night | 20 in all; 50 on the last: 24 on the inner wall, 16 on the rubble, `RAMPART.wrecked.turrets` 11 on what is left of the outer one, and 12 more in the town |
-| 1 | `STRUCTURES.refuge.hp` in `game.ts`, `RAMPART.refuge.care.guard`: how soon the shelter falls | 22,000; 1.8 % a second at most |
+| 1 | Shelter hull in `STRUCTURES.refuge.hp` | 20,000 |
 | 1 | `RAMPART.wear`: what each blow takes of a piece, `hull`; `RAMPART.cutters`: when the colossi set off, how many together (`first`), how many at once after these (`atOnce`), `cut` of one shot. The great guns fell most of them on their way: with 6 at first on normal the wall is cut in nearly every run and the bot wins two of six, with 5 in one of three and it wins five of six. The first piece falls some 120 to 150 s into the night | see there; 104 s; 5, on hard 8; 1 or 2; 0.45 |
 | 2 | `WORKS.hp`, `WORKS.press` in `works.ts`: when the outer wall of the power complex first breaks, some 140 to 230 s into the night on normal, 95 to 150 s on hard | 52,000, 32,000, 21,000; 0.3 |
 | All | `PLAYER.mech.hp`, `PLAYER.pilot.hp`, `PLAYER.recover` in `game.ts` | 800, 170, 5 % a second after 3 s |
 | 3 | `LANDING` in `nests.ts` | One squad and two guns with finite magazines |
-| 2 | `rate` in `phases`, `horde.budget` in `config/missions/campaign.ts` | Both objectives end with a 6,000 point level 1 horde |
+| 2 | Station hull in `STRUCTURES.clinic.hp` | 18,000 |
+| 2 | `rate` in `phases`, `horde.budget` in `config/missions/campaign.ts` | Both objectives end with an 8,000 point level 1 horde |
 | 3 | `rate` in `phases`; no horde: it ends in quiet, at the house of the signal (`SIGNAL`) | |
-| 4 | `rate` in `phases`, `colossi` (how many at once and in all, how long after a fall the next one comes); `hp` of `DEFENCE.lines` | 9700, 17300, 30200 |
-| 4 | `guard` of `DAM` in `defence.ts`: share of its hull a door loses to the crowd a second at most. On normal the first door falls after some 155 to 225 s to a good bot, the second after 300 to 530 s, the third after 485 to 795 s, and the last mast holds | 0.0055 |
+| 4 | Gate hull per line in `DEFENCE.lines` and guide tower hull in `DEFENCE.core` | 18,000 per front gate, 25,000 on the second line, 35,000 on the third and 15,000 for the tower |
 | 4 | `MISSIONS[4].colossi` and scripted chargers from 285 s | 3, 4 or 8 chargers by difficulty |
 | 5 | `CONVOY.stages` and `CONVOY.horde` | Mixed assaults of 1,000 points at the first two stops and 1,500 at the next two, then an 8,000 point level 2 horde |
 | 6 | `LAST_ASSAULT` in `config/missions/campaign.ts` | 12,000 points at level 2 |
@@ -176,8 +176,8 @@ In `src/config/game.ts`, `DIFFICULTY` controls health, damage, numbers, reserve 
 | 1, 7 | `DEFENCE.turrets.siege`: `damage`, `blast`, `every`; `reach`. How hard they make it goes by who comes (`RAMPART.cutters`, `FINALE.press`) | 1000, 600, 6 s (8 when nearly gone, `worn`); 8800 |
 | 1, 4, 6, 7 | `ENEMIES.colossus.hp`; `ARMOR.weak` (an aimed hit on what glows); `GIANT.slabs.torn`: level of the massif's shell where a slab broke off | 20000; 2; 4 |
 | 7 | `RAMPART.patched.hull` | 0.5 |
-| All | `ENEMY_AI.marks`: how often what a giant fires from afar is for the player (`player`), and for whom of the others (`share`); `maul` of `ENEMIES.colossus` and `massif`: what a great gun loses to one | 0.3; gun 0.35, gate 0.35, ally 0.15, wall 0.15 |
-| All | `most` of `ENEMIES.colossus` and `massif`: share of full armour that one attack of theirs takes from the player | 0.33, 0.4 |
-| 4, 6, 7 | `ENEMIES.massif.hp`, `GIANT.guard` (what all but the player's own guns take of it), `count` in `GIANT.when` | 170000; 0.16 and 0.003 a second; two on night 6 |
+| All | `ENEMY_AI.marks`: how often what a giant fires from afar is for the player (`player`), and for whom of the others (`share`) | 0.3; gun 0.35, gate 0.35, ally 0.15, wall 0.15 |
+| All | Giant lasers deal one hit per target plus damage for time in contact. Structures take double. | Colossus 100 + 300/s for 2 s, Massif 200 + 400/s for 4 s in both modes |
+| 4, 6, 7 | Massif hull in `ENEMIES.massif.hp` and count in `GIANT.when` | 180,000 per Massif, two on night 6 |
 
 The breakthrough that only tests and tools play (`breach`) has the same stages.

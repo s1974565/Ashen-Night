@@ -72,6 +72,7 @@ function metersOf(def: Strike) {
     { label: words.area, pips: pips(radius, PER_PIP.radius) },
     { label: words.ap, pips: levelPips(ap) },
     { label: words.stay, pips: pips(stay, PER_PIP.stay) },
+    { label: words.wait, text: T.screens.seconds(def.cooldown) },
   ];
 }
 

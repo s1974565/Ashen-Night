@@ -1,5 +1,5 @@
 // Where the player comes down, on the loading screen: a quiet drawing of the whole field with the landing, what the night is about, and where the swarm comes from.
-import { BASES, RINGS } from '../config/index.ts';
+import { RINGS } from '../config/index.ts';
 import { LOADING_SCREEN, MAPVIEW } from '../config/presentation/ui.ts';
 import { angleTo, clamp } from '../core/math.ts';
 import { besideGate } from '../core/world/gate.ts';
@@ -7,24 +7,20 @@ import { dropSite } from '../sim/player.ts';
 import { T } from '../text/index.ts';
 import { paintBlip, paintPointer, paintSpan } from './blips.ts';
 import { h, dprCanvas } from './dom.ts';
-import { buildMapLayers, fromAbove, haloText, wallsOf } from './mapview.ts';
+import { asTold, buildMapLayers, haloText, wallsOf } from './mapview.ts';
 import type { Blip } from './blips.ts';
 import type { World } from '../sim/types.ts';
 import type { Point } from '../core/math.ts';
 
-type Mark = Point & { name?: string; look?: Blip };
+type Mark = Point & { name?: string };
 
 const { map: look } = LOADING_SCREEN;
 const middleOf = (points: readonly (readonly number[])[]) => [0, 1].map((coordinate) => points.reduce((sum, point) => sum + point[coordinate], 0) / points.length);
 
-/**
- * What of a world that has just been built belongs on the drawing: land [x, y]; hold: what has to stand, prey: what has to fall [{x, y, name?, look?}]; foes [[x, y]]: where the
- * swarm sets out; road: the convoy's way [[x, y], ...], which ends at a gate. Only what the story has told by then: bases that are no duty are for the player to find,
- * and the ash hides the nests on every drop.
- */
+/** Only targets known before landing belong on the loading map, even on replay. */
 export function fieldOf(world: World) {
   const { map: { anchors, pall }, mission, player, structures, enemies, trucks, convoy, breach, heads } = world;
-  const nests = pall ? [] : enemies.filter(enemy => enemy.objective && !enemy.dead);
+  const nests = pall || breach ? [] : enemies.filter((enemy) => enemy.objective && !enemy.dead);
   const isGate = (structure: Point) => anchors.lines?.some(({ gates }) => gates.some(([pointX, pointY]) => pointX === structure.x && pointY === structure.y));
   const hold: Mark[] = structures.filter((structure) => !isGate(structure)).map(({ x: pointX, y: pointY, name }, scale) => ({ x: pointX, y: pointY, name: scale ? undefined : name })); // the first stands for them all
   if (trucks.length) hold.push({ x: trucks[0].x, y: trucks[0].y, name: T.hud.marks.trucks });
@@ -33,8 +29,7 @@ export function fieldOf(world: World) {
     hold.push({ x: pointX * world.arena.w, y: pointY * world.arena.h, name: T.structures.refuge.name });
   }
   const shut = (anchors.road?.blocks ?? []).filter(({ block }, scale, all) => all.findIndex((blockEntry) => blockEntry.block === block) === scale); // one mark for each place at which the road is shut
-  const prey: Mark[] = [...nests, ...(convoy ? shut : [])].map(({ x, y }) => ({ x, y }));
-  if (breach) prey.push({ ...breach.base, name: BASES.sizes.large.label, look: MAPVIEW.bases.large });
+  const prey = [...nests, ...(convoy ? shut : [])].map(({ x, y }) => ({ x, y }));
   return {
     land: dropSite(world, player.x, player.y), hold, prey, road: convoy ? anchors.road!.pts : null,
     foes: pall || breach || trucks.length ? [] : heads ?? anchors.afield ?? [],
@@ -69,7 +64,7 @@ export function createDropMap(arena: readonly number[] | null = null) {
     }));
     const goal = field.hold[0] ?? { x: field.land[0], y: field.land[1] };
     for (const [pointX, pointY] of field.foes) paintPointer(ctx, looks.way, ...at(pointX, pointY), angleTo(pointX, pointY, goal.x, goal.y));
-    for (const point of field.prey) glyph(point, point.look ?? looks.nest);
+    for (const point of field.prey) glyph(point, looks.nest);
     for (const point of field.hold) glyph(point, looks.structure);
     const [lx, ly] = at(field.land[0], field.land[1]);
     ctx.textAlign = 'center';
@@ -80,12 +75,14 @@ export function createDropMap(arena: readonly number[] | null = null) {
       const half = ctx.measureText(name).width / 2 + 4;
       haloText(ctx, name, clamp(pointX + (aside && aside + half), half, width - half), pointY, look.font, color);
     };
-    const end = field.road?.at(-1), gate = end && { x: end[0], y: end[1], name: T.screens.map.gate, look: { color: look.road } };
-    for (const { x: pointX, y: pointY, name, look: as = looks.structure } of [...field.hold, ...field.prey, ...(gate ? [gate] : [])]) {
-      if (!name) continue;
-      const [px, py] = at(pointX, pointY);
-      label(name, px, py + (py >= ly ? look.label : -look.label), as.color); // away from the landing and its ring
-    }
+    const end = field.road?.at(-1);
+    const named = (point: Mark, color: string) => {
+      if (!point.name) return;
+      const [px, py] = at(point.x, point.y);
+      label(point.name, px, py + (py >= ly ? look.label : -look.label), color); // away from the landing and its ring
+    };
+    for (const point of field.hold) named(point, looks.structure.color);
+    if (end) named({ x: end[0], y: end[1], name: T.screens.map.gate }, look.road);
     label(T.screens.loading.landing, lx, ly, looks.player.color, look.ring);
     return [lx, ly];
   }
@@ -98,7 +95,7 @@ export function createDropMap(arena: readonly number[] | null = null) {
     * prepare(world: World) {
       const { map } = world, margin = look.margin, size = sizeOf([world.arena.w, world.arena.h]), { k: scale, W: viewWidth, H: viewHeight } = size;
       const cv = h('canvas', { class: 'drop-cv' }), { ctx, dpr, begin } = dprCanvas(cv, viewWidth, viewHeight);
-      const layers = yield* buildMapLayers(fromAbove(map), { pxPerUnit: scale * dpr, margin, shadows: true }), field = fieldOf(world);
+      const layers = yield* buildMapLayers(asTold(map), { pxPerUnit: scale * dpr, margin, shadows: true }), field = fieldOf(world);
       begin();
       ctx.drawImage(layers.base, 0, 0, viewWidth, viewHeight);
       ctx.drawImage(layers.things, 0, 0, viewWidth, viewHeight);

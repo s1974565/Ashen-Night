@@ -16,6 +16,7 @@ function available(world: World, type: string) {
 
 /** Roll once per group. A special is selected only by an explicit mission order. */
 function pointShares(world: World, formation: Formation): Mix {
+  if (typeof formation === 'object') return pointShares(world, formation.pool);
   if (formation !== 1 && formation !== 2 && formation !== 'mixed') return CROWDS.special[formation];
   const pool = pools[formation];
   const eligible = world.endless ? pool.filter(row => Object.keys(row).some(type => available(world, type))) : pool;
@@ -29,6 +30,14 @@ function pointShares(world: World, formation: Formation): Mix {
   return shares;
 }
 
+function useBasic(mix: Mix, formation: Formation) {
+  if (typeof formation === 'object' && mix.mite) {
+    mix[formation.basic] = (mix[formation.basic] ?? 0) + mix.mite;
+    delete mix.mite;
+  }
+  return mix;
+}
+
 /** Continuous horizon streams keep one composition for the stage. */
 export function flowOf(world: World, formation: Formation) {
   const shares = pointShares(world, formation), mix: Mix = {};
@@ -38,7 +47,7 @@ export function flowOf(world: World, formation: Formation) {
     per += mix[type];
   }
   for (const type in mix) mix[type] /= per;
-  return { mix, per: per * crowding(world) };
+  return { mix: useBasic(mix, formation), per: per * crowding(world) };
 }
 
 /** Whole bodies for one launch. The warning and the spawn share this exact roll. */
@@ -65,7 +74,7 @@ export function planWave(world: World, budget: number, formation: Formation) {
     mix.mite = basic + left;
     count += left;
   }
-  return { n: count, mix };
+  return { n: count, mix: useBasic(mix, formation) };
 }
 
 /** Smooth weighted round-robin. A full cycle of integer weights emits the exact planned counts. */

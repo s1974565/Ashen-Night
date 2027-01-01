@@ -158,7 +158,6 @@ export const ALLY_CALLOUTS = {
   chance: { contact: 1, moving: 0.6, reloading: 0.3, 'man down': 1, thanks: 0.4, 'big one': 1 },
 };
 
-const LINE_GUARD = [{ type: 'walker', count: 1, at: 'player', mode: 'follow' as const, spread: 0 }]; // beside the crews of the lines (DEFENCE)
 export const ESCORT_FORCE = { trooper: 2, launcher: 1, walker: 1 } as const;
 
 /**
@@ -167,11 +166,10 @@ export const ESCORT_FORCE = { trooper: 2, launcher: 1, walker: 1 } as const;
  * mode: 'hold' a post on a ring of radius `spread` around the spot, facing outward, 'follow' the player in formation, or 'escort' the convoy (count per escort team).
  */
 export const MISSION_ALLIES: Record<string, { type: string; count: number; at: string; index?: number; mode: 'follow' | 'hold' | 'escort'; spread: number }[]> = {
-  defence: LINE_GUARD,
+  defence: [],
   breach: [], // its squads come down by themselves (BREACH.squads)
   1: [
     { type: 'trooper', count: 8, at: 'player', mode: 'follow', spread: 80 },
-    { type: 'walker', count: 1, at: 'player', mode: 'follow', spread: 0 },
   ],
   2: [
     { type: 'trooper', count: 6, at: 'structure', mode: 'hold', spread: 150 },
@@ -179,7 +177,7 @@ export const MISSION_ALLIES: Record<string, { type: string; count: number; at: s
     { type: 'walker', count: 1, at: 'allies', index: 0, mode: 'hold', spread: 0 },
   ],
   3: [],
-  4: LINE_GUARD,
+  4: [],
   5: [
     { type: 'trooper', count: ESCORT_FORCE.trooper, at: 'convoy', mode: 'escort', spread: 200 },
     { type: 'launcher', count: ESCORT_FORCE.launcher, at: 'convoy', mode: 'escort', spread: 160 },
@@ -188,7 +186,6 @@ export const MISSION_ALLIES: Record<string, { type: string; count: number; at: s
   6: [],
   7: [], // who came back from the breakthrough and the ship's reserve (FINALE.returned), and what the story kept (STORY_ALLIES)
   skirmish: [
-    { type: 'walker', count: 1, at: 'player', mode: 'follow', spread: 0 },
     { type: 'trooper', count: 4, at: 'player', mode: 'follow', spread: 90 },
     { type: 'trooper', count: 5, at: 'allies', index: 0, mode: 'hold', spread: 110 },
     { type: 'launcher', count: 1, at: 'allies', index: 0, mode: 'hold', spread: 90 },
@@ -203,6 +200,5 @@ export const RESERVES = { charges: 3, refill: 40, gap: 2 };
 
 /** Extra forces from story mods (world.mods): counts are added on top of the night's groups. */
 export const STORY_ALLIES = {
-  escort: { type: 'trooper', at: 'player', mode: 'follow' as const, spread: 130 }, // mods.escort = count: the machines the lower village mended, on the way to the base
   walkers: { type: 'walker', at: 'player', mode: 'follow' as const, spread: 120 }, // mods.walkers = count
 };

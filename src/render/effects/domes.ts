@@ -1,7 +1,7 @@
 import type { Color, Uniforms } from './toolkit.ts';
 import type * as Three from 'three';
 import * as THREE from 'three';
-import { ADD, FOG_FADE, withFog } from './glsl.ts';
+import { ADD, fadeWithFloor, withFog } from './glsl.ts';
 import { prefixUploader } from '../geometry.ts';
 
 export const DOME = { SHIELD: 0, CRACKLE: 1, SHOCK: 2 };
@@ -45,7 +45,7 @@ void main() {
   float edge = vW.z * 1.12, whole = smoothstep(edge - 0.12, edge, left);
   a = a * whole + whole * (1.0 - whole) * 3.0;
   gl_FragColor = vec4(vV.rgb * a * vV.a, 1.0);
-  ${FOG_FADE}
+  ${fadeWithFloor('vW.w')}
 }`;
 
 /** Instanced additive fresnel domes, rewritten every frame. */
@@ -68,13 +68,13 @@ export function createDomes(scene: Three.Scene, max: number, uniforms: Uniforms)
   return {
     begin() { count = 0; },
     /** At three (x, y, z) with radius r and height h, colour c × alpha k, DOME style; torn: 0 whole .. 1 gone. */
-    add(posX: number, posY: number, posZ: number, radius: number, height: number, color: Color, gain: number, style: number, seed = 0, torn = 0) {
+    add(posX: number, posY: number, posZ: number, radius: number, height: number, color: Color, gain: number, style: number, seed = 0, torn = 0, fogFloor = 0) {
       if (count >= max || !Number.isFinite(posX + posY + posZ + radius + height + gain + seed + torn) || !(radius > 0 && height > 0 && gain > 0)) return;
       matrix.makeScale(radius, height, radius).setPosition(posX, posY, posZ);
       matrix.toArray(mesh.instanceMatrix.array, count * 16);
       const offset = count * 4;
       col.array[offset] = color[0]; col.array[offset + 1] = color[1]; col.array[offset + 2] = color[2]; col.array[offset + 3] = gain;
-      sty.array[offset] = style; sty.array[offset + 1] = seed; sty.array[offset + 2] = torn;
+      sty.array[offset] = style; sty.array[offset + 1] = seed; sty.array[offset + 2] = torn; sty.array[offset + 3] = fogFloor;
       count++;
     },
     end() {

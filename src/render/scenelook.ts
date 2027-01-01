@@ -68,7 +68,7 @@ export function createSceneLook({ scene, env }: RenderContext, { lights, sky, we
   const dawn = createDawn({
     dials: [
       ...lights.dials, ...sky.dials, ...weather.dials,
-      dial(env.keyDir, 'x y z', 'swap'), colorDial(env.keyColor, 'swap'),
+      dial(env.keyDir, 'x y z', 'swap'), colorDial(env.keyColor, 'dip'),
       colorDial(skyRefl), colorDial(fogBase), dial(scene, 'environmentIntensity'),
     ],
     apply(look: ResolvedLook) {

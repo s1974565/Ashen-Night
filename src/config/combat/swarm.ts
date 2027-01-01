@@ -1,4 +1,4 @@
-import type { Catalog, FormationPool, Tuning } from '../records.ts';
+import type { Catalog, FormationOverride, FormationPool, Tuning } from '../records.ts';
 // How the swarm comes: in packs, in one-sided assaults, from its bases, now and then with a giant, in the horde before dawn, and
 // what is left of it then. Who comes on which night is in config/missions/campaign.ts and endless.ts, what each machine does in enemies.ts.
 import { T, worded } from '../../text/index.ts';
@@ -28,7 +28,7 @@ export const CROWDS = {
   },
 };
 
-export type Formation = FormationPool | keyof typeof CROWDS.special;
+export type Formation = FormationPool | keyof typeof CROWDS.special | FormationOverride;
 
 /**
  * Packs (sim/director/packs.ts): the night's steady stream (`rate` of the phases) is saved up and let loose as a crowd that
@@ -108,7 +108,14 @@ const basesConfig = worded({
       defences: { mortar: { n: 2, ring: [230, 260] }, thorn: { n: 4, arc: 3.5 }, mine: { n: 20, arc: 3.7 } }, guard: { mite: 45, beetle: 5, spitter: 4 },
       reward: { salvage: 40, cooldownCut: 0.5, score: 600, reinforce: 1 },
     },
+    mother: {
+      r: 410, core: 'mothernest',
+      defences: { mortar: { n: 2, ring: [380, 410] }, thorn: { n: 4, ring: [420, 480], arc: 3.5 }, mine: { n: 20, ring: [500, 630], arc: 3.7 } },
+      guard: { mite: 50, beetle: 6, spitter: 5 },
+      reward: { salvage: 60, cooldownCut: 0.65, score: 900, reinforce: 1 },
+    },
     large: {
+      generatorShield: { r: 108, h: 260, hp: 10000, mends: false },
       r: 480, core: 'fortnest', shield: { r: 530, h: 820, hp: 1000000, mends: false }, takes: 0.3,
       defences: {
         greatfurnace: { n: 3, ring: [650, 680], arc: 3.9, room: { step: 30, reach: 60 } },

@@ -3,7 +3,7 @@ import type { Weapon, Input, Player, Enemy, World } from '../types.ts';
 import { ABILITIES, ENEMIES, MAG_REST, PLAYER } from '../../config/index.ts';
 import { aimRay, muzzlePoint } from '../aim.ts';
 import { canHurt, markOn, spawnBullet } from '../combat.ts';
-import { boostOf, loadOf, paceOf } from '../overcharge.ts';
+import { loadOf, paceOf } from '../overcharge.ts';
 import { feetAt, heightAt } from '../terrain.ts';
 
 const SEEKER = ABILITIES.seeker;
@@ -53,7 +53,7 @@ function fireGun(world: World, player: Player, gun: PlayerGun, input: Input, sid
   const yaw = player.aim, hit = aimRay(world, player, yaw, input.pitch ?? 0, gun.range); // p.aim follows the crosshair (input.ax, ay)
   const muzzle = muzzlePoint(world, player, yaw, side);
   const dx = hit.x - muzzle.x, dy = hit.y - muzzle.y, dz = hit.z - muzzle.z, len = Math.hypot(dx, dy, dz) || 1;
-  const boost = (player.mode === 'mech' ? world.cannonMult : 1) * boostOf(player);
+  const boost = player.mode === 'mech' ? world.cannonMult : 1;
   const stray = () => (world.rng.next() - 0.5) * 2 * gun.spread;
   const shot = { x: muzzle.x, y: muzzle.y, z: muzzle.z, side, goal: Math.hypot(dx, dy) || 1 };
   for (let index = gun.pellets ?? 1; index > 0; index--) {
@@ -127,7 +127,7 @@ export function launchSalvo(world: World, player: Player, dt: number, input: Inp
   }
   const dx = tx - worldX, dy = ty - worldY, dz = tz - height, len = Math.hypot(dx, dy, dz) || 1, speedScale = rockets.speed / len;
   spawnBullet(world, {
-    x: worldX, y: worldY, z: height, vx: dx * speedScale, vy: dy * speedScale, vz: dz * speedScale, damage: rockets.damage * boostOf(player), ap: rockets.ap, apBlast: rockets.apBlast, radius: rockets.radius, life: (len / rockets.speed) * 1.15, knock: rockets.knock,
+    x: worldX, y: worldY, z: height, vx: dx * speedScale, vy: dy * speedScale, vz: dz * speedScale, damage: rockets.damage, ap: rockets.ap, apBlast: rockets.apBlast, radius: rockets.radius, life: (len / rockets.speed) * 1.15, knock: rockets.knock,
     splash: rockets.splash, rocket: true, shoulder: true, tx: open ? undefined : tx, ty: open ? undefined : ty, prey,
   });
 }

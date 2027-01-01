@@ -60,7 +60,6 @@ export function spawnEnemy(
   const enemy: Enemy = {
     id: world.nextId++, type, x: worldX, y: worldY, z: def.flying ? roll(world, def.altitude!) : 0,
     vx: 0, vy: 0, kx: 0, ky: 0, facing: rng.next() * TAU, hp, maxHp: hp,
-    guard: type === GIANT.enemy ? { left: GIANT.guard.burst, at: world.time } : null, // how much of its hull a blast can take now (combat/damage.ts)
     dead: false, spent: false, flash: 0, slow: 1, rapt: 0, stun: 0, stunned: false, bare: 0, // bare: s its armour is still thinned (an EMP)
     felledBy: null, glanced: false, blocked: null, burns: null, through: null, batters: null, atWall: false, // who dealt the last blow, whether a round has bounced off it, what is in its way, what it has come to burn down (director/cutters.ts), the hole in a wall it has to take (director/holdout.ts), the way [x, y] to the wall it runs at, whether it leans on one (director/wallwear.ts)
     told: null, // the hazard of the run it is about to make (enemies/runs.ts)
@@ -77,7 +76,7 @@ export function spawnEnemy(
     within: domeOver(world, worldX, worldY), // the player's dome it is in (sim/domes.ts)
     // of the giant and who walks in with it: where it is, the site it stands at, slabs of its hull it has lost
     scutes: growScutes(def, world.diff.enemyHp), // a nest's plates (combat/scutes.ts)
-    prowl: null, // the way it takes before it has seen anybody (director/nests.ts, director/giant.ts)
+    prowl: null, // the massif's descent route (director/giant.ts)
     abroad, walked, gait: 1, party: null, siege: null, after: null, minds: 0, site: null, row: null, headway: null, rests: 0, leant: -Infinity, waits: null, onGround: null, // whom it goes for, and how far it gets (stands.ts)
     slabs: 0, stance: null, // how it holds itself, of those that are met by their shape (stance.ts)
     whole: false, // it comes up out of the ground altogether, not from where half of it lay to be seen (breakOut)

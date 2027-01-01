@@ -113,9 +113,9 @@ export function createBaseEffects(fx: Toolkit, combat: Combat) {
   /** Embers and thin smoke that rise from the pit, and the light it throws into the haze. */
   function smoulder(base: Base, state: BaseState, dt: number) {
     const { x: posX, y: posY, r: radius } = base, { light, column, embers } = state.look, y0 = ground(posX, posY), hazeLook = baseLook.haze, [wx, wz] = fx.wind();
-    const breath = state.glow * light * (1 + 0.1 * Math.sin(fx.now * 1.1 + base.id)), lift = fx.through(posX, y0 + hazeLook.up, posY, hazeLook.floor) * breath;
-    streaks.glow(posX, y0 + hazeLook.up, posY, radius * hazeLook.size, color(hazeLook.color), hazeLook.gain * lift);
-    streaks.add(posX, y0 + hazeLook.column * column, posY, posX, y0 + 30, posY, radius * hazeLook.width, color(hazeLook.color), hazeLook.columnGain * lift, 0); // fades toward its top
+    const breath = state.glow * light * (1 + 0.1 * Math.sin(fx.now * 1.1 + base.id));
+    streaks.glow(posX, y0 + hazeLook.up, posY, radius * hazeLook.size, color(hazeLook.color), hazeLook.gain * breath, hazeLook.floor);
+    streaks.add(posX, y0 + hazeLook.column * column, posY, posX, y0 + 30, posY, radius * hazeLook.width, color(hazeLook.color), hazeLook.columnGain * breath, 0, hazeLook.floor); // fades toward its top
     marks.add(
       MARK.GLOW, posX, y0 + baseLook.creep.lift + FX.telegraph.lift, posY, 0, radius * baseLook.ground.size,
       radius * baseLook.ground.size, 0, color(hazeLook.color), baseLook.ground.gain * breath, 0, 0
@@ -123,7 +123,7 @@ export function createBaseEffects(fx: Toolkit, combat: Combat) {
     for (const lamp of state.lamps) {
       if (lamp.fallAt < state.t) continue;
       const top = ground(lamp.x, lamp.y) + lamp.height;
-      streaks.glow(lamp.x, top, lamp.y, lamp.height * baseLook.lantern.size, color(hazeLook.ember), baseLook.lantern.gain * state.glow * fx.through(lamp.x, top, lamp.y, hazeLook.floor));
+      streaks.glow(lamp.x, top, lamp.y, lamp.height * baseLook.lantern.size, color(hazeLook.ember), baseLook.lantern.gain * state.glow, hazeLook.floor);
     }
     for (let index = emits(hazeLook.embers * embers * em * state.glow * dt); index > 0; index--) {
       const angle = Math.random() * TAU, distance = radius * Math.sqrt(Math.random()) * 0.9, px = posX + Math.cos(angle) * distance, pz = posY + Math.sin(angle) * distance, py = ground(px, pz);
@@ -142,8 +142,8 @@ export function createBaseEffects(fx: Toolkit, combat: Combat) {
     const strength = state.falter(lit, furnaces.length, dt, fx.now), y0 = ground(posX, posY), { radius, height } = state.screen;
     if (!shut) state.torn += dt;
     const gain = shut ? strength : 1 + SCREEN.flare * Math.exp(-state.torn * 5);
-    domes.add(posX, y0, posY, radius, height, color(SCREEN.color), SCREEN.gain * gain * fx.through(posX, y0 + height, posY, SCREEN.floor),
-      DOME.SHIELD, id % 7, shut ? 0 : state.torn / SCREEN.tear);
+    domes.add(posX, y0, posY, radius, height, color(SCREEN.color), SCREEN.gain * gain,
+      DOME.SHIELD, id % 7, shut ? 0 : state.torn / SCREEN.tear, SCREEN.floor);
   }
 
   /** Its last furnace is out: the dome bursts, sparks run off it on all sides. */

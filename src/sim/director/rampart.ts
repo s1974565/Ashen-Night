@@ -41,7 +41,6 @@ export function setupRampart(world: World) {
   const pieces = map.anchors.rampart!.map((wallPiece) => {
     const housing = map.anchors.guns!.find((mount) => mount.ring === 0 && mount.k === wallPiece.k);
     const wall = at(...spot(wallPiece, 0, -RAMPART.crown.rail));
-    wall.hp = wall.maxHp *= RAMPART.wear.hull[Math.abs(wallPiece.k) > RAMPART.hole ? 1 : 0];
     wall.scars = [0, 0, 0];
     wall.off = [0, 0, 0];
     wall.foot = RAMPART.outer.thick + RAMPART.outer.foot - RAMPART.crown.rail - RAMPART.outer.hh; // how far before it whoever comes from outside is held back

@@ -38,8 +38,8 @@ Dawn. As the sun rises, what's left of the swarm slips back into the ground. Not
 Dara: We've never had that many.
 Crane: The other posts were overrun, too, all at the same hour. They've never timed anything before.
 Crane: Tonight they're heading for two places, the power complex and Newfield Station. We can't hold both.
-Crane: If the complex stops, the east of the city goes dark, and so do the guns on its wall. At Newfield, thousands of people are still waiting for a train.
-* [Defend the power complex] Sol: I'll take the power complex. Without those guns, we can't hold the city.
+Crane: If the complex goes down, the eastern half of the city goes dark. We won't be able to get the extra mechs and guns running for Reedwater. At Newfield, thousands of people are still waiting for a train.
+* [Defend the power complex] Sol: I'll take the power complex. We'll need that support to hold Reedwater.
     ~ defended = "generator"
 * [Defend Newfield Station] Sol: I'll take Newfield. I'll hold it until the last train is out.
     ~ defended = "clinic"
@@ -97,9 +97,9 @@ Crane: Our guns barely scratch the shell of a Massif. I'll try putting a rock-bo
 -> valley_brief
 
 === valley_brief ===
-Crane: I've found the nests they come from. They're in Red Canyon. The old checkpoint there used to guard the northern pass into the mining district. # scene:Day four
-Crane: We need to hit them there to thin out the swarm coming our way. But there are seven nests packed into that narrow canyon.
-Crane: We can't win a head-on fight.
+Crane: We've traced the swarm back to Red Canyon. The old checkpoint there used to guard the northern pass into the mining district. # scene:Day four
+Crane: We can't see into the canyon through the ash. But judging by how many are pouring out, I think there are several nests packed into that narrow pass.
+Crane: We need to hit them there to thin out the swarm coming our way... but we can't win a head-on fight.
 Sol: We don't have to kill them all. I'll use the rocks for cover, hit one nest and get out. Then on to the next.
 Crane: All right. There's something else, though... We're picking up a distress call down there.
 Dara: A distress call? There's nobody out there.

@@ -499,15 +499,19 @@ const REEDWATER = {
  */
 const nightRecipesData = worded({
   1: { // Reedwater as it was built
-    ...REEDWATER, weather: { kind: 'ash', intensity: 0.4 }, time: 'dusk', bases: [], country: false, poles: false,
+    ...REEDWATER, weather: { kind: 'ash', intensity: 0.4 }, time: 'night', bases: [], country: false, poles: false,
     // the shelter before the town: what the night is lost with; pickup: the edge of the square, among the people one has saved
     anchors: { player: [0.4815, 0.832], again: [0.546, 0.5625], structures: { refuge: [0.5325, 0.7964] }, pickup: [0.566, 0.819] },
     setpieces: [], special: { ...REEDWATER.special, rampart: { damage: 0 } },
   },
   2: { // Newfield, a village around the last station before the city
-    biome: 'township', weather: { kind: 'rain', intensity: 0.55 }, time: 'night', bases: ['small'], relief: { amp: 10 },
+    biome: 'township', weather: { kind: 'rain', intensity: 0.55 }, time: 'night', relief: { amp: 10 },
     // landing: at the back of the ground one holds, clear of the crowd, which stands all the way from there to the station
-    anchors: { player: [0.5, 0.318], landing: [0.398, 0.68], structures: { clinic: [0.5, 0.415] }, allies: [[0.455, 0.325], [0.545, 0.325], [0.5, 0.34]] },
+    anchors: {
+      player: [0.5, 0.318], landing: [0.398, 0.68], structures: { clinic: [0.5, 0.415] },
+      allies: [[0.455, 0.325], [0.545, 0.325], [0.5, 0.34]],
+      bases: [[0.1, 0.17, 'small'], [0.9, 0.17, 'small']],
+    },
     sites: [
       { type: 'village', at: [0.2, 0.44], r: 400, main: true },
       { type: 'village', at: [0.8, 0.42], r: 400 },
@@ -587,7 +591,10 @@ export const NIGHT_PLACES = {
     clinic: NIGHT_RECIPES[2],
     generator: worded({ // the power complex, out in the fields
       biome: 'farmland', weather: { kind: 'clear', intensity: 0.4 }, time: 'night', relief: { amp: 10 },
-      anchors: { player: [0.5, 0.294], structures: { generator: [0.5, 0.56] }, allies: [[0.44, 0.34], [0.56, 0.34]], bases: [[0.1, 0.1, 'small']] },
+      anchors: {
+        player: [0.5, 0.294], structures: { generator: [0.5, 0.56] }, allies: [[0.44, 0.34], [0.56, 0.34]],
+        bases: [[0.1, 0.1, 'small'], [0.9, 0.1, 'small']],
+      },
       sites: [
         { type: 'farmstead', at: [0.11, 0.76], r: 240, small: true },
         { type: 'village', at: [0.29, 0.93], r: 320, small: true },
@@ -611,19 +618,19 @@ export const STRONGHOLD = {
   way: 300, // half-width of the open ground in front of a gate and around the mast
   /**
    * A flood door of the player's side (sim/worldgen/doors.ts). way: half-width of the open ground toward the enemy. abutment: the wall that holds the hill back from the river, `hh` half its thickness, `behind` its length
-   * behind the bridge; wing: the walls beside the opening, `hw` half their depth, `long` their length, their tops `over` the bridge, too high even from the ledges of the rock beside them; piers: the legs of the tower at their ends, `at` so far behind the line. post: what stands behind it, [beyond the end of the opening, behind the line]; foot: radius of the open ground before a ramp.
+   * behind the bridge; wing: the walls beside the opening, `hw` half their depth, `long` their length, their tops `over` the bridge surface under the firing platforms; piers: the legs of the tower at their ends, `at` so far behind the line. post: what stands behind it, [beyond the end of the opening, behind the line]; foot: radius of the open ground before a ramp.
    */
   door: {
     way: 170, abutment: {
-      hh: 13, behind: 170, parts: 5, kerb: 9, wing: { hw: 11, long: 190, over: 75 },
-      spur: { from: 150, hw: 38, hh: 10 }, piers: { at: [-11, 141], hw: 17, hh: 22, height: 356 }
+      hh: 13, behind: 170, parts: 5, kerb: 9, wing: { hw: 11, long: 323, over: -12 },
+      spur: { from: 211, hw: 38, hh: 10 }, piers: { at: [-11, 141], hw: 17, hh: 22, height: 356 }
     },
-    post: { foot: 110, shelter: [178, 560], stores: [178, 625], lamps: [[150, 124], [150, 300], [178, 470]] },
+    post: { foot: 110, shelter: [248, 560], stores: [248, 625], lamps: [[210, 124], [210, 300], [216, 470]] },
   },
   // cover: [beside the gate's middle, in front of the wall, length]; arches of ribs: so far beside the middle, at these distances in front of
   // the wall and behind it, and `apart` along the way from the next line's gates, only where the swarm's growth is at `least` so strong
   approach: {
-    cover: [[-230, 400, 120], [230, 400, 120], [0, 610, 180]], litter: 10, clear: 560, arches: { off: 285, apart: 650, at: [250, 530, 810, -330, -610], least: 0.45 },
+    cover: [[-365, 400, 120], [365, 400, 120], [-350, 610, 90], [350, 610, 90]], litter: 10, clear: 560, arches: { off: 415, apart: 650, at: [250, 530, 810, -330, -610], least: 0.45 },
   },
   barricade: { hw: 27, hh: 8, height: 16, style: 'barricade', shots: false }, // a piece of those a camp is given (BREACH.camps)
 } satisfies Tuning;

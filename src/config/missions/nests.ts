@@ -17,14 +17,11 @@ const nestsConfig = {
 } satisfies Tuning;
 export const NESTS = nestsConfig as Catalog<typeof nestsConfig>;
 
-/**
- * Initial escort in the ash (mission.landing, sim/director/nests.ts). A squad and two guns with limited ammunition land
- * `after` seconds into the fight. Offsets are [beside, ahead] of the player, facing north.
- */
+/** Initial escort in the ash. Gun offsets are relative to the player. */
 export const LANDING = {
   after: 0.8,
-  squad: { force: { trooper: 10, launcher: 4, walker: 2 }, pods: 4 },
-  guns: [[-125, 120], [125, 120]],
+  squad: { force: { trooper: 10, launcher: 4, walker: 2 }, pods: 4, mode: 'follow' as const },
+  guns: [['gun', -125, -120], ['gun', 125, -120]] as const,
 };
 
 /** Where the swarm comes from: the `most` nearest rooms of the canyon whose rim is farther than `clear` from the player, looked up every so many s. */
@@ -34,11 +31,10 @@ export const NEST_HEADS = { every: 3, clear: 420, most: 3 };
 export const NEST_TOLD = { greatnest: 820, mothernest: 1750 };
 
 /**
- * The colossi of the canyon come one at a time, up to `all` at normal swarm. The first walks along the top of the canyon, a shape in the ash over the walls, from the highest place within `top` of the first of `way` (shares of the arena) to that near the second, and climbs down to the third where the rock is least steep
- * (nav/gentle.ts); it turns toward the player there, once they come within `wakes`, or when they hit it. seen: s until the radio speaks of it.
- * Each time one falls the next comes `after` seconds later, from the approach farthest from the player.
+ * Colossi enter from the approach farthest from the player, one at a time, up to `all` at normal swarm.
+ * The first comes at `at` seconds. Each time one falls the next comes `after` seconds later.
  */
 export const PROWLER = {
   enemy: 'colossus', all: 3, at: 40, after: 30,
-  way: [canyonAt(1450, 2450), canyonAt(1550, 3100), canyonAt(1900, 4000)], top: 260, pace: 1.1, wakes: 760, seen: 14, from: [canyonAt(1750, 2000), canyonAt(3250, 2000)],
+  from: [canyonAt(1750, 2000), canyonAt(3250, 2000)],
 };

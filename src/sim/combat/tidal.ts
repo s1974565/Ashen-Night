@@ -10,7 +10,7 @@ import { credit } from './damage.ts';
 
 const { types: TYPES } = TIDE, SPEED = ENEMY_AI.march.speed;
 
-const INNER = TIDE.run.to[0] - 150; // nobody gets farther in than this before the field has room
+const INNER = TIDE.door - 150; // include short-range waves that set off inside the main tide
 const OTHER = 8; // s between the clocks at which two set off in one slot, at least; one that runs or waits shifts its own by less while a round flies
 const AT = { x: 0, y: 0 };
 /** Where the body in `slot` is now (the same object every time). */

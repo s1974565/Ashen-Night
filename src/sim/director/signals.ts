@@ -1,12 +1,13 @@
-import type { Enemy, World } from '../types.ts';
-import { ENEMIES, SIGNAL } from '../../config/index.ts';
+import type { World } from '../types.ts';
+import { SIGNAL } from '../../config/index.ts';
 import { climbOf } from '../../core/battle/echo.ts';
 import { clamp, dist } from '../../core/math.ts';
 import { callOff } from '../crowd.ts';
+import { canyonThreat, clearStragglers } from './dawn.ts';
 import { holdCircle } from './sides.ts';
 
 export function setupSignal(world: World) {
-  world.signal = { ...world.map.signal!, state: 'calls', left: 0, next: SIGNAL.first, at: -Infinity, voice: 0, heard: 0, near: false, progress: 0, holding: false, foundAt: null };
+  world.signal = { ...world.map.signal!, state: 'calls', left: 0, quiet: 0, next: SIGNAL.first, at: -Infinity, voice: 0, heard: 0, near: false, progress: 0, holding: false, foundAt: null };
 }
 
 /** Is the house being looked for? Nothing new comes then. */
@@ -23,16 +24,12 @@ function call(world: World, circle: NonNullable<World['signal']>) {
   if (!open && circle.heard++ < SIGNAL.voices) events.emit(`signal${circle.heard}` as "signal1" | "signal2" | "signal3", { x: circle.x, y: circle.y });
 }
 
-export const canyonThreat = (enemy: Enemy) =>
-  !enemy.dead && (!ENEMIES[enemy.type].static || enemy.type === 'mortar' || enemy.type === 'thorn');
-
 /** A warning owns its whole wave. Once pouring, only its unsent ranks and queued bodies remain to be counted. */
-function threatsLeft({ enemies, assault, musters, queue, burrows }: World) {
+function incoming({ assault, musters, queue, burrows }: World) {
   let count = queue.n;
   if (assault?.phase === 'warn') count += assault.n;
   for (const group of musters) if (!group.opts.from?.dead) count += group.n - group.sent;
   for (const ambush of burrows) count += ambush.count;
-  for (const enemy of enemies) if (canyonThreat(enemy)) count++;
   return count;
 }
 
@@ -45,7 +42,10 @@ function comeAlong({ player: player, time, events }: World, circle: NonNullable<
 export function updateSignal(world: World, deltaTime: number, nests: number) {
   const { player, time, events } = world, circle = world.signal!;
   if (!nests && !isSearching(world)) {
-    circle.left = threatsLeft(world);
+    const pending = incoming(world);
+    let left = pending;
+    for (const enemy of world.enemies) if (canyonThreat(enemy)) left++;
+    clearStragglers(world, circle, left, deltaTime, pending);
     if (circle.left) {
       if (circle.state === 'calls') events.emit('signalMasked', { x: player.x, y: player.y });
       circle.state = 'clearing';

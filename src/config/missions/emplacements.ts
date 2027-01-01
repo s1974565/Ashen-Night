@@ -35,7 +35,7 @@ export const STRONGPOINT = worded({
   gun: GUN,
   gatling: GATLING_TURRET,
   guns: { r: 112, turns: [-0.42, 0.42] }, // behind every stretch of the ring: how far from the middle, rad off the middle of the stretch
-  care: { guard: 0.012, warnAt: DEFENCE.warnAt }, // as for a gate (DEFENCE), sim/director/care.ts
+  care: { warnAt: DEFENCE.warnAt },
 }, () => ({ gun: T.townGun, gatling: T.calledTurrets.gun }));
 
 /** The stand of a gun behind a barricade it could not fire over from the ground (sim/worldgen/gunstand.ts); how high it is depends on what is in front (WORKS.stand, STATION.line.stand, RINGS.stand). half: half its width. */

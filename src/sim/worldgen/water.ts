@@ -122,6 +122,12 @@ function classify(context: Context, index: number, distance: number, bank: numbe
   if (column > context.wclass[index]) context.wclass[index] = column;
 }
 
+/** Keep every part of the river on its side of the gate, including the rounded ends of nearby segments. */
+function pastGate([x, y]: number[], [insideX, insideY]: number[]) {
+  const dx = insideX - x, dy = insideY - y;
+  return (px: number, py: number) => (px - x) * dx + (py - y) * dy < 0;
+}
+
 /** Compute levels and the carve ceiling ctx.wcone and classes for every river and lake (call after baseHeights). */
 export function* planCarve(context: Context) {
   const layout = context.grid, bank = context.biome.water.bank;
@@ -129,12 +135,13 @@ export function* planCarve(context: Context) {
     const inside = rv.pts.filter(([positionX, positionY]) => inArena(context, positionX, positionY));
     rv.level ??= Math.min(...(inside.length ? inside : rv.pts).map(([positionX, positionY]) => hAt(context, positionX, positionY))) - WATER.levelDrop;
     const pts = rv.ford ? rv.pts : resample(rv.pts, WATER.carveStep), last = pts.length - 1;
+    const before = rv.ends?.[0] && pastGate(pts[0], pts[1]), after = rv.ends?.[1] && pastGate(pts[last], pts[last - 1]);
     for (let index = 1; index <= last; index++) {
       const [ax, ay, ah = rv.half] = pts[index - 1], [bx, by, bh = rv.half] = pts[index], od = Math.min(outside(context, ax, ay), outside(context, bx, by));
-      const reach = Math.max(ah, bh) + (od > 0 ? WATER.reachOut : WATER.reachIn), dx = bx - ax, dy = by - ay;
+      const reach = Math.max(ah, bh) + (od > 0 ? WATER.reachOut : WATER.reachIn);
       stampSegment(layout, ax, ay, bx, by, reach, (slot, distance, _qx, _qy, progress) => {
         const positionX = layout.x0 + (slot % layout.cols) * layout.cell, positionY = layout.y0 + ((slot / layout.cols) | 0) * layout.cell;
-        if (rv.ends && ((index === 1 && rv.ends[0] && (positionX - ax) * dx + (positionY - ay) * dy < 0) || (index === last && rv.ends[1] && (positionX - bx) * dx + (positionY - by) * dy > 0))) return; // it ends straight at a door
+        if ((before && before(positionX, positionY)) || (after && after(positionX, positionY))) return;
         const slope = lerp(WATER.innerSlope, WATER.outerSlope, smoothstep(0, 300, outside(context, positionX, positionY))), off = distance - lerp(ah, bh, progress);
         const offsetY = coneAt(rv.level, off, rv.depth ?? WATER.depth, slope, rv.frozen);
         if (offsetY < context.wcone[slot]) context.wcone[slot] = offsetY;

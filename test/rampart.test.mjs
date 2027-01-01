@@ -82,7 +82,6 @@ test('losing the shelter at dawn still loses the night', () => {
   spawnEnemy(w, 'mite', refuge.x, refuge.y - 1200);
   watch(w, 0.1);
   assert.ok(w.dawn && w.status === 'running');
-  refuge.guard = Infinity;
   damageStructure(w, refuge, refuge.hp);
   watch(w, 0.1);
   assert.equal(w.status, 'lost');

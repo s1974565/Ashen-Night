@@ -11,7 +11,7 @@ import type { Ferry, Load } from './types.ts';
 import { ALLIES, CARRIER, ENEMIES, FERRY } from '../../config/index.ts';
 import { dist2 } from '../../core/math.ts';
 import { leaveField, sendHome } from '../allies.ts';
-import { launch } from '../carriers.ts';
+import { clearToLand, launch } from '../carriers.ts';
 import { gripPlace, seekPlace } from './carrierplaces.ts';
 import { createHold, fitsIn, updateHold } from './ferryhold.ts';
 
@@ -41,6 +41,7 @@ const isBeset = ({ enemies }: World, { crew, waited }: Load) => waited < FERRY.b
 /** One with a grip sets out for the only machine of its load; a tank drives to where there is room to come down. */
 function sendGrip(world: World, load: Load) {
   const { crew } = load, [ally] = crew, [positionX, positionY] = isTank(ally) ? gripPlace(world, ally) : [ally.x, ally.y];
+  if (!clearToLand(world, positionX, positionY)) return;
   sendHome(world, crew, { x: positionX, y: positionY });
   load.carrier = launch(world, { job: 'grip', x: positionX, y: positionY, face: ally.facing, holds: true, hovered: 0, from: null });
 }
@@ -103,6 +104,10 @@ function sendNext(world: World, ferry: Ferry) {
   if (load.job === 'grip') sendGrip(world, load);
   else if (at) createHold(world, load, at);
   else return void ferry.queue.push(...(crowded || hasHold(ferry) ? [load] : load.crew.map((ally) => newLoad('grip', [ally])))); // where another stands now there will be room; without that they are fetched one by one
+  if (!load.carrier) {
+    ferry.queue.push(load);
+    return;
+  }
   ferry.out.push(load);
   ferry.next = FERRY.apart;
   if (ferry.called) return;

@@ -82,7 +82,7 @@ export default {
     reset: '구매 초기화', refund: (count: number) => `부품 ${count} 돌려받기`, nothingBought: '구매한 항목 없음',
   },
   cards: {
-    damage: '데미지', area: '범위', ap: '관통', stay: '지속',
+    damage: '데미지', area: '범위', ap: '관통', stay: '지속', wait: '대기시간',
     hit: '한 발 피해', dps: '지속 화력', range: '사거리',
     story: '이야기', closed: '오늘 밤 사용 불가', refunded: (count: number) => `부품 ${count} 반환됨`,
     equipped: '장착됨',

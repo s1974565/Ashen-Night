@@ -9,7 +9,7 @@ import { ALLY_AI, ENEMIES, STRIKE_RULES } from '../config/index.ts';
 import { angleDiff, clamp, dist2, lerp } from '../core/math.ts';
 import { breakable, canHurt, damageSentry, endSentry, getsThrough, markOn, platesFor, spawnBullet, spotFrom } from './combat.ts';
 import { covers, footOf } from './front.ts';
-import { boostOf, paceOf } from './overcharge.ts';
+import { paceOf } from './overcharge.ts';
 import { shieldMark } from './shields.ts';
 import { updateSiegeGun } from './siegeguns.ts';
 import { feetAt, heightAt, lineOfSight, shotBlocked, wallBetween, wallsAround } from './terrain.ts';
@@ -179,7 +179,7 @@ function fire(world: World, sentry: AutoSentry, target: GunTarget, pitch: number
   const beside = (sentry.side ?? 0) * (settings.beside ?? 0), x = sentry.x + cx * ahead - cy * beside, y = sentry.y + cy * ahead + cx * beside, distance = Math.max(dist - ahead, 1);
   const tz = feetAt(world.map, target.x, target.y, ENEMIES[target.type].height) + up, z = close ? tz : footOf(world, sentry) + muzzleOf(sentry) + Math.tan(pitch) * ahead;
   const rise = kind === 'rocket' ? distance : Math.max(distance - rim, 1); // a round is at that height where it meets the body
-  const shot = { x, y, z, vx: cx * speed, vy: cy * speed, vz: ((tz - z) * speed) / rise + (fall * rise) / (2 * speed), fall, damage: def.damage * boostOf(sentry), knock: settings.knock, radius: settings.radius,
+  const shot = { x, y, z, vx: cx * speed, vy: cy * speed, vz: ((tz - z) * speed) / rise + (fall * rise) / (2 * speed), fall, damage: def.damage, knock: settings.knock, radius: settings.radius,
     owner: 'sentry' as const, from: sentry, pierce: def.pierce, ap: def.ap, life: def.range / speed };
   if (kind === 'rocket') Object.assign(shot, { rocket: true, splash: def.splash, source: def.source, life: distance / speed, tx: x + cx * distance, ty: y + cy * distance });
   spawnBullet(world, shot);

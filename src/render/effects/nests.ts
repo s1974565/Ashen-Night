@@ -23,10 +23,10 @@ export function createNestEffects(fx: Toolkit, combat: Combat) {
 
   /** What a gland pumps along its duct into the shield, in beats. */
   function pump(enemy: Enemy, { shield }: Mother, dt: number) {
-    const feedLook = nestsLook.feed, top = ground(enemy.x, enemy.y) + SAC * 0.95, [ex, ey, ez] = sideAt(shield!, enemy.x, enemy.y, BASES.shield.fed), at = bow([enemy.x, top, enemy.y], [ex, ez, ey], feedLook.arch), seen = fx.through(enemy.x, top, enemy.y, feedLook.floor);
-    drawDuct(streaks, at, feedLook, warm, seen);
-    drawBeads(streaks, at, feedLook, hot, seen, fx.now + enemy.id * 0.7);
-    streaks.glow(enemy.x, ground(enemy.x, enemy.y) + SAC * 0.6, enemy.y, feedLook.sac, warm, feedLook.sacGain * seen * (0.75 + 0.25 * Math.sin(fx.now * 2.1 + enemy.id)));
+    const feedLook = nestsLook.feed, top = ground(enemy.x, enemy.y) + SAC * 0.95, [ex, ey, ez] = sideAt(shield!, enemy.x, enemy.y, BASES.shield.fed), at = bow([enemy.x, top, enemy.y], [ex, ez, ey], feedLook.arch);
+    drawDuct(streaks, at, feedLook, warm, feedLook.floor);
+    drawBeads(streaks, at, feedLook, hot, feedLook.floor, fx.now + enemy.id * 0.7);
+    streaks.glow(enemy.x, ground(enemy.x, enemy.y) + SAC * 0.6, enemy.y, feedLook.sac, warm, feedLook.sacGain * (0.75 + 0.25 * Math.sin(fx.now * 2.1 + enemy.id)), feedLook.floor);
     for (let index = emits(feedLook.spores * em * dt); index > 0; index--) spark(
       enemy.x + rand(-20, 20), top, enemy.y + rand(-20, 20), rand(-12, 12), pick([18, 50]), rand(-12, 12), warm,
       1.3, pick([1.4, 2.8]), 1.2, 0.4, -10, 0.5, 0.05

@@ -115,11 +115,10 @@ const strikesData = worded({
     cooldown: 60, delay: 1.4, kind: 'rail' as const, shots: 3, gap: 0.5, seek: 450, damage: 3000, ap: 8, blast: SHELL.blast, apBlast: SHELL.apBlast, radius: SHELL.reach, size: 70, fall: FALL, // damage: of each shot, to what it lands on
     unlocked: false, cost: 60,
   },
-  // seek: how far from where it stands it looks for the biggest machine, of the kinds with `least` hp or more; follow: how fast it moves;
-  // shares of its dps: wreck on buildings, wear on a shield
+  // seek limits the initial lock around the beacon. follow is the beam's travel speed.
   sunlance: {
     job: 'hunt', color: STRIKE_COLORS.sunlance, code: ['D', 'D', 'U', 'L', 'R'],
-    cooldown: 120, delay: 2.6, kind: 'lance' as const, life: 14, radius: 90, seek: 600, least: 1000, follow: 220,
+    cooldown: 120, delay: 2.6, kind: 'lance' as const, life: 14, radius: 90, seek: 600, follow: 220,
     dps: 2000, ap: 7, wreck: 0.3, wear: 0.5,
     unlocked: false, story: true,
   },
@@ -127,12 +126,12 @@ const strikesData = worded({
   resupply: {
     job: 'support', color: STRIKE_COLORS.resupply, code: ['D', 'D', 'U', 'R'],
     cooldown: 90, delay: 1.8, kind: 'resupply' as const, radius: 280, life: 50,
-    dome: { h: 0.6, hp: 40000 }, // over its circle (sim/domes.ts): h: its height as a share of the radius; hp: what it takes before it breaks
+    dome: { h: 0.6, hp: 10000 }, // over its circle (sim/domes.ts): h: its height as a share of the radius; hp: what it takes before it breaks
     dropDamage: 250, dropRadius: 90, unlocked: false, cost: 50,
   },
   squad: {
     job: 'support', color: STRIKE_COLORS.squad, code: ['U', 'L', 'D', 'R'],
-    cooldown: 90, delay: 2.2, kind: 'squad' as const, force: { trooper: 10, launcher: 4, walker: 2 },
+    cooldown: 90, delay: 2.2, kind: 'squad' as const, force: { trooper: 8, launcher: 3, walker: 1 },
     // pods land podGap s apart, podSpread around the beacon;
     // machines step out onto a ring
     pods: 4, podGap: 0.3, podSpread: 130, ring: 40, friendlyFrac: 0.1,
@@ -214,10 +213,9 @@ export const STRIKE_GROWTH: Record<string, Growth> = {
   railgun: scale(STRIKES.railgun, 'power', 0.25, ({ damage }, factor) => ({ damage: damage * factor })),
   sunlance: scale(STRIKES.sunlance, 'life', 0.2, ({ life }, factor) => ({ life: life * factor })),
   emp: scale(STRIKES.emp, 'radius', 0.15, ({ radius }, factor) => ({ radius: radius * factor })),
-  resupply: upgrade(STRIKES.resupply, 'stay', ['+15%', '+20%', '+4'], ({ radius, life, dome }, level) => ({
+  resupply: upgrade(STRIKES.resupply, 'stay', ['+15%', '+4'], ({ radius, life }, level) => ({
     radius: radius * (1 + 0.15 * level),
     life: life + 4 * level,
-    dome: { ...dome, hp: dome.hp * (1 + 0.2 * level) },
   })),
   squad: upgrade(STRIKES.squad, 'squad', ['+2', '+2', '+1'], ({ force: { trooper, launcher, walker } }, level) => ({
     force: { trooper: trooper + 2 * level, launcher: launcher + 2 * level, walker: walker + level },
@@ -305,11 +303,11 @@ export const STRIKE_RULES = {
     gun: { ahead: 14, below: 11, bulletSpeed: 1500, spread: 0.045, knock: 25, radius: 4 },
   },
   // What every supply station does to whoever of the player's side stands in it, allies and turrets too (sim/overcharge.ts); to strikes it does nothing. repair: share of full armour a second, own: the
-  // player's; boost, load, pace: × the damage of their weapons, how fast those are loaded, and how fast one fires that is never loaded;
-  // afterglow: s that its hold on the weapons lasts after leaving, own: the player's
-  station: { repair: { own: 0.1, other: 0.12 }, rounds: 0.08, boost: 1.5, load: 2, pace: 1.25, afterglow: { own: 8, other: 0.3 } },
-  // The dome over a station from orbit (sim/domes.ts). push: units a step that whoever walks into it is thrown back; giants: × what the blows of a boss take off it; tell: s between two sparks of small bites
-  dome: { push: 26, giants: 8, tell: 0.08 },
+  // player's; load, pace: × how fast weapons reload and how fast weapons without magazines fire;
+  // afterglow: s that the weapon bonuses last after leaving
+  station: { repair: { own: 0.1, other: 0.12 }, rounds: 0.08, load: 1.3, pace: 1.3, afterglow: 1 },
+  // The dome over a station from orbit (sim/domes.ts). push: units a step that whoever walks into it is thrown back; tell: s between two sparks of small bites
+  dome: { push: 26, tell: 0.08 },
 } satisfies Tuning;
 
 /** How every energy dome recovers, the player's and the swarm's (sim/domehull.ts): after `rest` s without a hit, by the share `mend` of its full strength a second. */

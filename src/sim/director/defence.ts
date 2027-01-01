@@ -137,8 +137,11 @@ function fallBack(world: World, defence: Defence, stand: Stand) {
   world.events.emit('lineFall', { line: defence.index, name: stand.name, next: next.name, x: positionX, y: positionY, t: defence.total });
 }
 
-/** Is somebody of ours still on the way to door `s`? Those the player or their orders keep elsewhere are not. */
-const isAwaited = (world: World, structure: Structure) => world.allies.some((ally) => !ally.dead && ally.mode !== 'push' && behindGate(structure, ally.x, ally.y) < structure.radius + ally.radius);
+const beyondDeck = (radius: number) => DEFENCE.barrage.deck[1] + radius + 4;
+
+/** Followers cross the whole deck footprint. The gate crews peel off to the hills at the sides. */
+const isAwaited = (world: World, door: Structure) => world.allies.some((ally) => !ally.dead && ally.mode !== 'push' &&
+  behindGate(door, ally.x, ally.y) < (ally.mode === 'follow' ? beyondDeck(ally.radius) : door.radius + ally.radius));
 
 /**
  * The run for the open doors of the next line, until they are down (fallBack in the config says how). Events: doorFalls {name, x, y, t (s until it hangs half way or is down)}, doorWaits {name, x, y}, doorShut {name, x, y}.
@@ -173,8 +176,8 @@ function run(world: World, defence: Defence, deltaTime: number) {
 
 /** The door is down and its bridge is ground again: whoever is under it steps out behind it; machines cut off outside hold out where they are. */
 function shut(world: World, structure: Structure) {
-  const [, back] = DEFENCE.barrage.deck, clear = (end: { x: number; y: number; radius: number }) => {
-    const offsetX = alongGate(structure, end.x, end.y), offsetY = behindGate(structure, end.x, end.y), to = back + end.radius + 4;
+  const clear = (end: { x: number; y: number; radius: number }) => {
+    const offsetX = alongGate(structure, end.x, end.y), offsetY = behindGate(structure, end.x, end.y), to = beyondDeck(end.radius);
     if (Math.abs(offsetX) < structure.half + end.radius && offsetY > -end.radius && offsetY < to) [end.x, end.y] = besideGate(structure, offsetX, to);
   };
   clear(world.player);
@@ -203,16 +206,54 @@ function sendBack(world: World, { sites: [door], way }: Stand) {
   for (const ally of world.allies) if (!ally.dead && ally.mode === 'hold' && way && behindGate(door, ally.x, ally.y) < 0) Object.assign(ally.ai, { back: true, way, stuckN: 0 });
 }
 
-/** Whoever has got there goes on to their post. */
+/** As the player approaches, followers run ahead and wait in files inside the opening.
+ * The gate crews take the ramps on either side, the middle stays clear for the player. */
 function takePosts(world: World, door: Structure) {
-  for (const ally of world.allies) if (ally.ai.back && (!door.open || behindGate(door, ally.x, ally.y) > DEFENCE.fallBack.inside / 2)) Object.assign(ally.ai, { back: false, way: null });
+  const { player } = world, { rank, fallBack: { inside } } = DEFENCE;
+  const near = behindGate(door, player.x, player.y) > 0 || Math.hypot(player.x - door.x, player.y - door.y) < DEFENCE.rallied;
+  const files = Math.floor(door.half / rank); // on each side of the lane
+  let slot = 0;
+  for (const ally of world.allies) {
+    if (ally.dead) continue;
+    const { ai } = ally;
+    if (door.open && near && ally.mode === 'follow' && !ai.back) {
+      Object.assign(ai, { back: true, way: standOf(world).way, think: 0, stuckN: 0 });
+    }
+    if (!ai.back) continue;
+    const through = behindGate(door, ally.x, ally.y) > inside / 2;
+    if (door.open && ally.mode === 'follow') {
+      const pair = Math.floor(slot / 2), file = (slot % 2 ? 1 : -1) * (1 + pair % files);
+      [ai.postX, ai.postY] = besideGate(door, file * door.half / (files + 1), inside + (1 + Math.floor(pair / files)) * rank);
+      slot++;
+      if (through) {
+        ai.way = null;
+        ai.useNav = false;
+      }
+    } else if (!door.open || through) {
+      Object.assign(ai, { back: false, way: null });
+    }
+  }
+}
+
+function endRetreat(defence: Defence) {
+  Object.assign(defence, { phase: 'hold', t: 0, total: 0, shutting: null, waits: false, late: 0, out: false });
+}
+
+export function cancelRetreat(world: World) {
+  if (world.defence?.phase !== 'fallback') return;
+  endRetreat(world.defence);
+  for (const door of standOf(world).sites) if (door.open) {
+    door.shut = 0;
+    door.leak = 0;
+  }
+  for (const { ai } of world.allies) if (ai.back) Object.assign(ai, { back: false, way: null, think: 0 });
 }
 
 /** The next stand is in the fight. */
 function makeStand(world: World) {
   const defence = defenceOf(world);
   const stand = defence.stands[defence.index];
-  Object.assign(defence, { phase: 'hold', t: 0, total: 0, shutting: null, waits: false, out: false });
+  endRetreat(defence);
   for (const structure of stand.sites) structure.sealed = false;
   manStand(world);
   world.heads = stand.heads;

@@ -3,12 +3,12 @@ import type { Drill } from './types.ts';
 // The quiet beginning of the first night (RAMPART.prelude): the player comes down in the village and goes up to the wall; only a few of the swarm are about, as on any other night, and there is time
 // to look around and to call a first strike on some who stand on the slope. The night stands still meanwhile (nightTime): whatever is planned by its clock comes after that, all of a sudden.
 // Whoever has lost this night starts it again on the wall, with a shorter wait and no strike to try.
-// world.prelude, null on other nights: {stage 'way' (to the wall) | 'calm' | 'over', until (world.time at which the calm ends), next (when a few more set off), told (the radio has spoken of the few), drill: null | {x, y, band (the machines
-// there, who do nothing until then), spared (true: everybody else leaves them to the player, and no stray round meets them), alarm (somebody shot at them), awake, called (since when the radio asks for the strike; null before), thrown, seen}}.
 // Events: villageLanded, wallReached {x, y}, fewComing, tryStrafing {x, y}, strafingDone {x, y} (it has come down on them).
 import { RAMPART } from '../../config/index.ts';
 import { clamp } from '../../core/math.ts';
 import { spawnEnemy } from '../enemies.ts';
+import { crowdSpot } from '../spawn.ts';
+import { openGround } from '../terrain.ts';
 import { sendTide } from '../tide.ts';
 import { nightTime } from './horde.ts';
 
@@ -28,17 +28,19 @@ function whereabouts({ player: player, arena: { w: width, h: height } }: World) 
   return { r: Math.hypot(positionX, positionY), a: Math.atan2(positionX, -positionY) };
 }
 
-/** Some who loiter on the slope, out of reach of the guns on the wall and within a throw of whoever stands on it. */
+/** Place the marked group on open ground in front of the player's stretch of wall. */
 function bait(world: World) {
-  const { n: count, r: radius, spread } = PRELUDE.drill, angle = clamp(whereabouts(world).a, -PRELUDE.drill.within, PRELUDE.drill.within), { rng } = world;
+  const { n: count, r: radius, spread, within } = PRELUDE.drill;
+  const angle = clamp(whereabouts(world).a, -within, within);
+  const [x, y] = openGround(world.map,
+    RAMPART.middle[0] * world.arena.w + Math.sin(angle) * radius,
+    RAMPART.middle[1] * world.arena.h - Math.cos(angle) * radius,
+    spread / 2, { step: spread / 4, reach: spread * 2 });
   const drill: Drill = {
-    x: RAMPART.middle[0] * world.arena.w + Math.sin(angle) * radius,
-    y: RAMPART.middle[1] * world.arena.h - Math.cos(angle) * radius, band: [], spared: true, alarm: false,
-    awake: false, called: null, thrown: false, seen: false
+    x, y, band: [], spared: true, alarm: false, awake: false, thrown: false, seen: false
   };
   for (let index = 0; index < count; index++) {
-    const progress = rng.next() * Math.PI * 2, distance = spread * Math.sqrt(rng.next());
-    drill.band.push(spawnEnemy(world, 'mite', drill.x + Math.cos(progress) * distance, drill.y + Math.sin(progress) * distance, { post: drill }));
+    drill.band.push(spawnEnemy(world, 'mite', ...crowdSpot(world, x, y, spread), { post: drill }));
   }
   return drill;
 }
@@ -50,20 +52,21 @@ function wake(drill: Drill) {
 }
 
 function tryStrike(world: World, site: NonNullable<World['prelude']>, since: number) {
-  const { drill: drill } = site, { events, beacons, strikes } = world;
-  if (drill!.alarm && !drill!.awake) wake(drill!);
-  if (drill!.called === null) {
-    if (since < PRELUDE.drill.after) return;
-    drill!.called = world.time;
-    events.emit('tryStrafing', { x: drill!.x, y: drill!.y });
+  const { events, beacons, strikes } = world;
+  if (!site.drill) {
+    if (since < PRELUDE.drill.after || world.again || !world.call.loadout.includes(PRELUDE.drill.strike)) return;
+    site.drill = bait(world);
+    events.emit('tryStrafing', { x: site.drill.x, y: site.drill.y });
   }
+  const { drill } = site;
+  if (drill.alarm && !drill.awake) wake(drill);
   const flies = beacons.some((beacon) => beacon.own) || strikes.some((strike) => strike.own);
   if (flies) {
-    drill!.thrown = true;
+    drill.thrown = true;
     site.until = Math.max(site.until, world.time + PRELUDE.drill.look);
-  } else if (drill!.thrown && !drill!.seen) {
-    drill!.seen = true;
-    if (drill!.band.some((enemy) => enemy.dead)) events.emit('strafingDone', { x: drill!.x, y: drill!.y });
+  } else if (drill.thrown && !drill.seen) {
+    drill.seen = true;
+    if (drill.band.some((enemy) => enemy.dead)) events.emit('strafingDone', { x: drill.x, y: drill.y });
   }
 }
 
@@ -78,7 +81,6 @@ export function updatePrelude(world: World, deltaTime: number) {
   const prelude = world.prelude, { player: player, time } = world;
   if (!prelude || prelude.stage === 'over') return;
   if (nightTime(world) > PRELUDE.at) world.held += deltaTime;
-  if (!prelude.drill && !world.again && world.call.loadout.includes(PRELUDE.drill.strike)) prelude.drill = bait(world);
   if (time >= prelude.next) {
     prelude.next = time + PRELUDE.strays.every;
     sendTide(world, { ...PRELUDE.strays.send });
@@ -95,9 +97,9 @@ export function updatePrelude(world: World, deltaTime: number) {
     prelude.told = true;
     world.events.emit('fewComing', {});
   }
-  if (prelude.drill) tryStrike(world, prelude, since);
+  tryStrike(world, prelude, since);
   if (time >= prelude.until) end(world, prelude);
 }
 
 /** Where the radio wants the first strike, while it still waits for it: {x, y}, or null. */
-export const strikeWanted = ({ prelude: prelude }: World) => (prelude?.stage === 'calm' && prelude.drill?.called != null && !prelude.drill.thrown && !prelude.drill.awake ? prelude.drill : null);
+export const strikeWanted = ({ prelude }: World) => (prelude?.stage === 'calm' && prelude.drill && !prelude.drill.thrown && !prelude.drill.awake ? prelude.drill : null);

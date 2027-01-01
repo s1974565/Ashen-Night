@@ -61,9 +61,9 @@ export default {
     railgun: { name: '레일포', desc: '가장 큰 적을 자동으로 조준해 연달아 발사합니다.' },
     sunlance: { name: '태양창', desc: '강력한 광선이 대형 적을 따라갑니다. 대기시간이 깁니다.' },
     emp: { name: '전자기탄', desc: '범위 안의 적을 느리게 하고 장갑을 한 단계 낮춥니다. 피해는 거의 없습니다.' },
-    resupply: { name: '보급 기지', desc: '방어막을 펼치고 아군을 수리하며 센트리 탄약을 채웁니다. 범위 안에서는 나와 아군의 공격력과 재장전 속도가 증가합니다.' },
+    resupply: { name: '보급 기지', desc: '방어막을 펼치고 아군을 수리하며 센트리 탄약을 채웁니다. 범위 안에서는 무기에 따라 재장전이나 연사가 빨라집니다.' },
     squad: { name: '기갑 분대', desc: '경기갑과 중기갑이 합류해 함께 싸웁니다. 파괴될 때까지 남습니다. 소환한 분대는 최대 3분대까지 유지됩니다.' },
-    wing: { name: '비행 엄호', desc: '무인기 편대가 잠시 따라다니며 주변 적의 약점을 공격합니다. 약점이 등에 있으면 뒤로 돌아가 쏩니다.' },
+    wing: { name: '비행 엄호', desc: '무인기 편대가 잠시 따라다니며 주변 적의 약점을 노립니다. 중장갑은 뚫지 못합니다.' },
     armada: { name: '함대 포격', desc: '방주와 새로 온 등대함 두 척, 비행 편대가 적을 전부 쓸어버릴 때까지 공격합니다. 한 번만 던질 수 있습니다.' },
     mechdrop: { name: '기갑 낙하', desc: '기갑이 파괴되면 바로 호출할 수 있습니다. 예비 기갑을 한 대 사용합니다.' },
   },
@@ -72,7 +72,7 @@ export default {
     pass: '기총 소사 1회 추가',
     wait: (step: string) => `대기 ${step}`, bombers: (_: undefined, level: number) => ['나란히 3대', '뒤따르는 1대', '뒤따르는 2대'][level], life: (step: string) => `지속 ${step}`, pour: (step: string) => `지속 ${step}초`, power: (step: string) => `화력 ${step}`, turrets: (guns: readonly ('gun' | 'rocket')[], level: number) => ({ gun: '개틀링 포탑 1기 추가', rocket: '로켓 포탑 1기 추가' })[guns[level]],
     cluster: ([bomblets, area]: readonly string[]) => `자탄 수 ${bomblets}, 살포 면적 ${area}`,
-    radius: (step: string) => `반경 ${step}`, stay: ([radius, hull, life]: readonly string[]) => `반경 ${radius}, 방어막 ${hull}, 지속 ${life}초`, squad: ([light, gun, heavy]: readonly string[]) => `경기갑 ${light}, 포격 기갑 ${gun}, 중기갑 ${heavy}`, craft: ([craft, life]: readonly string[]) => `무인기 ${craft}대, 지속 ${life}초`,
+    radius: (step: string) => `반경 ${step}`, stay: ([radius, life]: readonly string[]) => `반경 ${radius}, 지속 ${life}초`, squad: ([light, gun, heavy]: readonly string[]) => `경기갑 ${light}, 포격 기갑 ${gun}, 중기갑 ${heavy}`, craft: ([craft, life]: readonly string[]) => `무인기 ${craft}대, 지속 ${life}초`,
   },
 
   structures: {
@@ -97,7 +97,7 @@ export default {
     sizes: { small: { label: '소규모 둥지' }, medium: { label: '중규모 둥지' } },
   },
   bases: {
-    small: { label: '소규모 기지' }, medium: { label: '중규모 기지' }, large: { label: '대규모 기지' },
+    small: { label: '소규모 기지' }, medium: { label: '중규모 기지' }, mother: { label: '상급 어미 둥지' }, large: { label: '대규모 기지' },
     brood: { label: '작은 둥지터' }, plated: { label: '큰 둥지터' }, // beside the convoy's road
   },
   /** Where the swarm has shut the convoy's road (CONVOY.blocks). */
@@ -117,7 +117,7 @@ export default {
     7: { title: '마지막 밤 · 잿빛 새벽' },
     skirmish: { title: '자유 전투 · 끝없는 밤', brief: '예비 기갑이 바닥날 때까지 버팁니다.' },
     defence: { title: '방어선 사수', brief: '동이 틀 때까지 유도탑을 지킵니다. 수문이 뚫리면 다음 방어선으로 물러납니다.' },
-    breach: { title: '방어벽 돌파', brief: '관문의 보호막을 깨고 안쪽 동력로 두 개를 부수면 그 관문이 열립니다. 벽마다 관문 하나만 열면 지나갈 수 있습니다. 앞에 있는 둥지를 부수면 몰려오는 적이 줄어듭니다. 세 겹 너머가 대규모 기지입니다.' },
+    breach: { title: '방어벽 돌파', brief: '관문의 보호막을 깨고 안쪽 동력로 두 개를 부수면 그 관문이 열립니다. 벽마다 관문 하나만 열면 지나갈 수 있습니다. 앞에 있는 둥지를 부수면 몰려오는 적이 줄어듭니다. 마지막 방어벽 너머의 기지는 모두 파괴해야 합니다.' },
   },
   difficulty: { story: { label: '쉬움' }, normal: { label: '보통' }, hard: { label: '어려움' } },
   positions: {

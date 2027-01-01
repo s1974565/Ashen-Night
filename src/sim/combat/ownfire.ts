@@ -66,7 +66,7 @@ function hurtSide(world: World, places: number[][], radius: number, share: (dist
   for (const site of sitesOf(world)) {
     const distance = apart(places, site, site.radius), before = site.hp;
     if (distance >= radius) continue;
-    damageStructure(world, site, share(distance, distance === 0), true, true);
+    damageStructure(world, site, share(distance, distance === 0), true);
     if (site.hp < before) note(world, site, world.ownFire.sites);
   }
 }

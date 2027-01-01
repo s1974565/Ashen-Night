@@ -52,10 +52,13 @@ function callQueued(world: World) {
 }
 
 /** Nobody who has not come out yet does: the night, or a part of it, is over. */
-export function callOff(world: World) {
-  // A surviving nest gets a fresh clock when a phase change cancels its unfinished launch.
-  for (const hive of world.hives) if (typeof hive.next !== 'number') hive.next = HIVES.period;
-  world.musters.length = world.burrows.length = 0;
+export function callOff(world: World, { keepNests = false } = {}) {
+  if (keepNests) world.musters = world.musters.filter(group => group.opts.from && !group.opts.from.dead);
+  else {
+    for (const hive of world.hives) if (typeof hive.next !== 'number') hive.next = HIVES.period;
+    world.musters.length = 0;
+  }
+  world.burrows.length = 0;
   world.queue = createQueue();
 }
 

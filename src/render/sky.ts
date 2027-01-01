@@ -63,11 +63,11 @@ export function createSky(ctx: RenderContext) {
   let townAz: number | null = null;
   let density = RENDER.fog.density;
   let thicker: ResolvedLook['thicker'] = null;
-  const keyDir = new THREE.Vector3(...RENDER.light.moon.dir).normalize();
+  const shafts = { direction: ctx.env.keyDir, strength: 1 };
 
   /** Haze, dome and stars in the colours of a look. */
   function tint(look: ResolvedLook, map: GameMap) {
-    keyDir.set(...look.key.dir);
+    shafts.strength = 1;
     setHaze(THREE, look, townAz, map.capital ? CAPITAL.glow : look.B.city, !!map.capital);
     dome.setLook(look, seeded(map));
     stars.material.uniforms.gain.value = look.stars;
@@ -84,10 +84,9 @@ export function createSky(ctx: RenderContext) {
 
   return {
     groups: [root, ridge, capital.group, world, ship.group, pall.group, veil.mesh],
-    /** Direction toward the key light (sun or moon) for god rays. */
-    keyDir,
+    shafts,
     /** What a look sets here besides shapes, and retint(look, map), which sets it (render/dawn.ts). */
-    dials: [dial(keyDir, 'x y z', 'swap'), dial(HAZE.hzGlow.value, 'x y z'), dial(HAZE.hzGlowDir.value, 'x y z w'), dial(HAZE.hzSun.value, 'x y z w', 'swap'),
+    dials: [dial(shafts, 'strength', 'dip'), dial(HAZE.hzGlow.value, 'x y z', 'dip'), dial(HAZE.hzGlowDir.value, 'x y z w', 'swap'), dial(HAZE.hzSun.value, 'x y z w', 'swap'),
       dial(HAZE.hzSunCol.value, 'x y z', 'dip'), dial(HAZE.hzP.value, 'w'), dial(stars.material.uniforms.gain, 'value'),
       ...dome.dials, ...rings.flatMap((ring) => ring.dials), ...capital.dials],
     retint(look: ResolvedLook, map: GameMap) {

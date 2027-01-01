@@ -95,7 +95,7 @@ export function createTutorial(world: World) {
     },
     update(input: Input, yaw: number) {
       progress.time = world.time;
-      progress.drill = world.prelude?.drill?.called != null || world.prelude?.stage === 'over';
+      progress.drill = !!world.prelude?.drill || world.prelude?.stage === 'over';
       if (input.mx || input.my) progress.moved = true;
       if (Math.abs(angleDiff(yaw0, yaw)) > TUTORIAL_LOOK) progress.looked = true;
       due ||= !!urgent?.ready();

@@ -354,12 +354,14 @@ function drawPass(ctx: Brush, map: GameMap, toScreen: ToScreen, glyph: Glyph) {
 /** The first briefing reveals only known objectives. Replay uses the full map. */
 export function asTold(map: GameMap, replay = false) {
   if (replay) return map;
-  const { anchors: { bases, nests, bossSpawn, ...told }, pall } = map;
-  return { ...fromAbove(map), anchors: { ...told, bases: wallsOf(map)?.hostile ? bases.filter(([, , size]) => size === 'large') : [], ...(nests && !pall && { nests }) } };
+  const { anchors: { nests, bossSpawn, ...told }, obstacles } = map;
+  const concealed = map.pall || wallsOf(map)?.hostile;
+  return {
+    ...map,
+    anchors: { ...told, bases: [], ...(nests && !concealed && { nests }) },
+    obstacles: concealed ? obstacles.filter(({ kind }) => !MAPVIEW.grown.includes(kind)) : obstacles,
+  };
 }
-
-/** A map as it is drawn before the drop: under closed ash without what the swarm has grown there, which would lead to its nests. */
-export const fromAbove = (map: GameMap) => (map.pall ? { ...map, obstacles: map.obstacles.filter(({ kind }) => !MAPVIEW.grown.includes(kind)) } : map);
 
 /** Mission anchors (start, objectives, swarm bases, nests, boss spawn) as small glyphs (MAPVIEW.anchors). */
 export function drawAnchors(ctx: Brush, map: GameMap, toScreen: ToScreen) {

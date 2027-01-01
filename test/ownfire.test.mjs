@@ -36,7 +36,7 @@ function call(w, id, x, y, see) {
 test('one shell of a called strike takes its whole damage off a turret, a gate, an ally and the player', () => {
   const w = valley(), [gate] = w.structures, gun = w.sentries.at(-1), p = w.player;
   explode(w, gate.x, gate.y, splash, damage, own);
-  assert.equal(gate.maxHp - gate.hp, damage, 'past the guard of a gate');
+  assert.equal(gate.maxHp - gate.hp, damage);
   explode(w, gun.x, gun.y, splash, damage, own);
   assert.equal(Math.round(hullOf(gun).maxHp - hullOf(gun).hp), damage, 'its plates and its own hull together');
   const tank = spawnAlly(w, 'tank', 700, 3000, { mode: 'hold' });
@@ -59,12 +59,14 @@ test('a dash or being thrown clear protects from it, and a gate whose turn has n
   assert.equal(later.maxHp - later.hp, damage);
 });
 
-test('fire and the lance burn ours as they burn the swarm', () => {
+test('our lance deals its normal damage to a gate', () => {
   const w = valley(), [gate] = w.structures;
   Object.assign(w.player, { x: gate.x, y: gate.y + 700 });
   call(w, 'sunlance', gate.x, gate.y);
-  step(w, 8, { tx: gate.x, ty: gate.y, ax: gate.x, ay: gate.y });
-  assert.ok(gate.hp < gate.maxHp * 0.3, `${gate.hp}`);
+  step(w, 6);
+  const before = gate.hp;
+  step(w, 1);
+  assert.equal(before - gate.hp, STRIKES.sunlance.dps);
 });
 
 test('a wall between heights counts: a gun up on it is out of reach of a burst at its foot', () => {
@@ -80,7 +82,7 @@ test('aiming tells who would be hit, and only by what hurts', () => {
   const ours = oursUnder(w, 'barrage', { x, y }, 0, -1);
   assert.deepEqual([ours.me, ours.allies.length, ours.sites[0]], [false, 1, gate]);
   assert.deepEqual(ours.turrets, w.sentries.slice(0, DEFENCE.lines[0].turrets.length));
-  assert.equal(oursUnder(w, 'barrage', { x, y: y - 800 }, 0, -1).n, 0);
+  assert.equal(oursUnder(w, 'barrage', { x, y: y - 1000 }, 0, -1).n, 0);
   assert.equal(oursUnder(w, 'sentry', { x, y }, 0, -1), null);
   assert.ok(oursUnder(w, 'barrage', w.player, 0, -1).me);
 });
